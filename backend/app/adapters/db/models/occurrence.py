@@ -1,0 +1,24 @@
+import uuid
+from datetime import datetime
+
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, String
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.adapters.db.base import Base, UUIDPrimaryKeyMixin
+from app.domain.terms import CONTEXT_MAX, TERM_MAX, URL_MAX
+
+
+class Occurrence(UUIDPrimaryKeyMixin, Base):
+    __tablename__ = "occurrences"
+    __table_args__ = (
+        CheckConstraint("source_timestamp_seconds >= 0", name="source_timestamp_non_negative"),
+    )
+
+    term_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("terms.id", ondelete="CASCADE"), index=True
+    )
+    original_text: Mapped[str] = mapped_column(String(TERM_MAX))
+    context_sentence: Mapped[str | None] = mapped_column(String(CONTEXT_MAX))
+    source_url: Mapped[str | None] = mapped_column(String(URL_MAX))
+    source_timestamp_seconds: Mapped[int | None] = mapped_column(Integer)
+    captured_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
