@@ -72,10 +72,160 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Capture */
+        post: operations["terms-capture"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/terms/bulk/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview Bulk */
+        post: operations["terms-preview_bulk"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/terms/bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm Bulk */
+        post: operations["terms-confirm_bulk"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** BulkLineError */
+        BulkLineError: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "term_required" | "term_no_alnum" | "too_long" | "invalid_url" | "invalid_timestamp" | "notes_overflow" | "batch_too_large" | "no_valid_lines" | "term_not_found" | "occurrence_not_found" | "term_conflict";
+            /** Field */
+            field?: string | null;
+            /** Max */
+            max?: number | null;
+        };
+        /** BulkLineResponse */
+        BulkLineResponse: {
+            /** Line Number */
+            line_number: number;
+            /** Term */
+            term: string;
+            /** Context Sentence */
+            context_sentence: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "new" | "existing" | "invalid";
+            /** Duplicate In Batch */
+            duplicate_in_batch: boolean;
+            error: components["schemas"]["BulkLineError"] | null;
+        };
+        /** BulkPreviewResponse */
+        BulkPreviewResponse: {
+            /** Lines */
+            lines: components["schemas"]["BulkLineResponse"][];
+            totals: components["schemas"]["BulkTotals"];
+        };
+        /** BulkRequest */
+        BulkRequest: {
+            /** Text */
+            text: string;
+        };
+        /** BulkSummaryResponse */
+        BulkSummaryResponse: {
+            /** Terms Created */
+            terms_created: number;
+            /** Occurrences Added */
+            occurrences_added: number;
+            /** Lines Ignored */
+            lines_ignored: number;
+        };
+        /** BulkTotals */
+        BulkTotals: {
+            /** New */
+            new: number;
+            /** Existing */
+            existing: number;
+            /** Invalid */
+            invalid: number;
+        };
+        /** CaptureRequest */
+        CaptureRequest: {
+            /** Term */
+            term: string;
+            /** Context Sentence */
+            context_sentence?: string | null;
+            /** Source Url */
+            source_url?: string | null;
+            /** Source Timestamp */
+            source_timestamp?: string | null;
+            /** Notes */
+            notes?: string | null;
+        };
+        /** CaptureResponse */
+        CaptureResponse: {
+            /** Created */
+            created: boolean;
+            term: components["schemas"]["TermRef"];
+            /**
+             * Occurrence Id
+             * Format: uuid
+             */
+            occurrence_id: string;
+        };
+        /** ErrorInfo */
+        ErrorInfo: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "term_required" | "term_no_alnum" | "too_long" | "invalid_url" | "invalid_timestamp" | "notes_overflow" | "batch_too_large" | "no_valid_lines" | "term_not_found" | "occurrence_not_found" | "term_conflict";
+            /** Field */
+            field?: string | null;
+            /** Max */
+            max?: number | null;
+            existing_term?: components["schemas"]["TermRef"] | null;
+        };
+        /** ErrorResponse */
+        ErrorResponse: {
+            detail: components["schemas"]["ErrorInfo"];
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -110,6 +260,16 @@ export interface components {
             id: string;
             /** Email */
             email: string;
+        };
+        /** TermRef */
+        TermRef: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Text */
+            text: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -249,6 +409,126 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    "terms-capture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaptureRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptureResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "terms-preview_bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkPreviewResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "terms-confirm_bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkSummaryResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
             };
         };
     };

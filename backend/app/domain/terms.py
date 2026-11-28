@@ -49,7 +49,8 @@ class TermErrorCode(StrEnum):
     NO_VALID_LINES = "no_valid_lines"
 
 
-@dataclass(frozen=True)
+# Não pode ser frozen: o Python (ex.: contextlib) atribui __traceback__ à exceção.
+@dataclass(eq=False)
 class TermValidationError(Exception):
     code: TermErrorCode
     field: str | None = None

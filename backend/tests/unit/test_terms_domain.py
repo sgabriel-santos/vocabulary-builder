@@ -1,3 +1,6 @@
+import contextlib
+from collections.abc import Iterator
+
 import pytest
 
 from app.domain.terms import (
@@ -103,6 +106,15 @@ def test_validate_term_text_uses_given_field() -> None:
     with pytest.raises(TermValidationError) as exc:
         validate_term_text("", field="text")
     assert exc.value.field == "text"
+
+
+def test_validation_error_survives_context_manager_reraise() -> None:
+    @contextlib.contextmanager
+    def passthrough() -> Iterator[None]:
+        yield
+
+    with pytest.raises(TermValidationError), passthrough():
+        validate_term_text("")
 
 
 def test_validation_error_has_readable_args() -> None:

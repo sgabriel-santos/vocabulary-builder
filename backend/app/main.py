@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from fastapi.routing import APIRoute
 
 from app.adapters.db.engine import build_engine, build_sessionmaker
+from app.api.v1.errors import register_term_error_handlers
 from app.api.v1.router import api_v1_router
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging
@@ -46,4 +47,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.login_rate_limiter = InMemoryRateLimiter(*settings.login_rate_limit_parsed)
     add_request_context_middleware(app)
     app.include_router(api_v1_router)
+    register_term_error_handlers(app)
     return app
