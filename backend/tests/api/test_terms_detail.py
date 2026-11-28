@@ -1,0 +1,314 @@
+import uuid
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import pytest
+from httpx import AsyncClient
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.adapters.db.models import Occurrence, Term, User
+from app.application.terms import update_term as update_term_module
+from app.domain.terms import NOTES_MAX, TERM_MAX
+from tests.factories import make_term
+
+TERMS = "/api/v1/terms"
+T0 = datetime(2026, 1, 1, 12, tzinfo=UTC)
+
+
+def _url(term_id: uuid.UUID | str) -> str:
+    return f"{TERMS}/{term_id}"
+
+
+async def _stored(db: AsyncSession, term_id: uuid.UUID) -> Term | None:
+    return await db.scalar(
+        select(Term).where(Term.id == term_id).execution_options(populate_existing=True)
+    )
+
+
+async def _occurrence_count(db: AsyncSession, term_id: uuid.UUID) -> int:
+    query = select(func.count()).select_from(Occurrence).where(Occurrence.term_id == term_id)
+    return await db.scalar(query) or 0
+
+
+# --- detalhe (RF-010) ---
+
+
+async def test_detail_lists_occurrences_newest_first(
+    auth_client: AsyncClient, db_session: AsyncSession, user: User
+) -> None:
+    term = await make_term(
+        db_session,
+        user,
+        "give up",
+        notes="line 1\nline 2",
+        created_at=T0,
+        occurrences=[T0 + timedelta(days=1), T0 + timedelta(days=3), T0 + timedelta(days=2)],
+        context_sentence="Never give up.",
+    )
+
+    response = await auth_client.get(_url(term.id))
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["id"] == str(term.id)
+    assert (body["text"], body["notes"]) == ("give up", "line 1\nline 2")
+    assert body["created_at"] == "2026-01-01T12:00:00Z"
+    assert [o["captured_at"][:10] for o in body["occurrences"]] == [
+        "2026-01-04",
+        "2026-01-03",
+        "2026-01-02",
+    ]
+    assert body["occurrences"][0] == {
+        "id": body["occurrences"][0]["id"],
+        "original_text": "give up",
+        "context_sentence": "Never give up.",
+        "source_url": None,
+        "source_timestamp_seconds": None,
+        "captured_at": "2026-01-04T12:00:00Z",
+    }
+
+
+async def test_detail_of_term_without_occurrences(
+    auth_client: AsyncClient, db_session: AsyncSession, user: User
+) -> None:
+    term = await make_term(db_session, user, "lonely")
+
+    response = await auth_client.get(_url(term.id))
+
+    assert response.status_code == 200
+    assert response.json()["occurrences"] == []
+    assert response.json()["notes"] is None
+
+
+# --- edição (RF-011, RN-008) ---
+
+
+async def test_edit_text_recalculates_normalized(
+    auth_client: AsyncClient, db_session: AsyncSession, user: User
+) -> None:
+    term = await make_term(db_session, user, "give up", notes="keep me")
+
+    response = await auth_client.patch(_url(term.id), json={"term": "  To  Give In! "})
+
+    assert response.status_code == 200
+    assert response.json()["text"] == "To Give In!"
+    assert response.json()["notes"] == "keep me"
+    stored = await _stored(db_session, term.id)
+    assert stored is not None
+    assert (stored.text, stored.normalized_text) == ("To Give In!", "give in")
+
+
+async def test_edit_changing_only_spelling_is_allowed(
+    auth_client: AsyncClient, db_session: AsyncSession, user: User
+) -> None:
+    term = await make_term(db_session, user, "Give up")
+
+    response = await auth_client.patch(_url(term.id), json={"term": "give up"})
+
+    assert response.status_code == 200
+    assert response.json()["text"] == "give up"
+
+
+async def test_edit_colliding_with_other_term_is_rejected(
+    auth_client: AsyncClient, db_session: AsyncSession, user: User
+) -> None:
+    other = await make_term(db_session, user, "Give In")
+    term = await make_term(db_session, user, "give up")
+
+    response = await auth_client.patch(_url(term.id), json={"term": "to give in", "notes": "x"})
+
+    assert response.status_code == 409
+    assert response.json() == {
+        "detail": {
+            "code": "term_conflict",
+            "existing_term": {"id": str(other.id), "text": "Give In"},
+        }
+    }
+    stored = await _stored(db_session, term.id)
+    assert stored is not None
+    assert (stored.text, stored.notes) == ("give up", None)
+
+
+async def test_edit_collision_detected_only_at_commit_returns_conflict(
+    auth_client: AsyncClient,
+    db_session: AsyncSession,
+    user: User,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    other = await make_term(db_session, user, "give in")
+    term = await make_term(db_session, user, "give up")
+    # Sem o commit, o rollback do caso de uso desfaria também este setup (savepoint do teste).
+    await db_session.commit()
+    other_id, term_id = other.id, term.id  # o rollback do caso de uso expira os objetos
+    real_find = update_term_module._find_by_normalized
+    calls = 0
+
+    async def find_missing_first_time(*args: Any) -> Term | None:
+        # Simula a corrida: o outro termo surge entre a checagem e o commit.
+        nonlocal calls
+        calls += 1
+        return None if calls == 1 else await real_find(*args)
+
+    monkeypatch.setattr(update_term_module, "_find_by_normalized", find_missing_first_time)
+
+    response = await auth_client.patch(_url(term_id), json={"term": "give in"})
+
+    assert response.status_code == 409
+    assert response.json()["detail"]["existing_term"] == {"id": str(other_id), "text": "give in"}
+    stored = await _stored(db_session, term_id)
+    assert stored is not None
+    assert stored.normalized_text == "give up"
+
+
+async def test_edit_may_reuse_other_users_text(
+    auth_client: AsyncClient, db_session: AsyncSession, user: User, other_user: User
+) -> None:
+    await make_term(db_session, other_user, "give in")
+    term = await make_term(db_session, user, "give up")
+
+    response = await auth_client.patch(_url(term.id), json={"term": "give in"})
+
+    assert response.status_code == 200
+
+
+async def test_edit_only_notes_keeps_text(
+    auth_client: AsyncClient, db_session: AsyncSession, user: User
+) -> None:
+    term = await make_term(db_session, user, "give up", notes="old")
+
+    response = await auth_client.patch(_url(term.id), json={"notes": "  new\nnotes  "})
+
+    assert response.status_code == 200
+    assert (response.json()["text"], response.json()["notes"]) == ("give up", "new\nnotes")
+
+
+@pytest.mark.parametrize("notes", [None, "", "   "])
+async def test_edit_clears_notes(
+    auth_client: AsyncClient, db_session: AsyncSession, user: User, notes: str | None
+) -> None:
+    term = await make_term(db_session, user, "give up", notes="old")
+
+    response = await auth_client.patch(_url(term.id), json={"notes": notes})
+
+    assert response.status_code == 200
+    assert response.json()["notes"] is None
+
+
+async def test_edit_with_empty_body_changes_nothing(
+    auth_client: AsyncClient, db_session: AsyncSession, user: User
+) -> None:
+    term = await make_term(db_session, user, "Give up", notes="old")
+
+    response = await auth_client.patch(_url(term.id), json={})
+
+    assert response.status_code == 200
+    assert (response.json()["text"], response.json()["notes"]) == ("Give up", "old")
+
+
+@pytest.mark.parametrize(
+    ("payload", "detail"),
+    [
+        ({"term": None}, {"code": "term_required", "field": "term"}),
+        ({"term": "   "}, {"code": "term_required", "field": "term"}),
+        ({"term": "!!!"}, {"code": "term_no_alnum", "field": "term"}),
+        ({"term": "a" * (TERM_MAX + 1)}, {"code": "too_long", "field": "term", "max": TERM_MAX}),
+        (
+            {"notes": "a" * (NOTES_MAX + 1)},
+            {"code": "too_long", "field": "notes", "max": NOTES_MAX},
+        ),
+    ],
+)
+async def test_edit_validation_errors(
+    auth_client: AsyncClient,
+    db_session: AsyncSession,
+    user: User,
+    payload: dict[str, Any],
+    detail: dict[str, Any],
+) -> None:
+    term = await make_term(db_session, user, "give up", notes="old")
+
+    response = await auth_client.patch(_url(term.id), json=payload)
+
+    assert response.status_code == 422
+    assert response.json() == {"detail": detail}
+    stored = await _stored(db_session, term.id)
+    assert stored is not None
+    assert (stored.text, stored.notes) == ("give up", "old")
+
+
+async def test_edit_requires_origin(
+    auth_client: AsyncClient, db_session: AsyncSession, user: User
+) -> None:
+    term = await make_term(db_session, user, "give up")
+
+    response = await auth_client.patch(
+        _url(term.id), json={"notes": "x"}, headers={"Origin": "https://evil.example"}
+    )
+
+    assert response.status_code == 403
+
+
+# --- exclusão (RF-012) ---
+
+
+async def test_delete_removes_term_and_occurrences(
+    auth_client: AsyncClient, db_session: AsyncSession, user: User
+) -> None:
+    term = await make_term(db_session, user, "give up", occurrences=3)
+    keep = await make_term(db_session, user, "keep", occurrences=1)
+
+    response = await auth_client.delete(_url(term.id))
+
+    assert response.status_code == 204
+    assert response.content == b""
+    assert await _stored(db_session, term.id) is None
+    assert await _occurrence_count(db_session, term.id) == 0
+    assert await _occurrence_count(db_session, keep.id) == 1
+    assert (await auth_client.get(_url(term.id))).status_code == 404
+
+
+# --- 404 e isolamento (RN-012) ---
+
+
+async def _deleted_term_id(client: AsyncClient, db: AsyncSession, user: User) -> uuid.UUID:
+    term = await make_term(db, user, "gone")
+    assert (await client.delete(_url(term.id))).status_code == 204
+    return term.id
+
+
+@pytest.mark.parametrize("case", ["missing", "deleted", "other_user"])
+@pytest.mark.parametrize(
+    ("method", "payload"),
+    [("GET", None), ("PATCH", {"notes": "x"}), ("DELETE", None)],
+)
+async def test_unknown_or_foreign_term_is_not_found(
+    auth_client: AsyncClient,
+    db_session: AsyncSession,
+    user: User,
+    other_user: User,
+    case: str,
+    method: str,
+    payload: dict[str, Any] | None,
+) -> None:
+    if case == "missing":
+        term_id = uuid.uuid7()
+    elif case == "deleted":
+        term_id = await _deleted_term_id(auth_client, db_session, user)
+    else:
+        term_id = (await make_term(db_session, other_user, "foreign", notes="theirs")).id
+
+    response = await auth_client.request(method, _url(term_id), json=payload)
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": {"code": "term_not_found"}}
+    if case == "other_user":
+        stored = await _stored(db_session, term_id)
+        assert stored is not None
+        assert stored.notes == "theirs"
+
+
+async def test_detail_requires_session(client: AsyncClient) -> None:
+    response = await client.get(_url(uuid.uuid7()))
+
+    assert response.status_code == 401

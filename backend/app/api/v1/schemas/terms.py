@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -86,3 +87,48 @@ class BulkSummaryResponse(BaseModel):
     terms_created: int
     occurrences_added: int
     lines_ignored: int
+
+
+class TermListItemResponse(BaseModel):
+    id: uuid.UUID
+    text: str
+    occurrence_count: int
+    created_at: datetime
+    last_seen_at: datetime
+
+
+class TermPageResponse(BaseModel):
+    items: list[TermListItemResponse]
+    total: int
+
+
+class OccurrenceResponse(BaseModel):
+    id: uuid.UUID
+    original_text: str
+    context_sentence: str | None
+    source_url: str | None
+    source_timestamp_seconds: int | None
+    captured_at: datetime
+
+
+class TermDetailResponse(BaseModel):
+    id: uuid.UUID
+    text: str
+    notes: str | None
+    created_at: datetime
+    occurrences: list[OccurrenceResponse]
+
+
+class TermUpdateRequest(BaseModel):
+    """Só os campos presentes no corpo são alterados."""
+
+    term: str | None = Field(default=None, max_length=_TEXT_FIELD_MAX)
+    notes: str | None = Field(default=None, max_length=_TEXT_FIELD_MAX)
+
+
+class OccurrenceUpdateRequest(BaseModel):
+    """Substituição completa dos três campos editáveis."""
+
+    context_sentence: str | None = Field(default=None, max_length=_TEXT_FIELD_MAX)
+    source_url: str | None = Field(default=None, max_length=_TEXT_FIELD_MAX)
+    source_timestamp: str | None = Field(default=None, max_length=_TEXT_FIELD_MAX)
