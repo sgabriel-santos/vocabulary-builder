@@ -1,0 +1,55 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
+import { toast } from "sonner";
+
+import { $api } from "@/api/client";
+
+const LIST_KEY = ["get", "/api/v1/terms"] as const;
+
+/** Mesma chave que o `$api.useQuery` do detalhe gera. */
+export function termDetailKey(termId: string) {
+  return ["get", "/api/v1/terms/{term_id}", { params: { path: { term_id: termId } } }] as const;
+}
+
+/** Recarrega a lista e o detalhe do termo. */
+export function useRefreshTerm(termId: string) {
+  const queryClient = useQueryClient();
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: LIST_KEY }),
+      queryClient.invalidateQueries({ queryKey: termDetailKey(termId) }),
+    ]);
+}
+
+export function useUpdateTerm(termId: string) {
+  const invalidate = useRefreshTerm(termId);
+  return $api.useMutation("patch", "/api/v1/terms/{term_id}", { onSuccess: invalidate });
+}
+
+export function useDeleteTerm(termId: string) {
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  return $api.useMutation("delete", "/api/v1/terms/{term_id}", {
+    onSuccess: async () => {
+      toast.success("Termo excluído.");
+      await navigate({ to: "/" });
+      // Só depois de sair do detalhe: com a tela montada, a query seria refeita e daria 404.
+      queryClient.removeQueries({ queryKey: termDetailKey(termId) });
+      await queryClient.invalidateQueries({ queryKey: LIST_KEY });
+    },
+  });
+}
+
+export function useUpdateOccurrence(termId: string) {
+  const invalidate = useRefreshTerm(termId);
+  return $api.useMutation("put", "/api/v1/terms/{term_id}/occurrences/{occurrence_id}", {
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeleteOccurrence(termId: string) {
+  const invalidate = useRefreshTerm(termId);
+  return $api.useMutation("delete", "/api/v1/terms/{term_id}/occurrences/{occurrence_id}", {
+    onSuccess: invalidate,
+  });
+}

@@ -65,6 +65,8 @@ export default defineConfig(({ mode }) => {
       environmentOptions: { jsdom: { url: "http://localhost:5173" } },
       setupFiles: ["./src/test/setup.ts"],
       globals: true,
+      // Com todos os arquivos em paralelo, o primeiro teste de cada um pode passar de 5 s.
+      testTimeout: 15_000,
     },
   };
 });

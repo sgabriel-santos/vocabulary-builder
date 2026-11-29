@@ -1,0 +1,133 @@
+import { Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { toast } from "sonner";
+
+import { $api, ApiError } from "@/api/client";
+import { Button, buttonVariants } from "@/components/ui/button";
+
+import { ConfirmDialog } from "./ConfirmDialog";
+import { extractApiError, GENERIC_ERROR_MESSAGE, messageFor } from "./error-messages";
+import { OccurrenceItem } from "./OccurrenceItem";
+import { TermEditForm } from "./TermEditForm";
+import { useDeleteTerm } from "./useTermMutations";
+
+function deleteTitle(text: string, count: number): string {
+  return count === 1
+    ? `Excluir ${text} e sua 1 ocorrência?`
+    : `Excluir ${text} e suas ${String(count)} ocorrências?`;
+}
+
+export function TermDetail({ termId }: { termId: string }) {
+  const query = $api.useQuery("get", "/api/v1/terms/{term_id}", {
+    params: { path: { term_id: termId } },
+  });
+  const [editing, setEditing] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const remove = useDeleteTerm(termId);
+
+  if (query.isPending) {
+    return <p className="text-muted-foreground">Carregando…</p>;
+  }
+  if (query.isError) {
+    if (query.error instanceof ApiError && query.error.status === 404) {
+      return (
+        <div className="space-y-3">
+          <p>Termo não encontrado.</p>
+          <Link to="/" className={buttonVariants({ variant: "outline" })}>
+            Voltar para a lista
+          </Link>
+        </div>
+      );
+    }
+    return (
+      <div role="alert" className="space-y-2">
+        <p className="text-destructive">Não foi possível carregar o termo.</p>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            void query.refetch();
+          }}
+        >
+          Tentar novamente
+        </Button>
+      </div>
+    );
+  }
+
+  const term = query.data;
+
+  function handleDelete() {
+    remove.mutate(
+      { params: { path: { term_id: termId } } },
+      {
+        onError: (error) => {
+          setConfirming(false);
+          const apiError = extractApiError(error);
+          toast.error(apiError ? messageFor(apiError) : GENERIC_ERROR_MESSAGE);
+        },
+      },
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      {editing ? (
+        <TermEditForm
+          term={term}
+          onDone={() => {
+            setEditing(false);
+          }}
+        />
+      ) : (
+        <div className="space-y-3">
+          <h1 className="text-2xl font-semibold break-words">{term.text}</h1>
+          {term.notes && <p className="break-words whitespace-pre-wrap">{term.notes}</p>}
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              aria-label="Editar termo"
+              onClick={() => {
+                setEditing(true);
+              }}
+            >
+              Editar
+            </Button>
+            <Button
+              variant="destructive"
+              aria-label="Excluir termo"
+              onClick={() => {
+                setConfirming(true);
+              }}
+            >
+              Excluir
+            </Button>
+          </div>
+        </div>
+      )}
+
+      <section className="space-y-3">
+        <h2 className="text-lg font-semibold">Ocorrências</h2>
+        {term.occurrences.length === 0 ? (
+          <p className="text-muted-foreground">Nenhuma ocorrência.</p>
+        ) : (
+          <ul className="divide-y">
+            {term.occurrences.map((occurrence) => (
+              <li key={occurrence.id} className="py-3">
+                <OccurrenceItem termId={termId} occurrence={occurrence} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <ConfirmDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        title={deleteTitle(term.text, term.occurrences.length)}
+        pending={remove.isPending}
+        onConfirm={handleDelete}
+      />
+    </div>
+  );
+}

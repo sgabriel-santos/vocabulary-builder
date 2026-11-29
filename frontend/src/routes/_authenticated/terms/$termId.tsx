@@ -1,15 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-// Placeholder: o detalhe do termo chega na T-012.
+import { TermDetail } from "@/features/terms/TermDetail";
+
 export const Route = createFileRoute("/_authenticated/terms/$termId")({
   component: TermDetailPage,
 });
 
 function TermDetailPage() {
-  return (
-    <section className="space-y-4">
-      <h1 className="text-2xl font-semibold">Termo</h1>
-      <p className="text-muted-foreground">Em construção.</p>
-    </section>
-  );
+  const { termId } = Route.useParams();
+  // `key`: o link de conflito leva a outro termo pela mesma rota; o estado de edição não deve vazar.
+  return <TermDetail key={termId} termId={termId} />;
 }
