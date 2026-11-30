@@ -48,3 +48,21 @@ async def user(db_session: AsyncSession) -> User:
     db_session.add(user)
     await db_session.flush()
     return user
+
+
+@pytest_asyncio.fixture
+async def other_user(db_session: AsyncSession) -> User:
+    other = User(email="other@example.com", password_hash=FakePasswordHasher().hash(USER_PASSWORD))
+    db_session.add(other)
+    await db_session.flush()
+    return other
+
+
+@pytest_asyncio.fixture
+async def auth_client(client: AsyncClient, user: User) -> AsyncClient:
+    """Cliente com a sessão de `user` já aberta."""
+    response = await client.post(
+        "/api/v1/auth/login", json={"email": USER_EMAIL, "password": USER_PASSWORD}
+    )
+    assert response.status_code == 204
+    return client

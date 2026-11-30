@@ -1,0 +1,177 @@
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { HttpResponse } from "msw";
+
+import type { components } from "@/api/schema";
+import { http } from "@/test/handlers";
+import { renderWithRouter } from "@/test/render";
+import { server } from "@/test/server";
+
+import { BulkImport } from "./BulkImport";
+
+type Preview = components["schemas"]["BulkPreviewResponse"];
+type BulkLine = components["schemas"]["BulkLineResponse"];
+
+const TEXT = "give up | Never give up.\nlook into\n\n| sem termo\nGive up!";
+
+const INVALID_LINE: BulkLine = {
+  line_number: 4,
+  term: "",
+  context_sentence: "sem termo",
+  status: "invalid",
+  duplicate_in_batch: false,
+  error: { code: "term_required", field: "term" },
+};
+
+const PREVIEW: Preview = {
+  lines: [
+    {
+      line_number: 1,
+      term: "give up",
+      context_sentence: "Never give up.",
+      status: "new",
+      duplicate_in_batch: false,
+      error: null,
+    },
+    {
+      line_number: 2,
+      term: "look into",
+      context_sentence: null,
+      status: "existing",
+      duplicate_in_batch: false,
+      error: null,
+    },
+    INVALID_LINE,
+    {
+      line_number: 5,
+      term: "Give up!",
+      context_sentence: null,
+      status: "existing",
+      duplicate_in_batch: true,
+      error: null,
+    },
+  ],
+  totals: { new: 1, existing: 2, invalid: 1 },
+};
+
+const ONLY_INVALID: Preview = {
+  lines: [INVALID_LINE],
+  totals: { new: 0, existing: 0, invalid: 1 },
+};
+
+function servePreview(preview: Preview) {
+  const bodies: unknown[] = [];
+  server.use(
+    http.post("/api/v1/terms/bulk/preview", async ({ request, response }) => {
+      bodies.push(await request.json());
+      return response(200).json(preview);
+    }),
+  );
+  return bodies;
+}
+
+async function pasteAndPreview(text = TEXT) {
+  const user = userEvent.setup();
+  const textarea = screen.getByLabelText("Lista de termos");
+  await user.click(textarea);
+  await user.paste(text);
+  await user.click(screen.getByRole("button", { name: "Pré-visualizar" }));
+  return user;
+}
+
+describe("BulkImport", () => {
+  it("mostra a prévia com status, motivo, repetidos e totais", async () => {
+    const bodies = servePreview(PREVIEW);
+    await renderWithRouter(<BulkImport />);
+    await pasteAndPreview();
+
+    const previewSection = await screen.findByRole("region", { name: "Prévia da importação" });
+    expect(bodies).toEqual([{ text: TEXT }]);
+    expect(previewSection).toHaveTextContent("1 novos · 2 já existem · 1 inválidas");
+    const rows = within(previewSection).getAllByRole("listitem");
+    expect(rows).toHaveLength(4);
+    expect(rows[0]).toHaveTextContent("1give upNovoNever give up.");
+    expect(rows[1]).toHaveTextContent("Já existe");
+    expect(rows[2]).toHaveTextContent("Inválida");
+    expect(rows[2]).toHaveTextContent("Informe o termo.");
+    expect(rows[3]).toHaveTextContent("repetido no lote");
+    expect(within(previewSection).getByRole("button", { name: "Importar" })).toBeEnabled();
+  });
+
+  it("editar o texto descarta a prévia", async () => {
+    servePreview(PREVIEW);
+    await renderWithRouter(<BulkImport />);
+    const user = await pasteAndPreview();
+    await screen.findByRole("region", { name: "Prévia da importação" });
+
+    await user.type(screen.getByLabelText("Lista de termos"), "x");
+
+    expect(screen.queryByRole("region", { name: "Prévia da importação" })).not.toBeInTheDocument();
+  });
+
+  it("desabilita 'Importar' quando não há linha válida", async () => {
+    servePreview(ONLY_INVALID);
+    await renderWithRouter(<BulkImport />);
+    await pasteAndPreview("| sem termo");
+
+    const previewSection = await screen.findByRole("region", { name: "Prévia da importação" });
+    expect(previewSection).toHaveTextContent("Nenhuma linha válida para importar.");
+    expect(within(previewSection).getByRole("button", { name: "Importar" })).toBeDisabled();
+  });
+
+  it("confirma com o mesmo texto e mostra o resumo", async () => {
+    servePreview(PREVIEW);
+    let confirmBody: unknown;
+    server.use(
+      http.post("/api/v1/terms/bulk", async ({ request, response }) => {
+        confirmBody = await request.json();
+        return response(200).json({ terms_created: 1, occurrences_added: 2, lines_ignored: 1 });
+      }),
+    );
+    await renderWithRouter(<BulkImport />);
+    const user = await pasteAndPreview();
+
+    await user.click(await screen.findByRole("button", { name: "Importar" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "1 termos criados, 2 ocorrências adicionadas a termos existentes, 1 linhas ignoradas.",
+    );
+    expect(confirmBody).toEqual({ text: TEXT });
+    expect(screen.getByRole("link", { name: "Ver lista" })).toHaveAttribute("href", "/");
+
+    await user.click(screen.getByRole("button", { name: "Importar outra lista" }));
+    expect(screen.getByLabelText("Lista de termos")).toHaveValue("");
+  });
+
+  it("mostra a mensagem do FRD quando o lote passa de 1000 linhas", async () => {
+    server.use(
+      http.post("/api/v1/terms/bulk/preview", ({ response }) =>
+        response(422).json({ detail: { code: "batch_too_large", field: "text", max: 1000 } }),
+      ),
+    );
+    await renderWithRouter(<BulkImport />);
+    await pasteAndPreview();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "O lote aceita até 1000 linhas. Divida a lista em partes.",
+    );
+  });
+
+  it("mostra que nada foi salvo quando a confirmação falha", async () => {
+    servePreview(PREVIEW);
+    server.use(
+      http.post("/api/v1/terms/bulk", ({ response }) =>
+        response.untyped(HttpResponse.json({ detail: "boom" }, { status: 500 })),
+      ),
+    );
+    await renderWithRouter(<BulkImport />);
+    const user = await pasteAndPreview();
+
+    await user.click(await screen.findByRole("button", { name: "Importar" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Não foi possível importar. Nenhum termo foi salvo; tente novamente.",
+    );
+    expect(screen.getByRole("region", { name: "Prévia da importação" })).toBeInTheDocument();
+  });
+});

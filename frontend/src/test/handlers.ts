@@ -10,7 +10,7 @@ export function apiError(status: number, detail: string) {
   return HttpResponse.json({ detail }, { status });
 }
 
-/** Estado padrão: API saudável e usuário não autenticado. Cada teste sobrescreve o que precisar. */
+/** Estado padrão: API saudável, usuário não autenticado e nenhum termo. Cada teste sobrescreve o que precisar. */
 export const handlers = [
   http.get("/api/v1/health", ({ response }) =>
     response(200).json({ status: "ok", database: "ok" }),
@@ -18,4 +18,5 @@ export const handlers = [
   http.get("/api/v1/auth/me", ({ response }) =>
     response.untyped(apiError(401, "Not authenticated")),
   ),
+  http.get("/api/v1/terms", ({ response }) => response(200).json({ items: [], total: 0 })),
 ];

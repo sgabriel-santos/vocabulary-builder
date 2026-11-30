@@ -1,20 +1,45 @@
 import { useQuery } from "@tanstack/react-query";
+import { Link, useLocation } from "@tanstack/react-router";
+import { PlusIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { meQueryOptions } from "@/api/client";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { useLogout } from "@/features/auth/useLogout";
+import { cn } from "@/lib/utils";
+
+const navLinkClass = "text-muted-foreground hover:text-foreground text-sm";
 
 export function AppShell({ children }: { children: ReactNode }) {
   const me = useQuery(meQueryOptions());
   const logout = useLogout();
+  const pathname = useLocation({ select: (location) => location.pathname });
 
   return (
     <div className="min-h-dvh">
       <header className="flex items-center justify-between gap-2 border-b px-4 py-3">
-        <span className="font-semibold">Vocabulary Builder</span>
+        <nav className="flex items-center gap-4">
+          <span className="font-semibold">Vocabulary Builder</span>
+          <Link
+            to="/"
+            className={navLinkClass}
+            activeProps={{ className: "text-foreground font-medium" }}
+            activeOptions={{ exact: true, includeSearch: false }}
+          >
+            Termos
+          </Link>
+          <Link
+            to="/import"
+            className={navLinkClass}
+            activeProps={{ className: "text-foreground font-medium" }}
+          >
+            Importar
+          </Link>
+        </nav>
         <div className="flex min-w-0 items-center gap-2">
-          <span className="text-muted-foreground truncate text-sm">{me.data?.email}</span>
+          <span className="text-muted-foreground hidden truncate text-sm sm:inline">
+            {me.data?.email}
+          </span>
           <Button
             variant="outline"
             size="sm"
@@ -27,7 +52,19 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Button>
         </div>
       </header>
-      <main className="mx-auto max-w-2xl p-4">{children}</main>
+      <main className="mx-auto max-w-2xl p-4 pb-24">{children}</main>
+      {pathname !== "/capture" && (
+        <Link
+          to="/capture"
+          aria-label="Capturar termo"
+          className={cn(
+            buttonVariants({ size: "icon-lg" }),
+            "fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] size-14 rounded-full shadow-lg",
+          )}
+        >
+          <PlusIcon className="size-6" />
+        </Link>
+      )}
     </div>
   );
 }

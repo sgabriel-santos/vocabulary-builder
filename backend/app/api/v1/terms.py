@@ -1,0 +1,198 @@
+"""Captura, importação em lote e gestão de termos."""
+
+import uuid
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Query, Response, status
+
+from app.api.deps import ClockDep, CurrentUser, DbSession
+from app.api.v1.schemas.terms import (
+    BulkLineError,
+    BulkLineResponse,
+    BulkPreviewResponse,
+    BulkRequest,
+    BulkSummaryResponse,
+    BulkTotals,
+    CaptureRequest,
+    CaptureResponse,
+    ErrorResponse,
+    OccurrenceResponse,
+    OccurrenceUpdateRequest,
+    TermDetailResponse,
+    TermPageResponse,
+    TermRef,
+    TermUpdateRequest,
+)
+from app.application.terms.bulk_import import confirm_bulk_import, preview_bulk_import
+from app.application.terms.capture import capture_term
+from app.application.terms.delete_occurrence import delete_occurrence
+from app.application.terms.delete_term import delete_term
+from app.application.terms.get_term import get_term
+from app.application.terms.list_terms import TermSort, list_terms
+from app.application.terms.update_occurrence import update_occurrence
+from app.application.terms.update_term import UNSET, update_term
+from app.domain.terms import ClassifiedLine, validate_capture
+
+router = APIRouter(prefix="/terms", tags=["terms"])
+
+_UNAUTHORIZED: dict[int | str, dict[str, Any]] = {
+    status.HTTP_401_UNAUTHORIZED: {"description": "Not authenticated"}
+}
+_VALIDATION_ERROR: dict[int | str, dict[str, Any]] = {
+    status.HTTP_422_UNPROCESSABLE_CONTENT: {"model": ErrorResponse}
+}
+_NOT_FOUND: dict[int | str, dict[str, Any]] = {status.HTTP_404_NOT_FOUND: {"model": ErrorResponse}}
+_CONFLICT: dict[int | str, dict[str, Any]] = {status.HTTP_409_CONFLICT: {"model": ErrorResponse}}
+
+
+@router.post(
+    "",
+    status_code=status.HTTP_201_CREATED,
+    response_model=CaptureResponse,
+    responses=_UNAUTHORIZED | _VALIDATION_ERROR,
+)
+async def capture(
+    body: CaptureRequest, user: CurrentUser, db: DbSession, clock: ClockDep
+) -> CaptureResponse:
+    validated = validate_capture(
+        body.term,
+        context_sentence=body.context_sentence,
+        source_url=body.source_url,
+        source_timestamp=body.source_timestamp,
+        notes=body.notes,
+    )
+    result = await capture_term(db, clock, user_id=user.id, capture=validated)
+    return CaptureResponse(
+        created=result.created,
+        term=TermRef(id=result.term.id, text=result.term.text),
+        occurrence_id=result.occurrence_id,
+    )
+
+
+def _line_response(classified: ClassifiedLine) -> BulkLineResponse:
+    line, error = classified.line, classified.line.error
+    return BulkLineResponse(
+        line_number=line.line_number,
+        term=line.term,
+        context_sentence=line.context_sentence,
+        status=classified.status.value,
+        duplicate_in_batch=classified.duplicate_in_batch,
+        error=BulkLineError.model_validate(
+            {"code": error.code.value, "field": error.field, "max": error.max}
+        )
+        if error
+        else None,
+    )
+
+
+@router.post(
+    "/bulk/preview",
+    response_model=BulkPreviewResponse,
+    responses=_UNAUTHORIZED | _VALIDATION_ERROR,
+)
+async def preview_bulk(body: BulkRequest, user: CurrentUser, db: DbSession) -> BulkPreviewResponse:
+    preview = await preview_bulk_import(db, user_id=user.id, text=body.text)
+    return BulkPreviewResponse(
+        lines=[_line_response(c) for c in preview.lines],
+        totals=BulkTotals(new=preview.new, existing=preview.existing, invalid=preview.invalid),
+    )
+
+
+@router.post(
+    "/bulk",
+    response_model=BulkSummaryResponse,
+    responses=_UNAUTHORIZED | _VALIDATION_ERROR,
+)
+async def confirm_bulk(
+    body: BulkRequest, user: CurrentUser, db: DbSession, clock: ClockDep
+) -> BulkSummaryResponse:
+    summary = await confirm_bulk_import(db, clock, user_id=user.id, text=body.text)
+    return BulkSummaryResponse(
+        terms_created=summary.terms_created,
+        occurrences_added=summary.occurrences_added,
+        lines_ignored=summary.lines_ignored,
+    )
+
+
+@router.get("", response_model=TermPageResponse, responses=_UNAUTHORIZED)
+async def search(
+    user: CurrentUser,
+    db: DbSession,
+    q: Annotated[str | None, Query(max_length=200)] = None,
+    sort: TermSort = "recent",
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> TermPageResponse:
+    page = await list_terms(db, user_id=user.id, q=q, sort=sort, limit=limit, offset=offset)
+    return TermPageResponse.model_validate(page, from_attributes=True)
+
+
+@router.get("/{term_id}", response_model=TermDetailResponse, responses=_UNAUTHORIZED | _NOT_FOUND)
+async def detail(term_id: uuid.UUID, user: CurrentUser, db: DbSession) -> TermDetailResponse:
+    term = await get_term(db, user_id=user.id, term_id=term_id)
+    return TermDetailResponse.model_validate(term, from_attributes=True)
+
+
+@router.patch(
+    "/{term_id}",
+    response_model=TermDetailResponse,
+    responses=_UNAUTHORIZED | _NOT_FOUND | _CONFLICT | _VALIDATION_ERROR,
+)
+async def update(
+    term_id: uuid.UUID, body: TermUpdateRequest, user: CurrentUser, db: DbSession
+) -> TermDetailResponse:
+    present = body.model_fields_set
+    term = await update_term(
+        db,
+        user_id=user.id,
+        term_id=term_id,
+        term_raw=body.term if "term" in present else UNSET,
+        notes_raw=body.notes if "notes" in present else UNSET,
+    )
+    return TermDetailResponse.model_validate(term, from_attributes=True)
+
+
+@router.delete(
+    "/{term_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+    responses=_UNAUTHORIZED | _NOT_FOUND,
+)
+async def remove(term_id: uuid.UUID, user: CurrentUser, db: DbSession) -> None:
+    await delete_term(db, user_id=user.id, term_id=term_id)
+
+
+@router.put(
+    "/{term_id}/occurrences/{occurrence_id}",
+    response_model=OccurrenceResponse,
+    responses=_UNAUTHORIZED | _NOT_FOUND | _VALIDATION_ERROR,
+)
+async def edit_occurrence(
+    term_id: uuid.UUID,
+    occurrence_id: uuid.UUID,
+    body: OccurrenceUpdateRequest,
+    user: CurrentUser,
+    db: DbSession,
+) -> OccurrenceResponse:
+    occurrence = await update_occurrence(
+        db,
+        user_id=user.id,
+        term_id=term_id,
+        occurrence_id=occurrence_id,
+        context_sentence=body.context_sentence,
+        source_url=body.source_url,
+        source_timestamp=body.source_timestamp,
+    )
+    return OccurrenceResponse.model_validate(occurrence, from_attributes=True)
+
+
+@router.delete(
+    "/{term_id}/occurrences/{occurrence_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+    responses=_UNAUTHORIZED | _NOT_FOUND,
+)
+async def remove_occurrence(
+    term_id: uuid.UUID, occurrence_id: uuid.UUID, user: CurrentUser, db: DbSession
+) -> None:
+    await delete_occurrence(db, user_id=user.id, term_id=term_id, occurrence_id=occurrence_id)
