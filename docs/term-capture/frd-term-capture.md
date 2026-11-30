@@ -209,4 +209,4 @@ Ciclo de vida das entidades:
 
 ## 11. Questões em Aberto
 
-1. **Storage do backup:** Backblaze B2 ou Cloudflare R2 (ADR 0002 admite ambos). Decidir na implementação do backup.
+1. ~~**Storage do backup:** Backblaze B2 ou Cloudflare R2.~~ **Resolvida:** Cloudflare R2, com retenção por lifecycle do bucket (ADR 0002, spec §11.7).

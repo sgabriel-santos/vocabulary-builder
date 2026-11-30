@@ -29,13 +29,23 @@ Projeto compose `vocab`:                               ▼
 /opt/vocab/                          # dono: deploy
 ├── .env                             # configuração de produção (chmod 600, não versionado)
 ├── current_tag                      # SHA em produção (gravado pelo deploy.sh após o smoke test)
+├── backup.env                       # configuração do backup (chmod 600, não versionado; seção 6)
+├── backup/                          # chmod 700
+│   ├── age-recipients.txt           # chave pública do age (a privada fica fora do VPS)
+│   └── tmp/                         # temporários do backup.sh (apagados ao fim de cada execução)
 └── deploy/                          # copiado do repositório a cada deploy (rsync --delete, exceto secrets/)
     ├── compose.prod.yaml
     ├── deploy.sh
+    ├── backup.sh                    # executado pelo vocab-backup.service
+    ├── backup.env.example
+    ├── restore-test.sh              # usado na máquina local, não no VPS
+    ├── systemd/                     # units do backup (instaladas em /etc/systemd/system/; seção 6.2)
     ├── README.md
     └── secrets/                     # chmod 700, dono deploy; criado à mão, nunca sobrescrito pelo deploy
         └── postgres_password        # chmod 444 (ver "Segredos")
 ```
+
+Fora de `/opt/vocab`: `~deploy/.config/rclone/rclone.conf` (credencial do R2, `chmod 600`) e as units em `/etc/systemd/system/vocab-backup.{service,timer}`.
 
 ## 1. Setup inicial na VPS (uma vez)
 
@@ -210,7 +220,7 @@ Depois, faça o rollback normal para a tag anterior.
 
 | Volume | Conteúdo | Perder significa |
 |---|---|---|
-| `vocab_db_data` | Banco de dados | Perda de dados (até a E1, só o usuário; depois, restaurar do backup) |
+| `vocab_db_data` | Banco de dados | Restaurar o último backup diário (seção 6.5); perda de até 24 h de dados |
 
 Os certificados ficam com o Caddy do host (`/var/lib/caddy/`), fora deste projeto.
 
@@ -218,4 +228,141 @@ Nunca rode `docker compose down -v` em produção.
 
 ## 6. Backup e restore
 
-**Pendente (entra na E1).** Terá script e timer próprios, em `/opt/vocab` (o `backup-gbs.sh` do GBS só varre `/opt/gbs/*`), e entrará no registro do guia da VPS. Até lá, o banco só tem o usuário criado pela CLI, recriável em segundos. O desenho já está decidido (spec §11.7, ADR 0002): `backup.sh` diário via systemd timer → `pg_dump -Fc` → `age` → `rclone` para B2/R2 → ping no Healthchecks.io; restore com `age -d` + `pg_restore --clean --if-exists`, testado no setup.
+Desenho: [ADR 0002](../docs/adr/0002-postgres-on-vps-with-offsite-backup.md) e spec §11.7. O backup do vocab é próprio, fora do `backup-gbs.sh` do GBS, que só varre `/opt/gbs/*`.
+
+```
+vocab-backup.timer (06:30 UTC) ─▶ backup.sh (como deploy)
+  pg_dump -Fc (dentro do container db) → pg_restore --list (dump legível)
+  → age (chave pública) → rclone → R2 vocab-backups/daily/AAAA-MM-DD.dump.age
+                                   (+ monthly/AAAA-MM.dump.age no dia 1)
+  → ping no Healthchecks.io (/start, sucesso ou /fail)
+```
+
+| Item | Valor |
+|---|---|
+| Bucket | Cloudflare R2 `vocab-backups` |
+| Retenção | lifecycle do bucket: `daily/` 14 dias, `monthly/` 186 dias (o script não apaga nada) |
+| Criptografia | `age`; chave pública no VPS, chave privada **só** no gerenciador de senhas |
+| Alerta | Healthchecks.io: período de 1 dia, tolerância de 2 h, notificação por e-mail |
+
+### 6.1 Setup (uma vez)
+
+**Chave `age` (na sua máquina):**
+
+```bash
+age-keygen -o vocab-backup-key.txt   # imprime a chave pública (age1...)
+```
+
+Guarde o conteúdo de `vocab-backup-key.txt` (a chave privada, `AGE-SECRET-KEY-...`) no gerenciador de senhas e apague o arquivo. Sem ela, nenhum backup pode ser restaurado. Ela **nunca** vai para o VPS.
+
+**Cloudflare R2 (painel):**
+
+1. Crie o bucket `vocab-backups` (acesso privado, sem domínio público).
+2. Em *Settings → Object lifecycle rules*, crie duas regras: prefixo `daily/` → excluir objetos após 14 dias; prefixo `monthly/` → excluir após 186 dias.
+3. Em *Manage API tokens*, crie um token **Object Read & Write** restrito ao bucket `vocab-backups`. Anote o *Access Key ID*, o *Secret Access Key* e o *Account ID* (endpoint `https://<account_id>.r2.cloudflarestorage.com`).
+
+**Healthchecks.io:** crie o check `vocab-backup` com período de 1 dia e tolerância de 2 h, e a notificação por e-mail. Anote a URL de ping (`https://hc-ping.com/<uuid>`).
+
+**VPS (como `root`):**
+
+```bash
+apt-get install -y age rclone
+
+# Diretório do backup e chave pública
+sudo -u deploy mkdir -p -m 700 /opt/vocab/backup/tmp
+echo 'age1...' | sudo -u deploy tee /opt/vocab/backup/age-recipients.txt
+
+# Credencial do R2 para o rclone
+sudo -u deploy mkdir -p -m 700 /home/deploy/.config/rclone
+sudo -u deploy sh -c 'umask 077; cat > /home/deploy/.config/rclone/rclone.conf'
+```
+
+Conteúdo do `rclone.conf` (cole e finalize com Ctrl+D):
+
+```ini
+[r2]
+type = s3
+provider = Cloudflare
+access_key_id = <Access Key ID>
+secret_access_key = <Secret Access Key>
+region = auto
+endpoint = https://<account_id>.r2.cloudflarestorage.com
+acl = private
+# O token é restrito ao bucket e não pode checar/criar buckets
+no_check_bucket = true
+```
+
+Confira o acesso: `sudo -u deploy -H rclone lsd r2:vocab-backups` (sem erro, lista vazia).
+
+Crie `/opt/vocab/backup.env` a partir do [`backup.env.example`](backup.env.example), preenchendo `HC_PING_URL`:
+
+```bash
+sudo -u deploy sh -c 'umask 077; cp /opt/vocab/deploy/backup.env.example /opt/vocab/backup.env'
+sudo -u deploy nano /opt/vocab/backup.env
+```
+
+### 6.2 Units do systemd
+
+As units vêm do repositório (`/opt/vocab/deploy/systemd/`), mas o `deploy` não tem permissão para instalá-las. Como `root`:
+
+```bash
+install -m 644 /opt/vocab/deploy/systemd/vocab-backup.service /opt/vocab/deploy/systemd/vocab-backup.timer /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now vocab-backup.timer
+systemctl list-timers vocab-backup.timer   # próxima execução
+```
+
+Repita o `install` e o `daemon-reload` sempre que um deploy alterar os arquivos de `deploy/systemd/`. Mudanças no `backup.sh` valem no próximo deploy, sem reinstalar nada.
+
+Registre o timer no guia da VPS (estado da máquina: unit, horário, destino do backup).
+
+### 6.3 Execução manual e logs
+
+```bash
+systemctl start vocab-backup.service       # roda agora e espera terminar
+journalctl -u vocab-backup.service -n 50   # saída da última execução
+sudo -u deploy -H rclone ls r2:vocab-backups
+```
+
+**Testar o alerta** (o backup falha antes do upload e envia `/fail`; o Healthchecks deve mandar o e-mail):
+
+```bash
+sudo -u deploy sh -c 'umask 077; sed "s|^AGE_RECIPIENTS_FILE=.*|AGE_RECIPIENTS_FILE=/nao/existe|" /opt/vocab/backup.env > /tmp/backup-fail.env'
+sudo -u deploy -H BACKUP_ENV_FILE=/tmp/backup-fail.env /opt/vocab/deploy/backup.sh; echo "saída: $?"
+rm /tmp/backup-fail.env
+```
+
+Depois, rode um backup normal (`systemctl start vocab-backup.service`) para o check voltar ao verde.
+
+### 6.4 Restore de teste (na sua máquina)
+
+Faça no setup e sempre que o procedimento de backup mudar. Requer Docker e `age` locais.
+
+1. Baixe um backup pelo painel do R2 (bucket `vocab-backups` → `daily/` → *Download*).
+2. Grave a chave privada temporariamente: `(umask 077; cat > /tmp/vocab-backup-key.txt)` e cole o conteúdo do gerenciador de senhas.
+3. Rode:
+
+   ```bash
+   deploy/restore-test.sh ~/Downloads/AAAA-MM-DD.dump.age /tmp/vocab-backup-key.txt
+   rm /tmp/vocab-backup-key.txt
+   ```
+
+O script descriptografa, restaura num `postgres:18.7-alpine` descartável (sem porta publicada, removido ao final) e imprime as contagens de `users`, `terms` e `occurrences` e a revisão do Alembic. Confira se batem com a produção (`dc exec db psql -U vocab vocab -c 'select count(*) from terms'`).
+
+### 6.5 Restore em produção
+
+Sobrescreve o banco de produção com o backup escolhido. Tudo o que foi gravado depois dele se perde.
+
+1. No VPS, pare quem escreve no banco: `dc stop api` (o `web` passa a responder `502` em `/api/*`).
+2. Na sua máquina, com a chave em `/tmp/vocab-backup-key.txt` (passo 2 da 6.4), descriptografe localmente e envie o dump pelo SSH direto para o `pg_restore`. Assim nem a chave nem o dump em claro chegam ao disco do VPS:
+
+   ```bash
+   age -d -i /tmp/vocab-backup-key.txt ~/Downloads/AAAA-MM-DD.dump.age \
+     | ssh root@<ip da VPS> 'docker exec -i vocab-db-1 pg_restore --clean --if-exists --single-transaction -U vocab -d vocab'
+   rm /tmp/vocab-backup-key.txt
+   ```
+
+   `--single-transaction`: se algo falhar, nada é alterado.
+3. No VPS: `dc up -d` (o `migrate` roda de novo e aplica as migrações que o backup ainda não tinha; depois sobe a `api`). Confira `curl -s http://127.0.0.1:9001/api/v1/health` e a lista de termos.
+
+Se o volume foi perdido (`vocab_db_data` vazio), suba só o banco (`dc up -d db`) e siga os passos 2 e 3. O usuário e o banco são recriados pela primeira inicialização do container, e o `--clean --if-exists` não encontra nada para apagar.

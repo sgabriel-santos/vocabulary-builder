@@ -92,7 +92,7 @@ Padrões de baixo impacto (task runner, hooks, logging, type checker, UI, lint, 
 │  systemd timer → deploy/backup.sh (E1) ───────┘ pg_dump → age → rclone          │
 └──────────────────────────────────────────────────┼──────────────────────────────┘
                                                    ▼
-                                    Storage externo (Backblaze B2 ou Cloudflare R2)
+                                    Storage externo (Cloudflare R2)
 ```
 
 ---
@@ -314,7 +314,7 @@ Versões: as **linhas** abaixo são decisões; as versões exatas (patch/minor) 
 | VPS | Hostinger KVM 2 (2 vCPU / 8 GB / 100 GB NVMe), data center Brasil, x86_64 | Ubuntu 26.04 LTS; compartilhada com outras aplicações (ADR 0013). |
 | Domínio / DNS | Registro.br, DNS do Registro.br | Registro `A` `vocab` → IP do VPS (e `AAAA` se houver IPv6). |
 | Registry | GHCR (`ghcr.io/sgabriel-santos/vocab-api`, `.../vocab-web`) | Tags = SHA do commit. |
-| Backup externo (E1) | Backblaze B2 ou Cloudflare R2 | Camada gratuita basta. |
+| Backup externo (E1) | Cloudflare R2 (bucket `vocab-backups`) | Camada gratuita basta. |
 | Monitoramento (opcional) | UptimeRobot (uptime de `/api/v1/health`) e Healthchecks.io (ping do backup) | Gratuitos. |
 
 ---
@@ -771,13 +771,19 @@ Volume nomeado: `db_data`. Secrets: `postgres_password: file: ./secrets/postgres
 /opt/vocab/
 ├── .env                       # Configuração de produção (chmod 600, não versionado)
 ├── current_tag                # SHA em produção (escrito pelo deploy.sh; referência para rollback manual)
+├── backup.env                 # Configuração do backup (chmod 600, não versionado)
+├── backup/                    # chmod 700: age-recipients.txt (chave pública) e tmp/ (temporários do backup.sh)
 └── deploy/                    # Copiado do repositório a cada deploy
     ├── compose.prod.yaml
     ├── deploy.sh
-    ├── backup.sh              # (E1)
-    ├── systemd/               # (E1)
-    └── secrets/postgres_password   # Criado manualmente no setup (chmod 600)
+    ├── backup.sh              # Executado pelo vocab-backup.service
+    ├── backup.env.example
+    ├── restore-test.sh        # Usado na máquina local, não no VPS
+    ├── systemd/               # vocab-backup.service e .timer (instalados em /etc/systemd/system/)
+    └── secrets/postgres_password   # Criado manualmente no setup (chmod 444 em secrets/ com chmod 700; ver 5.4)
 ```
+
+Fora de `/opt/vocab`: `~deploy/.config/rclone/rclone.conf` (credencial do R2, `chmod 600`).
 
 ### 11.6 Setup inicial do VPS (runbook em `deploy/README.md`)
 
@@ -790,18 +796,19 @@ Volume nomeado: `db_data`. Secrets: `postgres_password: file: ./secrets/postgres
 7. Primeiro deploy via GitHub Actions; criar o usuário com `create-user`.
 8. **Na E1:** configurar o backup (11.7) e testar um restore.
 
-### 11.7 Backup e restore (entra na E1)
+### 11.7 Backup e restore (E1)
 
-> Não faz parte da E0: até a E1 o banco contém apenas o usuário criado pela CLI, recriável em segundos. O backup é **critério de pronto da E1** e precisa estar funcionando antes de importar a lista real de termos. O desenho abaixo já está decidido (ADR 0002).
+> O backup é **critério de pronto da E1** e precisa estar funcionando antes de importar a lista real de termos (ADR 0002). Passo a passo em `deploy/README.md`, seção 6.
 
-- `deploy/backup.sh`, executado diariamente por `vocab-backup.timer` (systemd, no host):
-  1. `docker compose -f compose.prod.yaml exec -T db pg_dump -U <user> -Fc <db>`
-  2. Criptografa com `age` (chave pública no VPS; chave privada guardada **fora** do VPS).
-  3. Envia com `rclone` para o bucket B2/R2 (`vocab-backups/<data>.dump.age`).
-  4. Retenção: diários dos últimos 14 dias + mensais dos últimos 6 meses (limpeza no próprio script ou lifecycle do bucket).
-  5. Ping no Healthchecks.io ao concluir (alerta se não houver ping).
-- Credenciais do `rclone` ficam em `~deploy/.config/rclone/rclone.conf` (`chmod 600`).
-- **Restore** (documentado em `deploy/README.md`): baixar → `age -d` → `pg_restore --clean --if-exists` em um banco vazio. Testar o restore uma vez no setup e sempre que o procedimento mudar.
+- `deploy/backup.sh`, executado diariamente às 06:30 UTC por `vocab-backup.timer` (systemd, no host, como `deploy`), configurado por `/opt/vocab/backup.env`:
+  1. `docker compose -f compose.prod.yaml exec -T db pg_dump -U <user> -Fc <db>` (socket local do container, sem senha), seguido de `pg_restore --list` para validar o dump.
+  2. Criptografa com `age` (chave pública no VPS; chave privada guardada **fora** do VPS, no gerenciador de senhas).
+  3. Envia com `rclone` para o bucket Cloudflare R2 `vocab-backups`: `daily/AAAA-MM-DD.dump.age` e, no dia 1 de cada mês, também `monthly/AAAA-MM.dump.age`.
+  4. Retenção por regras de lifecycle do bucket: `daily/` excluído após 14 dias, `monthly/` após 186 dias. O script não apaga nada.
+  5. Pings no Healthchecks.io (`/start`, sucesso, `/fail` em qualquer erro); o check (período de 1 dia, tolerância de 2 h) alerta por e-mail na falha ou na ausência de ping.
+- Credenciais do `rclone` ficam em `~deploy/.config/rclone/rclone.conf` (`chmod 600`), com token R2 *Object Read & Write* restrito ao bucket.
+- **Restore de teste**: `deploy/restore-test.sh <arquivo.dump.age> <identidade-age>`, na máquina local, restaura num Postgres descartável e imprime as contagens. Rodar no setup e sempre que o procedimento mudar.
+- **Restore em produção**: com a `api` parada, `age -d` na máquina local enviado por SSH para `pg_restore --clean --if-exists --single-transaction` no container `db` (a chave privada e o dump em claro não chegam ao VPS).
 
 ---
 

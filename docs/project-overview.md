@@ -687,7 +687,7 @@ erDiagram
 **Term** — o termo canônico.
 - `user_id`
 - `text` (forma canônica, ex.: "give up")
-- `normalized_text` (minúsculo, sem espaços extras; único por usuário, usado na deduplicação)
+- `normalized_text` (único por usuário, usado na deduplicação; regra de normalização na RN-001 do [FRD da captura](term-capture/frd-term-capture.md#4-regras-de-negócio))
 - `term_type` (enum: word, phrasal_verb, idiom, collocation, slang, acronym, other)
 - `status` (enum: pending, enriching, ready, failed)
 - `notes`
