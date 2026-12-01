@@ -245,6 +245,22 @@ vocab-backup.timer (06:30 UTC) ─▶ backup.sh (como deploy)
 | Criptografia | `age`; chave pública no VPS, chave privada **só** no gerenciador de senhas |
 | Alerta | Healthchecks.io: período de 1 dia, tolerância de 2 h, notificação por e-mail |
 
+**Peças do backup:**
+
+| Peça | Papel | Configuração | Se falhar |
+|---|---|---|---|
+| `vocab-backup.timer` e `.service` (systemd) | Disparam o `backup.sh` todo dia às 06:30 UTC (+ até 15 min aleatórios). Com `Persistent=true`, uma execução perdida (VPS desligada no horário) roda no boot seguinte | `/etc/systemd/system/`, cópia de `deploy/systemd/` (6.2) | Nada roda e nenhum ping chega; o Healthchecks alerta pelo atraso |
+| `backup.sh` | Encadeia as etapas, apaga os temporários e envia os pings | `/opt/vocab/deploy/backup.sh` e `/opt/vocab/backup.env` | Sai com erro e envia `/fail` |
+| `pg_dump -Fc` e `pg_restore --list` | Geram o dump no formato *custom* do Postgres (compactado) dentro do container `db`; o `--list` confere que o arquivo é legível antes de seguir | `POSTGRES_USER` e `POSTGRES_DB` do `/opt/vocab/.env` | Dump vazio ou ilegível: `/fail`, nada é enviado |
+| `age` | Criptografa o dump com a chave **pública**. Só a chave **privada** descriptografa: nem a VPS nem a Cloudflare conseguem ler o conteúdo | Pública em `/opt/vocab/backup/age-recipients.txt`; privada só no gerenciador de senhas | Chave pública ausente ou inválida: `/fail`. Perder a privada torna **todos** os backups irrecuperáveis |
+| `rclone` | Cliente de armazenamento em nuvem; envia o arquivo ao R2 pela API compatível com S3. Instalado pelo `.deb` oficial (6.1) | `/home/deploy/.config/rclone/rclone.conf` (remote `r2`) | Credencial, endpoint ou rede: `/fail` |
+| Cloudflare R2 | Armazenamento de objetos fora da VPS (compatível com S3, sem cobrança por download). Bucket privado `vocab-backups`, acessado por um token restrito a ele | Painel da Cloudflare: bucket, lifecycle e token *Object Read & Write* | — |
+| Lifecycle do bucket | Apaga sozinho `daily/` após 14 dias e `monthly/` após 186. O script nunca apaga, então um bug nele não destrói backups antigos | Painel: bucket → *Settings* → *Object lifecycle rules* | Sem as regras, os backups só se acumulam (custo, não perda) |
+| Healthchecks.io | Monitor do tipo *dead man's switch*: espera um ping de sucesso por dia e manda e-mail se receber `/fail` **ou** se nenhum ping chegar no prazo (1 dia + 2 h). Cobre também timer parado e VPS fora do ar | Check `vocab-backup` no painel; URL em `HC_PING_URL` | O script ignora falha no próprio ping; a ausência dele já gera o alerta |
+| `restore-test.sh` | Prova que o backup restaura: descriptografa num Postgres descartável na sua máquina e imprime as contagens | Sua máquina (Docker e `age`), 6.4 | — |
+
+**Pings do Healthchecks:** o `backup.sh` envia `/start` logo antes do `pg_dump` e a URL sem sufixo depois do último upload. Um `trap` no `EXIT` envia `/fail` se o script terminar com erro em qualquer etapa, e o Healthchecks alerta na hora. Se o script falhar antes de ler o `backup.env`, nenhum ping sai e o alerta vem pelo atraso. O alerta por atraso também dispara se o sucesso não chegar até 1 dia + 2 h após o último sucesso, ou até 2 h após um `/start`. Falha no envio do ping não derruba o backup (`|| true`).
+
 ### 6.1 Setup (uma vez)
 
 **Chave `age` (na sua máquina):**
@@ -265,19 +281,26 @@ Guarde o conteúdo de `vocab-backup-key.txt` (a chave privada, `AGE-SECRET-KEY-.
 
 **VPS (como `root`):**
 
-```bash
-apt-get install -y age rclone
+Nos comandos e no `rclone.conf` abaixo, troque os valores entre `<...>` pelos reais antes de colar.
 
-# Diretório do backup e chave pública
+O `rclone` vem do `.deb` oficial: o pacote do apt do Ubuntu (1.60.1) faz o upload para o R2 falhar com `501 NotImplemented`. Para atualizar, repita o download e o `apt-get install`.
+
+```bash
+apt-get install -y age
+curl -fsSL -o /tmp/rclone.deb https://downloads.rclone.org/rclone-current-linux-amd64.deb
+apt-get install -y /tmp/rclone.deb && rm /tmp/rclone.deb
+rclone version | head -1
+
+# Diretório do backup e chave pública (a linha "Public key: age1..." do age-keygen)
 sudo -u deploy mkdir -p -m 700 /opt/vocab/backup/tmp
-echo 'age1...' | sudo -u deploy tee /opt/vocab/backup/age-recipients.txt
+echo '<age1...>' | sudo -u deploy tee /opt/vocab/backup/age-recipients.txt
 
 # Credencial do R2 para o rclone
 sudo -u deploy mkdir -p -m 700 /home/deploy/.config/rclone
 sudo -u deploy sh -c 'umask 077; cat > /home/deploy/.config/rclone/rclone.conf'
 ```
 
-Conteúdo do `rclone.conf` (cole e finalize com Ctrl+D):
+Conteúdo do `rclone.conf` (cole e finalize com Ctrl+D). Use o *Access Key ID* (32 caracteres) e o *Secret Access Key* (64), não o *Token value*:
 
 ```ini
 [r2]
@@ -292,7 +315,7 @@ acl = private
 no_check_bucket = true
 ```
 
-Confira o acesso: `sudo -u deploy -H rclone lsd r2:vocab-backups` (sem erro, lista vazia).
+Confira o acesso: `sudo -u deploy -H rclone lsd r2:vocab-backups; echo $?` (sem erro, lista vazia, `0`).
 
 Crie `/opt/vocab/backup.env` a partir do [`backup.env.example`](backup.env.example), preenchendo `HC_PING_URL`:
 
@@ -366,3 +389,16 @@ Sobrescreve o banco de produção com o backup escolhido. Tudo o que foi gravado
 3. No VPS: `dc up -d` (o `migrate` roda de novo e aplica as migrações que o backup ainda não tinha; depois sobe a `api`). Confira `curl -s http://127.0.0.1:9001/api/v1/health` e a lista de termos.
 
 Se o volume foi perdido (`vocab_db_data` vazio), suba só o banco (`dc up -d db`) e siga os passos 2 e 3. O usuário e o banco são recriados pela primeira inicialização do container, e o `--clean --if-exists` não encontra nada para apagar.
+
+### 6.6 Problemas comuns
+
+| Sintoma | Causa | Solução |
+|---|---|---|
+| `rclone`: `Failed to copy: NotImplemented` (`status code: 501`), às vezes seguido de `Attempt 2/3 succeeded` | `rclone` antigo (1.60.1, do apt do Ubuntu): depois do upload, faz uma operação que o R2 não suporta | Instalar o `.deb` oficial (6.1) |
+| `rclone`: `lookup <account_id>.r2.cloudflarestorage.com: no such host` | Marcador `<account_id>` colado literalmente no `rclone.conf` | Regravar o `rclone.conf` com os valores reais (6.1) |
+| `rclone`: `Credential access key has length 53, should be 32` | *Token value* colado no lugar do *Access Key ID* | Usar o *Access Key ID* (32 caracteres) e o *Secret Access Key* (64). Eles só aparecem na criação do token: se não foram anotados, recrie o token |
+| `rclone`: `AccessDenied` (403) | Token sem escrita ou restrito a outro bucket | Recriar o token: *Object Read & Write*, só no bucket `vocab-backups` |
+| `age` não consegue ler o arquivo de recipients | `age-recipients.txt` com o marcador `age1...` ou chave incompleta | Regravar com a linha `age1...` completa (~62 caracteres). Para recuperar a pública a partir da privada, na sua máquina: `age-keygen -y` |
+| `restore-test.sh`: `no identity matched any of the recipients` | A chave privada usada não é o par da pública que está na VPS | Rodar `age-keygen -y` com a privada e comparar com `/opt/vocab/backup/age-recipients.txt` |
+| `docker compose`: `stat .: permission denied` numa execução manual | Versão antiga do `backup.sh` (sem `cd /`) rodada a partir de `/root`, que o `deploy` não acessa | Atualizar pelo deploy ou rodar a partir de `/` |
+| Check do Healthchecks não recebe pings | `HC_PING_URL` vazia ou errada no `backup.env` | Colar a *Ping URL* do check, sem `/start` nem `/fail` no fim |
