@@ -4,6 +4,9 @@
 # A retenção é feita pelas regras de lifecycle do bucket; este script não apaga nada no remote.
 set -Eeuo pipefail
 umask 077
+# O docker compose lê o diretório atual, e o deploy não acessa /root (execução manual);
+# por isso os caminhos do backup.env precisam ser absolutos
+cd /
 
 # shellcheck source=/dev/null
 source "${BACKUP_ENV_FILE:-/opt/vocab/backup.env}"
