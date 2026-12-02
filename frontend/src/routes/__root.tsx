@@ -16,7 +16,16 @@ function RootLayout() {
   return (
     <>
       <Outlet />
-      <Toaster />
+      <Toaster
+        offset={{
+          top: "calc(24px + env(safe-area-inset-top))",
+          bottom: "calc(24px + env(safe-area-inset-bottom))",
+        }}
+        mobileOffset={{
+          top: "calc(16px + env(safe-area-inset-top))",
+          bottom: "calc(16px + env(safe-area-inset-bottom))",
+        }}
+      />
       <PwaUpdatePrompt />
     </>
   );
