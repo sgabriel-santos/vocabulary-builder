@@ -55,6 +55,8 @@ Ao final da E5, o **critério de pronto do MVP** (seção 14) é atingido.
 
 ## E1 — Captura e lista de termos
 
+**Status:** ✅ concluída em 2026-12-02 (PRs #10 e #13; backup validado em produção antes da importação da lista real, blueprint T-016 e T-018).
+
 **Objetivo:** substituir as anotações manuais, guardando termos com contexto mesmo sem IA.
 
 **Escopo:**
