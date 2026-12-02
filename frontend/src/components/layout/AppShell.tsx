@@ -17,9 +17,10 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-dvh">
-      <header className="flex items-center justify-between gap-2 border-b px-4 py-3">
-        <nav className="flex items-center gap-4">
-          <span className="font-semibold">Vocabulary Builder</span>
+      {/* viewport-fit=cover: no app instalado o Android desenha a página por trás das barras do sistema */}
+      <header className="bg-background sticky top-0 z-10 flex items-center justify-between gap-2 border-b pt-[calc(0.75rem+env(safe-area-inset-top))] pr-[max(1rem,env(safe-area-inset-right))] pb-3 pl-[max(1rem,env(safe-area-inset-left))]">
+        <nav className="flex min-w-0 items-center gap-4">
+          <span className="truncate font-semibold">Vocabulary Builder</span>
           <Link
             to="/"
             className={navLinkClass}
@@ -52,14 +53,16 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Button>
         </div>
       </header>
-      <main className="mx-auto max-w-2xl p-4 pb-24">{children}</main>
+      <main className="mx-auto max-w-2xl p-4 pb-[calc(6rem+env(safe-area-inset-bottom))]">
+        {children}
+      </main>
       {pathname !== "/capture" && (
         <Link
           to="/capture"
           aria-label="Capturar termo"
           className={cn(
             buttonVariants({ size: "icon-lg" }),
-            "fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] size-14 rounded-full shadow-lg",
+            "fixed right-[calc(1rem+env(safe-area-inset-right))] bottom-[calc(1rem+env(safe-area-inset-bottom))] size-14 rounded-full shadow-lg",
           )}
         >
           <PlusIcon className="size-6" />
