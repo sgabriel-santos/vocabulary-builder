@@ -7,7 +7,7 @@ import re
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, time
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from enum import StrEnum
 from typing import Annotated, Any
 from zoneinfo import ZoneInfo
@@ -82,6 +82,61 @@ class ProcessingOutcome(StrEnum):
     READY = "ready"
     UNRECOGNIZED = "unrecognized"
     FAILED = "failed"
+
+
+# --- Erros de entrada do usuário (códigos traduzidos pelo frontend) ---
+
+
+class EnrichmentErrorCode(StrEnum):
+    INVALID_CEFR = "invalid_cefr"
+    TOO_LONG = "too_long"
+    INVALID_COST_LIMIT = "invalid_cost_limit"
+
+
+# Não pode ser frozen: o Python atribui __traceback__ à exceção.
+@dataclass(eq=False)
+class EnrichmentInputError(Exception):
+    code: EnrichmentErrorCode
+    field: str | None = None
+    max: int | None = None
+
+    def __post_init__(self) -> None:
+        super().__init__(self.code, self.field, self.max)
+
+
+# --- Configurações do usuário (RF-017, RF-019) ---
+
+_CENTS = Decimal("0.01")
+
+
+@dataclass(frozen=True)
+class ValidatedSettings:
+    cefr_level: CefrLevel
+    interests: str | None
+    daily_cost_limit_usd: Decimal
+
+
+def validate_settings(
+    *, cefr_level: str, interests: str | None, daily_cost_limit_usd: Decimal
+) -> ValidatedSettings:
+    try:
+        level = CefrLevel(cefr_level)
+    except ValueError:
+        raise EnrichmentInputError(EnrichmentErrorCode.INVALID_CEFR, "cefr_level") from None
+
+    cleaned = (interests or "").strip() or None
+    if cleaned is not None and len(cleaned) > INTERESTS_MAX:
+        raise EnrichmentInputError(EnrichmentErrorCode.TOO_LONG, "interests", INTERESTS_MAX)
+
+    try:
+        in_range = 0 <= daily_cost_limit_usd <= DAILY_COST_LIMIT_MAX
+        whole_cents = daily_cost_limit_usd == daily_cost_limit_usd.quantize(_CENTS)
+    except InvalidOperation:  # NaN, infinito
+        in_range = whole_cents = False
+    if not (in_range and whole_cents):
+        raise EnrichmentInputError(EnrichmentErrorCode.INVALID_COST_LIMIT, "daily_cost_limit_usd")
+
+    return ValidatedSettings(level, cleaned, daily_cost_limit_usd.quantize(_CENTS))
 
 
 # --- Schema da resposta da IA (RF-002, RN-001 a RN-004) ---
@@ -172,7 +227,42 @@ _NOT_IN_PAYLOAD = {"recognized", "is_spelling_correction", "occurrence_senses", 
 
 
 def enrichment_json_schema() -> dict[str, Any]:
-    return EnrichmentResult.model_json_schema(by_alias=True)
+    """Schema enviado ao provedor, numa forma simples: sem `$ref` e sem `null`.
+
+    Campos opcionais são omitidos em vez de nulos. Provedores aceitam só um subconjunto
+    de JSON Schema e recusam schemas complexos; a validação completa é a do Pydantic.
+    """
+    schema = EnrichmentResult.model_json_schema(by_alias=True)
+    simplified: dict[str, Any] = _simplify_schema(schema, schema.get("$defs", {}))
+    return simplified
+
+
+_NULL_SCHEMA = {"type": "null"}
+_DROPPED_KEYWORDS = {"$defs", "title", "default"}
+
+
+def _simplify_schema(node: Any, defs: dict[str, Any]) -> Any:
+    if isinstance(node, list):
+        return [_simplify_schema(item, defs) for item in node]
+    if not isinstance(node, dict):
+        return node
+    if "$ref" in node:
+        return _simplify_schema(defs[node["$ref"].rsplit("/", 1)[-1]], defs)
+    out: dict[str, Any] = {}
+    for key, value in node.items():
+        if key in _DROPPED_KEYWORDS:
+            continue
+        if key == "properties":
+            out[key] = {name: _simplify_schema(prop, defs) for name, prop in value.items()}
+        else:
+            out[key] = _simplify_schema(value, defs)
+    any_of = out.pop("anyOf", None)
+    if any_of is not None:
+        branches = [b for b in any_of if b != _NULL_SCHEMA]
+        if len(branches) == 1:
+            return {**branches[0], **out}
+        out["anyOf"] = branches
+    return out
 
 
 def to_payload(result: EnrichmentResult) -> dict[str, Any]:

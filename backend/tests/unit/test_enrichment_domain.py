@@ -9,7 +9,11 @@ import pytest
 from app.domain.enrichment import (
     COLLOCATIONS_MAX,
     EXAMPLE_SENTENCES_MAX,
+    INTERESTS_MAX,
     ApplyText,
+    CefrLevel,
+    EnrichmentErrorCode,
+    EnrichmentInputError,
     EnrichmentRequest,
     EnrichmentValidationError,
     KeepText,
@@ -24,6 +28,7 @@ from app.domain.enrichment import (
     to_payload,
     trigger_effect,
     validate_result,
+    validate_settings,
 )
 from app.domain.terms import TermStatus
 
@@ -285,19 +290,31 @@ def test_payload_excludes_control_fields_and_uses_register_alias() -> None:
         assert field not in payload
 
 
-def test_json_schema_for_provider() -> None:
+def test_json_schema_for_provider_is_inlined_and_without_null() -> None:
     schema = enrichment_json_schema()
     properties = schema["properties"]
+    encoded = json.dumps(schema)
 
+    assert "$ref" not in encoded
+    assert "$defs" not in encoded
+    assert '"null"' not in encoded
+    assert "anyOf" not in encoded
     assert "register" in properties
     assert "register_" not in properties
     assert schema["required"] == ["recognized"]
     assert schema["additionalProperties"] is False
-    defs = json.dumps(schema["$defs"])
-    assert '"phrasal_verb"' in defs
-    assert '"very_common"' in defs
-    sentences = next(o for o in properties["example_sentences"]["anyOf"] if o["type"] == "array")
-    assert (sentences["minItems"], sentences["maxItems"]) == (3, 5)
+    assert properties["term_type"]["enum"][:2] == ["word", "phrasal_verb"]
+    assert properties["frequency"]["enum"][0] == "very_common"
+    sentences = properties["example_sentences"]
+    assert (sentences["type"], sentences["minItems"], sentences["maxItems"]) == ("array", 3, 5)
+    sense = properties["senses"]["items"]
+    assert sense["type"] == "object"
+    assert sorted(sense["required"]) == [
+        "definition_en",
+        "is_common",
+        "part_of_speech",
+        "translation_pt",
+    ]
 
 
 # --- texto do termo (RN-005 a RN-007) ---
@@ -429,3 +446,68 @@ def test_day_starts_at_midnight_in_brasilia(now: datetime, expected: datetime) -
 def test_day_start_requires_timezone() -> None:
     with pytest.raises(ValueError, match="timezone-aware"):
         day_start_utc(datetime(2026, 12, 3, 12))
+
+
+# --- configurações (RF-017) ---
+
+
+def _settings(**overrides: Any) -> Any:
+    fields: dict[str, Any] = {
+        "cefr_level": "B2",
+        "interests": "  software, cycling  ",
+        "daily_cost_limit_usd": Decimal("0.5"),
+    }
+    return validate_settings(**(fields | overrides))
+
+
+def test_valid_settings_are_normalized() -> None:
+    settings = _settings()
+
+    assert settings.cefr_level == CefrLevel.B2
+    assert settings.interests == "software, cycling"
+    assert settings.daily_cost_limit_usd == Decimal("0.50")
+
+
+@pytest.mark.parametrize("interests", [None, "", "   "])
+def test_empty_interests_become_none(interests: str | None) -> None:
+    assert _settings(interests=interests).interests is None
+
+
+@pytest.mark.parametrize("limit", ["0", "0.00", "10", "10.00", "1.000"])
+def test_cost_limit_bounds_are_accepted(limit: str) -> None:
+    _settings(daily_cost_limit_usd=Decimal(limit))
+
+
+@pytest.mark.parametrize(
+    ("overrides", "code", "field", "max_"),
+    [
+        ({"cefr_level": "D1"}, EnrichmentErrorCode.INVALID_CEFR, "cefr_level", None),
+        ({"cefr_level": "b1"}, EnrichmentErrorCode.INVALID_CEFR, "cefr_level", None),
+        (
+            {"interests": "x" * (INTERESTS_MAX + 1)},
+            EnrichmentErrorCode.TOO_LONG,
+            "interests",
+            INTERESTS_MAX,
+        ),
+        *[
+            (
+                {"daily_cost_limit_usd": Decimal(value)},
+                EnrichmentErrorCode.INVALID_COST_LIMIT,
+                "daily_cost_limit_usd",
+                None,
+            )
+            for value in ["-0.01", "10.01", "0.001", "NaN", "Infinity"]
+        ],
+    ],
+)
+def test_invalid_settings_are_rejected(
+    overrides: dict[str, Any], code: EnrichmentErrorCode, field: str, max_: int | None
+) -> None:
+    with pytest.raises(EnrichmentInputError) as exc:
+        _settings(**overrides)
+
+    assert (exc.value.code, exc.value.field, exc.value.max) == (code, field, max_)
+
+
+def test_interests_at_limit_are_accepted() -> None:
+    assert _settings(interests="x" * INTERESTS_MAX).interests == "x" * INTERESTS_MAX
