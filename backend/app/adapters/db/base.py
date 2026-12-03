@@ -2,6 +2,7 @@
 
 import uuid
 from datetime import datetime
+from enum import StrEnum
 
 from sqlalchemy import DateTime, MetaData, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -13,6 +14,11 @@ NAMING_CONVENTION = {
     "fk": "fk_%(table_name)s_%(column_0_name)s_%(referred_table_name)s",
     "pk": "pk_%(table_name)s",
 }
+
+
+def in_list(column: str, values: type[StrEnum]) -> str:
+    """Expressão de `CHECK` que restringe a coluna aos valores do enum."""
+    return f"{column} IN ({', '.join(f"'{v.value}'" for v in values)})"
 
 
 class Base(DeclarativeBase):
