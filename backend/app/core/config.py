@@ -50,12 +50,12 @@ class Settings(BaseSettings):
 
     # Enriquecimento por IA. Sem chave, as chamadas falham e os termos terminam `failed`.
     gemini_api_key: SecretStr | None = None
-    llm_model: str = "gemini-2.5-flash-lite"
-    llm_input_usd_per_mtok: Decimal = Decimal("0.10")
-    llm_output_usd_per_mtok: Decimal = Decimal("0.40")
+    llm_model: str = "gemini-3.5-flash-lite"
+    llm_input_usd_per_mtok: Decimal = Decimal("0.30")
+    llm_output_usd_per_mtok: Decimal = Decimal("2.50")
     llm_timeout_seconds: float = 60
     llm_temperature: float = 0.4
-    llm_thinking_level: Literal["minimal", "low", "medium", "high"] | None = None
+    llm_thinking_level: Literal["minimal", "low", "medium", "high"] | None = "minimal"
     worker_poll_seconds: float = 5
     enrichment_retry_base_seconds: float = 2
     worker_heartbeat_path: Path = Path(tempfile.gettempdir()) / "vocab-worker-heartbeat"

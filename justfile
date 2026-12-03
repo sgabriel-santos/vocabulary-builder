@@ -22,13 +22,17 @@ db-up:
 db-down:
     docker compose down
 
-# Postgres + API + frontend em paralelo (Ctrl+C encerra tudo)
+# Postgres + API + worker + frontend em paralelo (Ctrl+C encerra tudo)
 dev: db-up
-    trap 'kill 0' EXIT; just dev-backend & just dev-frontend & wait
+    trap 'kill 0' EXIT; just dev-backend & just dev-worker & just dev-frontend & wait
 
 # API com reload (porta API_PORT, padrão 8000)
 dev-backend:
     cd backend && uv run uvicorn app.main:create_app --factory --reload --port ${API_PORT:-8000}
+
+# Worker de enriquecimento por IA (sem reload; reinicie após mudar o código)
+dev-worker:
+    cd backend && uv run python -m app.workers
 
 # Frontend com HMR em :5173 (proxy de /api para a API_PORT)
 dev-frontend:

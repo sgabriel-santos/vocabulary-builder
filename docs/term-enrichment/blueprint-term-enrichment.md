@@ -35,6 +35,7 @@ Escolhas da decomposição aprovadas pelo usuário:
 3. A validação de que a frase de exemplo contém o termo é tolerante: basta uma palavra do lema ou das formas flexionadas (aceita *give it up*).
 4. "Fusão alterada em outra aba" é detectada comparando `target_id` e o texto do alvo enviados pelo cliente.
 5. Modelo padrão no `.env.example`: `gemini-2.5-flash-lite`. Ressalva da documentação do Google: *"Access to `gemini-2.5-flash-lite` requires prior Gemini 2.5 model usage"*; para conta nova, a alternativa é `gemini-3.1-flash-lite` (shutdown anunciado para 2027-05-07; substituto `gemini-3.5-flash-lite`).
+   **Atualização (2026-12-03, T-020):** a conta nova recebeu `404 NOT_FOUND` (*"no longer available to new users"*) no `gemini-2.5-flash-lite`. Testados com o prompt e o schema reais, `gemini-3.5-flash-lite` e `gemini-3.1-flash-lite` responderam sem `400 INVALID_ARGUMENT`. O usuário escolheu o **`gemini-3.5-flash-lite`** (0,30 / 2,50; `LLM_THINKING_LEVEL=minimal`), sem data de desligamento; o 3.1 sai em 2027-05-07. Medição em `gave up` com frase de contexto: 836 tokens de entrada, 616 de saída, US$ 0,0018 e 2,8 s.
 6. Sem adapter de LLM falso para o `just dev`: em dev o worker usa a chave real (custo de centavos); sem chave, os termos terminam `failed` (RN-009).
 
 ### 1.3 Fatos verificados sobre o Gemini (2026-12-02)
@@ -42,7 +43,7 @@ Escolhas da decomposição aprovadas pelo usuário:
 - Assinatura Google AI Pro não cobre chamadas por chave de API de apps externos; dá US$ 10/mês em créditos do Cloud (válidos por 12 meses) que pagam a API com chave paga. Exige faturamento com pré-pagamento de US$ 5 e saldo > 0.
 - Plano gratuito da API: conteúdo usado para melhorar os produtos do Google, com revisão humana. Plano pago: *"Google doesn't use your prompts … or responses to improve our products"*.
 - Preços (US$ por 1M tokens, padrão): `gemini-2.5-flash-lite` 0,10 / 0,40; `gemini-3.1-flash-lite` 0,25 / 1,50; `gemini-3.5-flash-lite` 0,30 / 2,50. Tokens de raciocínio são cobrados como saída.
-- Estimativa: ~1.500 tokens de entrada e ~1.500 de saída por termo → ~US$ 0,0008/termo no 2.5 Flash-Lite; backlog de 1.000 termos ≈ US$ 0,75–2,60 conforme o modelo.
+- Estimativa: ~1.500 tokens de entrada e ~1.500 de saída por termo → ~US$ 0,0008/termo no 2.5 Flash-Lite; backlog de 1.000 termos ≈ US$ 0,75–2,60 conforme o modelo. Medido no 3.5 Flash-Lite (T-020): ~850 / ~650 tokens → ~US$ 0,002/termo.
 - SDK: `genai.Client(api_key=...)`, `await client.aio.models.generate_content(model, contents, config=types.GenerateContentConfig(response_mime_type="application/json", response_json_schema=..., thinking_config=..., temperature=...))`; `HttpOptions(timeout, retry_options=HttpRetryOptions(attempts=...))`; uso em `usage_metadata.prompt_token_count`, `candidates_token_count`, `thoughts_token_count`; erros `google.genai.errors.APIError` com `.code`.
 - Saída estruturada: `minItems`/`maxItems` são respeitados; `minLength`/`maxLength` são ignorados pelo servidor (a validação Pydantic cobre; falha → RN-008).
 - Raciocínio: 2.5 Flash-Lite vem desligado; 3.x Flash-Lite aceita `thinking_level="minimal"`.
@@ -626,7 +627,7 @@ Padrões existentes: `$api.useQuery`/`useMutation` direto nos componentes; hooks
 
 #### T-020 — Configuração do Gemini (operacional, com o usuário)
 
-- **O que**: no Google AI Studio/Cloud: ativar o faturamento do projeto, fazer o pré-pagamento de US$ 5, criar a chave de API restrita à Generative Language API; testar o acesso ao `gemini-2.5-flash-lite` (se negado, usar `gemini-3.1-flash-lite` e ajustar preços e `LLM_THINKING_LEVEL=minimal`); gravar a chave no `.env` local; criar `/opt/vocab/deploy/secrets/gemini_api_key` na VPS (dono `deploy`, modo `600`) e as variáveis do LLM em `/opt/vocab/.env`. Confirmar no painel que o plano é o pago (sem uso dos dados para treino).
+- **O que**: no Google AI Studio/Cloud: ativar o faturamento do projeto, fazer o pré-pagamento de US$ 5, criar a chave de API restrita à Generative Language API; testar o acesso ao `gemini-2.5-flash-lite` (se negado, usar `gemini-3.1-flash-lite` e ajustar preços e `LLM_THINKING_LEVEL=minimal`) — negado em 2026-12-03; adotado `gemini-3.5-flash-lite` (seção 1.2); gravar a chave no `.env` local; criar `/opt/vocab/deploy/secrets/gemini_api_key` na VPS (dono `deploy`, modo `600`) e as variáveis do LLM em `/opt/vocab/.env`. Confirmar no painel que o plano é o pago (sem uso dos dados para treino).
 - **Onde**: fora do repositório (AI Studio, `.env` local, VPS).
 - **Dependências**: — (necessária antes da checagem manual da T-009 e antes do merge).
 - **Critério de aceite**: uma chamada real responde; modelo e preços definidos; segredo presente na VPS.
@@ -730,7 +731,7 @@ T-020 → checagem manual da T-009 ; T-020 → merge → T-021
 
 ## 9. Riscos e Pontos de Atenção
 
-- **Acesso ao modelo**: `gemini-2.5-flash-lite` pode estar restrito em conta nova (*"requires prior Gemini 2.5 model usage"*). Plano B: `gemini-3.1-flash-lite` (mais caro; shutdown anunciado para 2027-05-07, substituto `gemini-3.5-flash-lite`). Descoberto na T-020.
+- **Acesso ao modelo**: `gemini-2.5-flash-lite` pode estar restrito em conta nova (*"requires prior Gemini 2.5 model usage"*). Plano B: `gemini-3.1-flash-lite` (mais caro; shutdown anunciado para 2027-05-07, substituto `gemini-3.5-flash-lite`). Descoberto na T-020. Confirmado: adotado o `gemini-3.5-flash-lite`.
 - **Schema rejeitado pelo provedor**: schemas complexos podem gerar `400 INVALID_ARGUMENT`, o que levaria todos os termos a `failed` (erro de configuração). A checagem manual da T-009 existe para pegar isso antes do merge; se ocorrer, simplificar o schema enviado (a validação Pydantic continua completa).
 - **Limites de tamanho não garantidos**: `minLength`/`maxLength` são ignorados pelo Gemini; respostas longas caem na validação e geram a chamada de correção (custo extra). Acompanhar a taxa de `enrich_term_repair` nos registros.
 - **Qualidade da IA**: IPA, lema e sentidos podem vir errados. Mitigação: edição manual, reprocessamento, frase de contexto. A validação "frase contém o termo" é tolerante por desenho e não pega frases ruins.

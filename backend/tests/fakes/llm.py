@@ -1,3 +1,4 @@
+import json
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
@@ -15,6 +16,49 @@ class FakeCall:
 
 def fake_result(text: str, tokens_in: int = 1000, tokens_out: int = 1000) -> LLMResult:
     return LLMResult(text, tokens_in, tokens_out, 800)
+
+
+def enrichment_response(canonical: str = "give up", **overrides: Any) -> dict[str, Any]:
+    """Resposta válida da IA para `canonical`, sem ocorrências."""
+    response: dict[str, Any] = {
+        "recognized": True,
+        "canonical_form": canonical,
+        "is_spelling_correction": False,
+        "term_type": "phrasal_verb",
+        "ipa_us": "/test/",
+        "senses": [
+            {
+                "part_of_speech": "verb",
+                "definition_en": "to stop trying",
+                "translation_pt": "desistir",
+                "is_common": True,
+            },
+            {
+                "part_of_speech": "verb",
+                "definition_en": "to stop a habit",
+                "translation_pt": "largar",
+                "is_common": True,
+            },
+        ],
+        "occurrence_senses": [],
+        "inflections": [],
+        "register": "neutral",
+        "cefr_level": "B1",
+        "frequency": "common",
+        "collocations": [],
+        "synonyms": [],
+        "antonyms": [],
+        "common_confusions": [],
+        "example_sentences": [
+            {"text": f"Sentence {i} with {canonical}.", "translation_pt": f"Frase {i}."}
+            for i in range(1, 4)
+        ],
+    }
+    return response | overrides
+
+
+def enrichment_result(canonical: str = "give up", **overrides: Any) -> LLMResult:
+    return fake_result(json.dumps(enrichment_response(canonical, **overrides)))
 
 
 class FakeLLMProvider:

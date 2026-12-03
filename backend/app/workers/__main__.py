@@ -1,0 +1,54 @@
+"""Worker de enriquecimento: `python -m app.workers`. Encerra no SIGTERM/SIGINT."""
+
+import asyncio
+import signal
+
+import structlog
+
+from app.adapters.clock import SystemClock
+from app.adapters.db.engine import build_engine, build_sessionmaker
+from app.application.enrichment.process import ProcessingConfig
+from app.core.config import Settings, get_settings
+from app.core.container import get_llm_provider
+from app.core.logging import configure_logging
+from app.workers.enrichment import run_worker
+
+
+async def _main(settings: Settings) -> None:
+    stop = asyncio.Event()
+    loop = asyncio.get_running_loop()
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        loop.add_signal_handler(sig, stop.set)
+
+    if settings.gemini_api_key is None:
+        structlog.get_logger(__name__).warning(
+            "gemini_api_key_missing", detail="enrichment calls will fail"
+        )
+
+    engine = build_engine(settings)
+    try:
+        await run_worker(
+            build_sessionmaker(engine),
+            get_llm_provider(settings),
+            SystemClock(),
+            ProcessingConfig(
+                input_usd_per_mtok=settings.llm_input_usd_per_mtok,
+                output_usd_per_mtok=settings.llm_output_usd_per_mtok,
+                retry_base_seconds=settings.enrichment_retry_base_seconds,
+            ),
+            stop=stop,
+            poll_seconds=settings.worker_poll_seconds,
+            heartbeat_path=settings.worker_heartbeat_path,
+        )
+    finally:
+        await engine.dispose()
+
+
+def main() -> None:
+    settings = get_settings()
+    configure_logging(settings)
+    asyncio.run(_main(settings))
+
+
+if __name__ == "__main__":
+    main()

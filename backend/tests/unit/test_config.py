@@ -6,7 +6,13 @@ import pytest
 from app.core.config import Settings
 from app.core.container import get_llm_provider
 
-_LLM_ENV = ("GEMINI_API_KEY", "LLM_INPUT_USD_PER_MTOK", "LLM_THINKING_LEVEL")
+_LLM_ENV = (
+    "GEMINI_API_KEY",
+    "LLM_MODEL",
+    "LLM_INPUT_USD_PER_MTOK",
+    "LLM_OUTPUT_USD_PER_MTOK",
+    "LLM_THINKING_LEVEL",
+)
 
 
 @pytest.fixture(autouse=True)
@@ -22,7 +28,7 @@ def test_llm_prices_are_decimal(monkeypatch: pytest.MonkeyPatch) -> None:
     settings = Settings(_secrets_dir=None)
 
     assert settings.llm_input_usd_per_mtok == Decimal("0.25")
-    assert settings.llm_output_usd_per_mtok == Decimal("0.40")
+    assert settings.llm_output_usd_per_mtok == Decimal("2.50")
 
 
 def test_gemini_key_is_read_from_secrets_dir(tmp_path: Path) -> None:
@@ -40,8 +46,7 @@ def test_empty_values_mean_unset(monkeypatch: pytest.MonkeyPatch, name: str) -> 
 
     settings = Settings(_secrets_dir=None)
 
-    assert settings.gemini_api_key is None
-    assert settings.llm_thinking_level is None
+    assert getattr(settings, name.lower()) is None
 
 
 def test_invalid_thinking_level_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:

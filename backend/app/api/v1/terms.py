@@ -139,11 +139,12 @@ async def detail(term_id: uuid.UUID, user: CurrentUser, db: DbSession) -> TermDe
     responses=_UNAUTHORIZED | _NOT_FOUND | _CONFLICT | _VALIDATION_ERROR,
 )
 async def update(
-    term_id: uuid.UUID, body: TermUpdateRequest, user: CurrentUser, db: DbSession
+    term_id: uuid.UUID, body: TermUpdateRequest, user: CurrentUser, db: DbSession, clock: ClockDep
 ) -> TermDetailResponse:
     present = body.model_fields_set
     term = await update_term(
         db,
+        clock,
         user_id=user.id,
         term_id=term_id,
         term_raw=body.term if "term" in present else UNSET,
