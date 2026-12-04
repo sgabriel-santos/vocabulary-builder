@@ -1002,6 +1002,8 @@ Limiares configuráveis e a calibrar com uso real.
 ## 14. Roadmap por fases
 
 > As Fases 0 e 1 estão detalhadas em entregas incrementais (E0–E5) em [`docs/delivery-plan.md`](delivery-plan.md). Decisão: o deploy em produção acontece desde a E0 (não mais apenas na Fase 5).
+>
+> Ideias que ainda não fazem parte do escopo nem do roadmap ficam em [`docs/ideas.md`](ideas.md).
 
 ### Fase 0 — Fundação
 - Monorepo, docker-compose de dev só com Postgres, CI com lint, tipos e testes, deploy automático em produção (detalhes na E0 do [`delivery-plan.md`](delivery-plan.md) e na [especificação do scaffolding](scaffolding-specification.md)).
