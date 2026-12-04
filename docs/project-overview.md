@@ -420,6 +420,8 @@ Regra: toda alteração no modelo do aprendiz é registrada como `KnowledgeEvent
 | Client da API | **openapi-typescript + openapi-fetch + openapi-react-query** | [ADR 0009](adr/0009-api-client-openapi-fetch-versioned.md). |
 | Hospedagem | **VPS + Docker Compose + Caddy** | [ADR 0001](adr/0001-hosting-vps-compose-caddy.md), [ADR 0002](adr/0002-postgres-on-vps-with-offsite-backup.md), [ADR 0010](adr/0010-docker-images-and-compose-layout.md), [ADR 0013](adr/0013-shared-edge-caddy-on-host.md) (TLS no Caddy de borda do host, compartilhado com outras aplicações da VPS). |
 | Autenticação | **E-mail + senha (Argon2) + sessão server-side** | [ADR 0003](adr/0003-auth-password-server-side-sessions.md). |
+| Jobs assíncronos | **Fila no Postgres + serviço `worker`** | O próprio termo é o item da fila (`SKIP LOCKED`); sem Redis ([ADR 0014](adr/0014-postgres-queue-and-worker-service.md)). |
+| LLM | **Gemini (`google-genai`), pago por uso** | Modelo `gemini-3.5-flash-lite`, atrás do port `LLMProvider` ([ADR 0015](adr/0015-llm-provider-gemini.md)). |
 | Qualidade | **Ruff, mypy strict, ESLint + Prettier, Vitest + Testing Library + MSW, pre-commit** | Detalhes na [especificação do scaffolding](scaffolding-specification.md#9-ferramentas-de-qualidade). |
 | UI / PWA | **Tailwind CSS v4 + shadcn/ui, vite-plugin-pwa** | Especificação do scaffolding, seção 8. |
 
@@ -433,7 +435,7 @@ Regra: toda alteração no modelo do aprendiz é registrada como `KnowledgeEvent
 - Banco: PostgreSQL (permite JSONB para o payload de enriquecimento). Opções gerenciadas com camada gratuita podem ser usadas.
 - Validação/schemas: Pydantic v2.
 - Repetição espaçada: biblioteca oficial `fsrs` (Python) mantida pela organização open-spaced-repetition. **Verificar a versão atual e a API da biblioteca antes de implementar**, pois ela evoluiu entre versões.
-- Jobs assíncronos: para uso pessoal, uma solução leve (ex.: `arq` com Redis, ou fila baseada em tabela no Postgres). Evitar Celery a menos que surja necessidade real.
+- Jobs assíncronos: decidido na E2 (fila no Postgres, [ADR 0014](adr/0014-postgres-queue-and-worker-service.md)).
 - Áudio: `ffmpeg` (via subprocess ou `pydub`) para conversão de formatos.
 - NLP: spaCy (tokenização, lematização, entidades nomeadas) e `wordfreq` ou listas de frequência importadas.
 - Transcrição com timestamps por palavra: Whisper (API ou execução local, ex.: faster-whisper) ou provedor equivalente.
@@ -683,13 +685,15 @@ erDiagram
 **User**
 - `email`, `display_name`
 - `settings` (JSON): nível estimado, interesses, sotaque preferido, limites diários, metas, limiares de `mastered`/`leech`, retenção de gravações, parâmetros FSRS (retenção desejada).
+  - **Implementado na E2** como tabela `user_settings` (1:1, colunas): `cefr_level` (padrão B1), `interests` (texto livre), `daily_cost_limit_usd` (padrão 0,50). Os demais itens entram como colunas nas entregas que os usarem.
 
 **Term** — o termo canônico.
 - `user_id`
 - `text` (forma canônica, ex.: "give up")
 - `normalized_text` (único por usuário, usado na deduplicação; regra de normalização na RN-001 do [FRD da captura](term-capture/frd-term-capture.md#4-regras-de-negócio))
 - `term_type` (enum: word, phrasal_verb, idiom, collocation, slang, acronym, other)
-- `status` (enum: pending, enriching, ready, failed)
+- `status` (enum: pending, enriching, ready, failed, unrecognized)
+- Fila e reprocessamento (E2, [ADR 0014](adr/0014-postgres-queue-and-worker-service.md)): `queued_at`, `processing_id`, `reprocess_requested`, `new_context_pending`, `text_confirmed`, `merge_target_id` (fusão proposta com outro termo), `spelling_corrected_from`
 - `notes`
 - `cefr_level` (opcional)
 - `origin` (enum: manual, bulk_import, frequency_list, video_extraction, journal)
@@ -701,8 +705,9 @@ erDiagram
 - `context_sentence`
 - `source_url`, `source_timestamp_seconds`, `source_title`
 - `captured_at`
+- `sense_index` (sentido do termo usado nesta ocorrência, índice em `payload.senses`; definido pela IA)
 
-**TermEnrichment** — resultado da IA (1:1 com Term, versionável).
+**TermEnrichment** — resultado da IA (1:1 com Term; reprocessar sobrescreve).
 - `term_id`
 - `payload` (JSONB, validado pelo schema da seção 11.2)
 - `provider`, `model`, `prompt_version`
@@ -711,8 +716,9 @@ erDiagram
 **ExampleSentence**
 - `term_id`
 - `text`, `translation_pt`
-- `origin` (enum: ai_generated, user_context, user_written)
-- `audio_asset_id` (opcional)
+- `origin` (enum: ai_generated, user_written; a frase de contexto fica na Occurrence)
+- `position` (ordem das frases da IA)
+- `audio_asset_id` (opcional, futuro)
 
 **MediaAsset** — qualquer arquivo armazenado.
 - `user_id`, `term_id` (opcional)
@@ -751,11 +757,11 @@ erDiagram
 
 **Tag** — tags livres do usuário (N:N com Term).
 
-**Job** — rastreio de tarefas assíncronas (se a fila não oferecer isso nativamente).
+**Job** — rastreio de tarefas assíncronas (se a fila não oferecer isso nativamente). **Não criado na E2:** o termo é o próprio item da fila ([ADR 0014](adr/0014-postgres-queue-and-worker-service.md)).
 - `type`, `status`, `attempts`, `last_error`, `payload`, `scheduled_at`, `finished_at`
 
 **ProviderCallLog** — observabilidade e custos.
-- `provider`, `model`, `operation`, `input_tokens`, `output_tokens`, `latency_ms`, `estimated_cost_usd`, `success`, `error`
+- `user_id`, `term_id`, `processing_id`, `provider`, `model`, `operation`, `input_tokens`, `output_tokens`, `latency_ms`, `estimated_cost_usd`, `success`, `error_code`, `error_message`, `processing_outcome`
 
 **LearnerProfile** — modelo do aprendiz (1:1 com User; F-19).
 - `user_id`
@@ -858,21 +864,23 @@ FSRS (Free Spaced Repetition Scheduler) é um algoritmo moderno de repetição e
 - Cachear resultados: o mesmo termo + contexto não deve ser reprocessado sem pedido explícito.
 - Temperatura baixa para enriquecimento (factual); um pouco mais alta para frases de exemplo (variedade).
 
-### 11.2 Schema de enriquecimento (rascunho)
+### 11.2 Schema de enriquecimento
+
+Implementado na E2 (`domain/enrichment.py`, [FRD](term-enrichment/frd-term-enrichment.md)). Resposta da IA para um termo reconhecido:
 
 ```json
 {
+  "recognized": true,
   "canonical_form": "give up",
+  "is_spelling_correction": false,
   "term_type": "phrasal_verb",
-  "part_of_speech": "verb",
   "ipa_us": "/ɡɪv ʌp/",
-  "contextual_meaning": {
-    "definition_en": "to stop trying to do something",
-    "translation_pt": "desistir"
-  },
-  "other_meanings": [
-    { "definition_en": "to stop a habit", "translation_pt": "largar (um hábito)", "example": "She gave up smoking." }
+  "senses": [
+    { "part_of_speech": "verb", "definition_en": "to stop trying to do something", "translation_pt": "desistir", "is_common": true },
+    { "part_of_speech": "verb", "definition_en": "to stop a habit", "translation_pt": "largar (um hábito)", "is_common": true }
   ],
+  "occurrence_senses": [{ "occurrence": 1, "sense": 1 }],
+  "inflections": ["gives up", "gave up", "given up", "giving up"],
   "register": "neutral",
   "cefr_level": "A2",
   "frequency": "very_common",
@@ -880,16 +888,19 @@ FSRS (Free Spaced Repetition Scheduler) é um algoritmo moderno de repetição e
   "synonyms": ["quit", "abandon"],
   "antonyms": ["persist", "keep going"],
   "common_confusions": [
-    { "with": "give in", "explanation_pt": "\"give in\" é ceder/render-se a uma pressão; \"give up\" é desistir de tentar." }
+    { "term": "give in", "explanation_pt": "\"give in\" é ceder a uma pressão; \"give up\" é desistir de tentar." }
   ],
-  "is_imageable": true,
-  "image_prompt": "A tired runner sitting on the track, throwing a towel, simple flat illustration",
-  "mnemonic_pt": null,
   "example_sentences": [
     { "text": "Don't give up on the bug; check the logs again.", "translation_pt": "Não desista do bug; confira os logs de novo." }
   ]
 }
 ```
+
+- **Sentidos em lista:** 1 a 5 sentidos comuns (`is_common`); um sentido incomum só entra se alguma ocorrência o usar. `occurrence_senses` liga cada ocorrência com frase de contexto a um sentido e vira `occurrences.sense_index`.
+- **Lema:** `canonical_form` substitui o texto do termo; se colidir com outro termo, o app propõe a fusão (`merge_target_id`).
+- **Frases de exemplo:** 3 a 5, gravadas em `example_sentences`, cada uma contendo o lema ou uma forma flexionada.
+- `term_enrichments.payload` guarda o objeto sem `recognized`, `is_spelling_correction`, `occurrence_senses` e `example_sentences`.
+- **Fora do schema por ora:** `is_imageable`, `image_prompt` e `mnemonic_pt` (F-04, Fase 3).
 
 ### 11.3 Outras chamadas de LLM
 
@@ -1060,8 +1071,8 @@ Limiares configuráveis e a calibrar com uso real.
 1. **Nome definitivo do projeto.**
 2. ~~**Autenticação:** senha única com sessão, magic link por e-mail ou provedor OAuth?~~ **Resolvida:** e-mail + senha (Argon2) com sessão server-side em cookie `HttpOnly` ([ADR 0003](adr/0003-auth-password-server-side-sessions.md)).
 3. ~~**Hospedagem:** onde rodar backend, worker, banco e storage (priorizando camadas gratuitas ou baratas)?~~ **Resolvida:** VPS Hostinger (Brasil) com Docker Compose e Caddy; Postgres em container com backup externo ([ADR 0001](adr/0001-hosting-vps-compose-caddy.md), [ADR 0002](adr/0002-postgres-on-vps-with-offsite-backup.md)). Storage de arquivos (E4) ainda a definir.
-4. **Fila de jobs:** `arq` + Redis ou fila em tabela do Postgres (menos infraestrutura)?
-5. **Provedor de LLM** principal e modelo a usar em cada operação (custo × qualidade).
+4. ~~**Fila de jobs:** `arq` + Redis ou fila em tabela do Postgres (menos infraestrutura)?~~ **Resolvida:** fila no Postgres, com o próprio termo como item, e serviço `worker` ([ADR 0014](adr/0014-postgres-queue-and-worker-service.md)).
+5. ~~**Provedor de LLM** principal e modelo a usar em cada operação (custo × qualidade).~~ **Resolvida para o enriquecimento:** Gemini pago por uso, `gemini-3.5-flash-lite` ([ADR 0015](adr/0015-llm-provider-gemini.md)). Outras operações (E3+) reavaliam o modelo.
 6. **Provedor de avaliação de pronúncia:** confirmar Azure (verificar limites da camada gratuita e suporte a prosódia) ou alternativa.
 7. **Sotaque de referência:** americano apenas, ou permitir britânico?
 8. **Nível do usuário:** autodeclarado nas configurações, ou estimado a partir dos termos e do desempenho?

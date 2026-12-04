@@ -13,7 +13,8 @@ Projeto compose `vocab`:                               ▼
                      ├── /api/*  → api:8000
                      └── /*      → SPA (fallback index.html)
                     api ──▶ db (postgres:18, volume vocab_db_data)
-                    migrate (one-off: alembic upgrade head, antes da api)
+                    migrate (one-off: alembic upgrade head, antes da api e do worker)
+                    worker (enriquecimento por IA: fila no db ──▶ API do Gemini; sem porta)
 ```
 
 | Item | Valor |
@@ -28,7 +29,7 @@ Projeto compose `vocab`:                               ▼
 ```
 /opt/vocab/                          # dono: deploy
 ├── .env                             # configuração de produção (chmod 600, não versionado)
-├── current_tag                      # SHA em produção (gravado pelo deploy.sh após o smoke test)
+├── current_tag                      # SHA em produção (gravado pelo deploy.sh após o smoke test e o worker healthy)
 ├── backup.env                       # configuração do backup (chmod 600, não versionado; seção 6)
 ├── backup/                          # chmod 700
 │   ├── age-recipients.txt           # chave pública do age (a privada fica fora do VPS)
@@ -42,7 +43,8 @@ Projeto compose `vocab`:                               ▼
     ├── systemd/                     # units do backup (instaladas em /etc/systemd/system/; seção 6.2)
     ├── README.md
     └── secrets/                     # chmod 700, dono deploy; criado à mão, nunca sobrescrito pelo deploy
-        └── postgres_password        # chmod 444 (ver "Segredos")
+        ├── postgres_password        # chmod 444 (ver "Segredos")
+        └── gemini_api_key           # chmod 444, só o worker recebe (seção 7)
 ```
 
 Fora de `/opt/vocab`: `~deploy/.config/rclone/rclone.conf` (credencial do R2, `chmod 600`) e as units em `/etc/systemd/system/vocab-backup.{service,timer}`.
@@ -118,6 +120,8 @@ sudo -u deploy sh -c 'umask 077; openssl rand -base64 32 | tr -d "\n" > /opt/voc
 chmod 444 /opt/vocab/deploy/secrets/postgres_password
 ```
 
+Chave do Gemini e variáveis do LLM: seção [7](#7-gemini-enriquecimento-por-ia). Sem o arquivo `secrets/gemini_api_key`, o `docker compose up` falha.
+
 **Por que 444 e não 600:** sem Swarm, o Compose monta o arquivo de secret por bind mount, preservando dono e modo do host. O processo da `api` roda como `app` (uid 1000) dentro do container. Com `600`, ele só conseguiria ler o arquivo se o `deploy` também tivesse uid 1000. A proteção fica no diretório `secrets/` (`700`, dono `deploy`): nenhum outro usuário do host chega ao arquivo. A senha só é usada pelo Postgres na **primeira** inicialização do volume `db_data`; trocá-la depois exige `ALTER USER` no banco.
 
 ### 1.4 DNS (Registro.br)
@@ -169,8 +173,9 @@ O `deploy.sh`:
 1. Valida o SHA (`^[0-9a-f]{40}$`) e faz `docker login ghcr.io` com o token recebido pelo stdin.
 2. `docker compose pull` e `up -d --remove-orphans` com `IMAGE_TAG=<sha>`. O `migrate` roda antes da `api` (`depends_on`).
 3. Smoke test: até 10 tentativas, a cada 6 s, de `https://$APP_DOMAIN/api/v1/health`.
-4. Sucesso: grava `/opt/vocab/current_tag`, remove imagens antigas (mantém as duas tags mais recentes de cada imagem) e faz `docker logout`.
-5. Falha: `docker logout`, mensagem de erro e `exit 1` (job vermelho). **Não há rollback automático** e `current_tag` não muda.
+4. Espera o `worker` ficar `healthy` (até 12 checagens, a cada 5 s).
+5. Sucesso: grava `/opt/vocab/current_tag`, remove imagens antigas (mantém as duas tags mais recentes de cada imagem) e faz `docker logout`.
+6. Falha (smoke test ou worker): `docker logout`, mensagem de erro e `exit 1` (job vermelho). **Não há rollback automático** e `current_tag` não muda.
 
 Todos os comandos abaixo rodam no VPS, como `deploy`, a partir de `/opt/vocab/deploy`. Para encurtar:
 
@@ -192,7 +197,7 @@ dc run --rm api python -m app.cli create-user <seu-email>   # senha via prompt (
 
 ```bash
 dc ps                       # estado dos serviços
-dc logs -f --tail=100 api   # logs da api (JSON); também: web, db, migrate
+dc logs -f --tail=100 api   # logs da api (JSON); também: worker, web, db, migrate
 curl -s http://127.0.0.1:9001/api/v1/health   # direto no web, sem o Caddy do host
 dc exec db psql -U vocab vocab
 ```
@@ -402,3 +407,56 @@ Se o volume foi perdido (`vocab_db_data` vazio), suba só o banco (`dc up -d db`
 | `restore-test.sh`: `no identity matched any of the recipients` | A chave privada usada não é o par da pública que está na VPS | Rodar `age-keygen -y` com a privada e comparar com `/opt/vocab/backup/age-recipients.txt` |
 | `docker compose`: `stat .: permission denied` numa execução manual | Versão antiga do `backup.sh` (sem `cd /`) rodada a partir de `/root`, que o `deploy` não acessa | Atualizar pelo deploy ou rodar a partir de `/` |
 | Check do Healthchecks não recebe pings | `HC_PING_URL` vazia ou errada no `backup.env` | Colar a *Ping URL* do check, sem `/start` nem `/fail` no fim |
+
+## 7. Gemini (enriquecimento por IA)
+
+O serviço `worker` consome a fila de termos (colunas em `terms`, [ADR 0014](../docs/adr/0014-postgres-queue-and-worker-service.md)) e chama a API do Gemini ([ADR 0015](../docs/adr/0015-llm-provider-gemini.md)). Só ele recebe a chave; a `api` não fala com o provedor.
+
+### 7.1 Conta e chave (uma vez)
+
+1. No [Google AI Studio](https://aistudio.google.com/), ative o faturamento do projeto (pré-pagamento de US$ 5; o saldo precisa ficar acima de zero). Plano pago: os dados não são usados para treino.
+2. Na aba de gasto, defina um limite mensal de gasto. É a proteção externa; o limite diário da tela de configurações do app é a interna.
+3. Crie uma chave de API restrita à Generative Language API.
+
+### 7.2 Segredo e variáveis na VPS
+
+```bash
+# Cole a chave e tecle Enter (o printf grava sem quebra de linha)
+sudo -u deploy sh -c 'umask 077; IFS= read -r k && printf %s "$k" > /opt/vocab/deploy/secrets/gemini_api_key'
+chmod 444 /opt/vocab/deploy/secrets/gemini_api_key
+```
+
+O modo `444` segue o mesmo motivo do `postgres_password` (seção 1.3).
+
+Acrescente ao `/opt/vocab/.env`:
+
+```dotenv
+LLM_MODEL=gemini-3.5-flash-lite
+LLM_INPUT_USD_PER_MTOK=0.30
+LLM_OUTPUT_USD_PER_MTOK=2.50
+LLM_TIMEOUT_SECONDS=60
+LLM_TEMPERATURE=0.4
+LLM_THINKING_LEVEL=minimal
+WORKER_POLL_SECONDS=5
+ENRICHMENT_RETRY_BASE_SECONDS=2
+```
+
+> **Não** coloque `GEMINI_API_KEY` no `.env`, nem vazia: variável de ambiente tem precedência sobre `/run/secrets`, e `GEMINI_API_KEY=` vira "sem chave". Todos os termos terminariam `failed`.
+
+### 7.3 Trocar de modelo ou de preço
+
+Os preços em `LLM_*_USD_PER_MTOK` alimentam o custo gravado em `provider_call_logs` e o limite diário; mantenha-os iguais à tabela de preços do modelo em `LLM_MODEL` (saída inclui os tokens de raciocínio). Depois de editar o `.env`:
+
+```bash
+dc up -d worker    # recria o container com o novo .env
+```
+
+### 7.4 Pausar e conferir
+
+- **Pausar:** limite diário zero na tela de configurações (os termos ficam na fila) ou `dc stop worker`. Para retomar: `dc start worker`.
+- **Estado:** `dc ps worker` (`healthy` = heartbeat com menos de 60 s) e `dc logs -f --tail=100 worker`.
+- **Gasto:** tela de configurações (gasto do dia e custo médio) ou `provider_call_logs`:
+
+```bash
+dc exec db psql -U vocab vocab -c "select date(created_at), count(*), sum(estimated_cost_usd) from provider_call_logs group by 1 order by 1 desc limit 7"
+```

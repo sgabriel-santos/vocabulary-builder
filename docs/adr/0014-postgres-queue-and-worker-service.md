@@ -1,0 +1,31 @@
+# 0014 — Fila no Postgres e serviço `worker`
+
+- **Status:** Aceita
+- **Data:** 2026-12-04
+
+## Contexto
+
+A E2 enriquece cada termo capturado com uma chamada a um LLM, que leva segundos e pode falhar, esgotar o limite de taxa ou esbarrar no limite diário de custo. A captura e a importação em lote precisam responder em menos de 300 ms sem esperar a IA. Também há um backlog da E1 (termos `pending`) para processar na ordem de captura.
+
+O overview deixava em aberto (§15, q4) se a fila seria `arq` + Redis ou uma tabela no Postgres. O ADR 0010 já previa uma única imagem para API, migração, CLI e worker.
+
+## Decisão
+
+- **O próprio termo é o item da fila.** Colunas em `terms` (`queued_at`, `processing_id`, `reprocess_requested`, `new_context_pending`, entre outras). A fila é `status = 'pending' ORDER BY queued_at, id`, com índice parcial `ix_terms_queue`.
+- **Reserva com `FOR UPDATE SKIP LOCKED`** numa transação curta, que passa o termo para `enriching` e grava um `processing_id`. A chamada ao LLM roda **fora de transação**: captura e edição nunca esperam a IA. Um resultado só é gravado se o `processing_id` ainda for o mesmo (o termo pode ter sido editado ou excluído no meio).
+- **Worker sequencial:** um termo por vez, sem concorrência interna. Quando a fila está vazia, consulta de novo a cada `WORKER_POLL_SECONDS` (5 s).
+- **Serviço `worker` próprio** no compose de produção, com a imagem `api` (`python -m app.workers`). Só ele recebe o segredo do provedor. Na partida, devolve termos `enriching` órfãos para `pending`; no SIGTERM, termina o termo em curso (`stop_grace_period: 90s`).
+- **Healthcheck por heartbeat:** uma tarefa paralela toca um arquivo a cada 10 s, inclusive durante uma chamada longa ao LLM; o container fica `unhealthy` se o arquivo tiver mais de 60 s. O `deploy.sh` espera o worker `healthy` antes de dar o deploy por concluído.
+
+## Alternativas consideradas
+
+- **Tabela genérica de jobs:** um item por tarefa, com payload. Duplicaria o estado que já existe em `terms` (status, posição, reprocessamento) e exigiria manter os dois em sincronia. Fica para quando houver jobs que não são termos (E3+), se o padrão do termo como item não servir.
+- **`arq` + Redis:** mais um serviço para operar, monitorar e incluir no backup, sem ganho para um único usuário com dezenas de termos por dia.
+- **Processamento na própria API** (`BackgroundTasks` ou tarefa em segundo plano): perde trabalho a cada deploy, disputa CPU e memória com as requisições e complica o encerramento seguro.
+
+## Consequências
+
+- Nenhuma infraestrutura nova: o backup do Postgres cobre a fila.
+- Captura e importação seguem rápidas; o enriquecimento é assíncrono e o frontend consulta o status (polling). Trocar o polling por WebSocket fica como evolução futura.
+- Throughput limitado a um termo por vez (cerca de 2 a 3 s cada). Basta para o uso pessoal; paralelizar exigiria rever o limite diário de custo, que hoje é checado a cada reserva.
+- Novos jobs de outras entregas devem avaliar primeiro se cabem no mesmo padrão (a entidade como item da fila) antes de introduzir uma tabela de jobs.

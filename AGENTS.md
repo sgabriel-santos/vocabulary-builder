@@ -40,6 +40,7 @@ Versões exatas ficam nos lockfiles (`backend/uv.lock`, `frontend/pnpm-lock.yaml
 | Implementações (banco, segurança, provedores externos) | `backend/app/adapters/` (`db/models/`, `security/`, ...; `db/repositories/` quando houver agregado com regra) |
 | Config, logging, middlewares, composition root (DI) | `backend/app/core/` |
 | CLI administrativa | `backend/app/cli/` |
+| Workers em segundo plano (`python -m app.workers`) | `backend/app/workers/` |
 | Migrações | `backend/migrations/versions/` |
 | Testes do backend | `backend/tests/{unit,integration,api,fakes}/` |
 | Rotas do frontend (finas) | `frontend/src/routes/` |
@@ -118,5 +119,7 @@ just --list                # todas as receitas
 | Deploy automático na `main` com smoke test; rollback manual | `main` = produção; sem o custo de expand/contract obrigatório | [0011](docs/adr/0011-ci-cd-auto-deploy-with-rollback.md) |
 | PR + squash merge; `main` protegida | `main` sempre verde; PR como ponto de revisão | [0012](docs/adr/0012-branching-pr-squash-merge.md) |
 | TLS no Caddy do host (borda compartilhada da VPS); `web` só HTTP em `127.0.0.1:9001` | A VPS hospeda outras aplicações; o Caddy do host já ocupa 80/443 | [0013](docs/adr/0013-shared-edge-caddy-on-host.md) |
+| Fila no Postgres (o termo é o item, `SKIP LOCKED`) + serviço `worker` sequencial | Sem Redis nem tabela de jobs; captura não espera a IA | [0014](docs/adr/0014-postgres-queue-and-worker-service.md) |
+| Gemini pago por uso, atrás do port `LLMProvider`; modelo e preços em variáveis de ambiente | Modelo mais barato com saída estruturada; troca de provedor sem mexer no processamento | [0015](docs/adr/0015-llm-provider-gemini.md) |
 
 Se uma dessas decisões parecer inadequada para uma tarefa, **pare e consulte o usuário** em vez de contorná-la.
