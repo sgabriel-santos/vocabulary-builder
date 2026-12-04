@@ -33,6 +33,27 @@ describe("messageFor", () => {
       "Limite diário de IA atingido (US$ 0,50). O enriquecimento volta amanhã ou ao aumentar o limite.",
     ],
     [{ code: "no_valid_lines" }, "Nenhuma linha válida para importar."],
+    [
+      { code: "field_required", field: "definition_en", max: 300 },
+      "Definição aceita de 1 a 300 caracteres.",
+    ],
+    [
+      { code: "too_long", field: "translation_pt", max: 200 },
+      "Tradução aceita de 1 a 200 caracteres.",
+    ],
+    [{ code: "too_long", field: "ipa", max: 200 }, "IPA aceita até 200 caracteres."],
+    [{ code: "too_long", field: "interests", max: 500 }, "Interesses aceita até 500 caracteres."],
+    [
+      { code: "sentence_required", field: "text", max: 300 },
+      "A frase precisa ter de 1 a 300 caracteres.",
+    ],
+    [{ code: "too_long", field: "text", max: 300 }, "A frase precisa ter de 1 a 300 caracteres."],
+    [{ code: "term_processing" }, "Este termo já está sendo processado."],
+    [{ code: "invalid_cost_limit" }, "Informe um valor entre US$ 0,00 e US$ 10,00."],
+    [{ code: "invalid_cefr" }, "Escolha um nível entre A1 e C2."],
+    [{ code: "no_enrichment" }, "Atualize a página e tente novamente."],
+    [{ code: "sentence_not_editable" }, "Atualize a página e tente novamente."],
+    [{ code: "no_merge_proposal" }, "Atualize a página e tente novamente."],
     [{ code: "term_not_found" }, "Termo não encontrado."],
     [{ code: "occurrence_not_found" }, "Ocorrência não encontrada."],
     [

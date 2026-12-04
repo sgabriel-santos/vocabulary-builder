@@ -14,6 +14,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
 import { Route as AuthenticatedCaptureRouteImport } from './routes/_authenticated/capture'
 import { Route as AuthenticatedImportRouteImport } from './routes/_authenticated/import'
+import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedTermsTermIdRouteImport } from './routes/_authenticated/terms/$termId'
 
 const AuthenticatedRoute = AuthenticatedRouteImport.update({
@@ -40,6 +41,11 @@ const AuthenticatedImportRoute = AuthenticatedImportRouteImport.update({
   path: '/import',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
 const AuthenticatedTermsTermIdRoute =
   AuthenticatedTermsTermIdRouteImport.update({
     id: '/terms/$termId',
@@ -52,12 +58,14 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/capture': typeof AuthenticatedCaptureRoute
   '/import': typeof AuthenticatedImportRoute
+  '/settings': typeof AuthenticatedSettingsRoute
   '/terms/$termId': typeof AuthenticatedTermsTermIdRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/capture': typeof AuthenticatedCaptureRoute
   '/import': typeof AuthenticatedImportRoute
+  '/settings': typeof AuthenticatedSettingsRoute
   '/': typeof AuthenticatedIndexRoute
   '/terms/$termId': typeof AuthenticatedTermsTermIdRoute
 }
@@ -67,20 +75,23 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/_authenticated/capture': typeof AuthenticatedCaptureRoute
   '/_authenticated/import': typeof AuthenticatedImportRoute
+  '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/terms/$termId': typeof AuthenticatedTermsTermIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/login' | '/capture' | '/import' | '/terms/$termId'
+  fullPaths:
+    '/' | '/login' | '/capture' | '/import' | '/settings' | '/terms/$termId'
   fileRoutesByTo: FileRoutesByTo
-  to: '/login' | '/capture' | '/import' | '/' | '/terms/$termId'
+  to: '/login' | '/capture' | '/import' | '/settings' | '/' | '/terms/$termId'
   id:
     | '__root__'
     | '/_authenticated'
     | '/login'
     | '/_authenticated/capture'
     | '/_authenticated/import'
+    | '/_authenticated/settings'
     | '/_authenticated/'
     | '/_authenticated/terms/$termId'
   fileRoutesById: FileRoutesById
@@ -127,6 +138,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedImportRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/settings': {
+      id: '/_authenticated/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof AuthenticatedSettingsRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/terms/$termId': {
       id: '/_authenticated/terms/$termId'
       path: '/terms/$termId'
@@ -140,6 +158,7 @@ declare module '@tanstack/react-router' {
 interface AuthenticatedRouteChildren {
   AuthenticatedCaptureRoute: typeof AuthenticatedCaptureRoute
   AuthenticatedImportRoute: typeof AuthenticatedImportRoute
+  AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
   AuthenticatedTermsTermIdRoute: typeof AuthenticatedTermsTermIdRoute
 }
@@ -147,6 +166,7 @@ interface AuthenticatedRouteChildren {
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedCaptureRoute: AuthenticatedCaptureRoute,
   AuthenticatedImportRoute: AuthenticatedImportRoute,
+  AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
   AuthenticatedTermsTermIdRoute: AuthenticatedTermsTermIdRoute,
 }

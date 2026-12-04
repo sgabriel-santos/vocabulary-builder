@@ -17,17 +17,19 @@ interface ConfirmDialogProps {
   title: ReactNode;
   description?: ReactNode;
   confirmLabel?: string;
+  confirmVariant?: "destructive" | "default";
   pending?: boolean;
   onConfirm: () => void;
 }
 
-/** Confirmação de ação destrutiva; quem chama fecha o diálogo quando a ação termina. */
+/** Confirmação de ação destrutiva ou irreversível; quem chama fecha o diálogo quando a ação termina. */
 export function ConfirmDialog({
   open,
   onOpenChange,
   title,
   description,
   confirmLabel = "Excluir",
+  confirmVariant = "destructive",
   pending = false,
   onConfirm,
 }: ConfirmDialogProps) {
@@ -40,7 +42,7 @@ export function ConfirmDialog({
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel disabled={pending}>Cancelar</AlertDialogCancel>
-          <AlertDialogAction variant="destructive" disabled={pending} onClick={onConfirm}>
+          <AlertDialogAction variant={confirmVariant} disabled={pending} onClick={onConfirm}>
             {confirmLabel}
           </AlertDialogAction>
         </AlertDialogFooter>

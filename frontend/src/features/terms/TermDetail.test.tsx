@@ -283,6 +283,59 @@ describe("TermDetail", () => {
       expect(screen.getByText("Fusão pendente")).toBeInTheDocument();
     });
 
+    it("manter separados faz o banner de fusão sumir", async () => {
+      let current = termDetail({
+        text: "gave up",
+        enrichment: enrichment(),
+        merge_proposal: { id: OTHER_TERM_ID, text: "give up", target_edited: false },
+      });
+      server.use(
+        http.get("/api/v1/terms/{term_id}", ({ response }) => response(200).json(current)),
+        http.post("/api/v1/terms/{term_id}/merge/dismiss", ({ response }) => {
+          current = { ...current, merge_proposal: null, text_confirmed: true };
+          return response(200).json(current);
+        }),
+      );
+      await renderWithRouter(<TermDetail termId={TERM_ID} />, { path: PATH });
+
+      await userEvent
+        .setup()
+        .click(await screen.findByRole("button", { name: "Manter separados" }));
+
+      await vi.waitFor(() => {
+        expect(screen.queryByText(/Fundir os dois\?/)).not.toBeInTheDocument();
+      });
+      expect(screen.getByText(/Forma base:/)).toHaveTextContent("Forma base: give up");
+      expect(screen.queryByText("Fusão pendente")).not.toBeInTheDocument();
+    });
+
+    it("edita o enriquecimento no lugar e volta à visualização ao salvar", async () => {
+      let current = termDetail({ enrichment: enrichment() });
+      server.use(
+        http.get("/api/v1/terms/{term_id}", ({ response }) => response(200).json(current)),
+        http.patch("/api/v1/terms/{term_id}/enrichment", ({ response }) => {
+          current = termDetail({
+            enrichment: enrichment({
+              edited_by_user: true,
+              payload: { ...enrichment().payload, ipa_us: "/novo/" },
+            }),
+          });
+          return response(200).json(current);
+        }),
+      );
+      await renderWithRouter(<TermDetail termId={TERM_ID} />, { path: PATH });
+      const user = userEvent.setup();
+
+      await user.click(await screen.findByRole("button", { name: "Editar enriquecimento" }));
+      const ipa = screen.getByLabelText("IPA");
+      await user.clear(ipa);
+      await user.type(ipa, "/novo/");
+      await user.click(screen.getByRole("button", { name: "Salvar" }));
+
+      expect(await screen.findByText("/novo/")).toBeInTheDocument();
+      expect(screen.queryByLabelText("IPA")).not.toBeInTheDocument();
+    });
+
     describe("atualização automática", () => {
       beforeEach(() => {
         vi.useFakeTimers({ shouldAdvanceTime: true });

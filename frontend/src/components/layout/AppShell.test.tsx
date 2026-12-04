@@ -14,6 +14,10 @@ describe("AppShell", () => {
     );
     expect(screen.getByRole("link", { name: "Termos" })).toHaveAttribute("href", "/");
     expect(screen.getByRole("link", { name: "Importar" })).toHaveAttribute("href", "/import");
+    expect(screen.getByRole("link", { name: "Configurações" })).toHaveAttribute(
+      "href",
+      "/settings",
+    );
   });
 
   it("oculta o botão de captura na própria tela de captura", async () => {

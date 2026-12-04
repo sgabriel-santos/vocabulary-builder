@@ -4,10 +4,13 @@ import { toast } from "sonner";
 
 import { $api, ApiError } from "@/api/client";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { EnrichmentEditForm } from "@/features/enrichment/EnrichmentEditForm";
 import { EnrichmentNotices } from "@/features/enrichment/EnrichmentNotices";
 import { EnrichmentView } from "@/features/enrichment/EnrichmentView";
+import { MergeBanner } from "@/features/enrichment/MergeBanner";
 import { isProcessing, POLL_INTERVAL_MS } from "@/features/enrichment/polling";
 import { ProcessingNotice } from "@/features/enrichment/ProcessingNotice";
+import { ReprocessButton } from "@/features/enrichment/ReprocessButton";
 import { SentenceList } from "@/features/enrichment/SentenceList";
 import { StatusBadges } from "@/features/enrichment/StatusBadge";
 
@@ -34,6 +37,7 @@ export function TermDetail({ termId }: { termId: string }) {
     },
   );
   const [editing, setEditing] = useState(false);
+  const [editingEnrichment, setEditingEnrichment] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const remove = useDeleteTerm(termId);
 
@@ -99,7 +103,7 @@ export function TermDetail({ termId }: { termId: string }) {
             <StatusBadges status={term.status} mergePending={term.merge_proposal !== null} />
           </div>
           {term.notes && <p className="break-words whitespace-pre-wrap">{term.notes}</p>}
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button
               variant="outline"
               aria-label="Editar termo"
@@ -109,6 +113,7 @@ export function TermDetail({ termId }: { termId: string }) {
             >
               Editar
             </Button>
+            <ReprocessButton term={term} />
             <Button
               variant="destructive"
               aria-label="Excluir termo"
@@ -124,13 +129,36 @@ export function TermDetail({ termId }: { termId: string }) {
 
       <section className="space-y-4">
         <h2 className="sr-only">Enriquecimento</h2>
+        {term.merge_proposal && <MergeBanner term={term} proposal={term.merge_proposal} />}
         <EnrichmentNotices term={term} />
         {isProcessing(term.status) && <ProcessingNotice hasPrevious={term.enrichment !== null} />}
-        {term.enrichment && <EnrichmentView payload={term.enrichment.payload} />}
+        {term.enrichment &&
+          (editingEnrichment ? (
+            <EnrichmentEditForm
+              termId={termId}
+              payload={term.enrichment.payload}
+              onDone={() => {
+                setEditingEnrichment(false);
+              }}
+            />
+          ) : (
+            <>
+              <EnrichmentView payload={term.enrichment.payload} />
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setEditingEnrichment(true);
+                }}
+              >
+                Editar enriquecimento
+              </Button>
+            </>
+          ))}
       </section>
 
       {term.enrichment && (
-        <SentenceList sentences={term.sentences} occurrences={term.occurrences} />
+        <SentenceList termId={termId} sentences={term.sentences} occurrences={term.occurrences} />
       )}
 
       <section className="space-y-3">

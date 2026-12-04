@@ -5,6 +5,8 @@ import { formatUsd } from "@/features/enrichment/format";
 export type ErrorInfo = components["schemas"]["ErrorInfo"];
 
 export const GENERIC_ERROR_MESSAGE = "Não foi possível concluir a operação. Tente novamente.";
+const STALE_MESSAGE = "Atualize a página e tente novamente.";
+export const SENTENCE_LENGTH_MESSAGE = "A frase precisa ter de 1 a 300 caracteres.";
 
 const FIELD_LABELS: Record<string, string> = {
   term: "Termo",
@@ -12,7 +14,18 @@ const FIELD_LABELS: Record<string, string> = {
   source_url: "URL da fonte",
   source_timestamp: "Timestamp",
   notes: "Notas",
+  definition_en: "Definição",
+  translation_pt: "Tradução",
+  ipa: "IPA",
+  interests: "Interesses",
 };
+
+// Campos obrigatórios do enriquecimento: a mensagem cita a faixa inteira (blueprint §2.8.4).
+const RANGED_FIELDS = new Set(["definition_en", "translation_pt"]);
+
+function fieldLabel(field: string | null | undefined): string {
+  return FIELD_LABELS[field ?? ""] ?? "O campo";
+}
 
 export function messageFor(info: ErrorInfo): string {
   switch (info.code) {
@@ -21,7 +34,15 @@ export function messageFor(info: ErrorInfo): string {
     case "term_no_alnum":
       return "O termo precisa ter ao menos uma letra ou número.";
     case "too_long":
-      return `${FIELD_LABELS[info.field ?? ""] ?? "O campo"} aceita até ${String(info.max)} caracteres.`;
+      if (info.field === "text") return SENTENCE_LENGTH_MESSAGE;
+      if (RANGED_FIELDS.has(info.field ?? "")) {
+        return `${fieldLabel(info.field)} aceita de 1 a ${String(info.max)} caracteres.`;
+      }
+      return `${fieldLabel(info.field)} aceita até ${String(info.max)} caracteres.`;
+    case "field_required":
+      return `${fieldLabel(info.field)} aceita de 1 a ${String(info.max)} caracteres.`;
+    case "sentence_required":
+      return SENTENCE_LENGTH_MESSAGE;
     case "invalid_url":
       return "Informe uma URL começando com http:// ou https://.";
     case "invalid_timestamp":
@@ -40,6 +61,18 @@ export function messageFor(info: ErrorInfo): string {
       return `Já existe o termo ${info.existing_term?.text ?? ""}.`;
     case "daily_limit_reached":
       return `Limite diário de IA atingido (${formatUsd(info.limit ?? "0")}). O enriquecimento volta amanhã ou ao aumentar o limite.`;
+    case "term_processing":
+      return "Este termo já está sendo processado.";
+    case "invalid_cost_limit":
+      return "Informe um valor entre US$ 0,00 e US$ 10,00.";
+    case "invalid_cefr":
+      return "Escolha um nível entre A1 e C2.";
+    case "no_enrichment":
+    case "sentence_not_editable":
+    case "sentence_not_found":
+    case "no_merge_proposal":
+    case "invalid_sense":
+      return STALE_MESSAGE;
     default:
       return GENERIC_ERROR_MESSAGE;
   }
@@ -54,4 +87,10 @@ export function extractApiError(error: unknown): ErrorInfo | undefined {
   if (typeof detail !== "object" || detail === null || !("code" in detail)) return undefined;
   if (typeof detail.code !== "string") return undefined;
   return detail as ErrorInfo;
+}
+
+/** Mensagem para qualquer erro de mutation: a do código da API ou a genérica. */
+export function errorMessage(error: unknown): string {
+  const info = extractApiError(error);
+  return info ? messageFor(info) : GENERIC_ERROR_MESSAGE;
 }
