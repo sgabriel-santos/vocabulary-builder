@@ -4,7 +4,7 @@ import { toast } from "sonner";
 
 import { $api } from "@/api/client";
 
-const LIST_KEY = ["get", "/api/v1/terms"] as const;
+export const LIST_KEY = ["get", "/api/v1/terms"] as const;
 
 /** Mesma chave que o `$api.useQuery` do detalhe gera. */
 export function termDetailKey(termId: string) {

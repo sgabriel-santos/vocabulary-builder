@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 
@@ -7,7 +7,34 @@ import { renderWithRouter } from "@/test/render";
 import { server } from "@/test/server";
 
 import { TermDetail } from "./TermDetail";
-import { occurrence, TERM_ID, termDetail } from "./test-data";
+import { enrichment, occurrence, OTHER_TERM_ID, sentence, TERM_ID, termDetail } from "./test-data";
+
+type Detail = Parameters<typeof termDetail>[0];
+
+function serveDetail(overrides: Detail) {
+  let calls = 0;
+  server.use(
+    http.get("/api/v1/terms/{term_id}", ({ response }) => {
+      calls += 1;
+      return response(200).json(termDetail(overrides));
+    }),
+  );
+  return () => calls;
+}
+
+const NOTICES = [
+  "Não foi possível enriquecer este termo. Tente reprocessar.",
+  /Não reconhecemos/,
+  "Há contexto novo. Reprocessar substituirá suas edições.",
+  /Corrigido de/,
+  /Forma base:/,
+  "Processando…",
+  "Reprocessando…",
+];
+
+function visibleNotices() {
+  return NOTICES.filter((notice) => screen.queryByText(notice)).map(String);
+}
 
 const PATH = `/terms/${TERM_ID}`;
 
@@ -157,5 +184,134 @@ describe("TermDetail", () => {
     expect(await screen.findByRole("heading", { name: "Give up" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Termo")).not.toBeInTheDocument();
     expect(await screen.findByText("Termo atualizado.")).toBeInTheDocument();
+  });
+
+  describe("enriquecimento", () => {
+    it("termo ready mostra enriquecimento, frases e o sentido de cada ocorrência", async () => {
+      serveDetail({
+        enrichment: enrichment(),
+        sentences: [sentence(1, { text: "She gave up smoking." })],
+        occurrences: [
+          occurrence(1, { context_sentence: "Never give up.", sense_index: 1 }),
+          occurrence(2, { original_text: "giving up" }),
+        ],
+      });
+      await renderWithRouter(<TermDetail termId={TERM_ID} />, { path: PATH });
+
+      expect(await screen.findByText("/ɡɪv ˈʌp/")).toBeInTheDocument();
+      expect(screen.getByText("to stop trying to do something")).toBeInTheDocument();
+      expect(screen.getByText("She gave up smoking.")).toBeInTheDocument();
+      expect(screen.getByText("sua frase de contexto")).toBeInTheDocument();
+      expect(screen.getByText("Sentido 2: to stop a habit")).toBeInTheDocument();
+      const plain = within(screen.getByText("giving up").closest("li") ?? document.body);
+      expect(plain.queryByText(/^Sentido/)).not.toBeInTheDocument();
+      expect(visibleNotices()).toEqual([]);
+    });
+
+    it.each<[string, Detail, string[]]>([
+      ["pendente sem enriquecimento", { status: "pending" }, ["Processando…"]],
+      [
+        "reprocessando com enriquecimento anterior",
+        { status: "enriching", enrichment: enrichment() },
+        ["Reprocessando…"],
+      ],
+      [
+        "falha com enriquecimento anterior",
+        { status: "failed", enrichment: enrichment() },
+        ["Não foi possível enriquecer este termo. Tente reprocessar."],
+      ],
+      ["não reconhecido", { text: "asdf", status: "unrecognized" }, [String(NOTICES[1])]],
+      [
+        "contexto novo em termo editado",
+        { enrichment: enrichment({ edited_by_user: true }), new_context_pending: true },
+        ["Há contexto novo. Reprocessar substituirá suas edições."],
+      ],
+      [
+        "grafia corrigida",
+        { text: "receive", spelling_corrected_from: "recieve", enrichment: enrichment() },
+        [String(NOTICES[3])],
+      ],
+      [
+        "texto confirmado diferente do lema",
+        { text: "gave up", text_confirmed: true, enrichment: enrichment() },
+        [String(NOTICES[4])],
+      ],
+      [
+        "texto confirmado igual ao lema",
+        { text: "Give Up", text_confirmed: true, enrichment: enrichment() },
+        [],
+      ],
+    ])("%s", async (_, overrides, expected) => {
+      serveDetail(overrides);
+      await renderWithRouter(<TermDetail termId={TERM_ID} />, { path: PATH });
+      await screen.findByRole("heading", { level: 1 });
+
+      expect(visibleNotices()).toEqual(expected);
+    });
+
+    it("mostra os textos dos avisos com o termo", async () => {
+      serveDetail({
+        text: "receive",
+        spelling_corrected_from: "recieve",
+        text_confirmed: true,
+        enrichment: enrichment({ canonical_form: "receipt" }),
+      });
+      await renderWithRouter(<TermDetail termId={TERM_ID} />, { path: PATH });
+
+      expect(await screen.findByText(/Corrigido de/)).toHaveTextContent("Corrigido de recieve");
+      expect(screen.getByText(/Forma base:/)).toHaveTextContent("Forma base: receipt");
+    });
+
+    it("não reconhecido cita o texto do termo", async () => {
+      serveDetail({ text: "asdf", status: "unrecognized" });
+      await renderWithRouter(<TermDetail termId={TERM_ID} />, { path: PATH });
+
+      expect(await screen.findByText(/Não reconhecemos/)).toHaveTextContent(
+        "Não reconhecemos asdf como um termo em inglês. Corrija o texto ou exclua o termo.",
+      );
+    });
+
+    it("mostra os selos de status e de fusão pendente no título", async () => {
+      serveDetail({
+        status: "pending",
+        merge_proposal: { id: OTHER_TERM_ID, text: "give up", target_edited: false },
+      });
+      await renderWithRouter(<TermDetail termId={TERM_ID} />, { path: PATH });
+
+      await screen.findByRole("heading", { level: 1 });
+      expect(screen.getByText("Processando")).toBeInTheDocument();
+      expect(screen.getByText("Fusão pendente")).toBeInTheDocument();
+    });
+
+    describe("atualização automática", () => {
+      beforeEach(() => {
+        vi.useFakeTimers({ shouldAdvanceTime: true });
+      });
+      afterEach(() => {
+        vi.useRealTimers();
+      });
+
+      it("recarrega a cada 3 s enquanto o termo está na fila", async () => {
+        const calls = serveDetail({ status: "enriching" });
+        await renderWithRouter(<TermDetail termId={TERM_ID} />, { path: PATH });
+        await screen.findByText("Processando…");
+
+        await act(() => vi.advanceTimersByTimeAsync(3000));
+
+        await vi.waitFor(() => {
+          expect(calls()).toBeGreaterThanOrEqual(2);
+        });
+      });
+
+      it("não recarrega termo pronto", async () => {
+        const calls = serveDetail({ enrichment: enrichment() });
+        await renderWithRouter(<TermDetail termId={TERM_ID} />, { path: PATH });
+        await screen.findByText("/ɡɪv ˈʌp/");
+
+        await act(() => vi.advanceTimersByTimeAsync(6000));
+
+        expect(calls()).toBe(1);
+      });
+    });
   });
 });

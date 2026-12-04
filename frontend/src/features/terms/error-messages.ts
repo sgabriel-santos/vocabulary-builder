@@ -1,5 +1,6 @@
 import { ApiError } from "@/api/client";
 import type { components } from "@/api/schema";
+import { formatUsd } from "@/features/enrichment/format";
 
 export type ErrorInfo = components["schemas"]["ErrorInfo"];
 
@@ -37,6 +38,8 @@ export function messageFor(info: ErrorInfo): string {
       return "Ocorrência não encontrada.";
     case "term_conflict":
       return `Já existe o termo ${info.existing_term?.text ?? ""}.`;
+    case "daily_limit_reached":
+      return `Limite diário de IA atingido (${formatUsd(info.limit ?? "0")}). O enriquecimento volta amanhã ou ao aumentar o limite.`;
     default:
       return GENERIC_ERROR_MESSAGE;
   }

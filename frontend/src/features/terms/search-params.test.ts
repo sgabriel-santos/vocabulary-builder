@@ -6,17 +6,22 @@ const validate = (search: Record<string, unknown>) =>
 
 describe("validateTermListSearch", () => {
   it("aplica os defaults quando não há params", () => {
-    expect(validate({})).toEqual({ q: "", sort: "recent" });
+    expect(validate({})).toEqual({ q: "", sort: "recent", status: "all" });
   });
 
   it("mantém valores válidos", () => {
-    expect(validate({ q: "give up", sort: "alpha" })).toEqual({
+    expect(validate({ q: "give up", sort: "alpha", status: "merge_pending" })).toEqual({
       q: "give up",
       sort: "alpha",
+      status: "merge_pending",
     });
   });
 
   it("descarta valores desconhecidos ou de tipo errado", () => {
-    expect(validate({ q: 42, sort: "popular" })).toEqual({ q: "", sort: "recent" });
+    expect(validate({ q: 42, sort: "popular", status: "done" })).toEqual({
+      q: "",
+      sort: "recent",
+      status: "all",
+    });
   });
 });

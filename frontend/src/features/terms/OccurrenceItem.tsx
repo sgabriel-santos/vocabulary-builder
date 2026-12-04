@@ -11,13 +11,16 @@ import { OccurrenceEditForm } from "./OccurrenceEditForm";
 import { useDeleteOccurrence, useRefreshTerm } from "./useTermMutations";
 
 type Occurrence = components["schemas"]["OccurrenceResponse"];
+type Sense = components["schemas"]["SenseResponse"];
 
 interface OccurrenceItemProps {
   termId: string;
   occurrence: Occurrence;
+  /** Sentido em que a frase de contexto usa o termo (RN-003). */
+  sense?: Sense | undefined;
 }
 
-export function OccurrenceItem({ termId, occurrence }: OccurrenceItemProps) {
+export function OccurrenceItem({ termId, occurrence, sense }: OccurrenceItemProps) {
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const remove = useDeleteOccurrence(termId);
@@ -63,6 +66,11 @@ export function OccurrenceItem({ termId, occurrence }: OccurrenceItemProps) {
       <p className="font-medium break-words">{occurrence.original_text}</p>
       {occurrence.context_sentence && (
         <p className="break-words whitespace-pre-wrap">{occurrence.context_sentence}</p>
+      )}
+      {sense && occurrence.sense_index != null && (
+        <p className="text-muted-foreground text-sm break-words">
+          Sentido {occurrence.sense_index + 1}: {sense.definition_en}
+        </p>
       )}
       <p className="text-muted-foreground flex flex-wrap gap-x-2 text-sm">
         {occurrence.source_url && (
