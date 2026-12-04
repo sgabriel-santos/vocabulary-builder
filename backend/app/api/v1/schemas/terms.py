@@ -1,8 +1,16 @@
 import uuid
 from datetime import datetime
+from decimal import Decimal
 from typing import Literal
 
 from pydantic import BaseModel, Field
+
+from app.api.v1.schemas.enrichment import (
+    EnrichmentResponse,
+    MergeProposalResponse,
+    SentenceResponse,
+)
+from app.domain.terms import TermStatus, TermType
 
 # Limites só de segurança: as regras de negócio (e seus limites) ficam em domain/terms.py.
 _TEXT_FIELD_MAX = 10_000
@@ -20,6 +28,18 @@ ErrorCode = Literal[
     "term_not_found",
     "occurrence_not_found",
     "term_conflict",
+    "field_required",
+    "invalid_sense",
+    "no_enrichment",
+    "term_processing",
+    "daily_limit_reached",
+    "merge_stale",
+    "no_merge_proposal",
+    "sentence_required",
+    "sentence_not_found",
+    "sentence_not_editable",
+    "invalid_cefr",
+    "invalid_cost_limit",
 ]
 
 
@@ -33,6 +53,9 @@ class ErrorInfo(BaseModel):
     field: str | None = None
     max: int | None = None
     existing_term: TermRef | None = None
+    # `daily_limit_reached`: gasto de hoje e limite, em US$.
+    spent: Decimal | None = None
+    limit: Decimal | None = None
 
 
 class ErrorResponse(BaseModel):
@@ -95,11 +118,17 @@ class TermListItemResponse(BaseModel):
     occurrence_count: int
     created_at: datetime
     last_seen_at: datetime
+    status: TermStatus
+    term_type: TermType | None
+    main_translation: str | None
+    merge_pending: bool
 
 
 class TermPageResponse(BaseModel):
     items: list[TermListItemResponse]
     total: int
+    failed_count: int
+    daily_limit_reached: bool
 
 
 class OccurrenceResponse(BaseModel):
@@ -109,6 +138,9 @@ class OccurrenceResponse(BaseModel):
     source_url: str | None
     source_timestamp_seconds: int | None
     captured_at: datetime
+    sense_index: int | None = Field(
+        description="Posição do sentido em `payload.senses`, a partir de 0"
+    )
 
 
 class TermDetailResponse(BaseModel):
@@ -117,6 +149,13 @@ class TermDetailResponse(BaseModel):
     notes: str | None
     created_at: datetime
     occurrences: list[OccurrenceResponse]
+    status: TermStatus
+    enrichment: EnrichmentResponse | None
+    sentences: list[SentenceResponse]
+    merge_proposal: MergeProposalResponse | None
+    new_context_pending: bool
+    spelling_corrected_from: str | None
+    text_confirmed: bool
 
 
 class TermUpdateRequest(BaseModel):

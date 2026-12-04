@@ -3,6 +3,7 @@
 Sem I/O.
 """
 
+import copy
 import re
 import uuid
 from dataclasses import dataclass
@@ -91,6 +92,9 @@ class EnrichmentErrorCode(StrEnum):
     INVALID_CEFR = "invalid_cefr"
     TOO_LONG = "too_long"
     INVALID_COST_LIMIT = "invalid_cost_limit"
+    FIELD_REQUIRED = "field_required"
+    INVALID_SENSE = "invalid_sense"
+    SENTENCE_REQUIRED = "sentence_required"
 
 
 # Não pode ser frozen: o Python atribui __traceback__ à exceção.
@@ -137,6 +141,83 @@ def validate_settings(
         raise EnrichmentInputError(EnrichmentErrorCode.INVALID_COST_LIMIT, "daily_cost_limit_usd")
 
     return ValidatedSettings(level, cleaned, daily_cost_limit_usd.quantize(_CENTS))
+
+
+# --- Edição do enriquecimento e frases próprias (RF-007, RF-008) ---
+
+
+@dataclass(frozen=True)
+class SensePatch:
+    """`index` começa em 0, como em `payload["senses"]`; `None` mantém o valor atual."""
+
+    index: int
+    definition_en: str | None = None
+    translation_pt: str | None = None
+
+
+@dataclass(frozen=True)
+class EnrichmentPatch:
+    senses: tuple[SensePatch, ...] = ()
+    ipa: str | None = None
+    term_type: TermType | None = None
+    register: Register | None = None
+
+
+def _required_text(value: str, field: str, max_length: int) -> str:
+    cleaned = value.strip()
+    if not cleaned:
+        raise EnrichmentInputError(EnrichmentErrorCode.FIELD_REQUIRED, field, max_length)
+    if len(cleaned) > max_length:
+        raise EnrichmentInputError(EnrichmentErrorCode.TOO_LONG, field, max_length)
+    return cleaned
+
+
+def apply_enrichment_patch(payload: dict[str, Any], patch: EnrichmentPatch) -> dict[str, Any]:
+    """Devolve um novo payload; não é possível adicionar, remover ou reordenar sentidos."""
+    updated = copy.deepcopy(payload)
+    senses: list[dict[str, Any]] = updated.get("senses") or []
+    for sense_patch in patch.senses:
+        if not 0 <= sense_patch.index < len(senses):
+            raise EnrichmentInputError(EnrichmentErrorCode.INVALID_SENSE, "senses")
+        sense = senses[sense_patch.index]
+        if sense_patch.definition_en is not None:
+            sense["definition_en"] = _required_text(
+                sense_patch.definition_en, "definition_en", DEFINITION_MAX
+            )
+        if sense_patch.translation_pt is not None:
+            sense["translation_pt"] = _required_text(
+                sense_patch.translation_pt, "translation_pt", TRANSLATION_MAX
+            )
+    if patch.ipa is not None:
+        ipa = patch.ipa.strip()
+        if len(ipa) > IPA_MAX:
+            raise EnrichmentInputError(EnrichmentErrorCode.TOO_LONG, "ipa", IPA_MAX)
+        updated["ipa_us"] = ipa
+    if patch.term_type is not None:
+        updated["term_type"] = patch.term_type.value
+    if patch.register is not None:
+        updated["register"] = patch.register.value
+    return updated
+
+
+@dataclass(frozen=True)
+class ValidatedSentence:
+    text: str
+    translation_pt: str | None
+
+
+def validate_user_sentence(text: str, translation_pt: str | None) -> ValidatedSentence:
+    cleaned = text.strip()
+    if not cleaned:
+        raise EnrichmentInputError(EnrichmentErrorCode.SENTENCE_REQUIRED, "text", SENTENCE_MAX)
+    if len(cleaned) > SENTENCE_MAX:
+        raise EnrichmentInputError(EnrichmentErrorCode.TOO_LONG, "text", SENTENCE_MAX)
+    translation = (translation_pt or "").strip() or None
+    if translation is not None and len(translation) > SENTENCE_TRANSLATION_MAX:
+        raise EnrichmentInputError(
+            EnrichmentErrorCode.TOO_LONG, "translation_pt", SENTENCE_TRANSLATION_MAX
+        )
+    return ValidatedSentence(cleaned, translation)
 
 
 # --- Schema da resposta da IA (RF-002, RN-001 a RN-004) ---

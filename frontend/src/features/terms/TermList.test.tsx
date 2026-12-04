@@ -17,6 +17,10 @@ function item(n: number, overrides: Partial<Item> = {}): Item {
     occurrence_count: 2,
     created_at: "2026-03-05T12:00:00Z",
     last_seen_at: "2026-03-05T12:00:00Z",
+    status: "ready",
+    term_type: null,
+    main_translation: null,
+    merge_pending: false,
     ...overrides,
   };
 }
@@ -30,7 +34,12 @@ function serveTerms(all: Item[]) {
       requests.push(params);
       const offset = Number(params.get("offset") ?? 0);
       const limit = Number(params.get("limit") ?? PAGE_SIZE);
-      return response(200).json({ items: all.slice(offset, offset + limit), total: all.length });
+      return response(200).json({
+        items: all.slice(offset, offset + limit),
+        total: all.length,
+        failed_count: 0,
+        daily_limit_reached: false,
+      });
     }),
   );
   return requests;

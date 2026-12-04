@@ -7,10 +7,11 @@ from httpx import AsyncClient
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.adapters.db.models import Occurrence, Term, User
+from app.adapters.db.models import ExampleSentence, Occurrence, Term, User
 from app.application.terms import update_term as update_term_module
-from app.domain.terms import NOTES_MAX, TERM_MAX
-from tests.factories import make_term
+from app.domain.enrichment import SentenceOrigin
+from app.domain.terms import NOTES_MAX, TERM_MAX, TermStatus
+from tests.factories import make_enrichment, make_term
 
 TERMS = "/api/v1/terms"
 T0 = datetime(2026, 1, 1, 12, tzinfo=UTC)
@@ -66,6 +67,7 @@ async def test_detail_lists_occurrences_newest_first(
         "source_url": None,
         "source_timestamp_seconds": None,
         "captured_at": "2026-01-04T12:00:00Z",
+        "sense_index": None,
     }
 
 
@@ -312,3 +314,148 @@ async def test_detail_requires_session(client: AsyncClient) -> None:
     response = await client.get(_url(uuid.uuid7()))
 
     assert response.status_code == 401
+
+
+# --- enriquecimento no detalhe (RF-006, RF-009, RN-003, RN-005, RN-007, RN-011) ---
+
+
+async def _ready_term(db: AsyncSession, user: User, text: str = "give up") -> Term:
+    term = await make_term(db, user, text, occurrences=1, context_sentence="I gave up.")
+    term.status = TermStatus.READY
+    await make_enrichment(db, term)
+    await db.execute(
+        Occurrence.__table__.update().where(Occurrence.term_id == term.id).values(sense_index=1)
+    )
+    db.add_all(
+        [
+            ExampleSentence(
+                term_id=term.id,
+                text=f"AI {i} {text}.",
+                origin=SentenceOrigin.AI_GENERATED,
+                position=i,
+                created_at=T0,
+            )
+            for i in (1, 0)
+        ]
+        + [
+            ExampleSentence(
+                term_id=term.id,
+                text="Mine.",
+                translation_pt="Minha.",
+                origin=SentenceOrigin.USER_WRITTEN,
+                created_at=T0 - timedelta(days=1),
+            )
+        ]
+    )
+    await db.flush()
+    return term
+
+
+async def test_detail_of_ready_term_has_enrichment_sentences_and_senses(
+    auth_client: AsyncClient, db_session: AsyncSession, user: User
+) -> None:
+    term = await _ready_term(db_session, user)
+
+    body = (await auth_client.get(_url(term.id))).json()
+
+    assert body["status"] == "ready"
+    enrichment = body["enrichment"]
+    assert (enrichment["edited_by_user"], enrichment["canonical_form"]) == (False, "give up")
+    payload = enrichment["payload"]
+    assert payload["register"] == "neutral"
+    assert [s["translation_pt"] for s in payload["senses"]] == ["desistir", "largar"]
+    assert set(payload) == {
+        "canonical_form",
+        "term_type",
+        "ipa_us",
+        "senses",
+        "inflections",
+        "register",
+        "cefr_level",
+        "frequency",
+        "collocations",
+        "synonyms",
+        "antonyms",
+        "common_confusions",
+    }
+    # Frases da IA por posição; as próprias no fim, mesmo sendo mais antigas.
+    assert [(s["text"], s["origin"]) for s in body["sentences"]] == [
+        ("AI 0 give up.", "ai_generated"),
+        ("AI 1 give up.", "ai_generated"),
+        ("Mine.", "user_written"),
+    ]
+    assert body["sentences"][2]["translation_pt"] == "Minha."
+    assert body["occurrences"][0]["sense_index"] == 1
+    assert (body["merge_proposal"], body["new_context_pending"]) == (None, False)
+    assert (body["spelling_corrected_from"], body["text_confirmed"]) == (None, False)
+
+
+async def test_detail_of_pending_term_without_enrichment(
+    auth_client: AsyncClient, db_session: AsyncSession, user: User
+) -> None:
+    term = await make_term(db_session, user, "give up")
+
+    body = (await auth_client.get(_url(term.id))).json()
+
+    assert (body["status"], body["enrichment"], body["sentences"]) == ("pending", None, [])
+
+
+async def test_detail_of_term_being_reprocessed_keeps_previous_enrichment(
+    auth_client: AsyncClient, db_session: AsyncSession, user: User
+) -> None:
+    term = await _ready_term(db_session, user)
+    term.status = TermStatus.PENDING
+    term.new_context_pending = True
+    await db_session.flush()
+
+    body = (await auth_client.get(_url(term.id))).json()
+
+    assert body["status"] == "pending"
+    assert body["enrichment"]["canonical_form"] == "give up"
+    assert body["new_context_pending"] is True
+
+
+async def test_detail_shows_correction_and_confirmed_text(
+    auth_client: AsyncClient, db_session: AsyncSession, user: User
+) -> None:
+    term = await _ready_term(db_session, user, "receive")
+    term.spelling_corrected_from = "recieve"
+    term.text_confirmed = True
+    await db_session.flush()
+
+    body = (await auth_client.get(_url(term.id))).json()
+
+    assert (body["spelling_corrected_from"], body["text_confirmed"]) == ("recieve", True)
+
+
+@pytest.mark.parametrize("target_edited", [False, True])
+async def test_detail_shows_merge_proposal(
+    auth_client: AsyncClient, db_session: AsyncSession, user: User, target_edited: bool
+) -> None:
+    target = await make_term(db_session, user, "give up")
+    await make_enrichment(db_session, target, edited=target_edited)
+    term = await _ready_term(db_session, user, "gave up")
+    term.merge_target_id = target.id
+    await db_session.flush()
+
+    body = (await auth_client.get(_url(term.id))).json()
+
+    assert body["merge_proposal"] == {
+        "id": str(target.id),
+        "text": "give up",
+        "target_edited": target_edited,
+    }
+
+
+async def test_merge_proposal_disappears_when_target_is_deleted(
+    auth_client: AsyncClient, db_session: AsyncSession, user: User
+) -> None:
+    target = await make_term(db_session, user, "give up")
+    term = await _ready_term(db_session, user, "gave up")
+    term.merge_target_id = target.id
+    await db_session.flush()
+
+    assert (await auth_client.delete(_url(target.id))).status_code == 204
+    body = (await auth_client.get(_url(term.id))).json()
+
+    assert body["merge_proposal"] is None

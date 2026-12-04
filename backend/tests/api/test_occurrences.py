@@ -56,6 +56,7 @@ async def test_edit_replaces_fields_and_keeps_original_text_and_capture_date(
         "source_url": "https://example.com/a",
         "source_timestamp_seconds": 3723,
         "captured_at": "2025-12-01T12:00:00Z",
+        "sense_index": None,
     }
     stored = await _stored(db_session, occurrence.id)
     assert stored is not None

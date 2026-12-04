@@ -8,9 +8,9 @@ from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.adapters.db.models import Occurrence, Term, TermEnrichment, User
+from app.adapters.db.models import Occurrence, Term, User
 from app.domain.terms import TermStatus
-from tests.factories import DEFAULT_CREATED_AT, make_term
+from tests.factories import DEFAULT_CREATED_AT, make_enrichment, make_term
 from tests.fakes.clock import FakeClock
 
 TERMS = "/api/v1/terms"
@@ -40,16 +40,7 @@ async def _term(
     term.status = status
     term.queued_at = QUEUED_BEFORE
     if edited is not None:
-        db.add(
-            TermEnrichment(
-                term_id=term.id,
-                payload={},
-                provider="fake",
-                model="fake-model",
-                prompt_version="enrich_term.v1",
-                edited_by_user=edited,
-            )
-        )
+        await make_enrichment(db, term, edited=edited)
     await db.flush()
     return term
 

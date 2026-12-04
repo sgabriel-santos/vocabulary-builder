@@ -14,13 +14,17 @@ from app.domain.enrichment import (
     CefrLevel,
     EnrichmentErrorCode,
     EnrichmentInputError,
+    EnrichmentPatch,
     EnrichmentRequest,
     EnrichmentValidationError,
     KeepText,
     ProposeMerge,
     Register,
+    SensePatch,
     TriggerEffect,
     TriggerReason,
+    ValidatedSentence,
+    apply_enrichment_patch,
     day_start_utc,
     decide_text,
     enrichment_json_schema,
@@ -29,8 +33,9 @@ from app.domain.enrichment import (
     trigger_effect,
     validate_result,
     validate_settings,
+    validate_user_sentence,
 )
-from app.domain.terms import TermStatus
+from app.domain.terms import TermStatus, TermType
 
 NO_OCCURRENCES = EnrichmentRequest(term_text="give up", occurrence_numbers=())
 TWO_OCCURRENCES = EnrichmentRequest(term_text="give up", occurrence_numbers=(1, 2))
@@ -511,3 +516,79 @@ def test_invalid_settings_are_rejected(
 
 def test_interests_at_limit_are_accepted() -> None:
     assert _settings(interests="x" * INTERESTS_MAX).interests == "x" * INTERESTS_MAX
+
+
+# --- edição do enriquecimento e frases próprias (RF-007, RF-008) ---
+
+
+def _payload() -> dict[str, Any]:
+    return to_payload(_validate())
+
+
+def test_patch_updates_only_given_fields_and_keeps_original() -> None:
+    original = _payload()
+
+    updated = apply_enrichment_patch(
+        original,
+        EnrichmentPatch(
+            senses=(SensePatch(1, translation_pt="  largar "),),
+            ipa="",
+            term_type=TermType.IDIOM,
+            register=Register.SLANG,
+        ),
+    )
+
+    assert updated["senses"][1]["translation_pt"] == "largar"
+    assert updated["senses"][1]["definition_en"] == original["senses"][1]["definition_en"]
+    assert (updated["ipa_us"], updated["term_type"], updated["register"]) == ("", "idiom", "slang")
+    assert original["senses"][1]["translation_pt"] == "desistir"
+
+
+@pytest.mark.parametrize(
+    ("patch", "code", "field", "max_length"),
+    [
+        (EnrichmentPatch(senses=(SensePatch(2),)), "invalid_sense", "senses", None),
+        (EnrichmentPatch(senses=(SensePatch(-1),)), "invalid_sense", "senses", None),
+        (
+            EnrichmentPatch(senses=(SensePatch(0, definition_en=" "),)),
+            "field_required",
+            "definition_en",
+            300,
+        ),
+        (
+            EnrichmentPatch(senses=(SensePatch(0, translation_pt="x" * 201),)),
+            "too_long",
+            "translation_pt",
+            200,
+        ),
+        (EnrichmentPatch(ipa="x" * 201), "too_long", "ipa", 200),
+    ],
+)
+def test_patch_validation(
+    patch: EnrichmentPatch, code: str, field: str, max_length: int | None
+) -> None:
+    with pytest.raises(EnrichmentInputError) as exc:
+        apply_enrichment_patch(_payload(), patch)
+
+    assert (exc.value.code, exc.value.field, exc.value.max) == (code, field, max_length)
+
+
+def test_user_sentence_is_stripped_and_empty_translation_is_null() -> None:
+    assert validate_user_sentence("  I gave up. ", "  ") == ValidatedSentence("I gave up.", None)
+
+
+@pytest.mark.parametrize(
+    ("text", "translation", "code", "field"),
+    [
+        (" ", None, "sentence_required", "text"),
+        ("x" * 301, None, "too_long", "text"),
+        ("ok", "x" * 301, "too_long", "translation_pt"),
+    ],
+)
+def test_user_sentence_validation(
+    text: str, translation: str | None, code: str, field: str
+) -> None:
+    with pytest.raises(EnrichmentInputError) as exc:
+        validate_user_sentence(text, translation)
+
+    assert (exc.value.code, exc.value.field) == (code, field)

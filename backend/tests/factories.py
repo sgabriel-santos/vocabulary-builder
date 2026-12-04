@@ -1,11 +1,23 @@
 """Montagem de cenários via ORM, sem passar pelos casos de uso."""
 
+import uuid
 from datetime import UTC, datetime
+from decimal import Decimal
+from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.adapters.db.models import Occurrence, Term, User
+from app.adapters.db.models import (
+    Occurrence,
+    ProviderCallLog,
+    Term,
+    TermEnrichment,
+    User,
+    UserSettings,
+)
+from app.domain.enrichment import EnrichmentResult, to_payload
 from app.domain.terms import TermOrigin, display_text, normalize_term
+from tests.fakes.llm import enrichment_response
 
 DEFAULT_CREATED_AT = datetime(2025, 12, 1, 12, tzinfo=UTC)
 
@@ -45,3 +57,58 @@ async def make_term(
     )
     await db.flush()
     return term
+
+
+async def make_enrichment(
+    db: AsyncSession,
+    term: Term,
+    *,
+    edited: bool = False,
+    canonical: str | None = None,
+    **overrides: Any,
+) -> TermEnrichment:
+    """Enriquecimento válido para `term` (o payload que o processamento gravaria)."""
+    response = enrichment_response(canonical or term.text, **overrides)
+    result = EnrichmentResult.model_validate(response)
+    enrichment = TermEnrichment(
+        term_id=term.id,
+        payload=to_payload(result),
+        provider="fake",
+        model="fake-model",
+        prompt_version="enrich_term.v1",
+        edited_by_user=edited,
+    )
+    db.add(enrichment)
+    await db.flush()
+    return enrichment
+
+
+async def make_call_log(
+    db: AsyncSession,
+    user: User,
+    cost: str,
+    at: datetime,
+    *,
+    processing_id: uuid.UUID | None = None,
+    outcome: str | None = None,
+) -> None:
+    db.add(
+        ProviderCallLog(
+            user_id=user.id,
+            processing_id=processing_id or uuid.uuid4(),
+            provider="fake",
+            model="fake-model",
+            operation="enrich_term",
+            latency_ms=800,
+            estimated_cost_usd=Decimal(cost),
+            success=True,
+            processing_outcome=outcome,
+            created_at=at,
+        )
+    )
+    await db.flush()
+
+
+async def set_daily_limit(db: AsyncSession, user: User, limit: str) -> None:
+    db.add(UserSettings(user_id=user.id, daily_cost_limit_usd=Decimal(limit)))
+    await db.flush()

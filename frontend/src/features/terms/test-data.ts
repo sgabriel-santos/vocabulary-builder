@@ -14,6 +14,7 @@ export function occurrence(n: number, overrides: Partial<Occurrence> = {}): Occu
     source_url: null,
     source_timestamp_seconds: null,
     captured_at: "2026-03-05T12:30:00Z",
+    sense_index: null,
     ...overrides,
   };
 }
@@ -25,6 +26,13 @@ export function termDetail(overrides: Partial<TermDetail> = {}): TermDetail {
     notes: null,
     created_at: "2026-03-01T12:00:00Z",
     occurrences: [],
+    status: "ready",
+    enrichment: null,
+    sentences: [],
+    merge_proposal: null,
+    new_context_pending: false,
+    spelling_corrected_from: null,
+    text_confirmed: false,
     ...overrides,
   };
 }

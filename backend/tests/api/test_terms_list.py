@@ -5,8 +5,15 @@ import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.adapters.db.models import User
-from tests.factories import make_term
+from app.adapters.db.models import Term, User
+from app.domain.terms import TermStatus
+from tests.factories import (
+    make_call_log,
+    make_enrichment,
+    make_term,
+    set_daily_limit,
+)
+from tests.fakes.clock import FakeClock
 
 TERMS = "/api/v1/terms"
 T0 = datetime(2026, 1, 1, 12, tzinfo=UTC)
@@ -40,16 +47,27 @@ async def test_list_returns_fields_and_total(
                 "occurrence_count": 2,
                 "created_at": "2026-01-01T12:00:00Z",
                 "last_seen_at": "2026-01-04T12:00:00Z",
+                "status": "pending",
+                "term_type": None,
+                "main_translation": None,
+                "merge_pending": False,
             }
         ],
         "total": 1,
+        "failed_count": 0,
+        "daily_limit_reached": False,
     }
 
 
 async def test_list_empty(auth_client: AsyncClient) -> None:
     response = await auth_client.get(TERMS)
 
-    assert response.json() == {"items": [], "total": 0}
+    assert response.json() == {
+        "items": [],
+        "total": 0,
+        "failed_count": 0,
+        "daily_limit_reached": False,
+    }
 
 
 async def test_list_paginates(
@@ -198,7 +216,7 @@ async def test_list_never_shows_other_users_terms(
 
     assert [i["text"] for i in response.json()["items"]] == ["mine"]
     assert response.json()["total"] == 1
-    assert searched.json() == {"items": [], "total": 0}
+    assert (searched.json()["items"], searched.json()["total"]) == ([], 0)
 
 
 @pytest.mark.parametrize(
@@ -223,3 +241,152 @@ async def test_list_requires_session(client: AsyncClient) -> None:
     response = await client.get(TERMS)
 
     assert response.status_code == 401
+
+
+# --- enriquecimento na lista (RF-005, RF-013, RF-014, RF-015, RN-014) ---
+
+
+async def _term_with_status(
+    db: AsyncSession, user: User, text: str, status: TermStatus, *, day: int = 0
+) -> Term:
+    term = await make_term(db, user, text, created_at=_day(day))
+    term.status = status
+    await db.flush()
+    return term
+
+
+async def _scenario(db: AsyncSession, user: User) -> dict[str, Term]:
+    """Um termo por situação; `ready` e `merge` têm enriquecimento."""
+    terms = {
+        "ready": await _term_with_status(db, user, "give up", TermStatus.READY, day=6),
+        "pending": await _term_with_status(db, user, "look after", TermStatus.PENDING, day=5),
+        "enriching": await _term_with_status(db, user, "break in", TermStatus.ENRICHING, day=4),
+        "failed": await _term_with_status(db, user, "give in", TermStatus.FAILED, day=3),
+        "unrecognized": await _term_with_status(db, user, "asdf", TermStatus.UNRECOGNIZED, day=2),
+        "merge": await _term_with_status(db, user, "gave up", TermStatus.READY, day=1),
+    }
+    await make_enrichment(db, terms["ready"])
+    await make_enrichment(db, terms["merge"], canonical="give up")
+    terms["merge"].merge_target_id = terms["ready"].id
+    await db.flush()
+    return terms
+
+
+@pytest.mark.parametrize(
+    ("status", "expected"),
+    [
+        ("all", ["give up", "look after", "break in", "give in", "asdf", "gave up"]),
+        ("ready", ["give up", "gave up"]),
+        ("processing", ["look after", "break in"]),
+        ("failed", ["give in"]),
+        ("unrecognized", ["asdf"]),
+        ("merge_pending", ["gave up"]),
+    ],
+)
+async def test_list_filters_by_status(
+    auth_client: AsyncClient, db_session: AsyncSession, user: User, status: str, expected: list[str]
+) -> None:
+    await _scenario(db_session, user)
+
+    assert await _texts(auth_client, status=status) == expected
+
+
+async def test_status_filter_combines_with_search_and_sort(
+    auth_client: AsyncClient, db_session: AsyncSession, user: User
+) -> None:
+    await _scenario(db_session, user)
+
+    texts = await _texts(auth_client, status="ready", q="up", sort="alpha")
+
+    assert texts == ["gave up", "give up"]
+
+
+async def test_merge_proposal_counts_as_pending_in_any_status(
+    auth_client: AsyncClient, db_session: AsyncSession, user: User
+) -> None:
+    terms = await _scenario(db_session, user)
+    terms["merge"].status = TermStatus.PENDING
+    await db_session.flush()
+
+    assert await _texts(auth_client, status="merge_pending") == ["gave up"]
+
+
+async def test_list_items_show_status_type_translation_and_merge(
+    auth_client: AsyncClient, db_session: AsyncSession, user: User
+) -> None:
+    await _scenario(db_session, user)
+
+    items = {i["text"]: i for i in (await auth_client.get(TERMS)).json()["items"]}
+
+    assert items["give up"] | {"id": None, "created_at": None, "last_seen_at": None} == {
+        "id": None,
+        "text": "give up",
+        "occurrence_count": 0,
+        "created_at": None,
+        "last_seen_at": None,
+        "status": "ready",
+        "term_type": None,
+        "main_translation": "desistir",
+        "merge_pending": False,
+    }
+    assert (items["look after"]["main_translation"], items["look after"]["term_type"]) == (
+        None,
+        None,
+    )
+    assert items["gave up"]["merge_pending"] is True
+    assert {i["status"] for i in items.values()} == {
+        "ready",
+        "pending",
+        "enriching",
+        "failed",
+        "unrecognized",
+    }
+
+
+async def test_list_shows_term_type_copied_by_processing(
+    auth_client: AsyncClient, db_session: AsyncSession, user: User
+) -> None:
+    terms = await _scenario(db_session, user)
+    terms["ready"].term_type = "phrasal_verb"
+    await db_session.flush()
+
+    items = (await auth_client.get(TERMS, params={"status": "ready"})).json()["items"]
+
+    assert {i["text"]: i["term_type"] for i in items} == {
+        "give up": "phrasal_verb",
+        "gave up": None,
+    }
+
+
+async def test_failed_count_ignores_the_filter(
+    auth_client: AsyncClient, db_session: AsyncSession, user: User, other_user: User
+) -> None:
+    await _scenario(db_session, user)
+    await _term_with_status(db_session, other_user, "give in", TermStatus.FAILED)
+
+    for status in ("all", "ready", "unrecognized"):
+        body = (await auth_client.get(TERMS, params={"status": status})).json()
+        assert body["failed_count"] == 1
+
+
+@pytest.mark.parametrize(("spent", "reached"), [("0.49", False), ("0.50", True)])
+async def test_daily_limit_reached_flag(
+    auth_client: AsyncClient,
+    db_session: AsyncSession,
+    user: User,
+    fake_clock: FakeClock,
+    spent: str,
+    reached: bool,
+) -> None:
+    await set_daily_limit(db_session, user, "0.50")
+    await make_call_log(db_session, user, spent, fake_clock.now())
+
+    body = (await auth_client.get(TERMS)).json()
+
+    assert body["daily_limit_reached"] is reached
+
+
+async def test_invalid_status_filter_is_rejected(auth_client: AsyncClient) -> None:
+    response = await auth_client.get(TERMS, params={"status": "done"})
+
+    assert response.status_code == 422
