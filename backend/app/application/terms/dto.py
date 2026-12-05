@@ -1,6 +1,7 @@
 import uuid
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Any
 
 from app.domain.terms import ClassifiedLine
 
@@ -40,12 +41,19 @@ class TermListItem:
     occurrence_count: int
     created_at: datetime
     last_seen_at: datetime
+    status: str
+    term_type: str | None
+    main_translation: str | None
+    merge_pending: bool
 
 
 @dataclass(frozen=True)
 class TermPage:
     items: list[TermListItem]
     total: int
+    # Do usuário, independentes do filtro (RF-005, RN-014).
+    failed_count: int
+    daily_limit_reached: bool
 
 
 @dataclass(frozen=True)
@@ -56,6 +64,29 @@ class OccurrenceView:
     source_url: str | None
     source_timestamp_seconds: int | None
     captured_at: datetime
+    sense_index: int | None
+
+
+@dataclass(frozen=True)
+class EnrichmentView:
+    payload: dict[str, Any]
+    edited_by_user: bool
+    canonical_form: str
+
+
+@dataclass(frozen=True)
+class SentenceView:
+    id: uuid.UUID
+    text: str
+    translation_pt: str | None
+    origin: str
+
+
+@dataclass(frozen=True)
+class MergeProposalView:
+    id: uuid.UUID
+    text: str
+    target_edited: bool
 
 
 @dataclass(frozen=True)
@@ -65,3 +96,10 @@ class TermDetail:
     notes: str | None
     created_at: datetime
     occurrences: list[OccurrenceView]
+    status: str
+    enrichment: EnrichmentView | None
+    sentences: list[SentenceView]
+    merge_proposal: MergeProposalView | None
+    new_context_pending: bool
+    spelling_corrected_from: str | None
+    text_confirmed: bool

@@ -10,8 +10,13 @@ from app.application.terms.dto import OccurrenceView
 from app.application.terms.errors import OccurrenceNotFound, TermNotFound
 
 
-async def get_owned_term(db: AsyncSession, user_id: uuid.UUID, term_id: uuid.UUID) -> Term:
-    term = await db.scalar(select(Term).where(Term.id == term_id, Term.user_id == user_id))
+async def get_owned_term(
+    db: AsyncSession, user_id: uuid.UUID, term_id: uuid.UUID, *, for_update: bool = False
+) -> Term:
+    query = select(Term).where(Term.id == term_id, Term.user_id == user_id)
+    if for_update:
+        query = query.with_for_update().execution_options(populate_existing=True)
+    term = await db.scalar(query)
     if term is None:
         raise TermNotFound
     return term
@@ -37,4 +42,5 @@ def occurrence_view(occurrence: Occurrence) -> OccurrenceView:
         source_url=occurrence.source_url,
         source_timestamp_seconds=occurrence.source_timestamp_seconds,
         captured_at=occurrence.captured_at,
+        sense_index=occurrence.sense_index,
     )

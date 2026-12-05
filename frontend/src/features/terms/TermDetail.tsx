@@ -4,6 +4,15 @@ import { toast } from "sonner";
 
 import { $api, ApiError } from "@/api/client";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { EnrichmentEditForm } from "@/features/enrichment/EnrichmentEditForm";
+import { EnrichmentNotices } from "@/features/enrichment/EnrichmentNotices";
+import { EnrichmentView } from "@/features/enrichment/EnrichmentView";
+import { MergeBanner } from "@/features/enrichment/MergeBanner";
+import { isProcessing, POLL_INTERVAL_MS } from "@/features/enrichment/polling";
+import { ProcessingNotice } from "@/features/enrichment/ProcessingNotice";
+import { ReprocessButton } from "@/features/enrichment/ReprocessButton";
+import { SentenceList } from "@/features/enrichment/SentenceList";
+import { StatusBadges } from "@/features/enrichment/StatusBadge";
 
 import { ConfirmDialog } from "./ConfirmDialog";
 import { extractApiError, GENERIC_ERROR_MESSAGE, messageFor } from "./error-messages";
@@ -18,10 +27,17 @@ function deleteTitle(text: string, count: number): string {
 }
 
 export function TermDetail({ termId }: { termId: string }) {
-  const query = $api.useQuery("get", "/api/v1/terms/{term_id}", {
-    params: { path: { term_id: termId } },
-  });
+  const query = $api.useQuery(
+    "get",
+    "/api/v1/terms/{term_id}",
+    { params: { path: { term_id: termId } } },
+    {
+      refetchInterval: (current) =>
+        current.state.data && isProcessing(current.state.data.status) ? POLL_INTERVAL_MS : false,
+    },
+  );
   const [editing, setEditing] = useState(false);
+  const [editingEnrichment, setEditingEnrichment] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const remove = useDeleteTerm(termId);
 
@@ -56,6 +72,7 @@ export function TermDetail({ termId }: { termId: string }) {
   }
 
   const term = query.data;
+  const senses = term.enrichment?.payload.senses ?? [];
 
   function handleDelete() {
     remove.mutate(
@@ -81,9 +98,12 @@ export function TermDetail({ termId }: { termId: string }) {
         />
       ) : (
         <div className="space-y-3">
-          <h1 className="text-2xl font-semibold break-words">{term.text}</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-semibold break-words">{term.text}</h1>
+            <StatusBadges status={term.status} mergePending={term.merge_proposal !== null} />
+          </div>
           {term.notes && <p className="break-words whitespace-pre-wrap">{term.notes}</p>}
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button
               variant="outline"
               aria-label="Editar termo"
@@ -93,6 +113,7 @@ export function TermDetail({ termId }: { termId: string }) {
             >
               Editar
             </Button>
+            <ReprocessButton term={term} />
             <Button
               variant="destructive"
               aria-label="Excluir termo"
@@ -106,6 +127,40 @@ export function TermDetail({ termId }: { termId: string }) {
         </div>
       )}
 
+      <section className="space-y-4">
+        <h2 className="sr-only">Enriquecimento</h2>
+        {term.merge_proposal && <MergeBanner term={term} proposal={term.merge_proposal} />}
+        <EnrichmentNotices term={term} />
+        {isProcessing(term.status) && <ProcessingNotice hasPrevious={term.enrichment !== null} />}
+        {term.enrichment &&
+          (editingEnrichment ? (
+            <EnrichmentEditForm
+              termId={termId}
+              payload={term.enrichment.payload}
+              onDone={() => {
+                setEditingEnrichment(false);
+              }}
+            />
+          ) : (
+            <>
+              <EnrichmentView payload={term.enrichment.payload} />
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setEditingEnrichment(true);
+                }}
+              >
+                Editar enriquecimento
+              </Button>
+            </>
+          ))}
+      </section>
+
+      {term.enrichment && (
+        <SentenceList termId={termId} sentences={term.sentences} occurrences={term.occurrences} />
+      )}
+
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">Ocorrências</h2>
         {term.occurrences.length === 0 ? (
@@ -114,7 +169,13 @@ export function TermDetail({ termId }: { termId: string }) {
           <ul className="divide-y">
             {term.occurrences.map((occurrence) => (
               <li key={occurrence.id} className="py-3">
-                <OccurrenceItem termId={termId} occurrence={occurrence} />
+                <OccurrenceItem
+                  termId={termId}
+                  occurrence={occurrence}
+                  sense={
+                    occurrence.sense_index == null ? undefined : senses[occurrence.sense_index]
+                  }
+                />
               </li>
             ))}
           </ul>

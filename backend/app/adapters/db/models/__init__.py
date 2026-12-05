@@ -1,8 +1,21 @@
 """Modelos ORM. Importados aqui para o Alembic enxergar o metadata completo."""
 
+from app.adapters.db.models.example_sentence import ExampleSentence
 from app.adapters.db.models.occurrence import Occurrence
+from app.adapters.db.models.provider_call_log import ProviderCallLog
 from app.adapters.db.models.session import UserSession
 from app.adapters.db.models.term import Term
+from app.adapters.db.models.term_enrichment import TermEnrichment
 from app.adapters.db.models.user import User
+from app.adapters.db.models.user_settings import UserSettings
 
-__all__ = ["Occurrence", "Term", "User", "UserSession"]
+__all__ = [
+    "ExampleSentence",
+    "Occurrence",
+    "ProviderCallLog",
+    "Term",
+    "TermEnrichment",
+    "User",
+    "UserSession",
+    "UserSettings",
+]

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "@tanstack/react-router";
-import { PlusIcon } from "lucide-react";
+import { PlusIcon, SettingsIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { meQueryOptions } from "@/api/client";
@@ -19,7 +19,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="min-h-dvh">
       {/* viewport-fit=cover: no app instalado o Android desenha a página por trás das barras do sistema */}
       <header className="bg-background sticky top-0 z-10 flex items-center justify-between gap-2 border-b pt-[calc(0.75rem+env(safe-area-inset-top))] pr-[max(1rem,env(safe-area-inset-right))] pb-3 pl-[max(1rem,env(safe-area-inset-left))]">
-        <nav className="flex min-w-0 items-center gap-4">
+        <nav className="flex min-w-0 items-center gap-3 sm:gap-4">
           <span className="truncate font-semibold">Vocabulary Builder</span>
           <Link
             to="/"
@@ -37,10 +37,19 @@ export function AppShell({ children }: { children: ReactNode }) {
             Importar
           </Link>
         </nav>
-        <div className="flex min-w-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           <span className="text-muted-foreground hidden truncate text-sm sm:inline">
             {me.data?.email}
           </span>
+          <Link
+            to="/settings"
+            aria-label="Configurações"
+            title="Configurações"
+            className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
+            activeProps={{ className: "bg-muted" }}
+          >
+            <SettingsIcon />
+          </Link>
           <Button
             variant="outline"
             size="sm"

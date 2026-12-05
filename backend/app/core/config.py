@@ -1,11 +1,13 @@
 """Configuração da aplicação a partir de variáveis de ambiente e de /run/secrets."""
 
 import re
+import tempfile
+from decimal import Decimal
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal, Self
 
-from pydantic import SecretStr, model_validator
+from pydantic import SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 
@@ -45,6 +47,24 @@ class Settings(BaseSettings):
 
     seed_user_email: str = "dev@example.com"
     seed_user_password: SecretStr = SecretStr("dev-password-123")
+
+    # Enriquecimento por IA. Sem chave, as chamadas falham e os termos terminam `failed`.
+    gemini_api_key: SecretStr | None = None
+    llm_model: str = "gemini-3.5-flash-lite"
+    llm_input_usd_per_mtok: Decimal = Decimal("0.30")
+    llm_output_usd_per_mtok: Decimal = Decimal("2.50")
+    llm_timeout_seconds: float = 60
+    llm_temperature: float = 0.4
+    llm_thinking_level: Literal["minimal", "low", "medium", "high"] | None = "minimal"
+    worker_poll_seconds: float = 5
+    enrichment_retry_base_seconds: float = 2
+    worker_heartbeat_path: Path = Path(tempfile.gettempdir()) / "vocab-worker-heartbeat"
+
+    @field_validator("gemini_api_key", "llm_thinking_level", mode="before")
+    @classmethod
+    def _empty_as_none(cls, value: object) -> object:
+        # `.env` com `CHAVE=` vazio significa "não definido".
+        return None if value == "" else value
 
     @model_validator(mode="after")
     def _validate(self) -> Self:

@@ -6,7 +6,9 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.db.models import Occurrence, Term
+from app.application.enrichment.triggers import request_processing
 from app.application.terms.dto import BulkPreview, BulkSummary
+from app.domain.enrichment import TriggerReason
 from app.domain.terms import (
     LineStatus,
     TermErrorCode,
@@ -75,6 +77,7 @@ async def confirm_bulk_import(
                         "origin": TermOrigin.BULK_IMPORT,
                         "created_at": now,
                         "updated_at": now,
+                        "queued_at": now,
                     }
                     for normalized, display in firsts.items()
                 ]
@@ -82,7 +85,8 @@ async def confirm_bulk_import(
             .on_conflict_do_nothing(index_elements=["user_id", "normalized_text"])
             .returning(Term.id)
         )
-        terms_created = len(created.all())
+        created_ids = set(created.all())
+        terms_created = len(created_ids)
 
         rows = await db.execute(
             select(Term.normalized_text, Term.id).where(
@@ -90,6 +94,16 @@ async def confirm_bulk_import(
             )
         )
         id_by_normalized: dict[str, uuid.UUID] = {n: i for n, i in rows}
+
+        # Um gatilho por termo existente, não por linha. Trava em ordem de id para que
+        # lotes simultâneos não entrem em deadlock.
+        existing_ids = set(id_by_normalized.values()) - created_ids
+        if existing_ids:
+            existing = await db.scalars(
+                select(Term).where(Term.id.in_(existing_ids)).order_by(Term.id).with_for_update()
+            )
+            for term in existing:
+                await request_processing(db, term, TriggerReason.NEW_OCCURRENCE, now)
 
         await db.execute(
             pg_insert(Occurrence).values(

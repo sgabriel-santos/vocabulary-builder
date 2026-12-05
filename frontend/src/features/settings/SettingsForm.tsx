@@ -1,0 +1,210 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { useState, type SubmitEvent } from "react";
+import { toast } from "sonner";
+
+import { $api } from "@/api/client";
+import type { components } from "@/api/schema";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { formatUsd, formatUsdPrecise } from "@/features/enrichment/format";
+import { errorMessage, extractApiError, messageFor } from "@/features/terms/error-messages";
+import { FormField } from "@/features/terms/FormField";
+import { LIST_KEY } from "@/features/terms/useTermMutations";
+
+import { costLimitInput, parseCostLimit } from "./cost-limit";
+
+type Settings = components["schemas"]["SettingsResponse"];
+type CefrLevel = components["schemas"]["CefrLevel"];
+
+const CEFR_LEVELS: readonly CefrLevel[] = ["A1", "A2", "B1", "B2", "C1", "C2"];
+const CEFR_OPTIONS = CEFR_LEVELS.map((level) => ({ value: level, label: level }));
+const INTERESTS_MAX = 500;
+const SETTINGS_KEY = ["get", "/api/v1/settings"] as const;
+
+function SpendingSummary({ settings }: { settings: Settings }) {
+  return (
+    <dl className="grid gap-1 text-sm sm:grid-cols-[auto_1fr] sm:gap-x-4">
+      <dt className="text-muted-foreground">Gasto hoje</dt>
+      <dd>
+        {formatUsdPrecise(settings.spent_today_usd)} de {formatUsd(settings.daily_cost_limit_usd)}
+      </dd>
+      <dt className="text-muted-foreground">Custo médio por termo</dt>
+      <dd>
+        {settings.avg_cost_per_term_usd === null
+          ? "—"
+          : formatUsdPrecise(settings.avg_cost_per_term_usd)}
+      </dd>
+    </dl>
+  );
+}
+
+function SettingsFields({ settings }: { settings: Settings }) {
+  const queryClient = useQueryClient();
+  const [level, setLevel] = useState<CefrLevel>(settings.cefr_level);
+  const [interests, setInterests] = useState(settings.interests ?? "");
+  const [limit, setLimit] = useState(costLimitInput(settings.daily_cost_limit_usd));
+  const [limitError, setLimitError] = useState<string>();
+  const save = $api.useMutation("put", "/api/v1/settings", {
+    onSuccess: async (saved) => {
+      queryClient.setQueryData(SETTINGS_KEY, saved);
+      // O aviso de limite atingido da lista depende do limite.
+      await queryClient.invalidateQueries({ queryKey: LIST_KEY });
+    },
+  });
+
+  const apiError = extractApiError(save.error);
+  const errorFor = (field: string) =>
+    apiError?.field === field ? messageFor(apiError) : undefined;
+  const generalError =
+    save.isError && !errorFor("interests") && !errorFor("daily_cost_limit_usd")
+      ? errorMessage(save.error)
+      : undefined;
+
+  function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const parsedLimit = parseCostLimit(limit);
+    if (parsedLimit === undefined) {
+      setLimitError(messageFor({ code: "invalid_cost_limit" }));
+      return;
+    }
+    setLimitError(undefined);
+    save.mutate(
+      {
+        body: {
+          cefr_level: level,
+          interests: interests.trim() === "" ? null : interests,
+          daily_cost_limit_usd: parsedLimit,
+        },
+      },
+      {
+        onSuccess: (saved) => {
+          setLimit(costLimitInput(saved.daily_cost_limit_usd));
+          toast.success("Configurações salvas.");
+        },
+      },
+    );
+  }
+
+  return (
+    <form className="space-y-5" onSubmit={handleSubmit} noValidate>
+      <div className="space-y-2">
+        <span className="text-sm font-medium">Nível de inglês</span>
+        <Select
+          items={CEFR_OPTIONS}
+          value={level}
+          onValueChange={(value) => {
+            if (value) setLevel(value);
+          }}
+        >
+          <SelectTrigger aria-label="Nível de inglês" className="w-full sm:w-32">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {CEFR_OPTIONS.map((option) => (
+              <SelectItem key={option.value} value={option.value}>
+                {option.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <p className="text-muted-foreground text-sm">
+          Orienta a linguagem das definições e das frases de exemplo.
+        </p>
+      </div>
+
+      <FormField id="interests" label="Interesses" error={errorFor("interests")}>
+        {(props) => (
+          <div className="space-y-1">
+            <Textarea
+              {...props}
+              value={interests}
+              onChange={(event) => {
+                setInterests(event.target.value);
+              }}
+              maxLength={INTERESTS_MAX}
+              rows={3}
+              placeholder="Ex.: tecnologia, futebol, culinária"
+            />
+            <p className="text-muted-foreground text-right text-xs">
+              {interests.length}/{INTERESTS_MAX}
+            </p>
+          </div>
+        )}
+      </FormField>
+
+      <FormField
+        id="daily-cost-limit"
+        label="Limite diário de IA (US$)"
+        error={limitError ?? errorFor("daily_cost_limit_usd")}
+      >
+        {(props) => (
+          <Input
+            {...props}
+            value={limit}
+            onChange={(event) => {
+              setLimit(event.target.value);
+            }}
+            inputMode="decimal"
+            autoComplete="off"
+            className="sm:w-32"
+          />
+        )}
+      </FormField>
+
+      {generalError && (
+        <p role="alert" className="text-destructive text-sm">
+          {generalError}
+        </p>
+      )}
+      <Button type="submit" disabled={save.isPending}>
+        {save.isPending ? "Salvando…" : "Salvar"}
+      </Button>
+    </form>
+  );
+}
+
+/** RF-017 e RF-018. */
+export function SettingsForm() {
+  const query = $api.useQuery("get", "/api/v1/settings");
+
+  if (query.isPending) {
+    return <p className="text-muted-foreground">Carregando…</p>;
+  }
+  if (query.isError) {
+    return (
+      <div role="alert" className="space-y-2">
+        <p className="text-destructive">Não foi possível carregar as configurações.</p>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            void query.refetch();
+          }}
+        >
+          Tentar novamente
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-8">
+      <section className="space-y-3">
+        <h2 className="text-lg font-semibold">Uso de IA</h2>
+        <SpendingSummary settings={query.data} />
+      </section>
+      <section className="space-y-3">
+        <h2 className="text-lg font-semibold">Preferências</h2>
+        <SettingsFields settings={query.data} />
+      </section>
+    </div>
+  );
+}

@@ -11,6 +11,8 @@ readonly REGISTRY=ghcr.io
 readonly REPOS=(ghcr.io/sgabriel-santos/vocab-api ghcr.io/sgabriel-santos/vocab-web)
 readonly SMOKE_ATTEMPTS=10
 readonly SMOKE_INTERVAL=6
+readonly WORKER_ATTEMPTS=12
+readonly WORKER_INTERVAL=5
 
 usage() {
   echo "uso: echo <token> | $0 <sha de 40 caracteres> <usuário do GHCR>" >&2
@@ -45,23 +47,44 @@ echo "==> up (migrate roda antes da api pelo depends_on)"
 "${compose[@]}" up -d --remove-orphans
 
 echo "==> smoke test https://$app_domain/api/v1/health"
+smoke_ok=false
 for attempt in $(seq 1 "$SMOKE_ATTEMPTS"); do
   if curl -fsS --max-time 5 "https://$app_domain/api/v1/health"; then
     echo
-    echo "$sha" >"$APP_DIR/current_tag"
-    # Mantém as duas tags mais recentes de cada imagem (a atual e a anterior, para rollback)
-    for repo in "${REPOS[@]}"; do
-      docker image ls "$repo" --format '{{.CreatedAt}}\t{{.Repository}}:{{.Tag}}' \
-        | sort -r | tail -n +3 | cut -f2 \
-        | xargs -r docker image rm >/dev/null 2>&1 || true
-    done
-    echo "==> deploy de $sha concluído"
-    exit 0
+    smoke_ok=true
+    break
   fi
   echo "tentativa $attempt/$SMOKE_ATTEMPTS falhou; nova tentativa em ${SMOKE_INTERVAL}s"
   sleep "$SMOKE_INTERVAL"
 done
+if [[ "$smoke_ok" != true ]]; then
+  echo "==> SMOKE TEST FALHOU: $sha não respondeu em /api/v1/health." >&2
+  echo "    current_tag não foi alterado. Veja: docker compose -f compose.prod.yaml logs api migrate" >&2
+  exit 1
+fi
 
-echo "==> SMOKE TEST FALHOU: $sha não respondeu em /api/v1/health." >&2
-echo "    current_tag não foi alterado. Veja: docker compose -f compose.prod.yaml logs api migrate" >&2
-exit 1
+echo "==> aguardando o worker ficar healthy"
+worker_status=""
+for attempt in $(seq 1 "$WORKER_ATTEMPTS"); do
+  worker_id="$("${compose[@]}" ps -q worker)"
+  if [[ -n "$worker_id" ]]; then
+    worker_status="$(docker inspect --format '{{.State.Health.Status}}' "$worker_id" 2>/dev/null || true)"
+  fi
+  [[ "$worker_status" == healthy ]] && break
+  echo "worker: ${worker_status:-sem container} ($attempt/$WORKER_ATTEMPTS); nova checagem em ${WORKER_INTERVAL}s"
+  sleep "$WORKER_INTERVAL"
+done
+if [[ "$worker_status" != healthy ]]; then
+  echo "==> WORKER NÃO FICOU HEALTHY em $sha (estado: ${worker_status:-sem container})." >&2
+  echo "    current_tag não foi alterado. Veja: docker compose -f compose.prod.yaml logs worker" >&2
+  exit 1
+fi
+
+echo "$sha" >"$APP_DIR/current_tag"
+# Mantém as duas tags mais recentes de cada imagem (a atual e a anterior, para rollback)
+for repo in "${REPOS[@]}"; do
+  docker image ls "$repo" --format '{{.CreatedAt}}\t{{.Repository}}:{{.Tag}}' \
+    | sort -r | tail -n +3 | cut -f2 \
+    | xargs -r docker image rm >/dev/null 2>&1 || true
+done
+echo "==> deploy de $sha concluído"

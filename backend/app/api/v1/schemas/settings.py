@@ -1,0 +1,24 @@
+from decimal import Decimal
+
+from pydantic import BaseModel, Field
+
+from app.domain.enrichment import CefrLevel
+
+_TEXT_FIELD_MAX = 10_000
+
+
+class SettingsResponse(BaseModel):
+    """Valores em US$ como string decimal, sem perda de precisão."""
+
+    cefr_level: CefrLevel
+    interests: str | None
+    daily_cost_limit_usd: Decimal
+    spent_today_usd: Decimal
+    avg_cost_per_term_usd: Decimal | None
+
+
+class SettingsUpdateRequest(BaseModel):
+    # Texto livre: a validação de negócio (com código de erro) fica no domínio.
+    cefr_level: str = Field(max_length=_TEXT_FIELD_MAX)
+    interests: str | None = Field(default=None, max_length=_TEXT_FIELD_MAX)
+    daily_cost_limit_usd: Decimal

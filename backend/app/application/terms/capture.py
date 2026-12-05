@@ -5,7 +5,9 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.db.models import Occurrence, Term
+from app.application.enrichment.triggers import request_processing
 from app.application.terms.dto import CaptureResult, TermRef
+from app.domain.enrichment import TriggerReason
 from app.domain.terms import (
     TermOrigin,
     TermStatus,
@@ -34,6 +36,7 @@ async def capture_term(
             origin=TermOrigin.MANUAL,
             created_at=now,
             updated_at=now,
+            queued_at=now,
         )
         .on_conflict_do_nothing(index_elements=["user_id", "normalized_text"])
         .returning(Term.id)
@@ -53,6 +56,7 @@ async def capture_term(
         except TermValidationError:
             await db.rollback()
             raise
+        await request_processing(db, term, TriggerReason.NEW_OCCURRENCE, now)
         term_ref, created = TermRef(term.id, term.text), False
 
     occurrence = Occurrence(

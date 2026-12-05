@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import type { components } from "@/api/schema";
@@ -17,12 +17,16 @@ function item(n: number, overrides: Partial<Item> = {}): Item {
     occurrence_count: 2,
     created_at: "2026-03-05T12:00:00Z",
     last_seen_at: "2026-03-05T12:00:00Z",
+    status: "ready",
+    term_type: null,
+    main_translation: null,
+    merge_pending: false,
     ...overrides,
   };
 }
 
 /** Responde como a API: fatia `all` por `offset`/`limit` e registra as queries recebidas. */
-function serveTerms(all: Item[]) {
+function serveTerms(all: Item[], { failedCount = 0, dailyLimitReached = false } = {}) {
   const requests: URLSearchParams[] = [];
   server.use(
     http.get("/api/v1/terms", ({ request, response }) => {
@@ -30,7 +34,12 @@ function serveTerms(all: Item[]) {
       requests.push(params);
       const offset = Number(params.get("offset") ?? 0);
       const limit = Number(params.get("limit") ?? PAGE_SIZE);
-      return response(200).json({ items: all.slice(offset, offset + limit), total: all.length });
+      return response(200).json({
+        items: all.slice(offset, offset + limit),
+        total: all.length,
+        failed_count: failedCount,
+        daily_limit_reached: dailyLimitReached,
+      });
     }),
   );
   return requests;
@@ -39,7 +48,7 @@ function serveTerms(all: Item[]) {
 describe("TermList", () => {
   it("mostra texto com link, contagem de ocorrências e data de criação", async () => {
     const requests = serveTerms([item(1, { text: "give up" }), item(2, { occurrence_count: 1 })]);
-    await renderWithRouter(<TermList q="" sort="recent" />);
+    await renderWithRouter(<TermList q="" sort="recent" status="all" />);
 
     const link = await screen.findByRole("link", { name: "give up" });
     expect(link).toHaveAttribute("href", `/terms/${item(1).id}`);
@@ -56,7 +65,7 @@ describe("TermList", () => {
   it("carrega mais com o offset correto e some ao atingir o total", async () => {
     const all = Array.from({ length: PAGE_SIZE + 3 }, (_, i) => item(i));
     const requests = serveTerms(all);
-    await renderWithRouter(<TermList q="" sort="recent" />);
+    await renderWithRouter(<TermList q="" sort="recent" status="all" />);
     const user = userEvent.setup();
 
     await user.click(await screen.findByRole("button", { name: "Carregar mais" }));
@@ -70,7 +79,7 @@ describe("TermList", () => {
 
   it("envia a busca e a ordenação", async () => {
     const requests = serveTerms([item(1)]);
-    await renderWithRouter(<TermList q="give" sort="alpha" />);
+    await renderWithRouter(<TermList q="give" sort="alpha" status="all" />);
 
     await screen.findByRole("link", { name: "term 1" });
     expect(requests[0]?.get("q")).toBe("give");
@@ -79,7 +88,7 @@ describe("TermList", () => {
 
   it("sem termos e sem busca, mostra o estado vazio com atalhos", async () => {
     serveTerms([]);
-    await renderWithRouter(<TermList q="" sort="recent" />);
+    await renderWithRouter(<TermList q="" sort="recent" status="all" />);
 
     expect(await screen.findByText("Você ainda não tem termos.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Capturar termo" })).toHaveAttribute(
@@ -91,10 +100,141 @@ describe("TermList", () => {
 
   it("com busca sem resultado, mostra 'Nenhum termo encontrado.'", async () => {
     serveTerms([]);
-    await renderWithRouter(<TermList q="xyz" sort="recent" />);
+    await renderWithRouter(<TermList q="xyz" sort="recent" status="all" />);
 
     expect(await screen.findByText("Nenhum termo encontrado.")).toBeInTheDocument();
     expect(screen.queryByText("Você ainda não tem termos.")).not.toBeInTheDocument();
+  });
+
+  it("mostra tipo e tradução principal e os selos de status", async () => {
+    serveTerms([
+      item(1, { text: "give up", term_type: "phrasal_verb", main_translation: "desistir" }),
+      item(2, { text: "gave up", status: "ready", merge_pending: true }),
+      item(3, { text: "bank", status: "enriching" }),
+      item(4, { text: "asdf", status: "unrecognized" }),
+      item(5, { text: "oops", status: "failed" }),
+    ]);
+    await renderWithRouter(<TermList q="" sort="recent" status="all" />);
+
+    await screen.findByRole("link", { name: "give up" });
+    const [giveUp, gaveUp, bank, asdf, oops] = screen
+      .getAllByRole("listitem")
+      .map((row) => within(row));
+    expect(giveUp?.getByText("phrasal verb · desistir")).toBeInTheDocument();
+    expect(gaveUp?.getByText("Fusão pendente")).toBeInTheDocument();
+    expect(bank?.getByText("Processando")).toBeInTheDocument();
+    expect(asdf?.getByText("Não reconhecido")).toBeInTheDocument();
+    expect(oops?.getByText("Falhou")).toBeInTheDocument();
+  });
+
+  it("envia o filtro de status e o omite quando é 'all'", async () => {
+    const requests = serveTerms([]);
+    const { unmount } = await renderWithRouter(
+      <TermList q="" sort="recent" status="merge_pending" />,
+    );
+    expect(await screen.findByText("Nenhum termo encontrado.")).toBeInTheDocument();
+    expect(requests[0]?.get("status")).toBe("merge_pending");
+    unmount();
+
+    await renderWithRouter(<TermList q="" sort="recent" status="all" />);
+    await screen.findByText("Você ainda não tem termos.");
+    expect(requests[1]?.has("status")).toBe(false);
+  });
+
+  it("avisa do limite diário só quando há termo em processamento", async () => {
+    serveTerms([item(1, { status: "pending" })], { dailyLimitReached: true });
+    const { unmount } = await renderWithRouter(<TermList q="" sort="recent" status="all" />);
+    expect(
+      await screen.findByText(
+        "Limite diário atingido; os termos restantes serão processados amanhã.",
+      ),
+    ).toBeInTheDocument();
+    unmount();
+
+    serveTerms([item(1)], { dailyLimitReached: true });
+    await renderWithRouter(<TermList q="" sort="recent" status="all" />);
+    await screen.findByRole("link", { name: "term 1" });
+    expect(screen.queryByText(/Limite diário atingido/)).not.toBeInTheDocument();
+  });
+
+  it("reprocessa os termos com falha e mostra a contagem", async () => {
+    let calls = 0;
+    serveTerms([item(1, { status: "failed" })], { failedCount: 2 });
+    server.use(
+      http.post("/api/v1/terms/reprocess-failed", ({ response }) => {
+        calls += 1;
+        return response(200).json({ requeued: 2 });
+      }),
+    );
+    await renderWithRouter(<TermList q="" sort="recent" status="all" />);
+
+    await userEvent
+      .setup()
+      .click(await screen.findByRole("button", { name: "Reprocessar com falha (2)" }));
+
+    expect(await screen.findByText("2 termos reenviados para processamento.")).toBeInTheDocument();
+    expect(calls).toBe(1);
+  });
+
+  it("sem termos com falha, não oferece reprocessar", async () => {
+    serveTerms([item(1)]);
+    await renderWithRouter(<TermList q="" sort="recent" status="all" />);
+
+    await screen.findByRole("link", { name: "term 1" });
+    expect(screen.queryByRole("button", { name: /Reprocessar com falha/ })).not.toBeInTheDocument();
+  });
+
+  it("reprocessar com o limite atingido mostra a mensagem com o valor", async () => {
+    serveTerms([item(1, { status: "failed" })], { failedCount: 1 });
+    server.use(
+      http.post("/api/v1/terms/reprocess-failed", ({ response }) =>
+        response(409).json({
+          detail: { code: "daily_limit_reached", spent: "0.51", limit: "0.50" },
+        }),
+      ),
+    );
+    await renderWithRouter(<TermList q="" sort="recent" status="all" />);
+
+    await userEvent
+      .setup()
+      .click(await screen.findByRole("button", { name: "Reprocessar com falha (1)" }));
+
+    expect(
+      await screen.findByText(
+        "Limite diário de IA atingido (US$ 0,50). O enriquecimento volta amanhã ou ao aumentar o limite.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  describe("atualização automática", () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("refaz a consulta a cada 3 s enquanto há termo em processamento", async () => {
+      const requests = serveTerms([item(1, { status: "pending" })]);
+      await renderWithRouter(<TermList q="" sort="recent" status="all" />);
+      await screen.findByRole("link", { name: "term 1" });
+
+      await act(() => vi.advanceTimersByTimeAsync(3000));
+
+      await vi.waitFor(() => {
+        expect(requests.length).toBeGreaterThanOrEqual(2);
+      });
+    });
+
+    it("não refaz a consulta sem termo em processamento", async () => {
+      const requests = serveTerms([item(1)]);
+      await renderWithRouter(<TermList q="" sort="recent" status="all" />);
+      await screen.findByRole("link", { name: "term 1" });
+
+      await act(() => vi.advanceTimersByTimeAsync(6000));
+
+      expect(requests).toHaveLength(1);
+    });
   });
 
   it("mostra erro com opção de tentar novamente", async () => {
@@ -103,7 +243,7 @@ describe("TermList", () => {
         response.untyped(new Response(null, { status: 500 })),
       ),
     );
-    await renderWithRouter(<TermList q="" sort="recent" />);
+    await renderWithRouter(<TermList q="" sort="recent" status="all" />);
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Não foi possível carregar os termos.",

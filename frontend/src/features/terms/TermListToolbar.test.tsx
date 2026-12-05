@@ -6,16 +6,19 @@ import { TermListToolbar } from "./TermListToolbar";
 function renderToolbar(props: Partial<Parameters<typeof TermListToolbar>[0]> = {}) {
   const onQChange = vi.fn();
   const onSortChange = vi.fn();
+  const onStatusChange = vi.fn();
   render(
     <TermListToolbar
       q=""
       sort="recent"
+      status="all"
       onQChange={onQChange}
       onSortChange={onSortChange}
+      onStatusChange={onStatusChange}
       {...props}
     />,
   );
-  return { onQChange, onSortChange };
+  return { onQChange, onSortChange, onStatusChange };
 }
 
 describe("TermListToolbar", () => {
@@ -44,8 +47,26 @@ describe("TermListToolbar", () => {
     expect(onSortChange).toHaveBeenCalledWith("alpha");
   });
 
+  it("mostra o filtro de status atual e envia o escolhido", async () => {
+    const { onStatusChange } = renderToolbar({ status: "failed" });
+    const user = userEvent.setup();
+
+    const trigger = screen.getByRole("combobox", { name: "Status" });
+    expect(trigger).toHaveTextContent("Falhou");
+    await user.click(trigger);
+    await user.click(await screen.findByRole("option", { name: "Fusão pendente" }));
+
+    expect(onStatusChange).toHaveBeenCalledWith("merge_pending");
+  });
+
   it("acompanha mudança externa da busca", () => {
-    const props = { sort: "recent" as const, onQChange: vi.fn(), onSortChange: vi.fn() };
+    const props = {
+      sort: "recent" as const,
+      status: "all" as const,
+      onQChange: vi.fn(),
+      onSortChange: vi.fn(),
+      onStatusChange: vi.fn(),
+    };
     const { rerender } = render(<TermListToolbar q="old" {...props} />);
 
     rerender(<TermListToolbar q="new" {...props} />);

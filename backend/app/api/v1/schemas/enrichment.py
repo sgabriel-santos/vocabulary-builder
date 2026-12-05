@@ -1,0 +1,93 @@
+import uuid
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.domain.enrichment import CefrLevel, Frequency, Register, SentenceOrigin
+from app.domain.terms import TermType
+
+# Limites só de segurança: as regras de negócio (e seus limites) ficam em domain/enrichment.py.
+_TEXT_FIELD_MAX = 10_000
+_SENSES_PATCH_MAX = 50
+
+
+class SenseResponse(BaseModel):
+    part_of_speech: str
+    definition_en: str
+    translation_pt: str
+    is_common: bool
+
+
+class ConfusionResponse(BaseModel):
+    term: str
+    explanation_pt: str
+
+
+# `register` colide com `BaseModel.register` (ABC); o JSON usa o alias.
+_REGISTER_ALIAS = ConfigDict(validate_by_name=True, validate_by_alias=True, serialize_by_alias=True)
+
+
+class EnrichmentPayloadResponse(BaseModel):
+    model_config = _REGISTER_ALIAS
+
+    canonical_form: str
+    term_type: TermType
+    ipa_us: str
+    senses: list[SenseResponse]
+    inflections: list[str]
+    register_: Register = Field(alias="register")
+    cefr_level: CefrLevel
+    frequency: Frequency
+    collocations: list[str]
+    synonyms: list[str]
+    antonyms: list[str]
+    common_confusions: list[ConfusionResponse]
+
+
+class EnrichmentResponse(BaseModel):
+    payload: EnrichmentPayloadResponse
+    edited_by_user: bool
+    canonical_form: str
+
+
+class SentenceResponse(BaseModel):
+    id: uuid.UUID
+    text: str
+    translation_pt: str | None
+    origin: SentenceOrigin
+
+
+class MergeProposalResponse(BaseModel):
+    id: uuid.UUID
+    text: str
+    target_edited: bool
+
+
+class SensePatchRequest(BaseModel):
+    index: int = Field(ge=0, description="Posição do sentido em `payload.senses`, a partir de 0")
+    definition_en: str | None = Field(default=None, max_length=_TEXT_FIELD_MAX)
+    translation_pt: str | None = Field(default=None, max_length=_TEXT_FIELD_MAX)
+
+
+class EnrichmentPatchRequest(BaseModel):
+    """Campos ausentes (ou nulos) ficam como estão."""
+
+    model_config = _REGISTER_ALIAS
+
+    senses: list[SensePatchRequest] = Field(default_factory=list, max_length=_SENSES_PATCH_MAX)
+    ipa: str | None = Field(default=None, max_length=_TEXT_FIELD_MAX)
+    term_type: TermType | None = None
+    register_: Register | None = Field(default=None, alias="register")
+
+
+class SentenceRequest(BaseModel):
+    text: str = Field(max_length=_TEXT_FIELD_MAX)
+    translation_pt: str | None = Field(default=None, max_length=_TEXT_FIELD_MAX)
+
+
+class MergeRequest(BaseModel):
+    target_id: uuid.UUID
+    target_text: str = Field(max_length=_TEXT_FIELD_MAX)
+
+
+class ReprocessFailedResponse(BaseModel):
+    requeued: int

@@ -161,6 +161,147 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/terms/{term_id}/enrichment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Edit */
+        patch: operations["enrichment-edit"];
+        trace?: never;
+    };
+    "/api/v1/terms/{term_id}/sentences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Sentence */
+        post: operations["enrichment-create_sentence"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/terms/{term_id}/sentences/{sentence_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Sentence */
+        delete: operations["enrichment-remove_sentence"];
+        options?: never;
+        head?: never;
+        /** Edit Sentence */
+        patch: operations["enrichment-edit_sentence"];
+        trace?: never;
+    };
+    "/api/v1/terms/reprocess-failed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reprocess All Failed */
+        post: operations["enrichment-reprocess_all_failed"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/terms/{term_id}/reprocess": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reprocess */
+        post: operations["enrichment-reprocess"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/terms/{term_id}/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Merge */
+        post: operations["enrichment-merge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/terms/{term_id}/merge/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dismiss */
+        post: operations["enrichment-dismiss"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read */
+        get: operations["settings-read"];
+        /**
+         * Save
+         * @description Não reprocessa termos: as mudanças valem para os próximos processamentos (RN-015).
+         */
+        put: operations["settings-save"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -171,7 +312,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "term_required" | "term_no_alnum" | "too_long" | "invalid_url" | "invalid_timestamp" | "notes_overflow" | "batch_too_large" | "no_valid_lines" | "term_not_found" | "occurrence_not_found" | "term_conflict";
+            code: "term_required" | "term_no_alnum" | "too_long" | "invalid_url" | "invalid_timestamp" | "notes_overflow" | "batch_too_large" | "no_valid_lines" | "term_not_found" | "occurrence_not_found" | "term_conflict" | "field_required" | "invalid_sense" | "no_enrichment" | "term_processing" | "daily_limit_reached" | "merge_stale" | "no_merge_proposal" | "sentence_required" | "sentence_not_found" | "sentence_not_editable" | "invalid_cefr" | "invalid_cost_limit";
             /** Field */
             field?: string | null;
             /** Max */
@@ -247,23 +388,87 @@ export interface components {
              */
             occurrence_id: string;
         };
+        /**
+         * CefrLevel
+         * @enum {string}
+         */
+        CefrLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+        /** ConfusionResponse */
+        ConfusionResponse: {
+            /** Term */
+            term: string;
+            /** Explanation Pt */
+            explanation_pt: string;
+        };
+        /**
+         * EnrichmentPatchRequest
+         * @description Campos ausentes (ou nulos) ficam como estão.
+         */
+        EnrichmentPatchRequest: {
+            /** Senses */
+            senses?: components["schemas"]["SensePatchRequest"][];
+            /** Ipa */
+            ipa?: string | null;
+            term_type?: components["schemas"]["TermType"] | null;
+            register?: components["schemas"]["Register"] | null;
+        };
+        /** EnrichmentPayloadResponse */
+        EnrichmentPayloadResponse: {
+            /** Canonical Form */
+            canonical_form: string;
+            term_type: components["schemas"]["TermType"];
+            /** Ipa Us */
+            ipa_us: string;
+            /** Senses */
+            senses: components["schemas"]["SenseResponse"][];
+            /** Inflections */
+            inflections: string[];
+            register: components["schemas"]["Register"];
+            cefr_level: components["schemas"]["CefrLevel"];
+            frequency: components["schemas"]["Frequency"];
+            /** Collocations */
+            collocations: string[];
+            /** Synonyms */
+            synonyms: string[];
+            /** Antonyms */
+            antonyms: string[];
+            /** Common Confusions */
+            common_confusions: components["schemas"]["ConfusionResponse"][];
+        };
+        /** EnrichmentResponse */
+        EnrichmentResponse: {
+            payload: components["schemas"]["EnrichmentPayloadResponse"];
+            /** Edited By User */
+            edited_by_user: boolean;
+            /** Canonical Form */
+            canonical_form: string;
+        };
         /** ErrorInfo */
         ErrorInfo: {
             /**
              * Code
              * @enum {string}
              */
-            code: "term_required" | "term_no_alnum" | "too_long" | "invalid_url" | "invalid_timestamp" | "notes_overflow" | "batch_too_large" | "no_valid_lines" | "term_not_found" | "occurrence_not_found" | "term_conflict";
+            code: "term_required" | "term_no_alnum" | "too_long" | "invalid_url" | "invalid_timestamp" | "notes_overflow" | "batch_too_large" | "no_valid_lines" | "term_not_found" | "occurrence_not_found" | "term_conflict" | "field_required" | "invalid_sense" | "no_enrichment" | "term_processing" | "daily_limit_reached" | "merge_stale" | "no_merge_proposal" | "sentence_required" | "sentence_not_found" | "sentence_not_editable" | "invalid_cefr" | "invalid_cost_limit";
             /** Field */
             field?: string | null;
             /** Max */
             max?: number | null;
             existing_term?: components["schemas"]["TermRef"] | null;
+            /** Spent */
+            spent?: string | null;
+            /** Limit */
+            limit?: string | null;
         };
         /** ErrorResponse */
         ErrorResponse: {
             detail: components["schemas"]["ErrorInfo"];
         };
+        /**
+         * Frequency
+         * @enum {string}
+         */
+        Frequency: "very_common" | "common" | "uncommon" | "rare";
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -299,6 +504,28 @@ export interface components {
             /** Email */
             email: string;
         };
+        /** MergeProposalResponse */
+        MergeProposalResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Text */
+            text: string;
+            /** Target Edited */
+            target_edited: boolean;
+        };
+        /** MergeRequest */
+        MergeRequest: {
+            /**
+             * Target Id
+             * Format: uuid
+             */
+            target_id: string;
+            /** Target Text */
+            target_text: string;
+        };
         /** OccurrenceResponse */
         OccurrenceResponse: {
             /**
@@ -319,6 +546,11 @@ export interface components {
              * Format: date-time
              */
             captured_at: string;
+            /**
+             * Sense Index
+             * @description Posição do sentido em `payload.senses`, a partir de 0
+             */
+            sense_index: number | null;
         };
         /**
          * OccurrenceUpdateRequest
@@ -331,6 +563,88 @@ export interface components {
             source_url?: string | null;
             /** Source Timestamp */
             source_timestamp?: string | null;
+        };
+        /**
+         * Register
+         * @enum {string}
+         */
+        Register: "formal" | "neutral" | "informal" | "slang" | "offensive" | "technical";
+        /** ReprocessFailedResponse */
+        ReprocessFailedResponse: {
+            /** Requeued */
+            requeued: number;
+        };
+        /** SensePatchRequest */
+        SensePatchRequest: {
+            /**
+             * Index
+             * @description Posição do sentido em `payload.senses`, a partir de 0
+             */
+            index: number;
+            /** Definition En */
+            definition_en?: string | null;
+            /** Translation Pt */
+            translation_pt?: string | null;
+        };
+        /** SenseResponse */
+        SenseResponse: {
+            /** Part Of Speech */
+            part_of_speech: string;
+            /** Definition En */
+            definition_en: string;
+            /** Translation Pt */
+            translation_pt: string;
+            /** Is Common */
+            is_common: boolean;
+        };
+        /**
+         * SentenceOrigin
+         * @enum {string}
+         */
+        SentenceOrigin: "ai_generated" | "user_written";
+        /** SentenceRequest */
+        SentenceRequest: {
+            /** Text */
+            text: string;
+            /** Translation Pt */
+            translation_pt?: string | null;
+        };
+        /** SentenceResponse */
+        SentenceResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Text */
+            text: string;
+            /** Translation Pt */
+            translation_pt: string | null;
+            origin: components["schemas"]["SentenceOrigin"];
+        };
+        /**
+         * SettingsResponse
+         * @description Valores em US$ como string decimal, sem perda de precisão.
+         */
+        SettingsResponse: {
+            cefr_level: components["schemas"]["CefrLevel"];
+            /** Interests */
+            interests: string | null;
+            /** Daily Cost Limit Usd */
+            daily_cost_limit_usd: string;
+            /** Spent Today Usd */
+            spent_today_usd: string;
+            /** Avg Cost Per Term Usd */
+            avg_cost_per_term_usd: string | null;
+        };
+        /** SettingsUpdateRequest */
+        SettingsUpdateRequest: {
+            /** Cefr Level */
+            cefr_level: string;
+            /** Interests */
+            interests?: string | null;
+            /** Daily Cost Limit Usd */
+            daily_cost_limit_usd: number | string;
         };
         /** TermDetailResponse */
         TermDetailResponse: {
@@ -350,6 +664,17 @@ export interface components {
             created_at: string;
             /** Occurrences */
             occurrences: components["schemas"]["OccurrenceResponse"][];
+            status: components["schemas"]["TermStatus"];
+            enrichment: components["schemas"]["EnrichmentResponse"] | null;
+            /** Sentences */
+            sentences: components["schemas"]["SentenceResponse"][];
+            merge_proposal: components["schemas"]["MergeProposalResponse"] | null;
+            /** New Context Pending */
+            new_context_pending: boolean;
+            /** Spelling Corrected From */
+            spelling_corrected_from: string | null;
+            /** Text Confirmed */
+            text_confirmed: boolean;
         };
         /** TermListItemResponse */
         TermListItemResponse: {
@@ -372,6 +697,12 @@ export interface components {
              * Format: date-time
              */
             last_seen_at: string;
+            status: components["schemas"]["TermStatus"];
+            term_type: components["schemas"]["TermType"] | null;
+            /** Main Translation */
+            main_translation: string | null;
+            /** Merge Pending */
+            merge_pending: boolean;
         };
         /** TermPageResponse */
         TermPageResponse: {
@@ -379,6 +710,10 @@ export interface components {
             items: components["schemas"]["TermListItemResponse"][];
             /** Total */
             total: number;
+            /** Failed Count */
+            failed_count: number;
+            /** Daily Limit Reached */
+            daily_limit_reached: boolean;
         };
         /** TermRef */
         TermRef: {
@@ -390,6 +725,16 @@ export interface components {
             /** Text */
             text: string;
         };
+        /**
+         * TermStatus
+         * @enum {string}
+         */
+        TermStatus: "pending" | "enriching" | "ready" | "failed" | "unrecognized";
+        /**
+         * TermType
+         * @enum {string}
+         */
+        TermType: "word" | "phrasal_verb" | "idiom" | "collocation" | "slang" | "acronym" | "other";
         /**
          * TermUpdateRequest
          * @description Só os campos presentes no corpo são alterados.
@@ -546,6 +891,7 @@ export interface operations {
             query?: {
                 q?: string | null;
                 sort?: "recent" | "last_seen" | "alpha" | "occurrences";
+                status?: "all" | "ready" | "processing" | "failed" | "unrecognized" | "merge_pending";
                 limit?: number;
                 offset?: number;
             };
@@ -948,6 +1294,508 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "enrichment-edit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                term_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnrichmentPatchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TermDetailResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "enrichment-create_sentence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                term_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SentenceRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SentenceResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "enrichment-remove_sentence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                term_id: string;
+                sentence_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "enrichment-edit_sentence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                term_id: string;
+                sentence_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SentenceRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SentenceResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "enrichment-reprocess_all_failed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReprocessFailedResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "enrichment-reprocess": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                term_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TermDetailResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "enrichment-merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                term_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MergeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TermDetailResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "enrichment-dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                term_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TermDetailResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "settings-read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "settings-save": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingsUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };

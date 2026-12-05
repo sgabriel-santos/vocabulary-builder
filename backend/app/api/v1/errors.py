@@ -1,12 +1,23 @@
 """Tradução das exceções de termos para respostas HTTP com `detail` estruturado."""
 
+from collections.abc import Awaitable, Callable
 from typing import cast
 
 from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
 
 from app.api.v1.schemas.terms import ErrorInfo, ErrorResponse, TermRef
+from app.application.enrichment.errors import (
+    DailyLimitReached,
+    MergeStale,
+    NoEnrichment,
+    NoMergeProposal,
+    SentenceNotEditable,
+    SentenceNotFound,
+    TermProcessing,
+)
 from app.application.terms.errors import OccurrenceNotFound, TermConflict, TermNotFound
+from app.domain.enrichment import EnrichmentInputError
 from app.domain.terms import TermValidationError
 
 
@@ -16,7 +27,7 @@ def _error(status_code: int, info: ErrorInfo) -> JSONResponse:
 
 
 async def _validation(_: Request, exc: Exception) -> JSONResponse:
-    err = cast(TermValidationError, exc)
+    err = cast(TermValidationError | EnrichmentInputError, exc)
     info = ErrorInfo.model_validate({"code": err.code.value, "field": err.field, "max": err.max})
     return _error(status.HTTP_422_UNPROCESSABLE_CONTENT, info)
 
@@ -35,8 +46,37 @@ async def _conflict(_: Request, exc: Exception) -> JSONResponse:
     return _error(status.HTTP_409_CONFLICT, ErrorInfo(code="term_conflict", existing_term=existing))
 
 
+async def _daily_limit(_: Request, exc: Exception) -> JSONResponse:
+    err = cast(DailyLimitReached, exc)
+    info = ErrorInfo(code="daily_limit_reached", spent=err.spent, limit=err.limit)
+    return _error(status.HTTP_409_CONFLICT, info)
+
+
+_SIMPLE_ERRORS = {
+    NoEnrichment: (status.HTTP_409_CONFLICT, "no_enrichment"),
+    TermProcessing: (status.HTTP_409_CONFLICT, "term_processing"),
+    MergeStale: (status.HTTP_409_CONFLICT, "merge_stale"),
+    NoMergeProposal: (status.HTTP_409_CONFLICT, "no_merge_proposal"),
+    SentenceNotEditable: (status.HTTP_409_CONFLICT, "sentence_not_editable"),
+    SentenceNotFound: (status.HTTP_404_NOT_FOUND, "sentence_not_found"),
+}
+
+
+def _simple_handler(
+    status_code: int, code: str
+) -> Callable[[Request, Exception], Awaitable[JSONResponse]]:
+    async def handler(_: Request, __: Exception) -> JSONResponse:
+        return _error(status_code, ErrorInfo.model_validate({"code": code}))
+
+    return handler
+
+
 def register_term_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(TermValidationError, _validation)
+    app.add_exception_handler(EnrichmentInputError, _validation)
     app.add_exception_handler(TermNotFound, _term_not_found)
     app.add_exception_handler(OccurrenceNotFound, _occurrence_not_found)
     app.add_exception_handler(TermConflict, _conflict)
+    app.add_exception_handler(DailyLimitReached, _daily_limit)
+    for exc_type, (status_code, code) in _SIMPLE_ERRORS.items():
+        app.add_exception_handler(exc_type, _simple_handler(status_code, code))

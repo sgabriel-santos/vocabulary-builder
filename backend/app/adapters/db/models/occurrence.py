@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, String
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, SmallInteger, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.adapters.db.base import Base, UUIDPrimaryKeyMixin
@@ -12,6 +12,7 @@ class Occurrence(UUIDPrimaryKeyMixin, Base):
     __tablename__ = "occurrences"
     __table_args__ = (
         CheckConstraint("source_timestamp_seconds >= 0", name="source_timestamp_non_negative"),
+        CheckConstraint("sense_index >= 0", name="sense_index_non_negative"),
     )
 
     term_id: Mapped[uuid.UUID] = mapped_column(
@@ -22,3 +23,5 @@ class Occurrence(UUIDPrimaryKeyMixin, Base):
     source_url: Mapped[str | None] = mapped_column(String(URL_MAX))
     source_timestamp_seconds: Mapped[int | None] = mapped_column(Integer)
     captured_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # Índice (0-based) do sentido em `term_enrichments.payload.senses` (RN-003).
+    sense_index: Mapped[int | None] = mapped_column(SmallInteger)

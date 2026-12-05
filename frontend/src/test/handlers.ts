@@ -18,5 +18,7 @@ export const handlers = [
   http.get("/api/v1/auth/me", ({ response }) =>
     response.untyped(apiError(401, "Not authenticated")),
   ),
-  http.get("/api/v1/terms", ({ response }) => response(200).json({ items: [], total: 0 })),
+  http.get("/api/v1/terms", ({ response }) =>
+    response(200).json({ items: [], total: 0, failed_count: 0, daily_limit_reached: false }),
+  ),
 ];

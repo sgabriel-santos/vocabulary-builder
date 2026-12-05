@@ -55,6 +55,29 @@ services:
         limits: { cpus: "1", memory: 1g }
     logging: *logging
 
+  worker:
+    image: ghcr.io/sgabriel-santos/vocab-api:${IMAGE_TAG:?defina IMAGE_TAG (SHA do commit)}
+    command: ["python", "-m", "app.workers"]
+    restart: unless-stopped
+    env_file: ../.env
+    secrets: [postgres_password, gemini_api_key]
+    depends_on:
+      db: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      # O HEALTHCHECK da imagem consulta a API; o worker prova vida pelo heartbeat (10 s)
+      test: ["CMD", "python", "-c", "import os, sys, time; sys.exit(time.time() - os.path.getmtime('/tmp/vocab-worker-heartbeat') > 60)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    # Termina o termo em curso (chamada ao LLM com timeout de 60 s) antes do SIGKILL
+    stop_grace_period: 90s
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 256m }
+    logging: *logging
+
   web:
     image: ghcr.io/sgabriel-santos/vocab-web:${IMAGE_TAG:?defina IMAGE_TAG (SHA do commit)}
     restart: unless-stopped
@@ -70,6 +93,8 @@ secrets:
   postgres_password:
     # Criado à mão na VPS (deploy/README.md); o rsync do deploy não o toca
     file: ./secrets/postgres_password
+  gemini_api_key:
+    file: ./secrets/gemini_api_key
 
 volumes:
   db_data:

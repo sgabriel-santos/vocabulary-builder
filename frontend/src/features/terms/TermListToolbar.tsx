@@ -10,18 +10,32 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
-import { SORT_OPTIONS, type TermSort } from "./search-params";
+import {
+  SORT_OPTIONS,
+  STATUS_OPTIONS,
+  type TermSort,
+  type TermStatusFilter,
+} from "./search-params";
 
 export const SEARCH_DEBOUNCE_MS = 300;
 
 interface TermListToolbarProps {
   q: string;
   sort: TermSort;
+  status: TermStatusFilter;
   onQChange: (q: string) => void;
   onSortChange: (sort: TermSort) => void;
+  onStatusChange: (status: TermStatusFilter) => void;
 }
 
-export function TermListToolbar({ q, sort, onQChange, onSortChange }: TermListToolbarProps) {
+export function TermListToolbar({
+  q,
+  sort,
+  status,
+  onQChange,
+  onSortChange,
+  onStatusChange,
+}: TermListToolbarProps) {
   const [text, setText] = useState(q);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
@@ -62,6 +76,24 @@ export function TermListToolbar({ q, sort, onQChange, onSortChange }: TermListTo
           }}
         />
       </div>
+      <Select
+        items={STATUS_OPTIONS}
+        value={status}
+        onValueChange={(value) => {
+          if (value) onStatusChange(value);
+        }}
+      >
+        <SelectTrigger aria-label="Status" className="w-full sm:w-44">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {STATUS_OPTIONS.map((option) => (
+            <SelectItem key={option.value} value={option.value}>
+              {option.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
       <Select
         items={SORT_OPTIONS}
         value={sort}

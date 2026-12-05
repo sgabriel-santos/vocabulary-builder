@@ -18,6 +18,7 @@ class TermStatus(StrEnum):
     ENRICHING = "enriching"
     READY = "ready"
     FAILED = "failed"
+    UNRECOGNIZED = "unrecognized"
 
 
 class TermOrigin(StrEnum):

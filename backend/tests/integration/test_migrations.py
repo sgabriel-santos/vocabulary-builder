@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from alembic import command
-from sqlalchemy import delete, func, select
+from sqlalchemy import create_engine, delete, func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -48,3 +48,78 @@ async def test_deleting_user_cascades_sessions(db_session: AsyncSession) -> None
         select(func.count()).select_from(UserSession).where(UserSession.user_id == user.id)
     )
     assert count == 0
+
+
+def test_migration_0003_queues_e1_backlog_in_capture_order(postgres_url: str) -> None:
+    cfg = alembic_config(postgres_url)
+    engine = create_engine(postgres_url)
+    user_id = uuid.uuid4()
+    terms = {
+        "older": (uuid.uuid4(), "pending", datetime(2026, 11, 1, tzinfo=UTC)),
+        "newer": (uuid.uuid4(), "pending", datetime(2026, 11, 2, tzinfo=UTC)),
+        "failed": (uuid.uuid4(), "failed", datetime(2026, 11, 3, tzinfo=UTC)),
+    }
+    command.downgrade(cfg, "0002")
+    try:
+        with engine.begin() as conn:
+            conn.execute(
+                text("INSERT INTO users (id, email, password_hash) VALUES (:id, :e, 'x')"),
+                {"id": user_id, "e": "backlog@example.com"},
+            )
+            for name, (term_id, status, created_at) in terms.items():
+                conn.execute(
+                    text(
+                        "INSERT INTO terms (id, user_id, text, normalized_text, status, origin,"
+                        " created_at) VALUES (:id, :u, :t, :t, :s, 'manual', :c)"
+                    ),
+                    {"id": term_id, "u": user_id, "t": name, "s": status, "c": created_at},
+                )
+
+        command.upgrade(cfg, "head")
+
+        with engine.connect() as conn:
+            queued = dict(
+                conn.execute(
+                    text("SELECT text, queued_at FROM terms WHERE user_id = :u"), {"u": user_id}
+                ).all()
+            )
+        assert queued == {
+            "older": terms["older"][2],
+            "newer": terms["newer"][2],
+            "failed": None,
+        }
+    finally:
+        command.upgrade(cfg, "head")
+        with engine.begin() as conn:
+            conn.execute(text("DELETE FROM users WHERE id = :u"), {"u": user_id})
+        engine.dispose()
+
+
+def test_migration_0003_downgrade_turns_unrecognized_into_failed(postgres_url: str) -> None:
+    cfg = alembic_config(postgres_url)
+    engine = create_engine(postgres_url)
+    user_id, term_id = uuid.uuid4(), uuid.uuid4()
+    try:
+        with engine.begin() as conn:
+            conn.execute(
+                text("INSERT INTO users (id, email, password_hash) VALUES (:id, :e, 'x')"),
+                {"id": user_id, "e": "unrecognized@example.com"},
+            )
+            conn.execute(
+                text(
+                    "INSERT INTO terms (id, user_id, text, normalized_text, status, origin)"
+                    " VALUES (:id, :u, 'asdf', 'asdf', 'unrecognized', 'manual')"
+                ),
+                {"id": term_id, "u": user_id},
+            )
+
+        command.downgrade(cfg, "0002")
+
+        with engine.connect() as conn:
+            status = conn.scalar(text("SELECT status FROM terms WHERE id = :id"), {"id": term_id})
+        assert status == "failed"
+    finally:
+        command.upgrade(cfg, "head")
+        with engine.begin() as conn:
+            conn.execute(text("DELETE FROM users WHERE id = :u"), {"u": user_id})
+        engine.dispose()
