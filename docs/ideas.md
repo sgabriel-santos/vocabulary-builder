@@ -9,6 +9,7 @@ Caderno de ideias que surgiram durante o desenvolvimento e que **ainda não faze
 | Código | Ideia | Status |
 |---|---|---|
 | [I-01](#i-01--feed-dos-canais-de-inglês-do-youtube) | Feed dos canais de inglês do YouTube | Em incubação |
+| [I-02](#i-02--frases-completas-capturadas-como-termo) | Frases completas capturadas como termo | Em incubação |
 
 ---
 
@@ -49,3 +50,30 @@ Uma seção do app que mostra os vídeos recentes dos canais de estudo de inglê
 - Filtrar Shorts e/ou vídeos por duração?
 - Como cadastrar canais: colar a URL do canal ou importar as inscrições?
 - Em qual entrega ou fase entra, e qual a relação com o F-17?
+
+---
+
+## I-02 — Frases completas capturadas como termo
+
+**Registrada em:** 2026-12-05 · **Status:** em incubação
+
+### Ideia
+
+Definir o que o app faz quando o usuário captura uma frase inteira (ex.: *Can I get a bottle of water to go?*) no lugar de uma palavra ou expressão.
+
+### Motivação
+
+- Na validação da E2 em produção, essa frase terminou como `unrecognized`. Pelo FRD da E2 o comportamento está correto: o prompt só prevê palavras, phrasal verbs, idioms, colocações, gírias e siglas, e a IA não reconheceu a frase como um termo.
+- A mensagem "Não reconhecemos … como um termo em inglês" engana: a frase é inglês válido. A expressão que interessa ali é provavelmente *to go* ("para viagem"), e a frase seria o contexto dela.
+
+### Caminhos possíveis (a discutir)
+
+- **a) Sugerir o termo:** a IA detecta a frase completa e propõe a expressão a estudar, com a frase como contexto (ex.: termo *to go*, ocorrência com a frase). O usuário confirma ou escolhe outra expressão.
+- **b) Aceitar frases prontas:** frases úteis (*chunks*, como *Can I get … to go?*) viram um tipo de termo, com enriquecimento próprio (sem lema nem formas flexionadas).
+- Em qualquer caminho, a mensagem de `unrecognized` deve diferenciar "texto sem sentido" de "frase completa".
+
+### Para discutir ao retomar
+
+- Qual caminho combina melhor com a repetição espaçada (F-06) e com o diário (F-18)?
+- A captura em lote também deve separar frase e termo?
+- Entra junto com a repaginação ou numa entrega própria?
