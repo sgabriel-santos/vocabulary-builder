@@ -10,6 +10,7 @@ Caderno de ideias que surgiram durante o desenvolvimento e que **ainda não faze
 |---|---|---|
 | [I-01](#i-01--feed-dos-canais-de-inglês-do-youtube) | Feed dos canais de inglês do YouTube | Em incubação |
 | [I-02](#i-02--frases-completas-capturadas-como-termo) | Frases completas capturadas como termo | Em incubação |
+| [I-03](#i-03--cartão-por-sentido) | Cartão por sentido | Em incubação (aguarda validação com o uso da E3) |
 
 ---
 
@@ -77,3 +78,28 @@ Definir o que o app faz quando o usuário captura uma frase inteira (ex.: *Can I
 - Qual caminho combina melhor com a repetição espaçada (F-06) e com o diário (F-18)?
 - A captura em lote também deve separar frase e termo?
 - Entra junto com a repaginação ou numa entrega própria?
+
+---
+
+## I-03 — Cartão por sentido
+
+**Registrada em:** 2026-12-05 · **Status:** em incubação, **aguarda validação com o uso da E3**
+
+### Ideia
+
+No detalhe do termo (ou no verso do cartão), a ação "estudar também este sentido" cria um cartão próprio para um sentido que o usuário quer aprender, além do cartão de significado do termo.
+
+### Motivação
+
+- Na E3, cada termo tem um único cartão de significado, avaliado pelo sentido da frase mostrada na frente (normalmente o sentido em que o usuário encontrou o termo). Os outros sentidos aparecem no verso, mas não são cobrados.
+- Termos com sentidos muito diferentes (ex.: `run` = correr / administrar) podem merecer prática separada.
+
+### Antes de discutir
+
+**Esta ideia precisa passar primeiro por validação.** Só depois de usar os cartões da E3 por algum tempo o usuário saberá se sente falta de praticar os outros sentidos ou se a exposição no verso basta. Sem essa evidência, a ideia não deve ser aprofundada.
+
+### Para discutir ao retomar
+
+- O cartão por sentido convive com o cartão do termo ou o substitui?
+- Como a frente escolhe frases desse sentido (frases da IA ligadas ao sentido, desde a E3)?
+- Como o estado de domínio do termo combina os estados dos vários cartões?
