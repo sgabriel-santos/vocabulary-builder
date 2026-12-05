@@ -10,7 +10,7 @@
 - **Hospedagem (q3, resolvida):** VPS (Hostinger KVM 2, Brasil) com Docker Compose e Caddy; frontend e API na mesma origem; Postgres em container no VPS com backup diário criptografado em storage externo (implementado na E1, quando passam a existir dados reais). Ver [ADR 0001](adr/0001-hosting-vps-compose-caddy.md) e [ADR 0002](adr/0002-postgres-on-vps-with-offsite-backup.md).
 - **Autenticação (q2, resolvida):** e-mail + senha com sessão server-side em cookie `HttpOnly`. Ver [ADR 0003](adr/0003-auth-password-server-side-sessions.md).
 - **Scaffolding completo:** [`scaffolding-specification.md`](scaffolding-specification.md).
-- **Infraestrutura entra só quando necessária:** backup externo na E1, Redis/fila na E2, object storage na E4.
+- **Infraestrutura entra só quando necessária:** backup externo na E1, fila no Postgres e worker na E2 ([ADR 0014](adr/0014-postgres-queue-and-worker-service.md)), object storage na E4.
 - **Ordem:** captura → enriquecimento → revisão (a IA vem antes da revisão).
 
 ## Visão geral
@@ -76,6 +76,8 @@ Ao final da E5, o **critério de pronto do MVP** (seção 14) é atingido.
 ---
 
 ## E2 — Enriquecimento por IA
+
+**Status:** ✅ concluída em 2026-12-05 (PR #17; validada em produção com o backlog da E1, blueprint T-021: ~400 termos processados, 3,7% precisaram da chamada de correção, custo de ~US$ 0,0016 por chamada).
 
 **Objetivo:** cada termo ganha automaticamente significado no contexto, IPA, registro, colocações, confusões comuns e frases de exemplo.
 
