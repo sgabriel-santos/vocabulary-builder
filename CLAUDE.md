@@ -41,6 +41,8 @@ A mensagem de commit deve ser **limpa**. Não inclua:
 - linhas `Co-Authored-By:` referentes a agentes de IA;
 - rodapés como "Generated with ..." ou menções à ferramenta de IA.
 
+O mesmo vale para o título e a descrição de pull requests: sem rodapé "Generated with ..." nem atribuição à IA (o squash merge usa esse texto).
+
 Exemplo de mensagem esperada:
 
 ```
