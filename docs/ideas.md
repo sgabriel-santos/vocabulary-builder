@@ -10,6 +10,7 @@ Caderno de ideias que surgiram durante o desenvolvimento e que **ainda não faze
 |---|---|---|
 | [I-01](#i-01--feed-dos-canais-de-inglês-do-youtube) | Feed dos canais de inglês do YouTube | Em incubação |
 | [I-02](#i-02--frases-completas-capturadas-como-termo) | Frases completas capturadas como termo | Em incubação |
+| [I-04](#i-04--página-do-vídeo) | Página do vídeo | Em incubação |
 
 ---
 
@@ -77,3 +78,41 @@ Definir o que o app faz quando o usuário captura uma frase inteira (ex.: *Can I
 - Qual caminho combina melhor com a repetição espaçada (F-06) e com o diário (F-18)?
 - A captura em lote também deve separar frase e termo?
 - Entra junto com a repaginação ou numa entrega própria?
+
+---
+
+## I-04 — Página do vídeo
+
+**Registrada em:** 2026-12-06 · **Status:** em incubação
+
+### Ideia
+
+O vídeo de onde os termos vieram ganha uma página própria no app: o player do vídeo e, ao lado, a lista dos termos capturados nele, com os minutos em que aparecem. A navegação vale nos dois sentidos:
+
+- **Do vídeo para os termos:** ao abrir a página, o usuário vê tudo o que já capturou naquele vídeo. Clicar num termo leva o player ao minuto em que ele aparece (quando houver timestamp).
+- **Do termo para o vídeo:** o link de origem no detalhe do termo abre a página do vídeo no app, e não o youtube.com, com o vídeo no minuto da ocorrência e os outros termos do mesmo vídeo.
+
+### Motivação
+
+- Hoje todos os termos do usuário vêm de vídeos de canais de inglês, e é comum capturar vários termos de um mesmo vídeo.
+- Rever o vídeo junto com os termos capturados nele reforça o contexto (princípio 1 do overview) e evita capturar de novo o que já foi capturado.
+
+### Relação com o que já existe
+
+- **F-05 (vídeo de origem):** já prevê abrir o vídeo no minuto da ocorrência. A página do vídeo é o lugar natural para isso.
+- **F-13 (agrupamento por fonte):** prevê "palavras do vídeo X" como filtro da lista. A página do vídeo vai além, porque junta o player e os termos.
+- **[I-01](#i-01--feed-dos-canais-de-inglês-do-youtube):** o feed dos canais vira a porta de entrada para a mesma página, que já mostraria o que foi capturado em cada vídeo. A página **não depende** do feed: funciona com qualquer link colado na captura ou na importação em lote.
+- **Captura com link:** a captura individual já aceita link e minuto, e a importação em lote passou a aceitar um link de origem comum ao lote (sem minuto). Cada termo capturado com link hoje já entra agrupado quando a página existir.
+
+### Primeiras notas técnicas (a validar)
+
+- **Identidade do vídeo:** o mesmo vídeo chega com URLs diferentes (`youtu.be/ID`, `youtube.com/watch?v=ID&t=…`, `youtube.com/shorts/ID`, parâmetros como `si` e `list`). Agrupar comparando a URL como texto não funciona. É preciso extrair o ID do vídeo, seja numa entidade `Video` (com título e canal, compartilhada com o I-01 e o F-17), seja num `video_id` derivado na ocorrência. É uma decisão de domínio a tomar ao retomar.
+- **Reprodução:** YouTube IFrame Player API (a mesma do I-01 e do F-17.1), com `seekTo` para ir ao minuto do termo.
+- **Links que não são do YouTube** (artigos, podcasts) continuam como link externo, sem página própria.
+
+### Para discutir ao retomar
+
+- Entidade `Video` ou `video_id` derivado? Buscar título e canal do vídeo (oEmbed) para a página e para a lista de fontes?
+- Na página do vídeo, a captura vem com link e minuto preenchidos pelo player?
+- A página mostra o estado de cada termo (novo, aprendendo, dominado) e permite revisar só os termos daquele vídeo?
+- Em qual entrega entra: junto com o F-05 ou com o F-13, ou junto com o I-01?
