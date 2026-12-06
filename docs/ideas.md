@@ -12,6 +12,7 @@ Caderno de ideias que surgiram durante o desenvolvimento e que **ainda não faze
 | [I-02](#i-02--frases-completas-capturadas-como-termo) | Frases completas capturadas como termo | Em incubação |
 | [I-03](#i-03--cartão-por-sentido) | Cartão por sentido | Em incubação (aguarda validação com o uso da E3) |
 | [I-04](#i-04--página-do-vídeo) | Página do vídeo | Em incubação |
+| [I-05](#i-05--outros-idiomas-além-do-inglês) | Outros idiomas além do inglês | Em incubação |
 
 ---
 
@@ -142,3 +143,33 @@ O vídeo de onde os termos vieram ganha uma página própria no app: o player do
 - Na página do vídeo, a captura vem com link e minuto preenchidos pelo player?
 - A página mostra o estado de cada termo (novo, aprendendo, dominado) e permite revisar só os termos daquele vídeo?
 - Em qual entrega entra: junto com o F-05 ou com o F-13, ou junto com o I-01?
+
+---
+
+## I-05 — Outros idiomas além do inglês
+
+**Registrada em:** 2026-12-06 · **Status:** em incubação
+
+### Ideia
+
+Ampliar o app para estudar outros idiomas, e não só o inglês. Os idiomas que vão entrar ainda serão decididos.
+
+### Motivação
+
+- O fluxo do app (capturar, enriquecer com IA, revisar com FSRS, praticar pronúncia) serve para qualquer idioma.
+- O usuário pretende estudar outros idiomas além do inglês.
+
+### O que hoje pressupõe o inglês (a revisar ao retomar)
+
+- **Domínio:** o termo não tem idioma. A deduplicação (`normalized_text` único por usuário) teria de passar a considerar o idioma, já que a mesma grafia pode existir em dois idiomas.
+- **Enriquecimento (F-02):** o prompt, os tipos de termo (`phrasal_verb`, por exemplo), a IPA na variante americana e os níveis CEFR foram pensados para o inglês.
+- **Escritas não latinas** (ex.: coreano, japonês): exigiriam romanização ao lado do texto e talvez outras regras de normalização e de marcação do termo na frase.
+- **Ferramentas por idioma:** lematização com spaCy (um modelo por idioma), listas de frequência (F-16), TTS (F-11) e avaliação de pronúncia (F-09) dependem do suporte de cada provedor ao idioma.
+- **Revisão:** sessão e limites diários separados por idioma ou compartilhados?
+- **Interface:** continua em pt-BR. O que muda é o idioma do conteúdo estudado.
+
+### Para discutir ao retomar
+
+- Quais idiomas entram, e em que ordem?
+- O idioma fica no termo, num "baralho" por idioma ou nas configurações do usuário?
+- Em que entrega entra? Quanto mais tarde, mais funcionalidades presas ao inglês teriam de ser adaptadas. Vale ao menos registrar o idioma no termo antes disso?
