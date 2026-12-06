@@ -1,4 +1,4 @@
-"""Configurações de IA com o gasto de hoje e o custo médio (RF-017, RF-018)."""
+"""Configurações do usuário com o gasto de hoje e o custo médio (RF-017, RF-018)."""
 
 import uuid
 from dataclasses import dataclass
@@ -9,7 +9,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.enrichment.budget import avg_cost_per_term, spent_today
 from app.application.enrichment.settings import get_settings, update_settings
+from app.application.review.settings import get_review_settings
 from app.domain.enrichment import CefrLevel, validate_settings
+from app.domain.review import validate_review_settings
 
 
 @dataclass(frozen=True)
@@ -19,16 +21,27 @@ class SettingsView:
     daily_cost_limit_usd: Decimal
     spent_today_usd: Decimal
     avg_cost_per_term_usd: Decimal | None
+    desired_retention: Decimal
+    new_cards_per_day: int
+    reviews_per_day: int
+    mastered_stability_days: int
+    leech_lapses: int
 
 
 async def get_settings_view(db: AsyncSession, user_id: uuid.UUID, now: datetime) -> SettingsView:
     settings = await get_settings(db, user_id)
+    review = await get_review_settings(db, user_id)
     return SettingsView(
         cefr_level=settings.cefr_level,
         interests=settings.interests,
         daily_cost_limit_usd=settings.daily_cost_limit_usd,
         spent_today_usd=await spent_today(db, user_id, now),
         avg_cost_per_term_usd=await avg_cost_per_term(db, user_id, now),
+        desired_retention=review.desired_retention,
+        new_cards_per_day=review.new_cards_per_day,
+        reviews_per_day=review.reviews_per_day,
+        mastered_stability_days=review.mastered_stability_days,
+        leech_lapses=review.leech_lapses,
     )
 
 
@@ -40,9 +53,21 @@ async def save_settings(
     cefr_level: str,
     interests: str | None,
     daily_cost_limit_usd: Decimal,
+    desired_retention: Decimal,
+    new_cards_per_day: int,
+    reviews_per_day: int,
+    mastered_stability_days: int,
+    leech_lapses: int,
 ) -> SettingsView:
     validated = validate_settings(
         cefr_level=cefr_level, interests=interests, daily_cost_limit_usd=daily_cost_limit_usd
     )
-    await update_settings(db, user_id, validated)
+    review = validate_review_settings(
+        desired_retention=desired_retention,
+        new_cards_per_day=new_cards_per_day,
+        reviews_per_day=reviews_per_day,
+        mastered_stability_days=mastered_stability_days,
+        leech_lapses=leech_lapses,
+    )
+    await update_settings(db, user_id, validated, review)
     return await get_settings_view(db, user_id, now)

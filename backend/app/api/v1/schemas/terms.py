@@ -40,6 +40,11 @@ ErrorCode = Literal[
     "sentence_not_editable",
     "invalid_cefr",
     "invalid_cost_limit",
+    "invalid_retention",
+    "invalid_new_per_day",
+    "invalid_reviews_per_day",
+    "invalid_mastered_threshold",
+    "invalid_leech_threshold",
 ]
 
 

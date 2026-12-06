@@ -82,6 +82,12 @@ function SettingsFields({ settings }: { settings: Settings }) {
           cefr_level: level,
           interests: interests.trim() === "" ? null : interests,
           daily_cost_limit_usd: parsedLimit,
+          // Reenviados sem mudança até a seção "Revisão" do formulário (T-016).
+          desired_retention: settings.desired_retention,
+          new_cards_per_day: settings.new_cards_per_day,
+          reviews_per_day: settings.reviews_per_day,
+          mastered_stability_days: settings.mastered_stability_days,
+          leech_lapses: settings.leech_lapses,
         },
       },
       {

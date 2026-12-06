@@ -1,0 +1,70 @@
+"""Contadores do dia da revisão (RN-007, RN-010)."""
+
+from datetime import UTC, datetime, timedelta
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.adapters.db.models import Card, User
+from app.application.review.session import day_counters
+from app.domain.review import DayCounters, Rating
+from tests.factories import make_card, make_review_log, make_term
+
+# 09:00 em Brasília; o dia começou às 03:00 UTC.
+NOW = datetime(2026, 12, 3, 12, tzinfo=UTC)
+DAY_START = datetime(2026, 12, 3, 3, tzinfo=UTC)
+
+
+async def _user(db: AsyncSession, email: str = "counters@example.com") -> User:
+    user = User(email=email, password_hash="x")
+    db.add(user)
+    await db.flush()
+    return user
+
+
+async def _card(db: AsyncSession, user: User, text: str) -> Card:
+    return await make_card(db, await make_term(db, user, text), reps=1)
+
+
+async def test_no_reviews_today(db_session: AsyncSession) -> None:
+    user = await _user(db_session)
+    card = await _card(db_session, user, "old")
+    await make_review_log(db_session, card, DAY_START - timedelta(seconds=1))
+    await make_review_log(db_session, card, DAY_START - timedelta(hours=5), was_new=True)
+
+    assert await day_counters(db_session, user.id, NOW) == DayCounters(0, 0)
+
+
+async def test_new_and_reviews_are_counted_once_per_card(db_session: AsyncSession) -> None:
+    user = await _user(db_session)
+    review_a = await _card(db_session, user, "a")
+    review_b = await _card(db_session, user, "b")
+    new_card = await _card(db_session, user, "new")
+    # Passos de minutos do mesmo cartão em revisão: conta uma vez.
+    await make_review_log(db_session, review_a, DAY_START, rating=Rating.AGAIN)
+    await make_review_log(db_session, review_a, DAY_START + timedelta(minutes=10))
+    await make_review_log(db_session, review_b, DAY_START + timedelta(hours=1))
+    # Cartão apresentado novo hoje: as notas seguintes contam só nos novos.
+    await make_review_log(db_session, new_card, DAY_START + timedelta(hours=2), was_new=True)
+    await make_review_log(db_session, new_card, DAY_START + timedelta(hours=2, minutes=10))
+    await make_review_log(db_session, new_card, DAY_START + timedelta(hours=3))
+
+    assert await day_counters(db_session, user.id, NOW) == DayCounters(1, 2)
+
+
+async def test_day_rolls_over_at_midnight_in_brasilia(db_session: AsyncSession) -> None:
+    user = await _user(db_session)
+    card = await _card(db_session, user, "late")
+    await make_review_log(db_session, card, DAY_START - timedelta(minutes=1))
+    await make_review_log(db_session, card, DAY_START - timedelta(minutes=2), was_new=True)
+
+    before_midnight = DAY_START - timedelta(seconds=1)
+    assert await day_counters(db_session, user.id, before_midnight) == DayCounters(1, 0)
+    assert await day_counters(db_session, user.id, DAY_START) == DayCounters(0, 0)
+
+
+async def test_counters_are_per_user(db_session: AsyncSession) -> None:
+    user = await _user(db_session)
+    other = await _user(db_session, "other-counters@example.com")
+    await make_review_log(db_session, await _card(db_session, other, "theirs"), DAY_START)
+
+    assert await day_counters(db_session, user.id, NOW) == DayCounters(0, 0)

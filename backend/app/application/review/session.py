@@ -1,0 +1,232 @@
+"""Sessão de revisão recalculada a cada resposta (RF-004 a RF-006, RF-010 a RF-012).
+
+Sem estado no servidor: candidatos e contadores do dia vêm do banco, o domínio escolhe o
+próximo cartão e esta camada monta a frente, o verso e a prévia dos intervalos.
+"""
+
+import uuid
+from collections.abc import Sequence
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.adapters.db.models import (
+    Card,
+    ExampleSentence,
+    Occurrence,
+    ReviewLog,
+    Term,
+    TermEnrichment,
+)
+from app.application.review.cards import card_state, schedule_seed
+from app.application.review.dto import (
+    BackView,
+    ExampleView,
+    FrontView,
+    IntervalsView,
+    LeechView,
+    ReviewCardView,
+    ReviewSessionView,
+    SenseView,
+    TermRefView,
+)
+from app.application.review.settings import get_review_settings
+from app.domain.enrichment import CefrLevel, Frequency, SentenceOrigin, day_start_utc
+from app.domain.review import (
+    AiSentenceSource,
+    CardCandidate,
+    DayCounters,
+    Mastery,
+    OccurrenceSource,
+    Phase,
+    Rating,
+    ReviewSettings,
+    SenseContent,
+    back_layout,
+    find_highlight,
+    mastery,
+    plan_session,
+    select_front,
+)
+from app.domain.terms import TermStatus
+from app.ports.scheduler import Scheduler
+
+
+async def get_session(
+    db: AsyncSession,
+    scheduler: Scheduler,
+    now: datetime,
+    *,
+    user_id: uuid.UUID,
+    extend: bool = False,
+    force_card_id: uuid.UUID | None = None,
+) -> ReviewSessionView:
+    """`force_card_id`: cartão a mostrar no lugar do escolhido (desfazer), se for candidato."""
+    settings = await get_review_settings(db, user_id)
+    cards = await _candidates(db, user_id)
+    counters = await day_counters(db, user_id, now)
+    plan = plan_session(
+        [candidate for _, candidate in cards.values()], counters, settings, now, extend=extend
+    )
+    next_id = force_card_id if force_card_id in cards else plan.next_card_id
+    card_view = None
+    if next_id is not None:
+        card_view = await build_card_view(db, scheduler, cards[next_id][0], settings, now)
+    return ReviewSessionView(summary=plan.summary, card=card_view)
+
+
+async def _candidates(
+    db: AsyncSession, user_id: uuid.UUID
+) -> dict[uuid.UUID, tuple[Card, CardCandidate]]:
+    """§5.3: não suspenso, termo com enriquecimento vigente e diferente de `unrecognized`."""
+    rows = await db.execute(
+        select(
+            Card,
+            TermEnrichment.payload["frequency"].astext,
+            TermEnrichment.payload["cefr_level"].astext,
+        )
+        .join(Term, Term.id == Card.term_id)
+        .join(TermEnrichment, TermEnrichment.term_id == Card.term_id)
+        .where(
+            Card.user_id == user_id,
+            Card.suspended.is_(False),
+            Term.status != TermStatus.UNRECOGNIZED,
+        )
+    )
+    result: dict[uuid.UUID, tuple[Card, CardCandidate]] = {}
+    for card, frequency, cefr in rows:
+        result[card.id] = (
+            card,
+            CardCandidate(
+                id=card.id,
+                phase=Phase(card.phase),
+                reps=card.reps,
+                due_at=card.due_at,
+                last_review_at=card.last_review_at,
+                term_ready_at=card.term_ready_at,
+                frequency=_enum_or_none(Frequency, frequency),
+                cefr_level=_enum_or_none(CefrLevel, cefr),
+            ),
+        )
+    return result
+
+
+def _enum_or_none[E: (Frequency, CefrLevel)](enum: type[E], value: str | None) -> E | None:
+    try:
+        return enum(value) if value is not None else None
+    except ValueError:
+        return None
+
+
+async def day_counters(db: AsyncSession, user_id: uuid.UUID, now: datetime) -> DayCounters:
+    """RN-007: cartão apresentado novo hoje conta só nos novos, inclusive nas notas seguintes."""
+    today = (ReviewLog.user_id == user_id, ReviewLog.reviewed_at >= day_start_utc(now))
+    new_today = select(ReviewLog.card_id).where(*today, ReviewLog.was_new)
+    new_done = await db.scalar(select(func.count()).select_from(new_today.subquery()))
+    reviews_done = await db.scalar(
+        select(func.count(func.distinct(ReviewLog.card_id))).where(
+            *today, ReviewLog.was_new.is_(False), ReviewLog.card_id.not_in(new_today)
+        )
+    )
+    return DayCounters(new_done=new_done or 0, reviews_done=reviews_done or 0)
+
+
+async def build_card_view(
+    db: AsyncSession, scheduler: Scheduler, card: Card, settings: ReviewSettings, now: datetime
+) -> ReviewCardView:
+    """Conteúdo vigente do termo (RN-003) com a prévia dos quatro botões (RF-007)."""
+    term, payload = (
+        await db.execute(
+            select(Term, TermEnrichment.payload)
+            .join(TermEnrichment, TermEnrichment.term_id == Term.id)
+            .where(Term.id == card.term_id)
+        )
+    ).one()
+    occurrences = [
+        OccurrenceSource(o.id, o.context_sentence, o.captured_at, o.sense_index, o.original_text)
+        for o in await db.scalars(select(Occurrence).where(Occurrence.term_id == term.id))
+    ]
+    ai_sentences = [
+        AiSentenceSource(s.id, s.text, s.translation_pt, s.sense_index, s.position or 0)
+        for s in await db.scalars(
+            select(ExampleSentence).where(
+                ExampleSentence.term_id == term.id,
+                ExampleSentence.origin == SentenceOrigin.AI_GENERATED,
+            )
+        )
+    ]
+    ai_forms = [payload.get("canonical_form") or "", *(payload.get("inflections") or []), term.text]
+    choice = select_front(card.front_cursor, occurrences, ai_sentences, ai_forms)
+    layout = back_layout(_senses(payload), choice, ai_sentences)
+
+    level = mastery(
+        reps=card.reps,
+        phase=Phase(card.phase),
+        stability=card.stability,
+        lapses=card.lapses,
+        mastered_days=settings.mastered_stability_days,
+        leech_lapses=settings.leech_lapses,
+    )
+    return ReviewCardView(
+        card_id=card.id,
+        version=card.version,
+        term=TermRefView(term.id, term.text, payload.get("ipa_us") or None),
+        front=None
+        if choice is None
+        else FrontView(choice.text, find_highlight(choice.text, choice.forms), choice.kind),
+        back=BackView(
+            highlighted_sense=layout.highlighted_sense,
+            sentence_translation=layout.sentence_translation,
+            reprocess_hint=layout.reprocess_hint,
+            senses=tuple(
+                SenseView(
+                    index=s.index,
+                    part_of_speech=s.content.part_of_speech,
+                    definition_en=s.content.definition_en,
+                    translation_pt=s.content.translation_pt,
+                    example=None
+                    if s.example is None
+                    else ExampleView(s.example.text, s.example.translation_pt),
+                )
+                for s in layout.senses
+            ),
+        ),
+        leech=LeechView(card.lapses) if level == Mastery.LEECH else None,
+        intervals=_intervals(scheduler, card, settings, now),
+    )
+
+
+def _senses(payload: dict[str, Any]) -> Sequence[SenseContent]:
+    return [
+        SenseContent(s["part_of_speech"], s["definition_en"], s["translation_pt"])
+        for s in payload.get("senses") or []
+    ]
+
+
+def _intervals(
+    scheduler: Scheduler, card: Card, settings: ReviewSettings, now: datetime
+) -> IntervalsView:
+    state = card_state(card).scheduling
+    seconds = {
+        rating: int(
+            (
+                scheduler.review(
+                    state,
+                    rating,
+                    now,
+                    desired_retention=float(settings.desired_retention),
+                    seed=schedule_seed(card),
+                ).due_at
+                - now
+            ).total_seconds()
+        )
+        for rating in Rating
+    }
+    return IntervalsView(
+        again=seconds[Rating.AGAIN],
+        hard=seconds[Rating.HARD],
+        good=seconds[Rating.GOOD],
+        easy=seconds[Rating.EASY],
+    )

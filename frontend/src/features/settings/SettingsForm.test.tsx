@@ -16,6 +16,11 @@ const SETTINGS: Settings = {
   daily_cost_limit_usd: "0.50",
   spent_today_usd: "0.0032",
   avg_cost_per_term_usd: "0.0016",
+  desired_retention: "0.90",
+  new_cards_per_day: 10,
+  reviews_per_day: 100,
+  mastered_stability_days: 60,
+  leech_lapses: 5,
 };
 
 function serveSettings(initial: Settings = SETTINGS) {
@@ -74,7 +79,18 @@ describe("SettingsForm", () => {
     await user.click(screen.getByRole("button", { name: "Salvar" }));
 
     expect(await screen.findByText("Configurações salvas.")).toBeInTheDocument();
-    expect(sent).toEqual([{ cefr_level: "C1", interests: null, daily_cost_limit_usd: "0.75" }]);
+    expect(sent).toEqual([
+      {
+        cefr_level: "C1",
+        interests: null,
+        daily_cost_limit_usd: "0.75",
+        desired_retention: "0.90",
+        new_cards_per_day: 10,
+        reviews_per_day: 100,
+        mastered_stability_days: 60,
+        leech_lapses: 5,
+      },
+    ]);
     expect(screen.getByText("US$ 0,0032 de US$ 0,75")).toBeInTheDocument();
   });
 

@@ -1,4 +1,4 @@
-"""Configurações de IA do usuário: nível, interesses, limite diário, gasto e custo médio."""
+"""Configurações do usuário: IA (nível, interesses, limite, gasto, custo médio) e revisão."""
 
 from typing import Any
 
@@ -30,7 +30,7 @@ async def read(user: CurrentUser, db: DbSession, clock: ClockDep) -> SettingsRes
 async def save(
     body: SettingsUpdateRequest, user: CurrentUser, db: DbSession, clock: ClockDep
 ) -> SettingsResponse:
-    """Não reprocessa termos: as mudanças valem para os próximos processamentos (RN-015)."""
+    """Não reprocessa termos nem altera cartões: as mudanças valem dali em diante (RN-015)."""
     view = await save_settings(
         db,
         user.id,
@@ -38,5 +38,10 @@ async def save(
         cefr_level=body.cefr_level,
         interests=body.interests,
         daily_cost_limit_usd=body.daily_cost_limit_usd,
+        desired_retention=body.desired_retention,
+        new_cards_per_day=body.new_cards_per_day,
+        reviews_per_day=body.reviews_per_day,
+        mastered_stability_days=body.mastered_stability_days,
+        leech_lapses=body.leech_lapses,
     )
     return SettingsResponse.model_validate(view, from_attributes=True)

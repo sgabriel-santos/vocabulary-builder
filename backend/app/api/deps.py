@@ -13,16 +13,19 @@ from app.core.container import (
     get_clock,
     get_db_session,
     get_password_hasher,
+    get_scheduler,
     get_settings_dep,
 )
 from app.core.rate_limit import InMemoryRateLimiter
 from app.ports.clock import Clock
 from app.ports.password_hasher import PasswordHasher
+from app.ports.scheduler import Scheduler
 
 DbSession = Annotated[AsyncSession, Depends(get_db_session)]
 SettingsDep = Annotated[Settings, Depends(get_settings_dep)]
 ClockDep = Annotated[Clock, Depends(get_clock)]
 HasherDep = Annotated[PasswordHasher, Depends(get_password_hasher)]
+SchedulerDep = Annotated[Scheduler, Depends(get_scheduler)]
 
 _UNSAFE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 

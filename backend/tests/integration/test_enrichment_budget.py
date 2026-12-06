@@ -14,7 +14,9 @@ from app.application.enrichment.budget import (
     spent_today,
 )
 from app.application.enrichment.settings import get_settings, update_settings
+from app.application.review.settings import get_review_settings
 from app.domain.enrichment import CefrLevel, ValidatedSettings
+from app.domain.review import ReviewSettings
 
 # 12:00 em Brasília; o dia começou às 03:00 UTC.
 NOW = datetime(2026, 12, 3, 15, tzinfo=UTC)
@@ -192,12 +194,19 @@ async def test_update_settings_creates_then_updates(db_session: AsyncSession) ->
     user = await _user(db_session)
 
     await update_settings(
-        db_session, user.id, ValidatedSettings(CefrLevel.B2, "cycling", Decimal("1.00"))
+        db_session,
+        user.id,
+        ValidatedSettings(CefrLevel.B2, "cycling", Decimal("1.00")),
+        ReviewSettings(),
     )
-    await update_settings(db_session, user.id, ValidatedSettings(CefrLevel.C1, None, Decimal("0")))
+    review = ReviewSettings(Decimal("0.85"), 20, 200, 90, 8)
+    await update_settings(
+        db_session, user.id, ValidatedSettings(CefrLevel.C1, None, Decimal("0")), review
+    )
 
     settings = await get_settings(db_session, user.id)
     assert settings == ValidatedSettings(CefrLevel.C1, None, Decimal("0.00"))
+    assert await get_review_settings(db_session, user.id) == review
     rows = (await db_session.scalars(select(UserSettings))).all()
     assert [r.user_id for r in rows if r.user_id == user.id] == [user.id]
 
@@ -209,7 +218,10 @@ async def test_update_settings_does_not_touch_terms(db_session: AsyncSession) ->
     await db_session.flush()
 
     await update_settings(
-        db_session, user.id, ValidatedSettings(CefrLevel.C2, None, Decimal("0.50"))
+        db_session,
+        user.id,
+        ValidatedSettings(CefrLevel.C2, None, Decimal("0.50")),
+        ReviewSettings(),
     )
 
     await db_session.refresh(term)
@@ -220,7 +232,10 @@ async def test_settings_are_per_user(db_session: AsyncSession) -> None:
     user = await _user(db_session)
     other = await _user(db_session, "other-settings@example.com")
     await update_settings(
-        db_session, other.id, ValidatedSettings(CefrLevel.C2, "x", Decimal("5.00"))
+        db_session,
+        other.id,
+        ValidatedSettings(CefrLevel.C2, "x", Decimal("5.00")),
+        ReviewSettings(),
     )
 
     assert (await get_settings(db_session, user.id)).cefr_level == CefrLevel.B1

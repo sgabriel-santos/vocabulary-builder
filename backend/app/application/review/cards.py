@@ -7,7 +7,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.db.models import Card, Term
-from app.domain.review import CardSkill, Phase
+from app.domain.review import CardSkill, CardState, Phase, SchedulingState
 
 
 async def ensure_card(db: AsyncSession, term: Term, now: datetime) -> None:
@@ -26,3 +26,24 @@ async def ensure_card(db: AsyncSession, term: Term, now: datetime) -> None:
         )
         .on_conflict_do_nothing(index_elements=[Card.term_id, Card.skill])
     )
+
+
+def card_state(card: Card) -> CardState:
+    return CardState(
+        scheduling=SchedulingState(
+            phase=Phase(card.phase),
+            step=card.step,
+            stability=card.stability,
+            difficulty=card.difficulty,
+            due_at=card.due_at,
+            last_review_at=card.last_review_at,
+        ),
+        reps=card.reps,
+        lapses=card.lapses,
+        front_cursor=card.front_cursor,
+    )
+
+
+def schedule_seed(card: Card) -> str:
+    """A mesma semente na prévia e na nota: o intervalo mostrado é o gravado (§6.6)."""
+    return f"{card.id}:{card.reps}"
