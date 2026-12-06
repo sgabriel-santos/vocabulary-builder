@@ -187,6 +187,19 @@ def validate_url(raw: str | None) -> str | None:
     return s
 
 
+def validate_batch_source_url(raw: str | None) -> str | None:
+    """Fonte comum ao lote (RN-013): guarda o vídeo, sem o minuto do `t` do YouTube."""
+    url = validate_url(raw)
+    if url is None:
+        return None
+    parsed = urlsplit(url)
+    if parsed.hostname not in _YT_HOSTS or not parsed.query:
+        return url
+    # Remove só os pares `t=`, preservando o restante da query como foi colado.
+    kept = [p for p in parsed.query.split("&") if p.split("=", 1)[0] != "t"]
+    return parsed._replace(query="&".join(kept)).geturl()
+
+
 def validate_optional_text(raw: str | None, field: str, max_len: int) -> str | None:
     s = clean_optional(raw)
     if s is not None and len(s) > max_len:

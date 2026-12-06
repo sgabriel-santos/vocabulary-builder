@@ -6,6 +6,7 @@ import { $api } from "@/api/client";
 import type { components } from "@/api/schema";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
@@ -28,6 +29,7 @@ function errorMessage(error: unknown, fallback: string): string {
 
 export function BulkImport() {
   const [text, setText] = useState("");
+  const [sourceUrl, setSourceUrl] = useState("");
   const queryClient = useQueryClient();
   const preview = $api.useMutation("post", "/api/v1/terms/bulk/preview");
   const confirm = $api.useMutation("post", "/api/v1/terms/bulk", {
@@ -36,6 +38,7 @@ export function BulkImport() {
 
   function reset() {
     setText("");
+    setSourceUrl("");
     preview.reset();
     confirm.reset();
   }
@@ -63,6 +66,13 @@ export function BulkImport() {
   const result = preview.data;
   const validCount = result ? result.totals.new + result.totals.existing : 0;
   const busy = preview.isPending || confirm.isPending;
+  const body = { text, source_url: sourceUrl.trim() || null };
+
+  function discardPreview() {
+    // A prévia vale só para o texto e o link que a geraram.
+    preview.reset();
+    confirm.reset();
+  }
 
   return (
     <div className="space-y-4">
@@ -83,9 +93,28 @@ export function BulkImport() {
           disabled={confirm.isPending}
           onChange={(event) => {
             setText(event.target.value);
-            // A prévia vale só para o texto que a gerou.
-            preview.reset();
-            confirm.reset();
+            discardPreview();
+          }}
+        />
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="bulk-source-url">Link de origem (opcional)</Label>
+        <p id="bulk-source-url-help" className="text-muted-foreground text-sm">
+          Vale para todas as linhas. O minuto do link do YouTube é descartado: cada termo aparece
+          num momento diferente.
+        </p>
+        <Input
+          id="bulk-source-url"
+          aria-describedby="bulk-source-url-help"
+          type="url"
+          inputMode="url"
+          maxLength={2048}
+          autoComplete="off"
+          value={sourceUrl}
+          disabled={confirm.isPending}
+          onChange={(event) => {
+            setSourceUrl(event.target.value);
+            discardPreview();
           }}
         />
       </div>
@@ -94,7 +123,7 @@ export function BulkImport() {
         disabled={busy || text.trim() === ""}
         onClick={() => {
           confirm.reset();
-          preview.mutate({ body: { text } });
+          preview.mutate({ body });
         }}
       >
         {preview.isPending ? "Gerando prévia…" : "Pré-visualizar"}
@@ -112,6 +141,19 @@ export function BulkImport() {
             {result.totals.new} novos · {result.totals.existing} já existem ·{" "}
             {result.totals.invalid} inválidas
           </p>
+          {result.source_url && (
+            <p className="text-sm break-all">
+              Origem:{" "}
+              <a
+                href={result.source_url}
+                target="_blank"
+                rel="noreferrer"
+                className="underline underline-offset-2"
+              >
+                {result.source_url}
+              </a>
+            </p>
+          )}
           <ul className="divide-y">
             {result.lines.map((line) => (
               <PreviewLine key={line.line_number} line={line} />
@@ -129,7 +171,7 @@ export function BulkImport() {
             className="w-full"
             disabled={busy || validCount === 0}
             onClick={() => {
-              confirm.mutate({ body: { text } });
+              confirm.mutate({ body });
             }}
           >
             {confirm.isPending ? "Importando…" : "Importar"}
