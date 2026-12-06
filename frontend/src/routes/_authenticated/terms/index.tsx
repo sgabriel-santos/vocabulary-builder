@@ -10,7 +10,7 @@ export const Route = createFileRoute("/_authenticated/terms/")({
 });
 
 function TermsPage() {
-  const { q, sort, status } = Route.useSearch();
+  const { q, sort, status, mastery } = Route.useSearch();
   const navigate = Route.useNavigate();
 
   return (
@@ -20,6 +20,7 @@ function TermsPage() {
         q={q}
         sort={sort}
         status={status}
+        mastery={mastery}
         onQChange={(next) => {
           void navigate({ search: (prev) => ({ ...prev, q: next }), replace: true });
         }}
@@ -29,8 +30,11 @@ function TermsPage() {
         onStatusChange={(next) => {
           void navigate({ search: (prev) => ({ ...prev, status: next }), replace: true });
         }}
+        onMasteryChange={(next) => {
+          void navigate({ search: (prev) => ({ ...prev, mastery: next }), replace: true });
+        }}
       />
-      <TermList q={q.trim()} sort={sort} status={status} />
+      <TermList q={q.trim()} sort={sort} status={status} mastery={mastery} />
     </section>
   );
 }

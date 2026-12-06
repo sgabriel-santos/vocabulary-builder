@@ -7,10 +7,12 @@ import { TERM_TYPE_LABELS } from "@/features/enrichment/labels";
 import { isProcessing, POLL_INTERVAL_MS } from "@/features/enrichment/polling";
 import { StatusBadges } from "@/features/enrichment/StatusBadge";
 import { useReprocessFailed } from "@/features/enrichment/useEnrichmentMutations";
+import { MasteryBadge } from "@/features/review/MasteryBadge";
+import { StrengthBars } from "@/features/review/StrengthBars";
 
 import { extractApiError, GENERIC_ERROR_MESSAGE, messageFor } from "./error-messages";
 import { formatDate } from "./format";
-import type { TermSort, TermStatusFilter } from "./search-params";
+import type { MasteryFilter, TermSort, TermStatusFilter } from "./search-params";
 
 export const PAGE_SIZE = 50;
 
@@ -18,6 +20,7 @@ interface TermListProps {
   q: string;
   sort: TermSort;
   status: TermStatusFilter;
+  mastery: MasteryFilter;
 }
 
 function occurrenceLabel(count: number): string {
@@ -30,7 +33,7 @@ function requeuedMessage(count: number): string {
     : `${String(count)} termos reenviados para processamento.`;
 }
 
-export function TermList({ q, sort, status }: TermListProps) {
+export function TermList({ q, sort, status, mastery }: TermListProps) {
   const query = $api.useInfiniteQuery(
     "get",
     "/api/v1/terms",
@@ -40,6 +43,7 @@ export function TermList({ q, sort, status }: TermListProps) {
           q: q || undefined,
           sort,
           status: status === "all" ? undefined : status,
+          mastery: mastery === "all" ? undefined : mastery,
           limit: PAGE_SIZE,
         },
       },
@@ -125,7 +129,7 @@ export function TermList({ q, sort, status }: TermListProps) {
   );
 
   if (items.length === 0) {
-    const filtered = q !== "" || status !== "all";
+    const filtered = q !== "" || status !== "all" || mastery !== "all";
     return (
       <div className="space-y-4">
         {header}
@@ -168,6 +172,15 @@ export function TermList({ q, sort, status }: TermListProps) {
                   >
                     {item.text}
                   </Link>
+                  {item.review && (
+                    <>
+                      <MasteryBadge
+                        mastery={item.review.mastery}
+                        suspended={item.review.suspended}
+                      />
+                      <StrengthBars strength={item.review.strength} />
+                    </>
+                  )}
                   <StatusBadges status={item.status} mergePending={item.merge_pending} />
                 </div>
                 {summaryParts.length > 0 && (

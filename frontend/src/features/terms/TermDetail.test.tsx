@@ -370,4 +370,67 @@ describe("TermDetail", () => {
       });
     });
   });
+
+  describe("bloco Revisão", () => {
+    const REVIEW = {
+      card_id: "11111111-1111-4111-8111-111111111111",
+      version: 2,
+      mastery: "review" as const,
+      strength: 3,
+      suspended: false,
+      lapses: 2,
+      due_in_days: 4,
+    };
+
+    it("termo sem cartão não mostra o bloco", async () => {
+      serveDetail({});
+      await renderWithRouter(<TermDetail termId={TERM_ID} />, { path: PATH });
+
+      await screen.findByRole("heading", { level: 1 });
+      expect(screen.queryByRole("heading", { name: "Revisão" })).not.toBeInTheDocument();
+    });
+
+    it("mostra rótulo, barras, próxima revisão e lapsos", async () => {
+      serveDetail({ review: REVIEW });
+      await renderWithRouter(<TermDetail termId={TERM_ID} />, { path: PATH });
+
+      const section = (await screen.findByRole("heading", { name: "Revisão" })).closest("section");
+      if (!section) throw new Error("bloco Revisão ausente");
+      const block = within(section);
+      expect(block.getByText("Em revisão")).toBeInTheDocument();
+      expect(block.getByRole("img", { name: "Força 3 de 5" })).toBeInTheDocument();
+      expect(block.getByText("em 4 dias")).toBeInTheDocument();
+      expect(block.getByText("2")).toBeInTheDocument();
+    });
+
+    it("cartão novo: Ainda não revisado", async () => {
+      serveDetail({ review: { ...REVIEW, mastery: "new", strength: 0, due_in_days: null } });
+      await renderWithRouter(<TermDetail termId={TERM_ID} />, { path: PATH });
+
+      expect(await screen.findByText("Ainda não revisado")).toBeInTheDocument();
+      expect(screen.getByText("Novo")).toBeInTheDocument();
+    });
+
+    it("suspende e reativa pelo PATCH", async () => {
+      serveDetail({ review: REVIEW });
+      const sent: boolean[] = [];
+      server.use(
+        http.patch("/api/v1/cards/{card_id}", async ({ request, response }) => {
+          const body = await request.json();
+          sent.push(body.suspended);
+          return response(200).json({ ...REVIEW, suspended: body.suspended, version: 3 });
+        }),
+      );
+      await renderWithRouter(<TermDetail termId={TERM_ID} />, { path: PATH });
+      const user = userEvent.setup();
+
+      await user.click(await screen.findByRole("button", { name: "Suspender" }));
+      expect(await screen.findByRole("button", { name: "Reativar" })).toBeInTheDocument();
+      expect(screen.getAllByText("Suspenso").length).toBeGreaterThan(0);
+
+      await user.click(screen.getByRole("button", { name: "Reativar" }));
+      expect(await screen.findByRole("button", { name: "Suspender" })).toBeInTheDocument();
+      expect(sent).toEqual([true, false]);
+    });
+  });
 });

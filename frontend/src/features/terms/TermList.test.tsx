@@ -49,7 +49,7 @@ function serveTerms(all: Item[], { failedCount = 0, dailyLimitReached = false } 
 describe("TermList", () => {
   it("mostra texto com link, contagem de ocorrências e data de criação", async () => {
     const requests = serveTerms([item(1, { text: "give up" }), item(2, { occurrence_count: 1 })]);
-    await renderWithRouter(<TermList q="" sort="recent" status="all" />);
+    await renderWithRouter(<TermList q="" sort="recent" status="all" mastery="all" />);
 
     const link = await screen.findByRole("link", { name: "give up" });
     expect(link).toHaveAttribute("href", `/terms/${item(1).id}`);
@@ -66,7 +66,7 @@ describe("TermList", () => {
   it("carrega mais com o offset correto e some ao atingir o total", async () => {
     const all = Array.from({ length: PAGE_SIZE + 3 }, (_, i) => item(i));
     const requests = serveTerms(all);
-    await renderWithRouter(<TermList q="" sort="recent" status="all" />);
+    await renderWithRouter(<TermList q="" sort="recent" status="all" mastery="all" />);
     const user = userEvent.setup();
 
     await user.click(await screen.findByRole("button", { name: "Carregar mais" }));
@@ -80,7 +80,7 @@ describe("TermList", () => {
 
   it("envia a busca e a ordenação", async () => {
     const requests = serveTerms([item(1)]);
-    await renderWithRouter(<TermList q="give" sort="alpha" status="all" />);
+    await renderWithRouter(<TermList q="give" sort="alpha" status="all" mastery="all" />);
 
     await screen.findByRole("link", { name: "term 1" });
     expect(requests[0]?.get("q")).toBe("give");
@@ -89,7 +89,7 @@ describe("TermList", () => {
 
   it("sem termos e sem busca, mostra o estado vazio com atalhos", async () => {
     serveTerms([]);
-    await renderWithRouter(<TermList q="" sort="recent" status="all" />);
+    await renderWithRouter(<TermList q="" sort="recent" status="all" mastery="all" />);
 
     expect(await screen.findByText("Você ainda não tem termos.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Capturar termo" })).toHaveAttribute(
@@ -101,7 +101,7 @@ describe("TermList", () => {
 
   it("com busca sem resultado, mostra 'Nenhum termo encontrado.'", async () => {
     serveTerms([]);
-    await renderWithRouter(<TermList q="xyz" sort="recent" status="all" />);
+    await renderWithRouter(<TermList q="xyz" sort="recent" status="all" mastery="all" />);
 
     expect(await screen.findByText("Nenhum termo encontrado.")).toBeInTheDocument();
     expect(screen.queryByText("Você ainda não tem termos.")).not.toBeInTheDocument();
@@ -115,7 +115,7 @@ describe("TermList", () => {
       item(4, { text: "asdf", status: "unrecognized" }),
       item(5, { text: "oops", status: "failed" }),
     ]);
-    await renderWithRouter(<TermList q="" sort="recent" status="all" />);
+    await renderWithRouter(<TermList q="" sort="recent" status="all" mastery="all" />);
 
     await screen.findByRole("link", { name: "give up" });
     const [giveUp, gaveUp, bank, asdf, oops] = screen
@@ -128,23 +128,62 @@ describe("TermList", () => {
     expect(oops?.getByText("Falhou")).toBeInTheDocument();
   });
 
+  it("mostra domínio e força ao lado dos selos da E2; sem cartão, nada", async () => {
+    serveTerms([
+      item(1, {
+        text: "give up",
+        status: "enriching",
+        review: { mastery: "review", strength: 3, suspended: false },
+      }),
+      item(2, { text: "bank", review: { mastery: "leech", strength: 1, suspended: true } }),
+      item(3, { text: "asdf" }),
+    ]);
+    await renderWithRouter(<TermList q="" sort="recent" status="all" mastery="all" />);
+
+    await screen.findByRole("link", { name: "give up" });
+    const [giveUp, bank, asdf] = screen.getAllByRole("listitem").map((row) => within(row));
+    expect(giveUp?.getByText("Em revisão")).toBeInTheDocument();
+    expect(giveUp?.getByText("Processando")).toBeInTheDocument();
+    expect(giveUp?.getByRole("img", { name: "Força 3 de 5" })).toBeInTheDocument();
+    expect(bank?.getByText("Suspenso")).toBeInTheDocument();
+    expect(bank?.queryByText("Problemático")).not.toBeInTheDocument();
+    expect(asdf?.queryByRole("img", { name: /Força/ })).not.toBeInTheDocument();
+  });
+
+  it("envia o filtro de domínio e o omite quando é 'all'", async () => {
+    const requests = serveTerms([]);
+    const { unmount } = await renderWithRouter(
+      <TermList q="" sort="recent" status="ready" mastery="suspended" />,
+    );
+    expect(await screen.findByText("Nenhum termo encontrado.")).toBeInTheDocument();
+    expect(requests[0]?.get("mastery")).toBe("suspended");
+    expect(requests[0]?.get("status")).toBe("ready");
+    unmount();
+
+    await renderWithRouter(<TermList q="" sort="recent" status="all" mastery="all" />);
+    await screen.findByText("Você ainda não tem termos.");
+    expect(requests[1]?.has("mastery")).toBe(false);
+  });
+
   it("envia o filtro de status e o omite quando é 'all'", async () => {
     const requests = serveTerms([]);
     const { unmount } = await renderWithRouter(
-      <TermList q="" sort="recent" status="merge_pending" />,
+      <TermList q="" sort="recent" status="merge_pending" mastery="all" />,
     );
     expect(await screen.findByText("Nenhum termo encontrado.")).toBeInTheDocument();
     expect(requests[0]?.get("status")).toBe("merge_pending");
     unmount();
 
-    await renderWithRouter(<TermList q="" sort="recent" status="all" />);
+    await renderWithRouter(<TermList q="" sort="recent" status="all" mastery="all" />);
     await screen.findByText("Você ainda não tem termos.");
     expect(requests[1]?.has("status")).toBe(false);
   });
 
   it("avisa do limite diário só quando há termo em processamento", async () => {
     serveTerms([item(1, { status: "pending" })], { dailyLimitReached: true });
-    const { unmount } = await renderWithRouter(<TermList q="" sort="recent" status="all" />);
+    const { unmount } = await renderWithRouter(
+      <TermList q="" sort="recent" status="all" mastery="all" />,
+    );
     expect(
       await screen.findByText(
         "Limite diário atingido; os termos restantes serão processados amanhã.",
@@ -153,7 +192,7 @@ describe("TermList", () => {
     unmount();
 
     serveTerms([item(1)], { dailyLimitReached: true });
-    await renderWithRouter(<TermList q="" sort="recent" status="all" />);
+    await renderWithRouter(<TermList q="" sort="recent" status="all" mastery="all" />);
     await screen.findByRole("link", { name: "term 1" });
     expect(screen.queryByText(/Limite diário atingido/)).not.toBeInTheDocument();
   });
@@ -167,7 +206,7 @@ describe("TermList", () => {
         return response(200).json({ requeued: 2 });
       }),
     );
-    await renderWithRouter(<TermList q="" sort="recent" status="all" />);
+    await renderWithRouter(<TermList q="" sort="recent" status="all" mastery="all" />);
 
     await userEvent
       .setup()
@@ -179,7 +218,7 @@ describe("TermList", () => {
 
   it("sem termos com falha, não oferece reprocessar", async () => {
     serveTerms([item(1)]);
-    await renderWithRouter(<TermList q="" sort="recent" status="all" />);
+    await renderWithRouter(<TermList q="" sort="recent" status="all" mastery="all" />);
 
     await screen.findByRole("link", { name: "term 1" });
     expect(screen.queryByRole("button", { name: /Reprocessar com falha/ })).not.toBeInTheDocument();
@@ -194,7 +233,7 @@ describe("TermList", () => {
         }),
       ),
     );
-    await renderWithRouter(<TermList q="" sort="recent" status="all" />);
+    await renderWithRouter(<TermList q="" sort="recent" status="all" mastery="all" />);
 
     await userEvent
       .setup()
@@ -217,7 +256,7 @@ describe("TermList", () => {
 
     it("refaz a consulta a cada 3 s enquanto há termo em processamento", async () => {
       const requests = serveTerms([item(1, { status: "pending" })]);
-      await renderWithRouter(<TermList q="" sort="recent" status="all" />);
+      await renderWithRouter(<TermList q="" sort="recent" status="all" mastery="all" />);
       await screen.findByRole("link", { name: "term 1" });
 
       await act(() => vi.advanceTimersByTimeAsync(3000));
@@ -229,7 +268,7 @@ describe("TermList", () => {
 
     it("não refaz a consulta sem termo em processamento", async () => {
       const requests = serveTerms([item(1)]);
-      await renderWithRouter(<TermList q="" sort="recent" status="all" />);
+      await renderWithRouter(<TermList q="" sort="recent" status="all" mastery="all" />);
       await screen.findByRole("link", { name: "term 1" });
 
       await act(() => vi.advanceTimersByTimeAsync(6000));
@@ -244,7 +283,7 @@ describe("TermList", () => {
         response.untyped(new Response(null, { status: 500 })),
       ),
     );
-    await renderWithRouter(<TermList q="" sort="recent" status="all" />);
+    await renderWithRouter(<TermList q="" sort="recent" status="all" mastery="all" />);
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Não foi possível carregar os termos.",

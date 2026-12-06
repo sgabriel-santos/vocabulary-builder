@@ -13,6 +13,7 @@ import { ProcessingNotice } from "@/features/enrichment/ProcessingNotice";
 import { ReprocessButton } from "@/features/enrichment/ReprocessButton";
 import { SentenceList } from "@/features/enrichment/SentenceList";
 import { StatusBadges } from "@/features/enrichment/StatusBadge";
+import { ReviewBlock } from "@/features/review/ReviewBlock";
 
 import { ConfirmDialog } from "./ConfirmDialog";
 import { extractApiError, GENERIC_ERROR_MESSAGE, messageFor } from "./error-messages";
@@ -126,6 +127,8 @@ export function TermDetail({ termId }: { termId: string }) {
           </div>
         </div>
       )}
+
+      {term.review && <ReviewBlock termId={termId} review={term.review} />}
 
       <section className="space-y-4">
         <h2 className="sr-only">Enriquecimento</h2>

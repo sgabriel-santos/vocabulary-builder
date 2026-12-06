@@ -8,6 +8,11 @@ export type ReviewCard = Omit<Schemas["ReviewCard"], "front"> & {
   front: (Omit<Schemas["CardFront"], "highlight"> & { highlight: number[] | null }) | null;
 };
 
+export interface ReviewSessionData {
+  summary: Schemas["SessionSummarySchema"];
+  card: ReviewCard | null;
+}
+
 export const SESSION_KEY = ["get", "/api/v1/review/session"] as const;
 
 /** Mesma consulta na navegação ("Revisar · N"), na tela "Revisar" e na sessão. */

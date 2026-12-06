@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 
 import { Button, buttonVariants } from "@/components/ui/button";
 
+import { ContinueButton } from "./ContinueButton";
 import { reviewSessionQueryOptions } from "./session-query";
 
 /** Tela inicial (RF-004): o que há para hoje, ou a previsão de amanhã. */
@@ -36,6 +37,19 @@ export function ReviewHome() {
           <Link to="/capture" className={buttonVariants({ variant: "outline" })}>
             Capturar termo
           </Link>
+        </div>
+      );
+    } else if (!card && summary.beyond_limit > 0) {
+      // Limite de revisões atingido com vencidas sobrando: "Tudo em dia" seria falso.
+      body = (
+        <div className="space-y-4">
+          <div className="space-y-1">
+            <p className="text-lg">Limite de revisões de hoje atingido.</p>
+            <p className="text-muted-foreground text-sm">
+              Amanhã: ~{summary.tomorrow_reviews + summary.tomorrow_new} cartões.
+            </p>
+          </div>
+          <ContinueButton remaining={summary.beyond_limit} />
         </div>
       );
     } else if (!card) {

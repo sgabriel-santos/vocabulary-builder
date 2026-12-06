@@ -33,6 +33,7 @@ function serveSettings(initial: Settings = SETTINGS) {
         cefr_level: Settings["cefr_level"];
         interests: string | null;
         daily_cost_limit_usd: string;
+        desired_retention: string;
       };
       sent.push(body);
       current = { ...current, ...body };
@@ -120,5 +121,89 @@ describe("SettingsForm", () => {
     await userEvent.setup().click(await screen.findByRole("button", { name: "Salvar" }));
 
     expect(await screen.findByText("Interesses aceita até 500 caracteres.")).toBeInTheDocument();
+  });
+
+  describe("seção Revisão", () => {
+    it("carrega os valores com a retenção em vírgula e as explicações", async () => {
+      serveSettings();
+      await renderWithRouter(<SettingsForm />);
+
+      expect(await screen.findByLabelText("Retenção desejada")).toHaveValue("0,90");
+      expect(screen.getByLabelText("Novos por dia")).toHaveValue("10");
+      expect(screen.getByLabelText("Revisões por dia")).toHaveValue("100");
+      expect(screen.getByLabelText("Dias para dominado")).toHaveValue("60");
+      expect(screen.getByLabelText("Lapsos para problemático")).toHaveValue("5");
+      expect(
+        screen.getByText(
+          "Chance de lembrar quando o cartão volta. Mais alta = mais revisões por dia.",
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it('envia "0,92" como 0.92 e os inteiros editados', async () => {
+      const sent = serveSettings();
+      await renderWithRouter(<SettingsForm />);
+      const user = userEvent.setup();
+
+      const retention = await screen.findByLabelText("Retenção desejada");
+      await user.clear(retention);
+      await user.type(retention, "0,92");
+      const newPerDay = screen.getByLabelText("Novos por dia");
+      await user.clear(newPerDay);
+      await user.type(newPerDay, "0");
+      await user.click(screen.getByRole("button", { name: "Salvar" }));
+
+      expect(await screen.findByText("Configurações salvas.")).toBeInTheDocument();
+      expect(sent[0]).toMatchObject({
+        desired_retention: "0.92",
+        new_cards_per_day: 0,
+        reviews_per_day: 100,
+        mastered_stability_days: 60,
+        leech_lapses: 5,
+      });
+      expect(screen.getByLabelText("Retenção desejada")).toHaveValue("0,92");
+    });
+
+    it.each([
+      ["Retenção desejada", "0,98", "Informe uma retenção entre 0,80 e 0,97."],
+      ["Novos por dia", "51", "Informe de 0 a 50 novos por dia."],
+      ["Revisões por dia", "9", "Informe de 10 a 500 revisões por dia."],
+      ["Dias para dominado", "366", "Informe de 14 a 365 dias."],
+      ["Lapsos para problemático", "1,5", "Informe de 2 a 20 lapsos."],
+    ])("%s = %j mostra a mensagem sem chamar a API", async (label, input, message) => {
+      const sent = serveSettings();
+      await renderWithRouter(<SettingsForm />);
+      const user = userEvent.setup();
+
+      const field = await screen.findByLabelText(label);
+      await user.clear(field);
+      await user.type(field, input);
+      await user.click(screen.getByRole("button", { name: "Salvar" }));
+
+      expect(screen.getByText(message)).toBeInTheDocument();
+      expect(field).toHaveAttribute("aria-invalid", "true");
+      expect(sent).toEqual([]);
+    });
+
+    it("mostra o 422 do servidor no campo", async () => {
+      serveSettings();
+      server.use(
+        http.put("/api/v1/settings", ({ response }) =>
+          response(422).json({
+            detail: { code: "invalid_leech_threshold", field: "leech_lapses" },
+          }),
+        ),
+      );
+      await renderWithRouter(<SettingsForm />);
+
+      await userEvent.setup().click(await screen.findByRole("button", { name: "Salvar" }));
+
+      expect(await screen.findByText("Informe de 2 a 20 lapsos.")).toBeInTheDocument();
+      expect(screen.getByLabelText("Lapsos para problemático")).toHaveAttribute(
+        "aria-invalid",
+        "true",
+      );
+      expect(screen.queryByText(/Não foi possível concluir/)).not.toBeInTheDocument();
+    });
   });
 });

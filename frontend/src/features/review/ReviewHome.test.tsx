@@ -50,4 +50,17 @@ describe("ReviewHome", () => {
     expect(await screen.findByText("5 para hoje · 2 novos")).toBeInTheDocument();
     expect(screen.queryByText(/além do limite/)).not.toBeInTheDocument();
   });
+
+  it("limite atingido com vencidas sobrando oferece continuar", async () => {
+    serveSession(session(null, { beyond_limit: 9, tomorrow_reviews: 20, tomorrow_new: 5 }));
+    await renderWithRouter(<ReviewHome />);
+
+    expect(await screen.findByText("Limite de revisões de hoje atingido.")).toBeInTheDocument();
+    expect(screen.getByText("Amanhã: ~25 cartões.")).toBeInTheDocument();
+    expect(screen.queryByText(/Tudo em dia/)).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Continuar revisando (9 restantes)" })).toHaveAttribute(
+      "href",
+      "/review?extend=true",
+    );
+  });
 });

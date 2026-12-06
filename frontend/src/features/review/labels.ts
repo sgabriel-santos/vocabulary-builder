@@ -13,3 +13,22 @@ export const STALE_MESSAGE = "Este cartão já foi revisado em outra tela. Atual
 export const DELETED_MESSAGE = "Este termo foi excluído.";
 export const SAVE_ERROR_MESSAGE = "Não foi possível salvar a nota. Tente novamente.";
 export const REPROCESS_HINT = "Reprocesse o termo para ligar as frases aos sentidos.";
+
+export type Mastery = components["schemas"]["Mastery"];
+
+export const MASTERY_LABELS: Record<Mastery, string> = {
+  new: "Novo",
+  learning: "Aprendendo",
+  review: "Em revisão",
+  mastered: "Dominado",
+  leech: "Problemático",
+};
+export const SUSPENDED_LABEL = "Suspenso";
+
+export const UNDO_UNAVAILABLE_MESSAGE = "Não é mais possível desfazer esta nota.";
+export const UNDO_ERROR_MESSAGE = "Não foi possível desfazer. Tente novamente.";
+export const SUSPEND_ERROR_MESSAGE = "Não foi possível suspender o cartão. Tente novamente.";
+
+export function leechMessage(lapses: number): string {
+  return `Você esqueceu este termo ${String(lapses)} vezes. Que tal rever a definição, adicionar contexto ou suspender?`;
+}

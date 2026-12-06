@@ -17,9 +17,17 @@ import { Textarea } from "@/components/ui/textarea";
 import { formatUsd, formatUsdPrecise } from "@/features/enrichment/format";
 import { errorMessage, extractApiError, messageFor } from "@/features/terms/error-messages";
 import { FormField } from "@/features/terms/FormField";
+import { SESSION_KEY } from "@/features/review/session-query";
 import { LIST_KEY } from "@/features/terms/useTermMutations";
 
 import { costLimitInput, parseCostLimit } from "./cost-limit";
+import {
+  parseReviewInputs,
+  REVIEW_FIELDS,
+  type ReviewField,
+  reviewInputs,
+  type ReviewInputs,
+} from "./review-settings";
 
 type Settings = components["schemas"]["SettingsResponse"];
 type CefrLevel = components["schemas"]["CefrLevel"];
@@ -52,47 +60,59 @@ function SettingsFields({ settings }: { settings: Settings }) {
   const [interests, setInterests] = useState(settings.interests ?? "");
   const [limit, setLimit] = useState(costLimitInput(settings.daily_cost_limit_usd));
   const [limitError, setLimitError] = useState<string>();
+  const [review, setReview] = useState<ReviewInputs>(() => reviewInputs(settings));
+  const [reviewErrors, setReviewErrors] = useState<Partial<Record<ReviewField, string>>>({});
   const save = $api.useMutation("put", "/api/v1/settings", {
     onSuccess: async (saved) => {
       queryClient.setQueryData(SETTINGS_KEY, saved);
-      // O aviso de limite atingido da lista depende do limite.
-      await queryClient.invalidateQueries({ queryKey: LIST_KEY });
+      // Limite de custo muda o aviso da lista; limiares mudam o domínio; limites mudam a sessão.
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: LIST_KEY }),
+        queryClient.invalidateQueries({ queryKey: SESSION_KEY }),
+      ]);
     },
   });
 
   const apiError = extractApiError(save.error);
   const errorFor = (field: string) =>
     apiError?.field === field ? messageFor(apiError) : undefined;
-  const generalError =
-    save.isError && !errorFor("interests") && !errorFor("daily_cost_limit_usd")
-      ? errorMessage(save.error)
-      : undefined;
+  const fieldErrorShown =
+    apiError?.field !== undefined &&
+    apiError.field !== null &&
+    ["interests", "daily_cost_limit_usd", ...REVIEW_FIELDS.map((spec) => spec.field)].includes(
+      apiError.field,
+    );
+  const generalError = save.isError && !fieldErrorShown ? errorMessage(save.error) : undefined;
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const parsedLimit = parseCostLimit(limit);
-    if (parsedLimit === undefined) {
-      setLimitError(messageFor({ code: "invalid_cost_limit" }));
-      return;
-    }
-    setLimitError(undefined);
+    const parsedReview = parseReviewInputs(review);
+    setLimitError(
+      parsedLimit === undefined ? messageFor({ code: "invalid_cost_limit" }) : undefined,
+    );
+    setReviewErrors(
+      Object.fromEntries(
+        Object.entries(parsedReview.errors ?? {}).map(([field, code]) => [
+          field,
+          messageFor({ code }),
+        ]),
+      ),
+    );
+    if (parsedLimit === undefined || parsedReview.values === undefined) return;
     save.mutate(
       {
         body: {
           cefr_level: level,
           interests: interests.trim() === "" ? null : interests,
           daily_cost_limit_usd: parsedLimit,
-          // Reenviados sem mudança até a seção "Revisão" do formulário (T-016).
-          desired_retention: settings.desired_retention,
-          new_cards_per_day: settings.new_cards_per_day,
-          reviews_per_day: settings.reviews_per_day,
-          mastered_stability_days: settings.mastered_stability_days,
-          leech_lapses: settings.leech_lapses,
+          ...parsedReview.values,
         },
       },
       {
         onSuccess: (saved) => {
           setLimit(costLimitInput(saved.daily_cost_limit_usd));
+          setReview(reviewInputs(saved));
           toast.success("Configurações salvas.");
         },
       },
@@ -164,6 +184,35 @@ function SettingsFields({ settings }: { settings: Settings }) {
           />
         )}
       </FormField>
+
+      <fieldset className="space-y-5 border-t pt-5">
+        <legend className="pt-1 pr-2 text-lg font-semibold">Revisão</legend>
+        {REVIEW_FIELDS.map((spec) => (
+          <FormField
+            key={spec.field}
+            id={spec.field.replaceAll("_", "-")}
+            label={spec.label}
+            error={reviewErrors[spec.field] ?? errorFor(spec.field)}
+          >
+            {(props) => (
+              <div className="space-y-1">
+                <Input
+                  {...props}
+                  value={review[spec.field]}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    setReview((current) => ({ ...current, [spec.field]: value }));
+                  }}
+                  inputMode={spec.field === "desired_retention" ? "decimal" : "numeric"}
+                  autoComplete="off"
+                  className="sm:w-32"
+                />
+                <p className="text-muted-foreground text-sm">{spec.help}</p>
+              </div>
+            )}
+          </FormField>
+        ))}
+      </fieldset>
 
       {generalError && (
         <p role="alert" className="text-destructive text-sm">

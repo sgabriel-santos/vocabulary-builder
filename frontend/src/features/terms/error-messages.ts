@@ -67,6 +67,16 @@ export function messageFor(info: ErrorInfo): string {
       return "Informe um valor entre US$ 0,00 e US$ 10,00.";
     case "invalid_cefr":
       return "Escolha um nível entre A1 e C2.";
+    case "invalid_retention":
+      return "Informe uma retenção entre 0,80 e 0,97.";
+    case "invalid_new_per_day":
+      return "Informe de 0 a 50 novos por dia.";
+    case "invalid_reviews_per_day":
+      return "Informe de 10 a 500 revisões por dia.";
+    case "invalid_mastered_threshold":
+      return "Informe de 14 a 365 dias.";
+    case "invalid_leech_threshold":
+      return "Informe de 2 a 20 lapsos.";
     case "no_enrichment":
     case "sentence_not_editable":
     case "sentence_not_found":

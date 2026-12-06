@@ -80,6 +80,41 @@ describe("MergeBanner", () => {
     );
   });
 
+  it("avisa que o progresso de revisão do termo absorvido será descartado", async () => {
+    await renderWithRouter(
+      <MergeBanner
+        term={{
+          ...TERM,
+          review: {
+            card_id: "11111111-1111-4111-8111-111111111111",
+            version: 2,
+            mastery: "review",
+            strength: 3,
+            suspended: false,
+            lapses: 1,
+            due_in_days: 4,
+          },
+        }}
+        proposal={PROPOSAL}
+      />,
+      { path: `/terms/${TERM_ID}` },
+    );
+
+    await userEvent.setup().click(screen.getByRole("button", { name: "Fundir" }));
+
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent(
+      "O progresso de revisão de gave up será descartado.",
+    );
+  });
+
+  it("sem cartão não fala em progresso de revisão", async () => {
+    await renderBanner();
+
+    await userEvent.setup().click(screen.getByRole("button", { name: "Fundir" }));
+
+    expect(await screen.findByRole("alertdialog")).not.toHaveTextContent("progresso de revisão");
+  });
+
   it.each([
     ["merge_stale", 409, "Não foi possível fundir: o termo give up mudou. Atualize a página."],
     [

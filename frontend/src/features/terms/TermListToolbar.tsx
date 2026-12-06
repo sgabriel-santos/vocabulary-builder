@@ -11,6 +11,8 @@ import {
 } from "@/components/ui/select";
 
 import {
+  MASTERY_OPTIONS,
+  type MasteryFilter,
   SORT_OPTIONS,
   STATUS_OPTIONS,
   type TermSort,
@@ -23,18 +25,22 @@ interface TermListToolbarProps {
   q: string;
   sort: TermSort;
   status: TermStatusFilter;
+  mastery: MasteryFilter;
   onQChange: (q: string) => void;
   onSortChange: (sort: TermSort) => void;
   onStatusChange: (status: TermStatusFilter) => void;
+  onMasteryChange: (mastery: MasteryFilter) => void;
 }
 
 export function TermListToolbar({
   q,
   sort,
   status,
+  mastery,
   onQChange,
   onSortChange,
   onStatusChange,
+  onMasteryChange,
 }: TermListToolbarProps) {
   const [text, setText] = useState(q);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -88,6 +94,24 @@ export function TermListToolbar({
         </SelectTrigger>
         <SelectContent>
           {STATUS_OPTIONS.map((option) => (
+            <SelectItem key={option.value} value={option.value}>
+              {option.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <Select
+        items={MASTERY_OPTIONS}
+        value={mastery}
+        onValueChange={(value) => {
+          if (value) onMasteryChange(value);
+        }}
+      >
+        <SelectTrigger aria-label="Domínio" className="w-full sm:w-40">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {MASTERY_OPTIONS.map((option) => (
             <SelectItem key={option.value} value={option.value}>
               {option.label}
             </SelectItem>
