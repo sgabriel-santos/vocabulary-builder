@@ -1,0 +1,74 @@
+"""Notas simultâneas no mesmo cartão (RN-011, §5.4 do blueprint)."""
+
+import asyncio
+from collections.abc import AsyncIterator
+
+import pytest_asyncio
+from sqlalchemy import delete, func, select
+from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
+
+from app.adapters.db.models import Card, ReviewLog, User
+from app.adapters.scheduling.fsrs_scheduler import FsrsScheduler
+from app.application.review.errors import CardStale
+from app.application.review.grade import grade_card
+from app.domain.review import Rating
+from app.domain.terms import TermStatus
+from tests.factories import make_card, make_enrichment, make_term
+from tests.fakes.clock import FakeClock
+
+
+@pytest_asyncio.fixture
+async def committed_card(engine: AsyncEngine, fake_clock: FakeClock) -> AsyncIterator[Card]:
+    """Cartão commitado de verdade (fora da transação com rollback); removido no fim."""
+    sessionmaker = async_sessionmaker(engine, expire_on_commit=False)
+    async with sessionmaker() as db:
+        user = User(email="review-concurrency@example.com", password_hash="x")
+        db.add(user)
+        await db.flush()
+        term = await make_term(db, user, "give up")
+        term.status = TermStatus.READY
+        await make_enrichment(db, term)
+        card = await make_card(db, term, due_at=fake_clock.now())
+        await db.commit()
+    try:
+        yield card
+    finally:
+        async with sessionmaker() as db:
+            await db.execute(delete(User).where(User.id == card.user_id))
+            await db.commit()
+
+
+async def test_concurrent_grades_accept_only_one(
+    engine: AsyncEngine, committed_card: Card, fake_clock: FakeClock
+) -> None:
+    sessionmaker = async_sessionmaker(engine, expire_on_commit=False)
+    scheduler = FsrsScheduler()
+
+    async def _grade(rating: Rating) -> str:
+        async with sessionmaker() as db:
+            try:
+                await grade_card(
+                    db,
+                    scheduler,
+                    fake_clock.now(),
+                    user_id=committed_card.user_id,
+                    card_id=committed_card.id,
+                    rating=rating,
+                    duration_ms=1000,
+                    version=committed_card.version,
+                )
+            except CardStale:
+                return "stale"
+            return "ok"
+
+    results = await asyncio.gather(_grade(Rating.GOOD), _grade(Rating.AGAIN))
+
+    assert sorted(results) == ["ok", "stale"]
+    async with sessionmaker() as db:
+        version = await db.scalar(select(Card.version).where(Card.id == committed_card.id))
+        logs = await db.scalar(
+            select(func.count())
+            .select_from(ReviewLog)
+            .where(ReviewLog.card_id == committed_card.id)
+        )
+    assert (version, logs) == (2, 1)

@@ -21,6 +21,7 @@ function item(n: number, overrides: Partial<Item> = {}): Item {
     term_type: null,
     main_translation: null,
     merge_pending: false,
+    review: null,
     ...overrides,
   };
 }

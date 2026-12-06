@@ -36,7 +36,7 @@ async def reprocess_term(
     await _ensure_budget(db, user_id, now)
     await request_processing(db, term, TriggerReason.MANUAL, now)
     await db.commit()
-    return await get_term(db, user_id=user_id, term_id=term_id)
+    return await get_term(db, user_id=user_id, term_id=term_id, now=now)
 
 
 async def reprocess_failed(db: AsyncSession, clock: Clock, *, user_id: uuid.UUID) -> int:

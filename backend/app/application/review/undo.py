@@ -1,0 +1,49 @@
+"""Desfazer a última nota de um cartão (RF-009)."""
+
+import uuid
+from datetime import datetime
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.adapters.db.models import ReviewLog
+from app.application.review.cards import apply_state, load_owned_card
+from app.application.review.dto import ReviewSessionView
+from app.application.review.errors import ReviewNotFound, UndoUnavailable
+from app.application.review.session import get_session
+from app.domain.review import CardState
+from app.ports.scheduler import Scheduler
+
+
+async def undo_review(
+    db: AsyncSession,
+    scheduler: Scheduler,
+    now: datetime,
+    *,
+    user_id: uuid.UUID,
+    review_id: uuid.UUID,
+    extend: bool = False,
+) -> ReviewSessionView:
+    """Restaura o estado anterior, apaga o log e devolve a sessão com este cartão na frente."""
+    log = await db.scalar(
+        select(ReviewLog).where(ReviewLog.id == review_id, ReviewLog.user_id == user_id)
+    )
+    if log is None:
+        raise ReviewNotFound
+    card = await load_owned_card(db, user_id, log.card_id, for_update=True)
+    latest_id = await db.scalar(
+        select(ReviewLog.id)
+        .where(ReviewLog.card_id == card.id)
+        .order_by(ReviewLog.reviewed_at.desc(), ReviewLog.id.desc())
+        .limit(1)
+    )
+    if latest_id != log.id or card.version != log.card_version_after:
+        raise UndoUnavailable
+
+    apply_state(card, CardState.from_snapshot(log.state_before))
+    card.version += 1
+    await db.delete(log)
+    await db.commit()
+    return await get_session(
+        db, scheduler, now, user_id=user_id, extend=extend, force_card_id=card.id
+    )

@@ -3,7 +3,7 @@
 import uuid
 from dataclasses import dataclass
 
-from app.domain.review import FrontKind, SessionSummary
+from app.domain.review import FrontKind, Mastery, SessionSummary
 
 
 @dataclass(frozen=True)
@@ -75,3 +75,26 @@ class ReviewCardView:
 class ReviewSessionView:
     summary: SessionSummary
     card: ReviewCardView | None
+
+
+@dataclass(frozen=True)
+class CardBadgeView:
+    """Rótulo e barras de um termo na lista (RF-013)."""
+
+    mastery: Mastery
+    strength: int
+    suspended: bool
+
+
+@dataclass(frozen=True)
+class CardReviewView:
+    """Bloco "Revisão" do detalhe do termo (RF-016)."""
+
+    card_id: uuid.UUID
+    version: int
+    mastery: Mastery
+    strength: int
+    suspended: bool
+    lapses: int
+    # Dias de Brasília até o vencimento (negativo = atrasado); `None` para cartão novo.
+    due_in_days: int | None

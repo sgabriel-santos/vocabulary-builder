@@ -28,7 +28,7 @@ from app.application.terms.capture import capture_term
 from app.application.terms.delete_occurrence import delete_occurrence
 from app.application.terms.delete_term import delete_term
 from app.application.terms.get_term import get_term
-from app.application.terms.list_terms import StatusFilter, TermSort, list_terms
+from app.application.terms.list_terms import MasteryFilter, StatusFilter, TermSort, list_terms
 from app.application.terms.update_occurrence import update_occurrence
 from app.application.terms.update_term import UNSET, update_term
 from app.domain.terms import ClassifiedLine, validate_capture
@@ -122,6 +122,7 @@ async def search(
     q: Annotated[str | None, Query(max_length=200)] = None,
     sort: TermSort = "recent",
     status_filter: Annotated[StatusFilter, Query(alias="status")] = "all",
+    mastery: MasteryFilter = "all",
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> TermPageResponse:
@@ -131,6 +132,7 @@ async def search(
         q=q,
         sort=sort,
         status=status_filter,
+        mastery=mastery,
         limit=limit,
         offset=offset,
         now=clock.now(),
@@ -139,8 +141,10 @@ async def search(
 
 
 @router.get("/{term_id}", response_model=TermDetailResponse, responses=_UNAUTHORIZED | _NOT_FOUND)
-async def detail(term_id: uuid.UUID, user: CurrentUser, db: DbSession) -> TermDetailResponse:
-    term = await get_term(db, user_id=user.id, term_id=term_id)
+async def detail(
+    term_id: uuid.UUID, user: CurrentUser, db: DbSession, clock: ClockDep
+) -> TermDetailResponse:
+    term = await get_term(db, user_id=user.id, term_id=term_id, now=clock.now())
     return TermDetailResponse.model_validate(term, from_attributes=True)
 
 

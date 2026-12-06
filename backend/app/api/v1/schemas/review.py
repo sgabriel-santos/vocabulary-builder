@@ -1,8 +1,8 @@
 import uuid
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from app.domain.review import FrontKind
+from app.domain.review import FrontKind, Mastery, Rating
 
 
 class SessionSummarySchema(BaseModel):
@@ -76,3 +76,41 @@ class ReviewCard(BaseModel):
 class ReviewSessionResponse(BaseModel):
     summary: SessionSummarySchema
     card: ReviewCard | None
+
+
+class GradeRequest(BaseModel):
+    rating: Rating
+    duration_ms: int = Field(ge=0, description="Tempo entre a frente aparecer e a nota")
+    version: int = Field(ge=1, description="Versão do cartão apresentado")
+    extend: bool = False
+
+
+class GradeResponse(BaseModel):
+    review_id: uuid.UUID
+    session: ReviewSessionResponse
+
+
+class UndoRequest(BaseModel):
+    extend: bool = False
+
+
+class CardUpdateRequest(BaseModel):
+    suspended: bool
+
+
+class CardReviewResponse(BaseModel):
+    card_id: uuid.UUID
+    version: int
+    mastery: Mastery
+    strength: int
+    suspended: bool
+    lapses: int
+    due_in_days: int | None = Field(
+        description="Dias até a próxima revisão (negativo = atrasado); nulo se nunca revisado"
+    )
+
+
+class TermReviewBadge(BaseModel):
+    mastery: Mastery
+    strength: int
+    suspended: bool

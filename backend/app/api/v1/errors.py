@@ -16,6 +16,12 @@ from app.application.enrichment.errors import (
     SentenceNotFound,
     TermProcessing,
 )
+from app.application.review.errors import (
+    CardNotFound,
+    CardStale,
+    ReviewNotFound,
+    UndoUnavailable,
+)
 from app.application.terms.errors import OccurrenceNotFound, TermConflict, TermNotFound
 from app.domain.enrichment import EnrichmentInputError
 from app.domain.review import ReviewInputError
@@ -66,6 +72,10 @@ _SIMPLE_ERRORS = {
     NoMergeProposal: (status.HTTP_409_CONFLICT, "no_merge_proposal"),
     SentenceNotEditable: (status.HTTP_409_CONFLICT, "sentence_not_editable"),
     SentenceNotFound: (status.HTTP_404_NOT_FOUND, "sentence_not_found"),
+    CardNotFound: (status.HTTP_404_NOT_FOUND, "card_not_found"),
+    CardStale: (status.HTTP_409_CONFLICT, "card_stale"),
+    ReviewNotFound: (status.HTTP_404_NOT_FOUND, "review_not_found"),
+    UndoUnavailable: (status.HTTP_409_CONFLICT, "undo_unavailable"),
 }
 
 

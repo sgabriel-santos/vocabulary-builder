@@ -6,6 +6,7 @@ próximo cartão e esta camada monta a frente, o verso e a prévia dos intervalo
 
 import uuid
 from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
@@ -20,7 +21,7 @@ from app.adapters.db.models import (
     Term,
     TermEnrichment,
 )
-from app.application.review.cards import card_state, schedule_seed
+from app.application.review.cards import card_mastery, card_state, schedule_seed
 from app.application.review.dto import (
     BackView,
     ExampleView,
@@ -38,6 +39,7 @@ from app.domain.review import (
     AiSentenceSource,
     CardCandidate,
     DayCounters,
+    FrontChoice,
     Mastery,
     OccurrenceSource,
     Phase,
@@ -46,7 +48,6 @@ from app.domain.review import (
     SenseContent,
     back_layout,
     find_highlight,
-    mastery,
     plan_session,
     select_front,
 )
@@ -133,17 +134,25 @@ async def day_counters(db: AsyncSession, user_id: uuid.UUID, now: datetime) -> D
     return DayCounters(new_done=new_done or 0, reviews_done=reviews_done or 0)
 
 
-async def build_card_view(
-    db: AsyncSession, scheduler: Scheduler, card: Card, settings: ReviewSettings, now: datetime
-) -> ReviewCardView:
-    """Conteúdo vigente do termo (RN-003) com a prévia dos quatro botões (RF-007)."""
+@dataclass(frozen=True)
+class CardContent:
+    """Conteúdo vigente do termo do cartão e a frente escolhida pelo rodízio (RN-001, RN-003)."""
+
+    term: Term
+    payload: dict[str, Any]
+    choice: FrontChoice | None
+    ai_sentences: list[AiSentenceSource]
+
+
+async def load_card_content(db: AsyncSession, card: Card) -> CardContent:
     term, payload = (
         await db.execute(
             select(Term, TermEnrichment.payload)
-            .join(TermEnrichment, TermEnrichment.term_id == Term.id)
+            .outerjoin(TermEnrichment, TermEnrichment.term_id == Term.id)
             .where(Term.id == card.term_id)
         )
     ).one()
+    payload = payload or {}
     occurrences = [
         OccurrenceSource(o.id, o.context_sentence, o.captured_at, o.sense_index, o.original_text)
         for o in await db.scalars(select(Occurrence).where(Occurrence.term_id == term.id))
@@ -159,16 +168,16 @@ async def build_card_view(
     ]
     ai_forms = [payload.get("canonical_form") or "", *(payload.get("inflections") or []), term.text]
     choice = select_front(card.front_cursor, occurrences, ai_sentences, ai_forms)
-    layout = back_layout(_senses(payload), choice, ai_sentences)
+    return CardContent(term, payload, choice, ai_sentences)
 
-    level = mastery(
-        reps=card.reps,
-        phase=Phase(card.phase),
-        stability=card.stability,
-        lapses=card.lapses,
-        mastered_days=settings.mastered_stability_days,
-        leech_lapses=settings.leech_lapses,
-    )
+
+async def build_card_view(
+    db: AsyncSession, scheduler: Scheduler, card: Card, settings: ReviewSettings, now: datetime
+) -> ReviewCardView:
+    """Conteúdo vigente do termo (RN-003) com a prévia dos quatro botões (RF-007)."""
+    content = await load_card_content(db, card)
+    term, payload, choice = content.term, content.payload, content.choice
+    layout = back_layout(_senses(payload), choice, content.ai_sentences)
     return ReviewCardView(
         card_id=card.id,
         version=card.version,
@@ -193,7 +202,7 @@ async def build_card_view(
                 for s in layout.senses
             ),
         ),
-        leech=LeechView(card.lapses) if level == Mastery.LEECH else None,
+        leech=LeechView(card.lapses) if card_mastery(card, settings) == Mastery.LEECH else None,
         intervals=_intervals(scheduler, card, settings, now),
     )
 

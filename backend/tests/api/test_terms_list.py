@@ -5,10 +5,12 @@ import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.adapters.db.models import Term, User
+from app.adapters.db.models import Term, User, UserSettings
+from app.domain.review import Phase
 from app.domain.terms import TermStatus
 from tests.factories import (
     make_call_log,
+    make_card,
     make_enrichment,
     make_term,
     set_daily_limit,
@@ -51,6 +53,7 @@ async def test_list_returns_fields_and_total(
                 "term_type": None,
                 "main_translation": None,
                 "merge_pending": False,
+                "review": None,
             }
         ],
         "total": 1,
@@ -328,6 +331,7 @@ async def test_list_items_show_status_type_translation_and_merge(
         "term_type": None,
         "main_translation": "desistir",
         "merge_pending": False,
+        "review": None,
     }
     assert (items["look after"]["main_translation"], items["look after"]["term_type"]) == (
         None,
@@ -388,5 +392,123 @@ async def test_daily_limit_reached_flag(
 
 async def test_invalid_status_filter_is_rejected(auth_client: AsyncClient) -> None:
     response = await auth_client.get(TERMS, params={"status": "done"})
+
+    assert response.status_code == 422
+
+
+# --- domínio na lista (RF-013, RF-014, RN-013, RN-014) ---
+
+
+def _reviewed(phase: Phase, stability: float, lapses: int = 0) -> dict[str, Any]:
+    return {
+        "phase": phase,
+        "step": None if phase == Phase.REVIEW else 0,
+        "stability": stability,
+        "difficulty": 5.0,
+        "reps": 4,
+        "lapses": lapses,
+        "last_review_at": T0,
+    }
+
+
+async def _mastery_scenario(db: AsyncSession, user: User) -> dict[str, Term]:
+    """Um termo por estado de domínio; todos `ready` exceto `failed`."""
+    specs: list[tuple[str, TermStatus, dict[str, Any] | None]] = [
+        ("new one", TermStatus.READY, {}),
+        ("learning one", TermStatus.READY, _reviewed(Phase.LEARNING, 0.5)),
+        ("review one", TermStatus.READY, _reviewed(Phase.REVIEW, 10.0)),
+        ("mastered one", TermStatus.READY, _reviewed(Phase.REVIEW, 70.0)),
+        ("leech one", TermStatus.FAILED, _reviewed(Phase.REVIEW, 3.0, lapses=5)),
+        ("suspended one", TermStatus.READY, _reviewed(Phase.REVIEW, 70.0) | {"suspended": True}),
+        ("no card", TermStatus.PENDING, None),
+    ]
+    terms = {}
+    for day, (text, status, card) in enumerate(specs):
+        term = await _term_with_status(db, user, text, status, day=-day)
+        if card is not None:
+            await make_card(db, term, **card)
+        terms[text] = term
+    return terms
+
+
+@pytest.mark.parametrize(
+    ("mastery", "expected"),
+    [
+        ("all", ["new one", "learning one", "review one", "mastered one", "leech one",
+                 "suspended one", "no card"]),
+        ("new", ["new one"]),
+        ("learning", ["learning one"]),
+        ("review", ["review one"]),
+        ("mastered", ["mastered one"]),
+        ("leech", ["leech one"]),
+        ("suspended", ["suspended one"]),
+        ("no_card", ["no card"]),
+    ],
+)  # fmt: skip
+async def test_list_filters_by_mastery(
+    auth_client: AsyncClient,
+    db_session: AsyncSession,
+    user: User,
+    mastery: str,
+    expected: list[str],
+) -> None:
+    await _mastery_scenario(db_session, user)
+
+    assert await _texts(auth_client, mastery=mastery) == expected
+
+
+async def test_mastery_filter_combines_with_status_and_search(
+    auth_client: AsyncClient, db_session: AsyncSession, user: User
+) -> None:
+    await _mastery_scenario(db_session, user)
+
+    assert await _texts(auth_client, mastery="leech", status="ready") == []
+    assert await _texts(auth_client, mastery="leech", status="failed") == ["leech one"]
+    assert await _texts(auth_client, mastery="review", q="one", sort="alpha") == ["review one"]
+    assert await _texts(auth_client, mastery="no_card", q="one") == []
+
+
+async def test_list_items_show_mastery_and_strength(
+    auth_client: AsyncClient, db_session: AsyncSession, user: User
+) -> None:
+    await _mastery_scenario(db_session, user)
+
+    items = {i["text"]: i["review"] for i in (await auth_client.get(TERMS)).json()["items"]}
+
+    assert items == {
+        "new one": {"mastery": "new", "strength": 0, "suspended": False},
+        "learning one": {"mastery": "learning", "strength": 1, "suspended": False},
+        "review one": {"mastery": "review", "strength": 3, "suspended": False},
+        "mastered one": {"mastery": "mastered", "strength": 5, "suspended": False},
+        "leech one": {"mastery": "leech", "strength": 2, "suspended": False},
+        "suspended one": {"mastery": "mastered", "strength": 5, "suspended": True},
+        "no card": None,
+    }
+
+
+async def test_mastered_threshold_reclassifies_filter_and_bars(
+    auth_client: AsyncClient, db_session: AsyncSession, user: User
+) -> None:
+    await _mastery_scenario(db_session, user)
+    db_session.add(UserSettings(user_id=user.id, mastered_stability_days=300))
+    await db_session.flush()
+
+    assert await _texts(auth_client, mastery="mastered") == []
+    items = {i["text"]: i["review"] for i in (await auth_client.get(TERMS)).json()["items"]}
+    assert items["mastered one"] == {"mastery": "review", "strength": 3, "suspended": False}
+
+
+async def test_mastery_filter_never_mixes_users(
+    auth_client: AsyncClient, db_session: AsyncSession, user: User, other_user: User
+) -> None:
+    await _mastery_scenario(db_session, user)
+    foreign = await _term_with_status(db_session, other_user, "foreign", TermStatus.READY)
+    await make_card(db_session, foreign)
+
+    assert await _texts(auth_client, mastery="new") == ["new one"]
+
+
+async def test_invalid_mastery_filter_is_rejected(auth_client: AsyncClient) -> None:
+    response = await auth_client.get(TERMS, params={"mastery": "done"})
 
     assert response.status_code == 422

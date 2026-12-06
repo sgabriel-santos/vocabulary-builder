@@ -6,14 +6,15 @@ from typing import Any
 
 import pytest
 from httpx import AsyncClient
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.adapters.db.models import ExampleSentence, Occurrence, Term, User
+from app.adapters.db.models import Card, ExampleSentence, Occurrence, ReviewLog, Term, User
 from app.application.enrichment import merge as merge_module
 from app.domain.enrichment import SentenceOrigin
+from app.domain.review import Phase
 from app.domain.terms import NOTES_MAX, TermOrigin, TermStatus
-from tests.factories import make_enrichment, make_term
+from tests.factories import make_card, make_enrichment, make_review_log, make_term
 from tests.fakes.clock import FakeClock
 
 TERMS = "/api/v1/terms"
@@ -230,3 +231,35 @@ async def test_merge_into_term_of_another_user_is_stale(
     )
 
     assert (response.status_code, response.json()) == (409, {"detail": {"code": "merge_stale"}})
+
+
+async def test_merge_keeps_target_card_and_drops_absorbed_card_with_logs(
+    auth_client: AsyncClient, db_session: AsyncSession, user: User, fake_clock: FakeClock
+) -> None:
+    """RN-018: o sobrevivente mantém o progresso; o absorvido perde cartão e histórico."""
+    absorbed, target = await _pair(db_session, user)
+    now = fake_clock.now()
+    target_card = await make_card(
+        db_session, target, phase=Phase.REVIEW, step=None, stability=12.0, difficulty=5.0,
+        reps=4, lapses=1, due_at=now, last_review_at=now, version=5,
+    )  # fmt: skip
+    absorbed_card = await make_card(db_session, absorbed, reps=1, phase=Phase.LEARNING)
+    await make_review_log(db_session, target_card, now)
+    await make_review_log(db_session, absorbed_card, now, was_new=True)
+    target_card_id, absorbed_card_id = target_card.id, absorbed_card.id
+
+    response = await auth_client.post(f"{TERMS}/{absorbed.id}/merge", json=_merge(absorbed, target))
+
+    assert response.status_code == 200
+    review = response.json()["review"]
+    assert (review["card_id"], review["version"], review["lapses"]) == (str(target_card_id), 5, 1)
+    stored = await db_session.scalar(
+        select(Card).where(Card.id == target_card_id).execution_options(populate_existing=True)
+    )
+    assert stored is not None
+    assert (stored.reps, stored.stability) == (4, 12.0)
+    assert await db_session.scalar(select(Card).where(Card.id == absorbed_card_id)) is None
+    logs = await db_session.scalars(select(ReviewLog.card_id))
+    assert list(logs) == [target_card_id]
+    cards = await db_session.scalar(select(func.count()).select_from(Card))
+    assert cards == 1

@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
+from app.application.review.dto import CardBadgeView, CardReviewView
 from app.domain.terms import ClassifiedLine
 
 
@@ -45,6 +46,8 @@ class TermListItem:
     term_type: str | None
     main_translation: str | None
     merge_pending: bool
+    # `None`: termo sem cartão (RF-013).
+    review: CardBadgeView | None
 
 
 @dataclass(frozen=True)
@@ -103,3 +106,4 @@ class TermDetail:
     new_context_pending: bool
     spelling_corrected_from: str | None
     text_confirmed: bool
+    review: CardReviewView | None

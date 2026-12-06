@@ -1,9 +1,12 @@
 import uuid
+from datetime import datetime
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.adapters.db.models import ExampleSentence, Occurrence, Term, TermEnrichment
+from app.adapters.db.models import Card, ExampleSentence, Occurrence, Term, TermEnrichment
+from app.application.review.cards import card_review_view
+from app.application.review.settings import get_review_settings
 from app.application.terms.dto import (
     EnrichmentView,
     MergeProposalView,
@@ -29,8 +32,11 @@ async def _merge_proposal(db: AsyncSession, term: Term) -> MergeProposalView | N
     return MergeProposalView(id=row.id, text=row.text, target_edited=bool(row.edited_by_user))
 
 
-async def get_term(db: AsyncSession, *, user_id: uuid.UUID, term_id: uuid.UUID) -> TermDetail:
+async def get_term(
+    db: AsyncSession, *, user_id: uuid.UUID, term_id: uuid.UUID, now: datetime
+) -> TermDetail:
     term = await get_owned_term(db, user_id, term_id)
+    card = await db.scalar(select(Card).where(Card.term_id == term.id))
     occurrences = await db.scalars(
         select(Occurrence)
         .where(Occurrence.term_id == term.id)
@@ -70,4 +76,7 @@ async def get_term(db: AsyncSession, *, user_id: uuid.UUID, term_id: uuid.UUID) 
         new_context_pending=term.new_context_pending,
         spelling_corrected_from=term.spelling_corrected_from,
         text_confirmed=term.text_confirmed,
+        review=None
+        if card is None
+        else card_review_view(card, await get_review_settings(db, user_id), now),
     )
