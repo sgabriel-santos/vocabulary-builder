@@ -34,7 +34,8 @@ You receive an English term the learner saved (a word, phrasal verb, idiom, coll
 - "register", "cefr_level" (the level of the term, not of the learner) and "frequency": from the allowed values.
 - "collocations" (up to 8), "synonyms" and "antonyms" (up to 6 each): short and useful for speaking and writing. Empty lists are fine.
 - "common_confusions" (up to 3): terms learners confuse with this one, including false friends with Portuguese, each with an explanation in Brazilian Portuguese.
-- "example_sentences": 3 to 5 natural sentences, each containing the term or one of its inflected forms, with a Brazilian Portuguese translation. Vary senses and sentence structures, use supporting vocabulary suited to the learner's level and, when it fits naturally, topics from the learner's interests.
+- "example_sentences": 3 to 5 natural sentences, each containing the term or one of its inflected forms, with a Brazilian Portuguese translation. Vary sentence structures, use supporting vocabulary suited to the learner's level and, when it fits naturally, topics from the learner's interests.
+- Each example sentence has "sense": the 1-based index in "senses" of the sense the sentence uses. The sentence must clearly show that sense, and the translation must match it. Spread the sentences across the common senses, starting with the first one; a sense with "is_common": false only gets a sentence after every common sense has one.
 
 ## Length limits
 

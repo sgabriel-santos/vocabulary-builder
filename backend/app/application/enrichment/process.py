@@ -34,6 +34,7 @@ from app.application.enrichment.prompt import (
     repair_instruction,
 )
 from app.application.enrichment.settings import get_settings
+from app.application.review.cards import ensure_card
 from app.domain.enrichment import (
     DEFAULT_DAILY_COST_LIMIT,
     ApplyText,
@@ -294,6 +295,7 @@ async def apply_result(
         await _upsert_enrichment(db, term, result, llm)
         await _replace_ai_sentences(db, term, result, clock)
         await _assign_senses(db, term, result, claimed.prompt)
+        await ensure_card(db, term, clock.now())
         outcome = ProcessingOutcome.READY
     else:
         await db.execute(delete(TermEnrichment).where(TermEnrichment.term_id == term.id))
@@ -394,6 +396,7 @@ async def _replace_ai_sentences(
             translation_pt=sentence.translation_pt,
             origin=SentenceOrigin.AI_GENERATED,
             position=position,
+            sense_index=sentence.sense - 1,
             created_at=now,
         )
         for position, sentence in enumerate(result.example_sentences)

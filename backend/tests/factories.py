@@ -68,6 +68,7 @@ async def make_enrichment(
     *,
     edited: bool = False,
     canonical: str | None = None,
+    prompt_version: str = "enrich_term.v1",
     **overrides: Any,
 ) -> TermEnrichment:
     """Enriquecimento válido para `term` (o payload que o processamento gravaria)."""
@@ -78,7 +79,7 @@ async def make_enrichment(
         payload=to_payload(result),
         provider="fake",
         model="fake-model",
-        prompt_version="enrich_term.v1",
+        prompt_version=prompt_version,
         edited_by_user=edited,
     )
     db.add(enrichment)

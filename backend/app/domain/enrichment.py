@@ -250,6 +250,7 @@ class Confusion(_Strict):
 class GeneratedSentence(_Strict):
     text: str = Field(min_length=1, max_length=SENTENCE_MAX)
     translation_pt: str = Field(min_length=1, max_length=SENTENCE_TRANSLATION_MAX)
+    sense: int = Field(ge=1, description="1-based index in senses")
 
 
 class EnrichmentResult(_Strict):
@@ -410,7 +411,7 @@ def _cross_check(result: EnrichmentResult, request: EnrichmentRequest) -> list[s
         for i, sense in enumerate(senses, start=1)
         if not sense.is_common and i not in used_senses
     ]
-    problems += _check_sentences(sentences, [canonical, *inflections])
+    problems += _check_sentences(sentences, [canonical, *inflections], len(senses))
     return problems
 
 
@@ -456,13 +457,21 @@ def _check_occurrence_senses(
     return problems, used_senses
 
 
-def _check_sentences(sentences: list[GeneratedSentence], forms: list[str]) -> list[str]:
+def _check_sentences(
+    sentences: list[GeneratedSentence], forms: list[str], senses_count: int
+) -> list[str]:
     words = {w for form in forms for w in _words(form)}
-    return [
-        f"example_sentences.{i}: must contain the term or one of its inflections"
-        for i, sentence in enumerate(sentences)
-        if not words & _words(sentence.text)
-    ]
+    problems = []
+    for i, sentence in enumerate(sentences):
+        if not words & _words(sentence.text):
+            problems.append(
+                f"example_sentences.{i}: must contain the term or one of its inflections"
+            )
+        if sentence.sense > senses_count:
+            problems.append(
+                f"example_sentences.{i}: references sense {sentence.sense}, which does not exist"
+            )
+    return problems
 
 
 _WORD = re.compile(r"[^\W_]+(?:'[^\W_]+)*")
@@ -526,6 +535,7 @@ class TriggerReason(StrEnum):
     MERGE = "merge"
     MANUAL = "manual"
     REPROCESS_FAILED = "reprocess_failed"
+    PROMPT_UPGRADE = "prompt_upgrade"
 
 
 class TriggerEffect(StrEnum):

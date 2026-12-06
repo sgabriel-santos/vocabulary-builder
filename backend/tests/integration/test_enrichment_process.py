@@ -13,6 +13,7 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.adapters.db.models import (
+    Card,
     ExampleSentence,
     Occurrence,
     ProviderCallLog,
@@ -29,9 +30,10 @@ from app.application.enrichment.process import (
 )
 from app.application.enrichment.prompt import PROMPT_VERSION
 from app.domain.enrichment import LLMOperation, ProcessingOutcome, SentenceOrigin
+from app.domain.review import Phase
 from app.domain.terms import TermStatus
 from app.ports.llm import LLMConfigError, LLMResult, LLMTransientError
-from tests.factories import make_term
+from tests.factories import make_card, make_term
 from tests.fakes.clock import FakeClock
 from tests.fakes.llm import FakeCall, FakeLLMProvider, enrichment_result, fake_result
 
@@ -136,6 +138,13 @@ async def _add_enrichment(db: AsyncSession, term: Term, *, edited: bool = False)
     await db.flush()
 
 
+async def _cards(db: AsyncSession, term_id: uuid.UUID) -> list[Card]:
+    rows = await db.scalars(
+        select(Card).where(Card.term_id == term_id).execution_options(populate_existing=True)
+    )
+    return list(rows)
+
+
 def _transient(**tokens: Any) -> LLMTransientError:
     return LLMTransientError("503", "unavailable", **tokens)
 
@@ -178,10 +187,10 @@ async def test_success_stores_enrichment_and_logs_the_call(
     assert enrichment.payload["senses"][1]["translation_pt"] == "largar"
     assert "example_sentences" not in enrichment.payload
     sentences = await _sentences(db_session, term.id)
-    assert [(s.origin, s.position) for s in sentences] == [
-        (SentenceOrigin.AI_GENERATED, 0),
-        (SentenceOrigin.AI_GENERATED, 1),
-        (SentenceOrigin.AI_GENERATED, 2),
+    assert [(s.origin, s.position, s.sense_index) for s in sentences] == [
+        (SentenceOrigin.AI_GENERATED, 0, 0),
+        (SentenceOrigin.AI_GENERATED, 1, 1),
+        (SentenceOrigin.AI_GENERATED, 2, 0),
     ]
     assert [o.sense_index for o in await _occurrences(db_session, term.id)] == [1, None]
     [log] = await _logs(db_session, user)
@@ -338,6 +347,126 @@ async def test_reprocessing_replaces_ai_content_and_keeps_user_sentences(
         "Sentence 2 with give up.",
         "Sentence 3 with give up.",
     ]
+
+
+# --- cartão de revisão (E3: RF-001, RN-018) ---
+
+
+async def test_first_ready_creates_a_new_card(
+    db_session: AsyncSession, fake_clock: FakeClock
+) -> None:
+    user = await _user(db_session)
+    term = await _pending(db_session, user, "give up")
+
+    await _process(db_session, FakeLLMProvider([enrichment_result()]), fake_clock)
+
+    [card] = await _cards(db_session, term.id)
+    assert (card.user_id, card.skill, card.phase, card.step) == (
+        user.id,
+        "meaning",
+        Phase.LEARNING,
+        0,
+    )
+    assert (card.reps, card.lapses, card.stability, card.suspended) == (0, 0, None, False)
+    assert card.due_at == card.term_ready_at == fake_clock.now()
+
+
+async def test_reprocessing_keeps_the_card_progress(
+    db_session: AsyncSession, fake_clock: FakeClock
+) -> None:
+    user = await _user(db_session)
+    term = await _pending(db_session, user, "give up")
+    await _add_enrichment(db_session, term)
+    reviewed = await make_card(
+        db_session,
+        term,
+        phase=Phase.REVIEW,
+        step=None,
+        stability=12.5,
+        difficulty=5.0,
+        due_at=QUEUED_AT + timedelta(days=12),
+        last_review_at=QUEUED_AT,
+        reps=4,
+        lapses=1,
+        front_cursor=3,
+        version=5,
+    )
+    before = (reviewed.id, reviewed.term_ready_at, reviewed.due_at)
+
+    await _process(db_session, FakeLLMProvider([enrichment_result()]), fake_clock)
+
+    [card] = await _cards(db_session, term.id)
+    assert (card.id, card.term_ready_at, card.due_at) == before
+    assert (card.phase, card.stability, card.reps, card.lapses, card.front_cursor) == (
+        Phase.REVIEW,
+        12.5,
+        4,
+        1,
+        3,
+    )
+    assert card.version == 5
+
+
+async def test_unrecognized_does_not_create_a_card(
+    db_session: AsyncSession, fake_clock: FakeClock
+) -> None:
+    user = await _user(db_session)
+    term = await _pending(db_session, user, "asdf")
+
+    await _process(db_session, FakeLLMProvider([fake_result('{"recognized": false}')]), fake_clock)
+
+    assert await _cards(db_session, term.id) == []
+
+
+async def test_unrecognized_keeps_an_existing_card(
+    db_session: AsyncSession, fake_clock: FakeClock
+) -> None:
+    user = await _user(db_session)
+    term = await _pending(db_session, user, "asdf")
+    await _add_enrichment(db_session, term)
+    existing = await make_card(db_session, term, reps=2, stability=3.0, difficulty=5.0)
+
+    await _process(db_session, FakeLLMProvider([fake_result('{"recognized": false}')]), fake_clock)
+
+    [card] = await _cards(db_session, term.id)
+    assert (card.id, card.reps, card.stability) == (existing.id, 2, 3.0)
+
+
+async def test_failed_processing_does_not_create_a_card(
+    db_session: AsyncSession, fake_clock: FakeClock
+) -> None:
+    user = await _user(db_session)
+    term = await _pending(db_session, user, "give up")
+    llm = FakeLLMProvider([LLMConfigError("invalid_api_key", "bad key")])
+
+    outcome = await _process(db_session, llm, fake_clock)
+
+    assert outcome == ProcessingOutcome.FAILED
+    assert await _cards(db_session, term.id) == []
+
+
+async def test_invalid_sentence_sense_gets_a_repair_call(
+    db_session: AsyncSession, fake_clock: FakeClock
+) -> None:
+    user = await _user(db_session)
+    term = await _pending(db_session, user, "give up")
+    bad = enrichment_result(
+        example_sentences=[
+            {"text": f"Sentence {i} with give up.", "translation_pt": "Frase.", "sense": 3}
+            for i in range(1, 4)
+        ]
+    )
+    llm = FakeLLMProvider([bad, enrichment_result()])
+
+    outcome = await _process(db_session, llm, fake_clock)
+
+    assert outcome == ProcessingOutcome.READY
+    [repair] = llm.calls[1].history
+    assert "example_sentences.0: references sense 3, which does not exist" in (
+        repair.repair_instruction
+    )
+    assert [s.sense_index for s in await _sentences(db_session, term.id)] == [0, 1, 0]
+    assert len(await _cards(db_session, term.id)) == 1
 
 
 # --- não reconhecido (RF-012) ---

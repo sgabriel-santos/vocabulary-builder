@@ -22,8 +22,9 @@ def _occurrence(sentence: str | None, minutes: int, text: str = "gave up") -> Oc
 
 
 def test_system_prompt_is_loaded_from_versioned_file() -> None:
-    assert PROMPT_VERSION == "enrich_term.v1"
+    assert PROMPT_VERSION == "enrich_term.v2"
     assert "occurrence_senses" in system_prompt()
+    assert 'Each example sentence has "sense"' in system_prompt()
 
 
 def test_occurrences_with_sentence_are_numbered_in_capture_order() -> None:
