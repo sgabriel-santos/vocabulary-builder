@@ -49,7 +49,7 @@ export function TermDetail({ termId }: { termId: string }) {
       return (
         <div className="space-y-3">
           <p>Termo não encontrado.</p>
-          <Link to="/" className={buttonVariants({ variant: "outline" })}>
+          <Link to="/terms" className={buttonVariants({ variant: "outline" })}>
             Voltar para a lista
           </Link>
         </div>

@@ -14,7 +14,9 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
 import { Route as AuthenticatedCaptureRouteImport } from './routes/_authenticated/capture'
 import { Route as AuthenticatedImportRouteImport } from './routes/_authenticated/import'
+import { Route as AuthenticatedReviewRouteImport } from './routes/_authenticated/review'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
+import { Route as AuthenticatedTermsIndexRouteImport } from './routes/_authenticated/terms/index'
 import { Route as AuthenticatedTermsTermIdRouteImport } from './routes/_authenticated/terms/$termId'
 
 const AuthenticatedRoute = AuthenticatedRouteImport.update({
@@ -41,9 +43,19 @@ const AuthenticatedImportRoute = AuthenticatedImportRouteImport.update({
   path: '/import',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const AuthenticatedReviewRoute = AuthenticatedReviewRouteImport.update({
+  id: '/review',
+  path: '/review',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
 const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedTermsIndexRoute = AuthenticatedTermsIndexRouteImport.update({
+  id: '/terms/',
+  path: '/terms/',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
 const AuthenticatedTermsTermIdRoute =
@@ -58,16 +70,20 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/capture': typeof AuthenticatedCaptureRoute
   '/import': typeof AuthenticatedImportRoute
+  '/review': typeof AuthenticatedReviewRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/terms/$termId': typeof AuthenticatedTermsTermIdRoute
+  '/terms/': typeof AuthenticatedTermsIndexRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/capture': typeof AuthenticatedCaptureRoute
   '/import': typeof AuthenticatedImportRoute
+  '/review': typeof AuthenticatedReviewRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/': typeof AuthenticatedIndexRoute
   '/terms/$termId': typeof AuthenticatedTermsTermIdRoute
+  '/terms': typeof AuthenticatedTermsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -75,25 +91,44 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/_authenticated/capture': typeof AuthenticatedCaptureRoute
   '/_authenticated/import': typeof AuthenticatedImportRoute
+  '/_authenticated/review': typeof AuthenticatedReviewRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/terms/$termId': typeof AuthenticatedTermsTermIdRoute
+  '/_authenticated/terms/': typeof AuthenticatedTermsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/login' | '/capture' | '/import' | '/settings' | '/terms/$termId'
+    | '/'
+    | '/login'
+    | '/capture'
+    | '/import'
+    | '/review'
+    | '/settings'
+    | '/terms/$termId'
+    | '/terms/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/login' | '/capture' | '/import' | '/settings' | '/' | '/terms/$termId'
+  to:
+    | '/login'
+    | '/capture'
+    | '/import'
+    | '/review'
+    | '/settings'
+    | '/'
+    | '/terms/$termId'
+    | '/terms'
   id:
     | '__root__'
     | '/_authenticated'
     | '/login'
     | '/_authenticated/capture'
     | '/_authenticated/import'
+    | '/_authenticated/review'
     | '/_authenticated/settings'
     | '/_authenticated/'
     | '/_authenticated/terms/$termId'
+    | '/_authenticated/terms/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -138,11 +173,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedImportRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/review': {
+      id: '/_authenticated/review'
+      path: '/review'
+      fullPath: '/review'
+      preLoaderRoute: typeof AuthenticatedReviewRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/settings': {
       id: '/_authenticated/settings'
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof AuthenticatedSettingsRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/terms/': {
+      id: '/_authenticated/terms/'
+      path: '/terms'
+      fullPath: '/terms/'
+      preLoaderRoute: typeof AuthenticatedTermsIndexRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/terms/$termId': {
@@ -158,17 +207,21 @@ declare module '@tanstack/react-router' {
 interface AuthenticatedRouteChildren {
   AuthenticatedCaptureRoute: typeof AuthenticatedCaptureRoute
   AuthenticatedImportRoute: typeof AuthenticatedImportRoute
+  AuthenticatedReviewRoute: typeof AuthenticatedReviewRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
   AuthenticatedTermsTermIdRoute: typeof AuthenticatedTermsTermIdRoute
+  AuthenticatedTermsIndexRoute: typeof AuthenticatedTermsIndexRoute
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedCaptureRoute: AuthenticatedCaptureRoute,
   AuthenticatedImportRoute: AuthenticatedImportRoute,
+  AuthenticatedReviewRoute: AuthenticatedReviewRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
   AuthenticatedTermsTermIdRoute: AuthenticatedTermsTermIdRoute,
+  AuthenticatedTermsIndexRoute: AuthenticatedTermsIndexRoute,
 }
 
 const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(

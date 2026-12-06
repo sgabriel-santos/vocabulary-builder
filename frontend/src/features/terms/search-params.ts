@@ -6,6 +6,7 @@ type SearchQuery = NonNullable<operations["terms-search"]["parameters"]["query"]
 
 export type TermSort = NonNullable<SearchQuery["sort"]>;
 export type TermStatusFilter = NonNullable<SearchQuery["status"]>;
+export type MasteryFilter = NonNullable<SearchQuery["mastery"]>;
 
 export const SORT_OPTIONS: readonly { value: TermSort; label: string }[] = [
   { value: "recent", label: "Mais recentes" },
@@ -23,10 +24,22 @@ export const STATUS_OPTIONS: readonly { value: TermStatusFilter; label: string }
   { value: "merge_pending", label: "Fusão pendente" },
 ];
 
+export const MASTERY_OPTIONS: readonly { value: MasteryFilter; label: string }[] = [
+  { value: "all", label: "Todos" },
+  { value: "new", label: "Novo" },
+  { value: "learning", label: "Aprendendo" },
+  { value: "review", label: "Em revisão" },
+  { value: "mastered", label: "Dominado" },
+  { value: "leech", label: "Problemático" },
+  { value: "suspended", label: "Suspenso" },
+  { value: "no_card", label: "Sem cartão" },
+];
+
 export interface TermListSearch {
   q: string;
   sort: TermSort;
   status: TermStatusFilter;
+  mastery: MasteryFilter;
 }
 
 function isSort(value: unknown): value is TermSort {
@@ -35,6 +48,10 @@ function isSort(value: unknown): value is TermSort {
 
 function isStatus(value: unknown): value is TermStatusFilter {
   return STATUS_OPTIONS.some((option) => option.value === value);
+}
+
+function isMastery(value: unknown): value is MasteryFilter {
+  return MASTERY_OPTIONS.some((option) => option.value === value);
 }
 
 /**
@@ -48,5 +65,6 @@ export function validateTermListSearch(
     q: typeof search.q === "string" ? search.q : "",
     sort: isSort(search.sort) ? search.sort : "recent",
     status: isStatus(search.status) ? search.status : "all",
+    mastery: isMastery(search.mastery) ? search.mastery : "all",
   };
 }

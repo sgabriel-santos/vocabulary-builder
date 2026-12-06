@@ -94,7 +94,10 @@ describe("TermDetail", () => {
     await renderWithRouter(<TermDetail termId={TERM_ID} />, { path: PATH });
 
     expect(await screen.findByText("Termo não encontrado.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Voltar para a lista" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "Voltar para a lista" })).toHaveAttribute(
+      "href",
+      "/terms",
+    );
   });
 
   it("mostra erro com nova tentativa quando a carga falha", async () => {
@@ -132,7 +135,7 @@ describe("TermDetail", () => {
     await user.click(within(dialog).getByRole("button", { name: "Excluir" }));
 
     await vi.waitFor(() => {
-      expect(router.state.location.pathname).toBe("/");
+      expect(router.state.location.pathname).toBe("/terms");
     });
     expect(deleted).toBe(true);
     expect(await screen.findByText("Termo excluído.")).toBeInTheDocument();

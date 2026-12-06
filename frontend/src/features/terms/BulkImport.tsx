@@ -49,7 +49,7 @@ export function BulkImport() {
           adicionadas a termos existentes, {summary.lines_ignored} linhas ignoradas.
         </p>
         <div className="flex gap-2">
-          <Link to="/" className={buttonVariants()}>
+          <Link to="/terms" className={buttonVariants()}>
             Ver lista
           </Link>
           <Button variant="outline" onClick={reset}>
