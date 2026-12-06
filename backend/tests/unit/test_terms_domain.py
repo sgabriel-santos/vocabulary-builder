@@ -20,6 +20,7 @@ from app.domain.terms import (
     parse_timestamp,
     resolve_timestamp,
     timestamp_from_youtube_url,
+    validate_batch_source_url,
     validate_capture,
     validate_optional_text,
     validate_term_text,
@@ -234,6 +235,31 @@ def test_validate_url_length_limit() -> None:
     with pytest.raises(TermValidationError) as exc:
         validate_url(base + "a" * (URL_MAX - len(base) + 1))
     assert (exc.value.code, exc.value.max) == (TermErrorCode.TOO_LONG, URL_MAX)
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        (None, None),
+        ("   ", None),
+        ("https://example.com/post?t=10", "https://example.com/post?t=10"),
+        ("https://www.youtube.com/watch?v=abc", "https://www.youtube.com/watch?v=abc"),
+        ("https://www.youtube.com/watch?v=abc&t=754s", "https://www.youtube.com/watch?v=abc"),
+        ("https://youtu.be/abc?t=754", "https://youtu.be/abc"),
+        ("https://youtu.be/abc?si=x%20y&t=3m&list=L", "https://youtu.be/abc?si=x%20y&list=L"),
+        ("https://m.youtube.com/watch?tt=1&v=abc", "https://m.youtube.com/watch?tt=1&v=abc"),
+    ],
+)
+def test_validate_batch_source_url_drops_youtube_timestamp(
+    raw: str | None, expected: str | None
+) -> None:
+    assert validate_batch_source_url(raw) == expected
+
+
+def test_validate_batch_source_url_invalid() -> None:
+    with pytest.raises(TermValidationError) as exc:
+        validate_batch_source_url("youtube.com/watch?v=abc")
+    assert (exc.value.code, exc.value.field) == (TermErrorCode.INVALID_URL, "source_url")
 
 
 def test_validate_optional_text() -> None:

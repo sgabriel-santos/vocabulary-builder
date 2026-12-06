@@ -100,7 +100,7 @@ As funcionalidades estão identificadas por código (`F-xx`) para referência em
   - `source_url` (opcional): link do vídeo/página.
   - `source_timestamp` (opcional): minuto/segundo no vídeo.
   - `notes` (opcional): observações livres do usuário.
-- **Importação em lote:** colar uma lista (um termo por linha, com suporte opcional ao formato `termo | frase de contexto`). Cada linha vira um termo pendente de enriquecimento.
+- **Importação em lote:** colar uma lista (um termo por linha, com suporte opcional ao formato `termo | frase de contexto`), com um link de origem opcional comum a todo o lote (sem timestamp, já que cada termo aparece num momento diferente). Cada linha vira um termo pendente de enriquecimento.
 - **Deduplicação:** se o termo (forma canônica) já existir, o novo contexto é adicionado como nova ocorrência do termo existente, em vez de criar duplicata.
 - **Futuro (fase posterior):**
   - Web Share Target da PWA (compartilhar texto de outro app do celular para o app).

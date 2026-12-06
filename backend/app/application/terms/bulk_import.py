@@ -18,6 +18,7 @@ from app.domain.terms import (
     ValidatedCapture,
     classify_batch,
     parse_bulk_text,
+    validate_batch_source_url,
 )
 from app.ports.clock import Clock
 
@@ -35,7 +36,10 @@ async def _existing_normalized(
     return set(rows)
 
 
-async def preview_bulk_import(db: AsyncSession, *, user_id: uuid.UUID, text: str) -> BulkPreview:
+async def preview_bulk_import(
+    db: AsyncSession, *, user_id: uuid.UUID, text: str, source_url: str | None = None
+) -> BulkPreview:
+    url = validate_batch_source_url(source_url)
     lines = parse_bulk_text(text)
     candidates = {line.capture.normalized_text for line in lines if line.capture}
     classified = classify_batch(lines, await _existing_normalized(db, user_id, candidates))
@@ -45,12 +49,19 @@ async def preview_bulk_import(db: AsyncSession, *, user_id: uuid.UUID, text: str
         new=totals[LineStatus.NEW],
         existing=totals[LineStatus.EXISTING],
         invalid=totals[LineStatus.INVALID],
+        source_url=url,
     )
 
 
 async def confirm_bulk_import(
-    db: AsyncSession, clock: Clock, *, user_id: uuid.UUID, text: str
+    db: AsyncSession,
+    clock: Clock,
+    *,
+    user_id: uuid.UUID,
+    text: str,
+    source_url: str | None = None,
 ) -> BulkSummary:
+    url = validate_batch_source_url(source_url)
     lines = parse_bulk_text(text)
     valid: list[ValidatedCapture] = [line.capture for line in lines if line.capture]
     if not valid:
@@ -113,6 +124,7 @@ async def confirm_bulk_import(
                         "term_id": id_by_normalized[c.normalized_text],
                         "original_text": c.original_text,
                         "context_sentence": c.context_sentence,
+                        "source_url": url,
                         "captured_at": now,
                     }
                     for c in valid

@@ -25,6 +25,7 @@ class BulkPreview:
     new: int
     existing: int
     invalid: int
+    source_url: str | None
 
 
 @dataclass(frozen=True)
