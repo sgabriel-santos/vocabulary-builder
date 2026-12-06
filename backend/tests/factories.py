@@ -8,14 +8,17 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.db.models import (
+    Card,
     Occurrence,
     ProviderCallLog,
+    ReviewLog,
     Term,
     TermEnrichment,
     User,
     UserSettings,
 )
 from app.domain.enrichment import EnrichmentResult, to_payload
+from app.domain.review import ExerciseType, Rating, RatingSource
 from app.domain.terms import TermOrigin, display_text, normalize_term
 from tests.fakes.llm import enrichment_response
 
@@ -112,3 +115,61 @@ async def make_call_log(
 async def set_daily_limit(db: AsyncSession, user: User, limit: str) -> None:
     db.add(UserSettings(user_id=user.id, daily_cost_limit_usd=Decimal(limit)))
     await db.flush()
+
+
+async def make_card(db: AsyncSession, term: Term, **overrides: Any) -> Card:
+    """Cartão novo do termo; `overrides` ajusta qualquer coluna (fase, estabilidade...)."""
+    fields: dict[str, Any] = {
+        "user_id": term.user_id,
+        "term_id": term.id,
+        "due_at": DEFAULT_CREATED_AT,
+        "term_ready_at": DEFAULT_CREATED_AT,
+    }
+    card = Card(**(fields | overrides))
+    db.add(card)
+    await db.flush()
+    return card
+
+
+def _snapshot(card: Card) -> dict[str, Any]:
+    return {
+        "phase": card.phase,
+        "step": card.step,
+        "stability": card.stability,
+        "difficulty": card.difficulty,
+        "due_at": card.due_at.isoformat(),
+        "last_review_at": card.last_review_at.isoformat() if card.last_review_at else None,
+        "reps": card.reps,
+        "lapses": card.lapses,
+        "front_cursor": card.front_cursor,
+    }
+
+
+async def make_review_log(
+    db: AsyncSession,
+    card: Card,
+    at: datetime,
+    *,
+    rating: Rating | str = Rating.GOOD,
+    was_new: bool = False,
+    **overrides: Any,
+) -> ReviewLog:
+    """Log com snapshots do estado atual do cartão (antes = depois, salvo `overrides`)."""
+    snapshot = _snapshot(card)
+    fields: dict[str, Any] = {
+        "user_id": card.user_id,
+        "card_id": card.id,
+        "rating": str(rating),
+        "rating_source": RatingSource.USER.value,
+        "exercise_type": ExerciseType.RECOGNITION.value,
+        "duration_ms": 4000,
+        "was_new": was_new,
+        "reviewed_at": at,
+        "state_before": snapshot,
+        "state_after": snapshot,
+        "card_version_after": card.version,
+    }
+    log = ReviewLog(**(fields | overrides))
+    db.add(log)
+    await db.flush()
+    return log

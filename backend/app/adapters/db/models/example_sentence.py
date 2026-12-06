@@ -10,7 +10,10 @@ from app.domain.enrichment import SENTENCE_MAX, SENTENCE_TRANSLATION_MAX, Senten
 
 class ExampleSentence(UUIDPrimaryKeyMixin, Base):
     __tablename__ = "example_sentences"
-    __table_args__ = (CheckConstraint(in_list("origin", SentenceOrigin), name="origin"),)
+    __table_args__ = (
+        CheckConstraint(in_list("origin", SentenceOrigin), name="origin"),
+        CheckConstraint("sense_index >= 0", name="sense_index_non_negative"),
+    )
 
     term_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("terms.id", ondelete="CASCADE"), index=True
@@ -20,4 +23,6 @@ class ExampleSentence(UUIDPrimaryKeyMixin, Base):
     origin: Mapped[str] = mapped_column(String(16))
     # Ordem das frases da IA; frases próprias ficam nulas e seguem `created_at`.
     position: Mapped[int | None] = mapped_column(SmallInteger)
+    # Sentido (0-based em `payload.senses`) das frases da IA geradas a partir do prompt v2.
+    sense_index: Mapped[int | None] = mapped_column(SmallInteger)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

@@ -13,6 +13,10 @@ from app.domain.enrichment import BUSINESS_TZ, CefrLevel, Frequency
 from app.domain.terms import unify_quotes
 
 
+class CardSkill(StrEnum):
+    MEANING = "meaning"
+
+
 class Rating(StrEnum):
     AGAIN = "again"
     HARD = "hard"
