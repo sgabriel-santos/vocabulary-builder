@@ -69,5 +69,5 @@ async def save_settings(
         mastered_stability_days=mastered_stability_days,
         leech_lapses=leech_lapses,
     )
-    await update_settings(db, user_id, validated, review)
+    await update_settings(db, user_id, validated, review, now)
     return await get_settings_view(db, user_id, now)

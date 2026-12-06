@@ -1,6 +1,7 @@
 """Configurações do usuário (IA e revisão): leitura com padrões e upsert."""
 
 import uuid
+from datetime import datetime
 
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -24,7 +25,11 @@ async def get_settings(db: AsyncSession, user_id: uuid.UUID) -> ValidatedSetting
 
 
 async def update_settings(
-    db: AsyncSession, user_id: uuid.UUID, settings: ValidatedSettings, review: ReviewSettings
+    db: AsyncSession,
+    user_id: uuid.UUID,
+    settings: ValidatedSettings,
+    review: ReviewSettings,
+    now: datetime,
 ) -> None:
     """Não reprocessa termos nem altera cartões: valem dali em diante (RN-015 da E2 e da E3)."""
     values = {
@@ -36,6 +41,8 @@ async def update_settings(
         "reviews_per_day": review.reviews_per_day,
         "mastered_stability_days": review.mastered_stability_days,
         "leech_lapses": review.leech_lapses,
+        # O upsert não dispara o onupdate do modelo.
+        "updated_at": now,
     }
     await db.execute(
         pg_insert(UserSettings)
