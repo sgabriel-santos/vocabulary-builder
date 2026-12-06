@@ -8,8 +8,8 @@ from pathlib import Path
 
 from app.domain.enrichment import EnrichmentRequest
 
-PROMPT_VERSION = "enrich_term.v1"
-_SYSTEM_PROMPT_FILE = Path(__file__).parent / "prompts" / "enrich_term_v1.md"
+PROMPT_VERSION = "enrich_term.v2"
+_SYSTEM_PROMPT_FILE = Path(__file__).parent / "prompts" / "enrich_term_v2.md"
 
 
 @dataclass(frozen=True)

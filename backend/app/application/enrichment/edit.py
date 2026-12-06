@@ -1,6 +1,7 @@
 """Edição manual do enriquecimento (RF-007)."""
 
 import uuid
+from datetime import datetime
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -14,7 +15,12 @@ from app.domain.enrichment import EnrichmentPatch, apply_enrichment_patch
 
 
 async def edit_enrichment(
-    db: AsyncSession, *, user_id: uuid.UUID, term_id: uuid.UUID, patch: EnrichmentPatch
+    db: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    term_id: uuid.UUID,
+    patch: EnrichmentPatch,
+    now: datetime,
 ) -> TermDetail:
     """Permitida inclusive durante um reprocessamento: o resultado novo sobrescreve a edição."""
     # Trava o termo: serializa com a aplicação do resultado pelo worker.
@@ -27,4 +33,4 @@ async def edit_enrichment(
     if patch.term_type is not None:
         term.term_type = patch.term_type
     await db.commit()
-    return await get_term(db, user_id=user_id, term_id=term_id)
+    return await get_term(db, user_id=user_id, term_id=term_id, now=now)

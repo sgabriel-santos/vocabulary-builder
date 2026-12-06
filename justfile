@@ -67,6 +67,10 @@ create-user email:
 seed:
     cd backend && uv run python -m app.cli seed-dev
 
+# Enfileira os termos enriquecidos com o prompt v1 (aceita --dry-run)
+reenrich-legacy *args:
+    cd backend && uv run python -m app.cli reenrich-legacy {{args}}
+
 # Lint do backend (ruff check + format --check)
 lint-backend:
     cd backend && uv run ruff check && uv run ruff format --check

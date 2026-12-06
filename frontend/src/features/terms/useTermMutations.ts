@@ -32,7 +32,7 @@ export function useDeleteTerm(termId: string) {
   return $api.useMutation("delete", "/api/v1/terms/{term_id}", {
     onSuccess: async () => {
       toast.success("Termo excluído.");
-      await navigate({ to: "/" });
+      await navigate({ to: "/terms" });
       // Só depois de sair do detalhe: com a tela montada, a query seria refeita e daria 404.
       queryClient.removeQueries({ queryKey: termDetailKey(termId) });
       await queryClient.invalidateQueries({ queryKey: LIST_KEY });

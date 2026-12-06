@@ -139,7 +139,7 @@ describe("BulkImport", () => {
       "1 termos criados, 2 ocorrências adicionadas a termos existentes, 1 linhas ignoradas.",
     );
     expect(confirmBody).toEqual({ text: TEXT, source_url: null });
-    expect(screen.getByRole("link", { name: "Ver lista" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "Ver lista" })).toHaveAttribute("href", "/terms");
 
     await user.click(screen.getByRole("button", { name: "Importar outra lista" }));
     expect(screen.getByLabelText("Lista de termos")).toHaveValue("");

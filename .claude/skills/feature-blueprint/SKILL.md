@@ -110,6 +110,24 @@ Agrupe as tarefas em **fases de implementação**. A ordem das fases se adapta �
 
 Inclua também tarefas que não são código mas são necessárias: migrations, seeds, configurações de ambiente, atualizações de documentação, setup de testes.
 
+### Sessões de desenvolvimento
+
+Distribua as tarefas em **sessões**: grupos executados, cada um, numa conversa nova de IA (com `feature-development`), terminando num ponto estável. Assim a implementação pode ser retomada em qualquer momento, sem depender do contexto de conversas anteriores.
+
+Regras de corte:
+- **Tamanho**: no máximo uma tarefa de complexidade Alta por sessão, mais uma ou duas Baixa/Média. Na dúvida, divida: sessões menores custam pouco; uma sessão que estoura o contexto perde o fio.
+- **Coesão**: agrupe tarefas que tocam a mesma camada ou que uma consome a outra (ex.: domínio puro; persistência; contrato da API; uma tela).
+- **Dependências**: toda tarefa de uma sessão depende só de tarefas da mesma sessão ou de sessões anteriores.
+- **Ponto estável no fim**: lint, typecheck e testes verdes, e um commit (com o fluxo de aprovação do projeto, se houver). Contratos que outra camada consome (ex.: client gerado da API) fecham numa sessão antes da camada que os usa.
+- **Tarefas operacionais** (ações do usuário fora do repositório, deploy, validação em produção) ficam fora das sessões, indicadas no momento em que são necessárias.
+
+Para cada sessão, registre:
+- **Número e tarefas** (T-XXX);
+- **Entrega**: o que passa a funcionar ao final;
+- **Leitura inicial**: as seções do Blueprint (e arquivos de código existentes) que a sessão precisa ler, para não carregar o documento inteiro sem necessidade;
+- **Abertura**: a frase para iniciar a conversa (ex.: "Implemente a sessão 3 do blueprint `docs/<feature>/blueprint-<feature>.md` (T-006, T-007) com a skill feature-development");
+- **Encerramento**: verificações finais, checagens manuais (quando houver) e o que registrar para a próxima sessão (ex.: commit feito, desvios do Blueprint, pendências).
+
 Apresente e confirme.
 
 ## Fase 4 — Autovalidação
@@ -135,6 +153,9 @@ Verificar: há dependências circulares? Tarefas órfãs (sem dependência mas q
 
 **Cobertura de testes**
 Cada tarefa tem testes planejados para os níveis aplicáveis (unitário, integração, e2e)? Tarefas que alteram lógica de negócio sem testes planejados = gap.
+
+**Sessões**
+Toda tarefa não operacional está em exatamente uma sessão? Alguma sessão depende de tarefa de sessão posterior ou excede o tamanho máximo?
 
 **Tarefas esquecidas**
 Com base na arquitetura, há algo que o plano não contemplou? Considere: migrations de banco, alterações de configuração, setup de testes, atualização de documentação, alterações em CI/CD, impacto em funcionalidades existentes.
@@ -174,7 +195,10 @@ O documento deve ser **autocontido**. Quem executar não pode precisar consultar
 (pseudo-código para cada RN complexa, localização na arquitetura)
 
 ## 7. Tarefas de Implementação
-(T-001... agrupadas por fase, com dependências, critérios de aceite e testes planejados)
+### 7.1 Sessões de desenvolvimento
+(tabela: sessão, tarefas, entrega, leitura inicial; abertura e encerramento de cada sessão; tarefas operacionais e quando ocorrem)
+### 7.2 em diante: fases
+(T-001... agrupadas por fase, com dependências, critérios de aceite e testes planejados; grafo de dependências)
 
 ## 8. Matriz de Rastreabilidade
 (tabela RF/RN → Tarefas | tabela Edge Case → Tratamento)

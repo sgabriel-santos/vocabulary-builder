@@ -11,11 +11,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.clock import SystemClock
 from app.adapters.llm.gemini import GeminiProvider
+from app.adapters.scheduling.fsrs_scheduler import FsrsScheduler
 from app.adapters.security.argon2_hasher import Argon2PasswordHasher
 from app.core.config import Settings
 from app.ports.clock import Clock
 from app.ports.llm import LLMProvider
 from app.ports.password_hasher import PasswordHasher
+from app.ports.scheduler import Scheduler
 
 
 def get_settings_dep(request: Request) -> Settings:
@@ -36,6 +38,11 @@ def get_clock() -> Clock:
 def get_password_hasher() -> PasswordHasher:
     # Instância única por processo.
     return Argon2PasswordHasher()
+
+
+@lru_cache
+def get_scheduler() -> Scheduler:
+    return FsrsScheduler()
 
 
 def get_llm_provider(settings: Settings) -> LLMProvider:

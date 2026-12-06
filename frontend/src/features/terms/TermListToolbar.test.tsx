@@ -7,18 +7,21 @@ function renderToolbar(props: Partial<Parameters<typeof TermListToolbar>[0]> = {
   const onQChange = vi.fn();
   const onSortChange = vi.fn();
   const onStatusChange = vi.fn();
+  const onMasteryChange = vi.fn();
   render(
     <TermListToolbar
       q=""
       sort="recent"
       status="all"
+      mastery="all"
       onQChange={onQChange}
       onSortChange={onSortChange}
       onStatusChange={onStatusChange}
+      onMasteryChange={onMasteryChange}
       {...props}
     />,
   );
-  return { onQChange, onSortChange, onStatusChange };
+  return { onQChange, onSortChange, onStatusChange, onMasteryChange };
 }
 
 describe("TermListToolbar", () => {
@@ -59,13 +62,27 @@ describe("TermListToolbar", () => {
     expect(onStatusChange).toHaveBeenCalledWith("merge_pending");
   });
 
+  it("mostra o filtro de domínio atual e envia o escolhido", async () => {
+    const { onMasteryChange } = renderToolbar({ mastery: "leech" });
+    const user = userEvent.setup();
+
+    const trigger = screen.getByRole("combobox", { name: "Domínio" });
+    expect(trigger).toHaveTextContent("Problemático");
+    await user.click(trigger);
+    await user.click(await screen.findByRole("option", { name: "Sem cartão" }));
+
+    expect(onMasteryChange).toHaveBeenCalledWith("no_card");
+  });
+
   it("acompanha mudança externa da busca", () => {
     const props = {
       sort: "recent" as const,
       status: "all" as const,
+      mastery: "all" as const,
       onQChange: vi.fn(),
       onSortChange: vi.fn(),
       onStatusChange: vi.fn(),
+      onMasteryChange: vi.fn(),
     };
     const { rerender } = render(<TermListToolbar q="old" {...props} />);
 

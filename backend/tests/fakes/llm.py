@@ -50,8 +50,12 @@ def enrichment_response(canonical: str = "give up", **overrides: Any) -> dict[st
         "antonyms": [],
         "common_confusions": [],
         "example_sentences": [
-            {"text": f"Sentence {i} with {canonical}.", "translation_pt": f"Frase {i}."}
-            for i in range(1, 4)
+            {
+                "text": f"Sentence {i} with {canonical}.",
+                "translation_pt": f"Frase {i}.",
+                "sense": sense,
+            }
+            for i, sense in enumerate((1, 2, 1), start=1)
         ],
     }
     return response | overrides

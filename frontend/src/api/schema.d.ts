@@ -292,7 +292,7 @@ export interface paths {
         get: operations["settings-read"];
         /**
          * Save
-         * @description Não reprocessa termos: as mudanças valem para os próximos processamentos (RN-015).
+         * @description Não reprocessa termos nem altera cartões: as mudanças valem dali em diante (RN-015).
          */
         put: operations["settings-save"];
         post?: never;
@@ -302,17 +302,100 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/review/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Session
+         * @description `extend`: "Continuar revisando", sem o limite de revisões do dia (RF-011).
+         */
+        get: operations["review-read_session"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cards/{card_id}/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Grade */
+        post: operations["review-grade"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reviews/{review_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undo */
+        post: operations["review-undo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cards/{card_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Card */
+        patch: operations["review-update_card"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** BackSense */
+        BackSense: {
+            /** Index */
+            index: number;
+            /** Part Of Speech */
+            part_of_speech: string;
+            /** Definition En */
+            definition_en: string;
+            /** Translation Pt */
+            translation_pt: string;
+            example: components["schemas"]["SenseExample"] | null;
+        };
         /** BulkLineError */
         BulkLineError: {
             /**
              * Code
              * @enum {string}
              */
-            code: "term_required" | "term_no_alnum" | "too_long" | "invalid_url" | "invalid_timestamp" | "notes_overflow" | "batch_too_large" | "no_valid_lines" | "term_not_found" | "occurrence_not_found" | "term_conflict" | "field_required" | "invalid_sense" | "no_enrichment" | "term_processing" | "daily_limit_reached" | "merge_stale" | "no_merge_proposal" | "sentence_required" | "sentence_not_found" | "sentence_not_editable" | "invalid_cefr" | "invalid_cost_limit";
+            code: "term_required" | "term_no_alnum" | "too_long" | "invalid_url" | "invalid_timestamp" | "notes_overflow" | "batch_too_large" | "no_valid_lines" | "term_not_found" | "occurrence_not_found" | "term_conflict" | "field_required" | "invalid_sense" | "no_enrichment" | "term_processing" | "daily_limit_reached" | "merge_stale" | "no_merge_proposal" | "sentence_required" | "sentence_not_found" | "sentence_not_editable" | "invalid_cefr" | "invalid_cost_limit" | "invalid_retention" | "invalid_new_per_day" | "invalid_reviews_per_day" | "invalid_mastered_threshold" | "invalid_leech_threshold" | "card_not_found" | "card_stale" | "review_not_found" | "undo_unavailable";
             /** Field */
             field?: string | null;
             /** Max */
@@ -392,6 +475,55 @@ export interface components {
              */
             occurrence_id: string;
         };
+        /** CardBack */
+        CardBack: {
+            /** Highlighted Sense */
+            highlighted_sense: number | null;
+            /** Sentence Translation */
+            sentence_translation: string | null;
+            /** Reprocess Hint */
+            reprocess_hint: boolean;
+            /** Senses */
+            senses: components["schemas"]["BackSense"][];
+        };
+        /** CardFront */
+        CardFront: {
+            /** Text */
+            text: string;
+            /** Highlight */
+            highlight: [
+                number,
+                number
+            ] | null;
+            kind: components["schemas"]["FrontKind"];
+        };
+        /** CardReviewResponse */
+        CardReviewResponse: {
+            /**
+             * Card Id
+             * Format: uuid
+             */
+            card_id: string;
+            /** Version */
+            version: number;
+            mastery: components["schemas"]["Mastery"];
+            /** Strength */
+            strength: number;
+            /** Suspended */
+            suspended: boolean;
+            /** Lapses */
+            lapses: number;
+            /**
+             * Due In Days
+             * @description Dias até a próxima revisão (negativo = atrasado); nulo se nunca revisado
+             */
+            due_in_days: number | null;
+        };
+        /** CardUpdateRequest */
+        CardUpdateRequest: {
+            /** Suspended */
+            suspended: boolean;
+        };
         /**
          * CefrLevel
          * @enum {string}
@@ -453,7 +585,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "term_required" | "term_no_alnum" | "too_long" | "invalid_url" | "invalid_timestamp" | "notes_overflow" | "batch_too_large" | "no_valid_lines" | "term_not_found" | "occurrence_not_found" | "term_conflict" | "field_required" | "invalid_sense" | "no_enrichment" | "term_processing" | "daily_limit_reached" | "merge_stale" | "no_merge_proposal" | "sentence_required" | "sentence_not_found" | "sentence_not_editable" | "invalid_cefr" | "invalid_cost_limit";
+            code: "term_required" | "term_no_alnum" | "too_long" | "invalid_url" | "invalid_timestamp" | "notes_overflow" | "batch_too_large" | "no_valid_lines" | "term_not_found" | "occurrence_not_found" | "term_conflict" | "field_required" | "invalid_sense" | "no_enrichment" | "term_processing" | "daily_limit_reached" | "merge_stale" | "no_merge_proposal" | "sentence_required" | "sentence_not_found" | "sentence_not_editable" | "invalid_cefr" | "invalid_cost_limit" | "invalid_retention" | "invalid_new_per_day" | "invalid_reviews_per_day" | "invalid_mastered_threshold" | "invalid_leech_threshold" | "card_not_found" | "card_stale" | "review_not_found" | "undo_unavailable";
             /** Field */
             field?: string | null;
             /** Max */
@@ -473,6 +605,53 @@ export interface components {
          * @enum {string}
          */
         Frequency: "very_common" | "common" | "uncommon" | "rare";
+        /**
+         * FrontKind
+         * @enum {string}
+         */
+        FrontKind: "occurrence" | "ai_sentence";
+        /**
+         * GradeIntervals
+         * @description Segundos até o próximo vencimento para cada nota.
+         */
+        GradeIntervals: {
+            /** Again */
+            again: number;
+            /** Hard */
+            hard: number;
+            /** Good */
+            good: number;
+            /** Easy */
+            easy: number;
+        };
+        /** GradeRequest */
+        GradeRequest: {
+            rating: components["schemas"]["Rating"];
+            /**
+             * Duration Ms
+             * @description Tempo entre a frente aparecer e a nota
+             */
+            duration_ms: number;
+            /**
+             * Version
+             * @description Versão do cartão apresentado
+             */
+            version: number;
+            /**
+             * Extend
+             * @default false
+             */
+            extend: boolean;
+        };
+        /** GradeResponse */
+        GradeResponse: {
+            /**
+             * Review Id
+             * Format: uuid
+             */
+            review_id: string;
+            session: components["schemas"]["ReviewSessionResponse"];
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -491,6 +670,11 @@ export interface components {
              */
             database: "ok" | "unavailable";
         };
+        /** LeechInfo */
+        LeechInfo: {
+            /** Lapses */
+            lapses: number;
+        };
         /** LoginRequest */
         LoginRequest: {
             /** Email */
@@ -498,6 +682,11 @@ export interface components {
             /** Password */
             password: string;
         };
+        /**
+         * Mastery
+         * @enum {string}
+         */
+        Mastery: "new" | "learning" | "review" | "mastered" | "leech";
         /** MeResponse */
         MeResponse: {
             /**
@@ -569,6 +758,11 @@ export interface components {
             source_timestamp?: string | null;
         };
         /**
+         * Rating
+         * @enum {string}
+         */
+        Rating: "again" | "hard" | "good" | "easy";
+        /**
          * Register
          * @enum {string}
          */
@@ -577,6 +771,45 @@ export interface components {
         ReprocessFailedResponse: {
             /** Requeued */
             requeued: number;
+        };
+        /** ReviewCard */
+        ReviewCard: {
+            /**
+             * Card Id
+             * Format: uuid
+             */
+            card_id: string;
+            /** Version */
+            version: number;
+            term: components["schemas"]["ReviewTermRef"];
+            front: components["schemas"]["CardFront"] | null;
+            back: components["schemas"]["CardBack"];
+            leech: components["schemas"]["LeechInfo"] | null;
+            intervals: components["schemas"]["GradeIntervals"];
+        };
+        /** ReviewSessionResponse */
+        ReviewSessionResponse: {
+            summary: components["schemas"]["SessionSummarySchema"];
+            card: components["schemas"]["ReviewCard"] | null;
+        };
+        /** ReviewTermRef */
+        ReviewTermRef: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Text */
+            text: string;
+            /** Ipa */
+            ipa: string | null;
+        };
+        /** SenseExample */
+        SenseExample: {
+            /** Text */
+            text: string;
+            /** Translation Pt */
+            translation_pt: string | null;
         };
         /** SensePatchRequest */
         SensePatchRequest: {
@@ -626,6 +859,27 @@ export interface components {
             translation_pt: string | null;
             origin: components["schemas"]["SentenceOrigin"];
         };
+        /** SessionSummarySchema */
+        SessionSummarySchema: {
+            /** Total */
+            total: number;
+            /** Reviews */
+            reviews: number;
+            /** New */
+            new: number;
+            /** Beyond Limit */
+            beyond_limit: number;
+            /** Done Reviews */
+            done_reviews: number;
+            /** Done New */
+            done_new: number;
+            /** Tomorrow Reviews */
+            tomorrow_reviews: number;
+            /** Tomorrow New */
+            tomorrow_new: number;
+            /** Has Any Card */
+            has_any_card: boolean;
+        };
         /**
          * SettingsResponse
          * @description Valores em US$ como string decimal, sem perda de precisão.
@@ -640,6 +894,16 @@ export interface components {
             spent_today_usd: string;
             /** Avg Cost Per Term Usd */
             avg_cost_per_term_usd: string | null;
+            /** Desired Retention */
+            desired_retention: string;
+            /** New Cards Per Day */
+            new_cards_per_day: number;
+            /** Reviews Per Day */
+            reviews_per_day: number;
+            /** Mastered Stability Days */
+            mastered_stability_days: number;
+            /** Leech Lapses */
+            leech_lapses: number;
         };
         /** SettingsUpdateRequest */
         SettingsUpdateRequest: {
@@ -649,6 +913,16 @@ export interface components {
             interests?: string | null;
             /** Daily Cost Limit Usd */
             daily_cost_limit_usd: number | string;
+            /** Desired Retention */
+            desired_retention: number | string;
+            /** New Cards Per Day */
+            new_cards_per_day: number;
+            /** Reviews Per Day */
+            reviews_per_day: number;
+            /** Mastered Stability Days */
+            mastered_stability_days: number;
+            /** Leech Lapses */
+            leech_lapses: number;
         };
         /** TermDetailResponse */
         TermDetailResponse: {
@@ -679,6 +953,8 @@ export interface components {
             spelling_corrected_from: string | null;
             /** Text Confirmed */
             text_confirmed: boolean;
+            /** @description Nulo quando o termo não tem cartão */
+            review: components["schemas"]["CardReviewResponse"] | null;
         };
         /** TermListItemResponse */
         TermListItemResponse: {
@@ -707,6 +983,8 @@ export interface components {
             main_translation: string | null;
             /** Merge Pending */
             merge_pending: boolean;
+            /** @description Nulo quando o termo não tem cartão */
+            review: components["schemas"]["TermReviewBadge"] | null;
         };
         /** TermPageResponse */
         TermPageResponse: {
@@ -729,6 +1007,14 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** TermReviewBadge */
+        TermReviewBadge: {
+            mastery: components["schemas"]["Mastery"];
+            /** Strength */
+            strength: number;
+            /** Suspended */
+            suspended: boolean;
+        };
         /**
          * TermStatus
          * @enum {string}
@@ -748,6 +1034,14 @@ export interface components {
             term?: string | null;
             /** Notes */
             notes?: string | null;
+        };
+        /** UndoRequest */
+        UndoRequest: {
+            /**
+             * Extend
+             * @default false
+             */
+            extend: boolean;
         };
         /** ValidationError */
         ValidationError: {
@@ -896,6 +1190,7 @@ export interface operations {
                 q?: string | null;
                 sort?: "recent" | "last_seen" | "alpha" | "occurrences";
                 status?: "all" | "ready" | "processing" | "failed" | "unrecognized" | "merge_pending";
+                mastery?: "all" | "new" | "learning" | "review" | "mastered" | "leech" | "suspended" | "no_card";
                 limit?: number;
                 offset?: number;
             };
@@ -1800,6 +2095,215 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "review-read_session": {
+        parameters: {
+            query?: {
+                extend?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewSessionResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "review-grade": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                card_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GradeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GradeResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "review-undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UndoRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewSessionResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "review-update_card": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                card_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CardUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardReviewResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

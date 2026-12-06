@@ -68,9 +68,13 @@ def _response(**overrides: Any) -> dict[str, Any]:
         "antonyms": ["persist"],
         "common_confusions": [{"term": "give in", "explanation_pt": "ceder, não desistir"}],
         "example_sentences": [
-            {"text": "Don't give up now.", "translation_pt": "Não desista agora."},
-            {"text": "She gave up smoking.", "translation_pt": "Ela parou de fumar."},
-            {"text": "He never gives it up.", "translation_pt": "Ele nunca larga isso."},
+            {"text": "Don't give up now.", "translation_pt": "Não desista agora.", "sense": 1},
+            {"text": "She gave up smoking.", "translation_pt": "Ela parou de fumar.", "sense": 2},
+            {
+                "text": "He never gives it up.",
+                "translation_pt": "Ele nunca larga isso.",
+                "sense": 2,
+            },
         ],
     }
     return response | overrides
@@ -172,7 +176,7 @@ def test_too_many_collocations_is_rejected() -> None:
 
 @pytest.mark.parametrize("count", [2, EXAMPLE_SENTENCES_MAX + 1])
 def test_example_sentence_count_out_of_range_is_rejected(count: int) -> None:
-    sentences = [{"text": "Don't give up.", "translation_pt": "Não desista."}] * count
+    sentences = [{"text": "Don't give up.", "translation_pt": "Não desista.", "sense": 1}] * count
 
     assert "example_sentences" in _invalid(example_sentences=sentences)
 
@@ -262,7 +266,7 @@ def test_occurrence_senses_may_be_omitted_without_occurrences() -> None:
 def test_example_sentence_without_the_term_is_rejected() -> None:
     sentences = [
         *_response()["example_sentences"][:2],
-        {"text": "It is raining today.", "translation_pt": "Está chovendo hoje."},
+        {"text": "It is raining today.", "translation_pt": "Está chovendo hoje.", "sense": 1},
     ]
 
     assert "example_sentences.2: must contain the term" in _invalid(example_sentences=sentences)
@@ -270,12 +274,40 @@ def test_example_sentence_without_the_term_is_rejected() -> None:
 
 def test_example_sentence_with_inflected_form_is_accepted() -> None:
     sentences = [
-        {"text": "They gave it up.", "translation_pt": "Eles largaram."},
-        {"text": "Giving up is easy.", "translation_pt": "Desistir é fácil."},
-        {"text": "I won’t give it up.", "translation_pt": "Não vou largar."},  # noqa: RUF001
+        {"text": "They gave it up.", "translation_pt": "Eles largaram.", "sense": 2},
+        {"text": "Giving up is easy.", "translation_pt": "Desistir é fácil.", "sense": 1},
+        {"text": "I won’t give it up.", "translation_pt": "Não vou largar.", "sense": 2},  # noqa: RUF001
     ]
 
     _validate(example_sentences=sentences, inflections=["gave up", "giving up"])
+
+
+def _with_sense(sense: Any) -> list[dict[str, Any]]:
+    first, *rest = _response()["example_sentences"]
+    return [{**first, "sense": sense}, *rest]
+
+
+def test_example_sentence_sense_zero_is_rejected() -> None:
+    assert "example_sentences.0.sense" in _invalid(example_sentences=_with_sense(0))
+
+
+def test_example_sentence_without_sense_is_rejected() -> None:
+    first, *rest = _response()["example_sentences"]
+    del first["sense"]
+
+    assert "example_sentences.0.sense" in _invalid(example_sentences=[first, *rest])
+
+
+def test_example_sentence_with_missing_sense_is_rejected() -> None:
+    assert "example_sentences.0: references sense 3, which does not exist" in _invalid(
+        example_sentences=_with_sense(3)
+    )
+
+
+def test_example_sentence_senses_are_kept() -> None:
+    result = _validate()
+
+    assert [s.sense for s in result.example_sentences] == [1, 2, 2]
 
 
 def test_errors_are_reported_together() -> None:
@@ -312,6 +344,12 @@ def test_json_schema_for_provider_is_inlined_and_without_null() -> None:
     assert properties["frequency"]["enum"][0] == "very_common"
     sentences = properties["example_sentences"]
     assert (sentences["type"], sentences["minItems"], sentences["maxItems"]) == ("array", 3, 5)
+    assert sorted(sentences["items"]["required"]) == ["sense", "text", "translation_pt"]
+    assert sentences["items"]["properties"]["sense"] == {
+        "type": "integer",
+        "minimum": 1,
+        "description": "1-based index in senses",
+    }
     sense = properties["senses"]["items"]
     assert sense["type"] == "object"
     assert sorted(sense["required"]) == [
@@ -395,7 +433,9 @@ def test_ready_with_edits_only_flags_new_context_on_automatic_trigger(
     assert trigger_effect(TermStatus.READY, True, reason) == TriggerEffect.FLAG_NEW_CONTEXT
 
 
-@pytest.mark.parametrize("reason", [TriggerReason.MERGE, TriggerReason.MANUAL])
+@pytest.mark.parametrize(
+    "reason", [TriggerReason.MERGE, TriggerReason.MANUAL, TriggerReason.PROMPT_UPGRADE]
+)
 def test_ready_with_edits_is_enqueued_on_merge_or_manual(reason: TriggerReason) -> None:
     assert trigger_effect(TermStatus.READY, True, reason) == TriggerEffect.ENQUEUE
 

@@ -87,4 +87,4 @@ async def update_term(
             if other is not None:
                 raise TermConflict(TermRef(other.id, other.text)) from exc
         raise
-    return await get_term(db, user_id=user_id, term_id=term_id)
+    return await get_term(db, user_id=user_id, term_id=term_id, now=clock.now())

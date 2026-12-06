@@ -2,6 +2,7 @@
 
 - create-user <email>: cria um usuário (senha via prompt, nunca por argumento).
 - seed-dev: cria o usuário de desenvolvimento (idempotente; recusado em produção).
+- reenrich-legacy [--dry-run]: enfileira os termos enriquecidos com o prompt v1 (RF-019 da E3).
 """
 
 import argparse
@@ -9,10 +10,12 @@ import asyncio
 import getpass
 import sys
 
+from app.adapters.clock import SystemClock
 from app.adapters.db.engine import build_engine, build_sessionmaker
 from app.adapters.security.argon2_hasher import Argon2PasswordHasher
 from app.application.auth.create_user import create_user
 from app.application.auth.errors import InvalidUserInput, UserAlreadyExists
+from app.application.enrichment.reenrich_legacy import enqueue_legacy, estimate_legacy
 from app.core.config import Settings, get_settings
 
 
@@ -59,17 +62,48 @@ def cmd_seed_dev(settings: Settings) -> int:
     return 0
 
 
+async def _reenrich_legacy(settings: Settings, *, dry_run: bool) -> str:
+    engine = build_engine(settings)
+    clock = SystemClock()
+    try:
+        async with build_sessionmaker(engine)() as db:
+            if not dry_run:
+                return f"Termos enfileirados: {await enqueue_legacy(db, clock)}"
+            estimate = await estimate_legacy(db, clock.now())
+    finally:
+        await engine.dispose()
+    cost = (
+        f"custo estimado ~US$ {estimate.cost_usd:.4f}"
+        if estimate.cost_usd is not None
+        else "sem custo médio ainda"
+    )
+    return f"Termos a reprocessar: {estimate.count} ({cost})"
+
+
+def cmd_reenrich_legacy(settings: Settings, *, dry_run: bool) -> int:
+    print(asyncio.run(_reenrich_legacy(settings, dry_run=dry_run)))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     sub = parser.add_subparsers(dest="command", required=True)
     create = sub.add_parser("create-user", help="cria um usuário (senha via prompt)")
     create.add_argument("email")
     sub.add_parser("seed-dev", help="cria o usuário de desenvolvimento")
+    reenrich = sub.add_parser(
+        "reenrich-legacy", help="enfileira os termos enriquecidos com o prompt v1"
+    )
+    reenrich.add_argument(
+        "--dry-run", action="store_true", help="só mostra a quantidade e o custo estimado"
+    )
     args = parser.parse_args(argv)
 
     settings = get_settings()
     if args.command == "create-user":
         return cmd_create_user(settings, args.email)
+    if args.command == "reenrich-legacy":
+        return cmd_reenrich_legacy(settings, dry_run=args.dry_run)
     return cmd_seed_dev(settings)
 
 

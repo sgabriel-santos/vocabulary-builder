@@ -1,6 +1,7 @@
 """Fusão de termos proposta pela IA e recusa da proposta (RF-010, RF-011, RN-006)."""
 
 import uuid
+from datetime import datetime
 
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -69,10 +70,12 @@ async def merge_terms(
     except Exception:
         await db.rollback()
         raise
-    return await get_term(db, user_id=user_id, term_id=target_id)
+    return await get_term(db, user_id=user_id, term_id=target_id, now=clock.now())
 
 
-async def dismiss_merge(db: AsyncSession, *, user_id: uuid.UUID, term_id: uuid.UUID) -> TermDetail:
+async def dismiss_merge(
+    db: AsyncSession, *, user_id: uuid.UUID, term_id: uuid.UUID, now: datetime
+) -> TermDetail:
     """Manter separados: a IA não volta a propor nem a trocar o texto (RN-007)."""
     term = await get_owned_term(db, user_id, term_id, for_update=True)
     if term.merge_target_id is None:
@@ -80,4 +83,4 @@ async def dismiss_merge(db: AsyncSession, *, user_id: uuid.UUID, term_id: uuid.U
     term.merge_target_id = None
     term.text_confirmed = True
     await db.commit()
-    return await get_term(db, user_id=user_id, term_id=term_id)
+    return await get_term(db, user_id=user_id, term_id=term_id, now=now)

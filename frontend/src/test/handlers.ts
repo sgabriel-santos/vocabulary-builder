@@ -10,7 +10,21 @@ export function apiError(status: number, detail: string) {
   return HttpResponse.json({ detail }, { status });
 }
 
-/** Estado padrão: API saudável, usuário não autenticado e nenhum termo. Cada teste sobrescreve o que precisar. */
+export function emptySummary() {
+  return {
+    total: 0,
+    reviews: 0,
+    new: 0,
+    beyond_limit: 0,
+    done_reviews: 0,
+    done_new: 0,
+    tomorrow_reviews: 0,
+    tomorrow_new: 0,
+    has_any_card: false,
+  };
+}
+
+/** Estado padrão: API saudável, usuário não autenticado, nenhum termo e nenhum cartão. Cada teste sobrescreve o que precisar. */
 export const handlers = [
   http.get("/api/v1/health", ({ response }) =>
     response(200).json({ status: "ok", database: "ok" }),
@@ -20,5 +34,9 @@ export const handlers = [
   ),
   http.get("/api/v1/terms", ({ response }) =>
     response(200).json({ items: [], total: 0, failed_count: 0, daily_limit_reached: false }),
+  ),
+  // O AppShell consulta a sessão em toda tela ("Revisar · N").
+  http.get("/api/v1/review/session", ({ response }) =>
+    response(200).json({ summary: emptySummary(), card: null }),
   ),
 ];

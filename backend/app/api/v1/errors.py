@@ -16,8 +16,15 @@ from app.application.enrichment.errors import (
     SentenceNotFound,
     TermProcessing,
 )
+from app.application.review.errors import (
+    CardNotFound,
+    CardStale,
+    ReviewNotFound,
+    UndoUnavailable,
+)
 from app.application.terms.errors import OccurrenceNotFound, TermConflict, TermNotFound
 from app.domain.enrichment import EnrichmentInputError
+from app.domain.review import ReviewInputError
 from app.domain.terms import TermValidationError
 
 
@@ -29,6 +36,12 @@ def _error(status_code: int, info: ErrorInfo) -> JSONResponse:
 async def _validation(_: Request, exc: Exception) -> JSONResponse:
     err = cast(TermValidationError | EnrichmentInputError, exc)
     info = ErrorInfo.model_validate({"code": err.code.value, "field": err.field, "max": err.max})
+    return _error(status.HTTP_422_UNPROCESSABLE_CONTENT, info)
+
+
+async def _review_validation(_: Request, exc: Exception) -> JSONResponse:
+    err = cast(ReviewInputError, exc)
+    info = ErrorInfo.model_validate({"code": err.code.value, "field": err.field})
     return _error(status.HTTP_422_UNPROCESSABLE_CONTENT, info)
 
 
@@ -59,6 +72,10 @@ _SIMPLE_ERRORS = {
     NoMergeProposal: (status.HTTP_409_CONFLICT, "no_merge_proposal"),
     SentenceNotEditable: (status.HTTP_409_CONFLICT, "sentence_not_editable"),
     SentenceNotFound: (status.HTTP_404_NOT_FOUND, "sentence_not_found"),
+    CardNotFound: (status.HTTP_404_NOT_FOUND, "card_not_found"),
+    CardStale: (status.HTTP_409_CONFLICT, "card_stale"),
+    ReviewNotFound: (status.HTTP_404_NOT_FOUND, "review_not_found"),
+    UndoUnavailable: (status.HTTP_409_CONFLICT, "undo_unavailable"),
 }
 
 
@@ -74,6 +91,7 @@ def _simple_handler(
 def register_term_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(TermValidationError, _validation)
     app.add_exception_handler(EnrichmentInputError, _validation)
+    app.add_exception_handler(ReviewInputError, _review_validation)
     app.add_exception_handler(TermNotFound, _term_not_found)
     app.add_exception_handler(OccurrenceNotFound, _occurrence_not_found)
     app.add_exception_handler(TermConflict, _conflict)

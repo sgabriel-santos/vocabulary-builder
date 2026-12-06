@@ -103,6 +103,7 @@ export function MergeBanner({ term, proposal }: MergeBannerProps) {
           `As ocorrências, as frases próprias e as notas de ${term.text} passam para ${proposal.text}, e ${term.text} é excluído.`,
           proposal.target_edited &&
             `${proposal.text} será reprocessado e suas edições nele serão substituídas.`,
+          term.review && `O progresso de revisão de ${term.text} será descartado.`,
         ]
           .filter(Boolean)
           .join(" ")}

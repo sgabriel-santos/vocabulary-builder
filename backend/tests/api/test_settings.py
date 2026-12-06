@@ -1,4 +1,4 @@
-"""Configurações de IA (RF-017, RF-018, RN-015, RN-017)."""
+"""Configurações de IA (RF-017, RF-018, RN-015, RN-017) e de revisão (E3: RF-017, RN-015)."""
 
 import uuid
 from datetime import timedelta
@@ -9,13 +9,25 @@ from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.adapters.db.models import Term, User
+from app.adapters.db.models import Card, Term, User
 from app.domain.terms import TermStatus
-from tests.factories import make_call_log, make_term, set_daily_limit
+from tests.factories import make_call_log, make_card, make_term, set_daily_limit
 from tests.fakes.clock import FakeClock
 
 SETTINGS = "/api/v1/settings"
-VALID = {"cefr_level": "B2", "interests": "  tecnologia, futebol ", "daily_cost_limit_usd": "1.25"}
+REVIEW_DEFAULTS = {
+    "desired_retention": "0.90",
+    "new_cards_per_day": 10,
+    "reviews_per_day": 100,
+    "mastered_stability_days": 60,
+    "leech_lapses": 5,
+}
+VALID = {
+    "cefr_level": "B2",
+    "interests": "  tecnologia, futebol ",
+    "daily_cost_limit_usd": "1.25",
+    **REVIEW_DEFAULTS,
+}
 
 
 async def test_get_returns_defaults_without_saved_settings(auth_client: AsyncClient) -> None:
@@ -27,6 +39,7 @@ async def test_get_returns_defaults_without_saved_settings(auth_client: AsyncCli
     assert float(body["daily_cost_limit_usd"]) == 0.5
     assert float(body["spent_today_usd"]) == 0
     assert body["avg_cost_per_term_usd"] is None
+    assert {k: body[k] for k in REVIEW_DEFAULTS} == REVIEW_DEFAULTS
 
 
 async def test_put_persists_and_get_reflects(auth_client: AsyncClient) -> None:
@@ -43,7 +56,13 @@ async def test_put_accepts_a_json_number_and_clears_empty_interests(
     auth_client: AsyncClient,
 ) -> None:
     response = await auth_client.put(
-        SETTINGS, json={"cefr_level": "C1", "interests": "  ", "daily_cost_limit_usd": 0.5}
+        SETTINGS,
+        json={
+            "cefr_level": "C1",
+            "interests": "  ",
+            "daily_cost_limit_usd": 0.5,
+            **REVIEW_DEFAULTS,
+        },
     )
 
     assert response.json()["interests"] is None
@@ -77,6 +96,84 @@ async def test_put_validation_errors(
     assert response.status_code == 422
     assert response.json() == {"detail": error}
     assert (await auth_client.get(SETTINGS)).json()["cefr_level"] == "B1"
+
+
+async def test_put_persists_review_settings(auth_client: AsyncClient) -> None:
+    review = {
+        "desired_retention": "0.85",
+        "new_cards_per_day": 0,
+        "reviews_per_day": 500,
+        "mastered_stability_days": 14,
+        "leech_lapses": 20,
+    }
+
+    saved = await auth_client.put(SETTINGS, json=VALID | review)
+    read = await auth_client.get(SETTINGS)
+
+    assert saved.status_code == 200
+    for body in (saved.json(), read.json()):
+        assert {k: body[k] for k in review} == review
+
+
+def _review_error(field: str, code: str) -> dict[str, Any]:
+    return {"code": code, "field": field}
+
+
+@pytest.mark.parametrize(
+    ("overrides", "error"),
+    [
+        ({"desired_retention": "0.79"}, _review_error("desired_retention", "invalid_retention")),
+        ({"desired_retention": "0.98"}, _review_error("desired_retention", "invalid_retention")),
+        ({"desired_retention": "0.925"}, _review_error("desired_retention", "invalid_retention")),
+        ({"new_cards_per_day": -1}, _review_error("new_cards_per_day", "invalid_new_per_day")),
+        ({"new_cards_per_day": 51}, _review_error("new_cards_per_day", "invalid_new_per_day")),
+        ({"reviews_per_day": 9}, _review_error("reviews_per_day", "invalid_reviews_per_day")),
+        ({"reviews_per_day": 501}, _review_error("reviews_per_day", "invalid_reviews_per_day")),
+        (
+            {"mastered_stability_days": 13},
+            _review_error("mastered_stability_days", "invalid_mastered_threshold"),
+        ),
+        (
+            {"mastered_stability_days": 366},
+            _review_error("mastered_stability_days", "invalid_mastered_threshold"),
+        ),
+        ({"leech_lapses": 1}, _review_error("leech_lapses", "invalid_leech_threshold")),
+        ({"leech_lapses": 21}, _review_error("leech_lapses", "invalid_leech_threshold")),
+    ],
+)
+async def test_put_review_validation_errors(
+    auth_client: AsyncClient, overrides: dict[str, Any], error: dict[str, Any]
+) -> None:
+    response = await auth_client.put(SETTINGS, json=VALID | overrides)
+
+    assert response.status_code == 422
+    assert response.json() == {"detail": error}
+    assert (await auth_client.get(SETTINGS)).json()["cefr_level"] == "B1"
+
+
+async def test_put_requires_review_fields(auth_client: AsyncClient) -> None:
+    body = {k: v for k, v in VALID.items() if k != "leech_lapses"}
+
+    assert (await auth_client.put(SETTINGS, json=body)).status_code == 422
+
+
+async def test_changing_retention_keeps_card_due_dates(
+    auth_client: AsyncClient, db_session: AsyncSession, user: User, fake_clock: FakeClock
+) -> None:
+    term = await make_term(db_session, user, "give up")
+    due = fake_clock.now() + timedelta(days=9)
+    card = await make_card(
+        db_session, term, phase="review", step=None, stability=9.0, difficulty=5.0,
+        due_at=due, reps=3,
+    )  # fmt: skip
+
+    await auth_client.put(SETTINGS, json=VALID | {"desired_retention": "0.95"})
+
+    stored = await db_session.scalar(
+        select(Card).where(Card.id == card.id).execution_options(populate_existing=True)
+    )
+    assert stored is not None
+    assert (stored.due_at, stored.stability, stored.version) == (due, 9.0, 1)
 
 
 async def test_spent_today_and_average_cost(

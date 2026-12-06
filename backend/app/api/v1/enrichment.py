@@ -41,7 +41,11 @@ def _detail(term: object) -> TermDetailResponse:
     responses=_UNAUTHORIZED | _NOT_FOUND | _CONFLICT | _VALIDATION_ERROR,
 )
 async def edit(
-    term_id: uuid.UUID, body: EnrichmentPatchRequest, user: CurrentUser, db: DbSession
+    term_id: uuid.UUID,
+    body: EnrichmentPatchRequest,
+    user: CurrentUser,
+    db: DbSession,
+    clock: ClockDep,
 ) -> TermDetailResponse:
     patch = EnrichmentPatch(
         senses=tuple(SensePatch(s.index, s.definition_en, s.translation_pt) for s in body.senses),
@@ -49,7 +53,7 @@ async def edit(
         term_type=body.term_type,
         register=body.register_,
     )
-    term = await edit_enrichment(db, user_id=user.id, term_id=term_id, patch=patch)
+    term = await edit_enrichment(db, user_id=user.id, term_id=term_id, patch=patch, now=clock.now())
     return _detail(term)
 
 
@@ -155,5 +159,7 @@ async def merge(
     response_model=TermDetailResponse,
     responses=_UNAUTHORIZED | _NOT_FOUND | _CONFLICT,
 )
-async def dismiss(term_id: uuid.UUID, user: CurrentUser, db: DbSession) -> TermDetailResponse:
-    return _detail(await dismiss_merge(db, user_id=user.id, term_id=term_id))
+async def dismiss(
+    term_id: uuid.UUID, user: CurrentUser, db: DbSession, clock: ClockDep
+) -> TermDetailResponse:
+    return _detail(await dismiss_merge(db, user_id=user.id, term_id=term_id, now=clock.now()))

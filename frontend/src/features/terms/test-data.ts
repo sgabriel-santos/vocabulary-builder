@@ -36,6 +36,7 @@ export function termDetail(overrides: Partial<TermDetail> = {}): TermDetail {
     new_context_pending: false,
     spelling_corrected_from: null,
     text_confirmed: false,
+    review: null,
     ...overrides,
   };
 }

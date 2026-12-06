@@ -1,0 +1,84 @@
+import { Link } from "@tanstack/react-router";
+
+import type { components } from "@/api/schema";
+import { cn } from "@/lib/utils";
+
+import { REPROCESS_HINT } from "./labels";
+import { LeechNotice } from "./LeechNotice";
+import type { ReviewCard } from "./session-query";
+
+type BackSense = components["schemas"]["BackSense"];
+
+function Sense({ sense, highlighted = false }: { sense: BackSense; highlighted?: boolean }) {
+  return (
+    <div className={cn("space-y-1", highlighted && "bg-primary/5 rounded-lg border p-4")}>
+      <p className="text-muted-foreground text-xs">{sense.part_of_speech}</p>
+      <p className={cn(highlighted && "text-lg font-medium")}>{sense.definition_en}</p>
+      <p className="text-muted-foreground">{sense.translation_pt}</p>
+      {sense.example && (
+        <p className="pt-1 text-sm italic">
+          {sense.example.text}
+          {sense.example.translation_pt && (
+            <span className="text-muted-foreground block not-italic">
+              {sense.example.translation_pt}
+            </span>
+          )}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Verso na ordem do RF-006; os sentidos já vêm com o da frase primeiro (RN-002). */
+interface CardBackProps {
+  card: ReviewCard;
+  busy: boolean;
+  onSuspend: () => void;
+}
+
+export function CardBack({ card, busy, onSuspend }: CardBackProps) {
+  const { back, term } = card;
+  const hasHighlight = back.highlighted_sense !== null && back.senses.length > 0;
+  const [first, ...rest] = back.senses;
+  const others = hasHighlight ? rest : back.senses;
+
+  return (
+    <div className="space-y-4">
+      {hasHighlight && first && <Sense sense={first} highlighted />}
+      {term.ipa && <p className="font-mono text-sm">{term.ipa}</p>}
+      {back.sentence_translation && (
+        <p className="text-muted-foreground">{back.sentence_translation}</p>
+      )}
+      {back.reprocess_hint && (
+        <p className="text-muted-foreground rounded-md border border-dashed p-3 text-sm">
+          {REPROCESS_HINT}
+        </p>
+      )}
+      {others.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="text-sm font-medium">
+            {hasHighlight ? `Outros sentidos de ${term.text}` : `Sentidos de ${term.text}`}
+          </h2>
+          {others.map((sense) => (
+            <Sense key={sense.index} sense={sense} />
+          ))}
+        </section>
+      )}
+      {card.leech && (
+        <LeechNotice
+          termId={term.id}
+          lapses={card.leech.lapses}
+          disabled={busy}
+          onSuspend={onSuspend}
+        />
+      )}
+      <Link
+        to="/terms/$termId"
+        params={{ termId: term.id }}
+        className="text-primary inline-block text-sm underline-offset-4 hover:underline"
+      >
+        Ver detalhe do termo
+      </Link>
+    </div>
+  );
+}

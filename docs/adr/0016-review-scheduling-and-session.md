@@ -1,0 +1,37 @@
+# 0016 — Agendamento FSRS e sessão de revisão sem estado
+
+- **Status:** Aceita
+- **Data:** 2026-12-06
+
+## Contexto
+
+A E3 ([FRD](../spaced-repetition/frd-spaced-repetition.md), [blueprint](../spaced-repetition/blueprint-spaced-repetition.md)) introduz a revisão diária com FSRS (F-06), o estado de domínio (F-07) e o exercício de reconhecimento (F-08). Três pontos pediam decisão:
+
+- **A lib `fsrs` 6.3.4** (implementação oficial em Python) não tem estado "novo": o cartão nasce em `Learning`, passo 0. O fuzz (variação aleatória do intervalo) usa o `random()` global. Calcular a prévia de cada botão ("Good · 4 d") e depois gravar a nota daria dois sorteios, e o intervalo gravado poderia diferir do que o usuário viu.
+- **A sessão** precisa lidar com passos de 1 e 10 minutos que vencem no meio dela, com a virada do dia (meia-noite de Brasília), com mudanças de limites e com "fechar o app e continuar depois", sem tela de carregamento entre cartões.
+- **O domínio** (novo, aprendendo, em revisão, dominado, problemático) depende de limiares configuráveis, e mudar um limiar deve reclassificar todos os termos na hora (RN-013).
+
+## Decisão
+
+- **FSRS atrás do port `Scheduler`** (`ports/scheduler.py`), implementado por `FsrsScheduler` (`adapters/scheduling/`), com `fsrs>=6.3.4,<7`. Parâmetros padrão, retenção das configurações, passos de 1 e 10 min e reaprendizado de 10 min.
+- **"Novo" é controlado pelo app:** `cards.reps = 0`.
+- **Fuzz determinístico:** o fuzz da lib fica desligado. O adapter aplica um fuzz próprio, com as faixas de `fsrs.scheduler.FUZZ_RANGES` e a mesma fórmula da lib, sorteado com `random.Random(seed)` e semente `"{card_id}:{reps}"`. A prévia dos botões e a gravação da nota usam a mesma semente, então o intervalo gravado é o que o usuário viu (como no Anki).
+- **Sessão sem estado no servidor:** `GET /review/session`, a nota (`POST /cards/{id}/reviews`) e o desfazer (`POST /reviews/{id}/undo`) recalculam a sessão a partir do banco e devolvem o resumo e o próximo cartão completo (frente, verso, prévia dos intervalos). O cliente guarda só o cartão atual, a fase da tela, o instante em que a frente apareceu e o id da última nota. A montagem (`domain/review.py: plan_session`) é pura e recebe todos os candidatos do usuário.
+- **Domínio derivado na leitura, nunca gravado:** `mastery()` em Python para exibir e `mastery_sql()` (`CASE` equivalente) para o filtro da lista; um teste compara as duas.
+- **Concorrência por versão:** `cards.version` com `SELECT … FOR UPDATE`. A nota é recusada (`409 card_stale`) se a versão mudou desde a apresentação. Nota, desfazer e suspender/reativar incrementam a versão; o `PATCH /cards/{id}` só incrementa quando o valor de `suspended` muda.
+- **Desfazer pelo snapshot:** cada `review_logs` guarda `state_before` e `state_after`. Desfazer restaura `state_before` e apaga o log, e só vale para o último log do cartão com `cards.version = card_version_after`.
+
+### Alternativas descartadas
+
+- **Sessão pré-montada no cliente** (lista de cartões baixada no início): exigiria replicar no cliente os passos de minutos, a virada do dia e os limites, e a sessão ficaria desatualizada ao trocar de aparelho ou de aba.
+- **Fuzz da lib:** a prévia e a gravação divergiriam, e os testes não seriam determinísticos.
+- **Domínio gravado em coluna:** mudar um limiar exigiria recalcular todos os cartões, e o valor gravado poderia ficar desatualizado em relação ao estado do FSRS.
+
+## Consequências
+
+- O fuzz próprio replica um detalhe interno da lib (`_get_fuzzed_interval`) e importa `FUZZ_RANGES`. A versão fica fixada em `<7`, e os testes do adapter comparam as faixas com valores calculados à mão, então quebram se a lib mudar.
+- A prévia e o resultado só divergem se a nota cruzar um limite de 24 h desde a última revisão entre a exibição e o toque (raro, ±1 dia).
+- Há uma ida ao servidor por cartão, e cada resposta recalcula a sessão inteira. Com centenas a poucos milhares de cartões, a meta é menos de 300 ms no servidor, medida pelo log `review_graded`. Se não bastar, a consulta de candidatos pode se limitar aos vencidos até amanhã e aos novos.
+- Os testes usam o `FsrsScheduler` real (lib pura e determinística com a semente), sem fake; o `FakeClock` controla o tempo.
+- O histórico (`review_logs`) permite otimizar os parâmetros do FSRS no futuro.
+- O mesmo cartão (`skill = meaning`) e o mesmo port servirão aos próximos tipos de exercício e à habilidade de pronúncia; os enums de `skill`, `exercise_type` e `rating_source` já preveem a ampliação.

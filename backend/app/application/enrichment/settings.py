@@ -1,4 +1,4 @@
-"""Configurações de IA do usuário (RF-017, RF-019): leitura com padrões e upsert."""
+"""Configurações do usuário (IA e revisão): leitura com padrões e upsert."""
 
 import uuid
 
@@ -13,6 +13,7 @@ from app.domain.enrichment import (
     CefrLevel,
     ValidatedSettings,
 )
+from app.domain.review import ReviewSettings
 
 
 async def get_settings(db: AsyncSession, user_id: uuid.UUID) -> ValidatedSettings:
@@ -23,13 +24,18 @@ async def get_settings(db: AsyncSession, user_id: uuid.UUID) -> ValidatedSetting
 
 
 async def update_settings(
-    db: AsyncSession, user_id: uuid.UUID, settings: ValidatedSettings
-) -> ValidatedSettings:
-    """Não reprocessa termos: as mudanças valem para os próximos processamentos (RN-015)."""
+    db: AsyncSession, user_id: uuid.UUID, settings: ValidatedSettings, review: ReviewSettings
+) -> None:
+    """Não reprocessa termos nem altera cartões: valem dali em diante (RN-015 da E2 e da E3)."""
     values = {
         "cefr_level": settings.cefr_level.value,
         "interests": settings.interests,
         "daily_cost_limit_usd": settings.daily_cost_limit_usd,
+        "desired_retention": review.desired_retention,
+        "new_cards_per_day": review.new_cards_per_day,
+        "reviews_per_day": review.reviews_per_day,
+        "mastered_stability_days": review.mastered_stability_days,
+        "leech_lapses": review.leech_lapses,
     }
     await db.execute(
         pg_insert(UserSettings)
@@ -37,4 +43,3 @@ async def update_settings(
         .on_conflict_do_update(index_elements=["user_id"], set_=values)
     )
     await db.commit()
-    return settings

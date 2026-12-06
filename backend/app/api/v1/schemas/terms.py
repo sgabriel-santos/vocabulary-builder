@@ -10,6 +10,7 @@ from app.api.v1.schemas.enrichment import (
     MergeProposalResponse,
     SentenceResponse,
 )
+from app.api.v1.schemas.review import CardReviewResponse, TermReviewBadge
 from app.domain.terms import TermStatus, TermType
 
 # Limites só de segurança: as regras de negócio (e seus limites) ficam em domain/terms.py.
@@ -40,6 +41,15 @@ ErrorCode = Literal[
     "sentence_not_editable",
     "invalid_cefr",
     "invalid_cost_limit",
+    "invalid_retention",
+    "invalid_new_per_day",
+    "invalid_reviews_per_day",
+    "invalid_mastered_threshold",
+    "invalid_leech_threshold",
+    "card_not_found",
+    "card_stale",
+    "review_not_found",
+    "undo_unavailable",
 ]
 
 
@@ -124,6 +134,7 @@ class TermListItemResponse(BaseModel):
     term_type: TermType | None
     main_translation: str | None
     merge_pending: bool
+    review: TermReviewBadge | None = Field(description="Nulo quando o termo não tem cartão")
 
 
 class TermPageResponse(BaseModel):
@@ -158,6 +169,7 @@ class TermDetailResponse(BaseModel):
     new_context_pending: bool
     spelling_corrected_from: str | None
     text_confirmed: bool
+    review: CardReviewResponse | None = Field(description="Nulo quando o termo não tem cartão")
 
 
 class TermUpdateRequest(BaseModel):
