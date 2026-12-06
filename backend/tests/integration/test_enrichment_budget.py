@@ -198,10 +198,12 @@ async def test_update_settings_creates_then_updates(db_session: AsyncSession) ->
         user.id,
         ValidatedSettings(CefrLevel.B2, "cycling", Decimal("1.00")),
         ReviewSettings(),
+        NOW,
     )
     review = ReviewSettings(Decimal("0.85"), 20, 200, 90, 8)
+    later = NOW + timedelta(hours=1)
     await update_settings(
-        db_session, user.id, ValidatedSettings(CefrLevel.C1, None, Decimal("0")), review
+        db_session, user.id, ValidatedSettings(CefrLevel.C1, None, Decimal("0")), review, later
     )
 
     settings = await get_settings(db_session, user.id)
@@ -209,6 +211,10 @@ async def test_update_settings_creates_then_updates(db_session: AsyncSession) ->
     assert await get_review_settings(db_session, user.id) == review
     rows = (await db_session.scalars(select(UserSettings))).all()
     assert [r.user_id for r in rows if r.user_id == user.id] == [user.id]
+    row = await db_session.scalar(select(UserSettings).where(UserSettings.user_id == user.id))
+    assert row is not None
+    await db_session.refresh(row)
+    assert row.updated_at == later
 
 
 async def test_update_settings_does_not_touch_terms(db_session: AsyncSession) -> None:
@@ -222,6 +228,7 @@ async def test_update_settings_does_not_touch_terms(db_session: AsyncSession) ->
         user.id,
         ValidatedSettings(CefrLevel.C2, None, Decimal("0.50")),
         ReviewSettings(),
+        NOW,
     )
 
     await db_session.refresh(term)
@@ -236,6 +243,7 @@ async def test_settings_are_per_user(db_session: AsyncSession) -> None:
         other.id,
         ValidatedSettings(CefrLevel.C2, "x", Decimal("5.00")),
         ReviewSettings(),
+        NOW,
     )
 
     assert (await get_settings(db_session, user.id)).cefr_level == CefrLevel.B1
