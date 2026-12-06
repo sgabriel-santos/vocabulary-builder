@@ -3,7 +3,7 @@
 > **Propósito deste documento:** servir como fonte única de contexto de alto nível para agentes de IA (e humanos) que vão participar do desenvolvimento. Ele descreve o problema, os objetivos, o escopo funcional, as decisões técnicas já tomadas, o modelo de domínio proposto, o roadmap e as questões em aberto.
 >
 > **Status:** ideia inicial / pré-desenvolvimento.
-> **Versão do documento:** 1.3 — registra que é um projeto pessoal, não acadêmico (§3). Versão 1.2 resolve q2 (autenticação) e q3 (hospedagem), consolida a stack escolhida no scaffolding (ver [`scaffolding-specification.md`](scaffolding-specification.md) e [`adr/`](adr/README.md)). Versão 1.1 adicionou F-16 (gerador de palavras frequentes), F-17 (estúdio de vídeo), F-18 (diário) e F-19 (modelo do aprendiz).
+> **Versão do documento:** 1.4 — registra a E3 como implementada: `Card`, `ReviewLog` e campos de revisão (§9.2), limiares de domínio (§10.3), montagem da sessão (§10.5), rotas de revisão (§13) e q10 resolvida em parte (§15); decisão no [ADR 0016](adr/0016-review-scheduling-and-session.md). Versão 1.3 registra que é um projeto pessoal, não acadêmico (§3). Versão 1.2 resolve q2 (autenticação) e q3 (hospedagem), consolida a stack escolhida no scaffolding (ver [`scaffolding-specification.md`](scaffolding-specification.md) e [`adr/`](adr/README.md)). Versão 1.1 adicionou F-16 (gerador de palavras frequentes), F-17 (estúdio de vídeo), F-18 (diário) e F-19 (modelo do aprendiz).
 > **Nome do projeto:** provisório ("Vocabulary Builder"). Pode ser alterado.
 > **Idioma do código:** inglês (nomes de variáveis, classes, tabelas, endpoints, commits). **Idioma da documentação e da interface:** português (pt-BR), com o conteúdo de estudo em inglês.
 
@@ -686,6 +686,7 @@ erDiagram
 - `email`, `display_name`
 - `settings` (JSON): nível estimado, interesses, sotaque preferido, limites diários, metas, limiares de `mastered`/`leech`, retenção de gravações, parâmetros FSRS (retenção desejada).
   - **Implementado na E2** como tabela `user_settings` (1:1, colunas): `cefr_level` (padrão B1), `interests` (texto livre), `daily_cost_limit_usd` (padrão 0,50). Os demais itens entram como colunas nas entregas que os usarem.
+  - **E3** acrescentou `desired_retention` (padrão 0,90; 0,80 a 0,97), `new_cards_per_day` (10; 0 a 50), `reviews_per_day` (100; 10 a 500), `mastered_stability_days` (60; 14 a 365) e `leech_lapses` (5; 2 a 20). Retenção vale para agendamentos futuros, limites na próxima montagem da sessão e limiares reclassificam na hora.
 
 **Term** — o termo canônico.
 - `user_id`
@@ -718,6 +719,7 @@ erDiagram
 - `text`, `translation_pt`
 - `origin` (enum: ai_generated, user_written; a frase de contexto fica na Occurrence)
 - `position` (ordem das frases da IA)
+- `sense_index` (E3: sentido usado pela frase da IA, índice em `payload.senses`; nulo nas frases próprias e nas geradas antes do prompt v2)
 - `audio_asset_id` (opcional, futuro)
 
 **MediaAsset** — qualquer arquivo armazenado.
@@ -734,6 +736,7 @@ erDiagram
 - `mastery` (enum derivado: new, learning, review, mastered, leech)
 - `lapses`, `reps`
 - `suspended` (bool)
+- **Implementado na E3** (só `skill = meaning`, um cartão por termo, `UNIQUE(term_id, skill)`; `error_pattern_id` fica para a F-18): `user_id`, `term_id`, `skill`, `phase` (`learning`, `review`, `relearning`), `step`, `stability` e `difficulty` (nulos enquanto novo), `due_at`, `last_review_at`, `reps` (**`reps = 0` ⇔ novo**; a lib não tem estado novo), `lapses` (contados pelo app: Again em fase de revisão), `front_cursor` (rodízio da frase da frente), `suspended`, `term_ready_at` (primeiro `ready` do termo, usado na ordem dos novos) e `version` (concorrência otimista). `mastery` **não é gravado**: é derivado na leitura (§10.3). Criado quando o termo fica `ready` pela primeira vez; fusão e exclusão do termo apagam o cartão e o histórico por cascata.
 
 **ReviewLog** — histórico imutável de cada revisão.
 - `card_id`
@@ -744,6 +747,7 @@ erDiagram
 - `duration_ms`
 - `reviewed_at`
 - `fsrs_snapshot_before`, `fsrs_snapshot_after` (JSON, útil para auditoria e reotimização)
+- **Implementado na E3**: `user_id`, `card_id`, `rating`, `rating_source` (sempre `user`), `exercise_type` (sempre `recognition`), `front_kind` (`occurrence`, `ai_sentence` ou nulo = só o termo) e `front_ref_id` (sem FK: as frases da IA são trocadas a cada reprocessamento), `duration_ms`, `was_new` (primeira nota do cartão), `reviewed_at`, `state_before`/`state_after` (snapshot do agendamento, `reps`, `lapses` e `front_cursor`) e `card_version_after`. O desfazer da última nota restaura `state_before` e apaga o registro (única exceção à imutabilidade). `response_payload` fica para os exercícios com resposta (E4+).
 
 **PronunciationAttempt**
 - `card_id` (opcional) e/ou `video_segment_id` (opcional)
@@ -835,9 +839,18 @@ FSRS (Free Spaced Repetition Scheduler) é um algoritmo moderno de repetição e
 
 ### 10.3 Classificação de domínio (F-07)
 
-- `mastered`: estabilidade ou intervalo acima do limiar (padrão sugerido: 60 dias).
-- `leech`: `lapses` ≥ limiar (padrão sugerido: 5). Ao virar leech, sugerir ações de reforço (nova mnemônica, imagem, frases) e opcionalmente suspender o cartão.
-- Demais estados mapeados a partir do estado do FSRS.
+Implementada na E3 (RN-013 e RN-014 do [FRD](spaced-repetition/frd-spaced-repetition.md)). O estado é derivado a cada leitura, nunca gravado ([ADR 0016](adr/0016-review-scheduling-and-session.md)); vale a primeira regra que se aplica:
+
+1. `new`: o cartão nunca recebeu nota (`reps = 0`).
+2. `mastered`: estabilidade ≥ limiar (padrão **60 dias**, configurável de 14 a 365) e fora do reaprendizado.
+3. `leech`: `lapses` ≥ limiar (padrão **5**, configurável de 2 a 20).
+4. `learning`: fase de aprendizado ou reaprendizado.
+5. `review`: demais casos.
+
+- Suspender não altera o estado; a interface mostra "Suspenso" no lugar do rótulo.
+- Mudar um limiar reclassifica todos os termos na hora.
+- Barras de força (5 posições) pela estabilidade, em frações do limiar de `mastered` (L/60, 7L/60, 21L/60, L), sempre ao lado do rótulo de texto.
+- **Leech:** o verso do cartão mostra um aviso com link para o detalhe e botão Suspender; o app **nunca suspende sozinho**. Ações de reforço por IA (nova mnemônica, imagem, frases) ficam para entregas futuras (F-04).
 
 ### 10.4 Ratings automáticos
 
@@ -853,6 +866,15 @@ FSRS (Free Spaced Repetition Scheduler) é um algoritmo moderno de repetição e
 3. Adicionar cartões novos até o limite diário de novos.
 4. Intercalar habilidades (significado e pronúncia) e evitar dois cartões do mesmo termo em sequência.
 5. Escolher o tipo de exercício conforme a estabilidade do cartão (F-08).
+
+**Implementado na E3** (só cartões de significado e exercício de reconhecimento; regras completas nas RN-001 a RN-010 do [FRD](spaced-repetition/frd-spaced-repetition.md)):
+
+- **Sem estado no servidor:** cada resposta (sessão, nota, desfazer) recalcula a sessão a partir do banco e devolve o próximo cartão completo ([ADR 0016](adr/0016-review-scheduling-and-session.md)).
+- **Ordem:** (1) passos de minutos vencidos, do mais antigo; (2) revisões vencidas (data de Brasília ≤ hoje), por atraso relativo ao intervalo; (3) novos intercalados uniformemente entre as revisões; (4) passos que vencem em até 20 min, antecipados quando não há outro cartão.
+- **Novos:** termos que ficaram `ready` nos últimos 7 dias primeiro (do mais recente); depois por frequência, CEFR e antiguidade. Só entram se as revisões vencidas couberem no saldo do limite de revisões do dia.
+- **Contadores do dia** (zeram à meia-noite de Brasília): novos = cartões novos com a primeira nota no dia, e as notas seguintes desse cartão no mesmo dia contam **só** no limite de novos; revisões = cartões distintos já fora de novo com nota no dia. Desfazer desconta. Passos de minutos contam no limite de revisões, mas não ficam bloqueados por ele.
+- **Avalanche:** revisões vencidas acima do limite ficam para "Continuar revisando", que ignora o limite de revisões, mas não traz novos além do limite.
+- **Frente em rodízio:** frases de contexto das ocorrências; sem elas, frases da IA; sem nenhuma, só o termo. **Frases próprias não entram no rodízio.** O verso destaca o sentido da frase (`occurrences.sense_index` ou `example_sentences.sense_index`).
 
 ## 11. Integração com IA
 
@@ -971,13 +993,17 @@ Limiares configuráveis e a calibrar com uso real.
 - `POST /terms/{id}/image` — upload de imagem própria.
 
 **Revisão**
-- `GET /review/session` — próxima leva de cartões com exercício definido e mídias pré-assinadas.
-- `POST /cards/{id}/reviews` — envia resposta/rating; retorna novo estado e próximo `due_at`.
+- `GET /review/session?extend=false` — **(E3)** resumo do dia (totais, além do limite, feitos hoje, previsão de amanhã) e o próximo cartão completo (frente com marcação, verso, prévia dos intervalos de cada nota); `extend=true` é o "Continuar revisando". Na E4, com exercício definido e mídias pré-assinadas.
+- `POST /cards/{id}/reviews` — **(E3)** grava a nota (`rating`, `duration_ms`, `version`, `extend`); devolve o id do registro e a sessão recalculada. `409 card_stale` se o cartão mudou desde a apresentação.
+- `POST /reviews/{id}/undo` — **(E3)** desfaz a última nota do cartão e devolve a sessão com o cartão restaurado. `409 undo_unavailable` se não for mais possível.
 - `POST /cards/{id}/cloze` — gera exercício de lacuna sob demanda.
 - `POST /cards/{id}/writing-evaluation` — avalia frase escrita.
 - `POST /cards/{id}/pronunciation-attempts` — upload de áudio; retorna notas e feedback.
 - `GET /cards/{id}/pronunciation-attempts` — histórico de gravações.
-- `PATCH /cards/{id}` — suspender/reativar.
+- `PATCH /cards/{id}` — **(E3)** suspender/reativar (`suspended`); a versão só muda quando o valor muda.
+- `GET /terms?mastery=` e `GET /terms/{id}` — **(E3)** filtro por domínio (`new`, `learning`, `review`, `mastered`, `leech`, `suspended`, `no_card`) e bloco `review` (domínio, força, próxima revisão, lapsos) em cada termo.
+
+**Telas do frontend (E3):** `/` = Revisar (tela inicial; com o limite de revisões atingido e vencidas além dele, oferece "Continuar revisando"), `/review?extend` = sessão, `/terms` = lista, `/terms/:id` = detalhe. A navegação mostra "Revisar · N".
 
 **Descoberta e modelo do aprendiz (F-16, F-19)**
 - `GET /discover/batch?band=&theme=&size=` — próximo lote de termos sugeridos.
@@ -1079,7 +1105,7 @@ Limiares configuráveis e a calibrar com uso real.
 7. **Sotaque de referência:** americano apenas, ou permitir britânico?
 8. **Nível do usuário:** autodeclarado nas configurações, ou estimado a partir dos termos e do desempenho?
 9. **Regra exata de progressão** entre tipos de exercício (limiares de estabilidade).
-10. **Limiares** de `mastered`, `leech` e de mapeamento de notas de pronúncia → rating.
+10. ~~**Limiares** de `mastered`, `leech`~~ e de mapeamento de notas de pronúncia → rating. **Resolvida em parte (E3):** `mastered` = estabilidade ≥ 60 dias e `leech` = 5 lapsos, ambos configuráveis (§10.3). O mapeamento de pronúncia → rating segue aberto (Fase 2, §12.4).
 11. **Retenção de gravações:** quantas manter por termo e por quanto tempo.
 12. **Offline:** necessário revisar sem internet? (Impacta fortemente a arquitetura; por padrão, **não** no escopo.)
 13. **Transcrição de vídeos do YouTube:** (a) apenas player oficial + transcrição colada manualmente; (b) biblioteca de terceiros para extrair transcrições; (c) download do áudio + transcrição própria. As opções (b) e (c) operam fora dos termos de uso do YouTube; a decisão é do usuário, e a implementação fica isolada no adapter `VideoTranscriptSource`.

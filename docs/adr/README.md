@@ -19,6 +19,7 @@ Decisões arquiteturais do Vocabulary Builder. Formato curto: Status, Data, Cont
 | [0013](0013-shared-edge-caddy-on-host.md) | Caddy de borda compartilhado no host da VPS | Aceita |
 | [0014](0014-postgres-queue-and-worker-service.md) | Fila no Postgres e serviço `worker` | Aceita |
 | [0015](0015-llm-provider-gemini.md) | Gemini como provedor de LLM | Aceita |
+| [0016](0016-review-scheduling-and-session.md) | Agendamento FSRS e sessão de revisão sem estado | Aceita |
 
 ## Template
 

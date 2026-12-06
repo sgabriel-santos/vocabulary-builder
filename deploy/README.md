@@ -460,3 +460,22 @@ dc up -d worker    # recria o container com o novo .env
 ```bash
 dc exec db psql -U vocab vocab -c "select date(created_at), count(*), sum(estimated_cost_usd) from provider_call_logs group by 1 order by 1 desc limit 7"
 ```
+
+## 8. Reprocessamento do backlog (E3)
+
+Na E3, cada frase de exemplo da IA passou a indicar o sentido que usa (prompt `enrich_term.v2`), e o verso do cartão destaca esse sentido. Os termos enriquecidos antes disso (`enrich_term.v1`) são reprocessados **uma vez** pelo comando `reenrich-legacy` (RF-019 do [FRD](../docs/spaced-repetition/frd-spaced-repetition.md)), rodado depois do deploy da E3. Os cartões continuam revisáveis durante o reprocessamento.
+
+- Entram só termos `ready`, com o enriquecimento em v1 e **sem edições manuais** (`edited_by_user = false`); os editados ficam como estão.
+- O comando só põe os termos no fim da fila (`status = pending`); o `worker` processa com as regras da E2 (limite diário de custo, lema, fusão, troca das frases da IA).
+- É idempotente: repetir não reenfileira termos já na fila nem os já em v2. Rodar de novo também cobre algum termo que o worker antigo tenha processado em v1 durante o deploy.
+
+```bash
+dc run --rm api python -m app.cli reenrich-legacy --dry-run   # quantidade e custo estimado, sem alterar nada
+dc run --rm api python -m app.cli reenrich-legacy             # enfileira; imprime quantos
+```
+
+Com o limite diário de US$ 0,50 e ~US$ 0,0016 por termo, a fila anda cerca de 300 termos por dia; o que sobra continua no dia seguinte. Acompanhe o gasto e o worker como na seção 7.4. Para conferir o que falta reprocessar (zero ao fim):
+
+```bash
+dc exec db psql -U vocab vocab -c "select count(*) from terms t join term_enrichments e on e.term_id = t.id where t.status = 'ready' and e.prompt_version = 'enrich_term.v1' and not e.edited_by_user"
+```

@@ -122,5 +122,6 @@ just --list                # todas as receitas
 | TLS no Caddy do host (borda compartilhada da VPS); `web` só HTTP em `127.0.0.1:9001` | A VPS hospeda outras aplicações; o Caddy do host já ocupa 80/443 | [0013](docs/adr/0013-shared-edge-caddy-on-host.md) |
 | Fila no Postgres (o termo é o item, `SKIP LOCKED`) + serviço `worker` sequencial | Sem Redis nem tabela de jobs; captura não espera a IA | [0014](docs/adr/0014-postgres-queue-and-worker-service.md) |
 | Gemini pago por uso, atrás do port `LLMProvider`; modelo e preços em variáveis de ambiente | Modelo mais barato com saída estruturada; troca de provedor sem mexer no processamento | [0015](docs/adr/0015-llm-provider-gemini.md) |
+| FSRS atrás do port `Scheduler` com fuzz por semente; sessão recalculada a cada resposta; domínio derivado na leitura | Prévia do botão igual ao intervalo gravado; sem estado de sessão no servidor; mudar limiar reclassifica na hora | [0016](docs/adr/0016-review-scheduling-and-session.md) |
 
 Se uma dessas decisões parecer inadequada para uma tarefa, **pare e consulte o usuário** em vez de contorná-la.
