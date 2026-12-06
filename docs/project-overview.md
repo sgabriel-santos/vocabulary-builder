@@ -202,6 +202,7 @@ Regra de progressão (proposta inicial, ajustável): o tipo de exercício aprese
 - A interface destaca visualmente palavras/sons problemáticos.
 - Progressão do conteúdo de pronúncia: palavra isolada → frase curta → frase longa.
 - A nota de pronúncia alimenta o cartão de pronúncia no FSRS (mapeamento de nota → rating a definir; ver seção 12.4).
+- **Referência de interface** (tela de resultado do app MEC Idiomas, vista pelo usuário em 2026-12-06): nota geral em destaque (0–100, com rótulo como "Excelente!"); a frase em blocos por palavra, coloridos pela nota de cada uma; um parágrafo de feedback em pt-BR apontando o som a melhorar; uma dica prática destacada (ex.: comparar a vogal com um som do português); botão "Continuar".
 
 ### F-10 — Gravação e reprodução da própria voz
 
