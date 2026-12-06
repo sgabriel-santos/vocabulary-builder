@@ -91,10 +91,13 @@ def _line_response(classified: ClassifiedLine) -> BulkLineResponse:
     responses=_UNAUTHORIZED | _VALIDATION_ERROR,
 )
 async def preview_bulk(body: BulkRequest, user: CurrentUser, db: DbSession) -> BulkPreviewResponse:
-    preview = await preview_bulk_import(db, user_id=user.id, text=body.text)
+    preview = await preview_bulk_import(
+        db, user_id=user.id, text=body.text, source_url=body.source_url
+    )
     return BulkPreviewResponse(
         lines=[_line_response(c) for c in preview.lines],
         totals=BulkTotals(new=preview.new, existing=preview.existing, invalid=preview.invalid),
+        source_url=preview.source_url,
     )
 
 
@@ -106,7 +109,9 @@ async def preview_bulk(body: BulkRequest, user: CurrentUser, db: DbSession) -> B
 async def confirm_bulk(
     body: BulkRequest, user: CurrentUser, db: DbSession, clock: ClockDep
 ) -> BulkSummaryResponse:
-    summary = await confirm_bulk_import(db, clock, user_id=user.id, text=body.text)
+    summary = await confirm_bulk_import(
+        db, clock, user_id=user.id, text=body.text, source_url=body.source_url
+    )
     return BulkSummaryResponse(
         terms_created=summary.terms_created,
         occurrences_added=summary.occurrences_added,

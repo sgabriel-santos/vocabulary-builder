@@ -88,6 +88,7 @@ class CaptureResponse(BaseModel):
 
 class BulkRequest(BaseModel):
     text: str = Field(max_length=_BULK_TEXT_MAX)
+    source_url: str | None = Field(default=None, max_length=_TEXT_FIELD_MAX)
 
 
 class BulkLineError(BaseModel):
@@ -114,6 +115,7 @@ class BulkTotals(BaseModel):
 class BulkPreviewResponse(BaseModel):
     lines: list[BulkLineResponse]
     totals: BulkTotals
+    source_url: str | None
 
 
 class BulkSummaryResponse(BaseModel):

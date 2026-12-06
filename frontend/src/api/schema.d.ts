@@ -423,11 +423,15 @@ export interface components {
             /** Lines */
             lines: components["schemas"]["BulkLineResponse"][];
             totals: components["schemas"]["BulkTotals"];
+            /** Source Url */
+            source_url: string | null;
         };
         /** BulkRequest */
         BulkRequest: {
             /** Text */
             text: string;
+            /** Source Url */
+            source_url?: string | null;
         };
         /** BulkSummaryResponse */
         BulkSummaryResponse: {

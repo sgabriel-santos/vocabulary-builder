@@ -219,3 +219,53 @@ async def test_bulk_requires_session(client: AsyncClient, url: str) -> None:
     response = await client.post(url, json={"text": "give up"})
 
     assert response.status_code == 401
+
+
+async def test_preview_returns_batch_source_without_youtube_timestamp(
+    auth_client: AsyncClient,
+) -> None:
+    response = await auth_client.post(
+        PREVIEW,
+        json={"text": "give up", "source_url": " https://www.youtube.com/watch?v=abc&t=754s "},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["source_url"] == "https://www.youtube.com/watch?v=abc"
+
+
+async def test_preview_without_source_returns_null(auth_client: AsyncClient) -> None:
+    response = await auth_client.post(PREVIEW, json={"text": "give up", "source_url": "  "})
+
+    assert response.json()["source_url"] is None
+
+
+async def test_confirm_applies_batch_source_to_every_occurrence(
+    auth_client: AsyncClient, db_session: AsyncSession, user: User
+) -> None:
+    await make_term(db_session, user, "existing one")
+
+    response = await auth_client.post(
+        CONFIRM,
+        json={
+            "text": "give up | I won't give up.\nexisting one\n!!!",
+            "source_url": "https://youtu.be/abc?t=3m",
+        },
+    )
+
+    assert response.status_code == 200
+    occurrences = list(await db_session.scalars(select(Occurrence)))
+    assert sorted(o.original_text for o in occurrences) == ["existing one", "give up"]
+    assert {(o.source_url, o.source_timestamp_seconds) for o in occurrences} == {
+        ("https://youtu.be/abc", None)
+    }
+
+
+@pytest.mark.parametrize("url", [PREVIEW, CONFIRM])
+async def test_invalid_batch_source_is_rejected(
+    auth_client: AsyncClient, db_session: AsyncSession, url: str
+) -> None:
+    response = await auth_client.post(url, json={"text": "give up", "source_url": "youtu.be/abc"})
+
+    assert response.status_code == 422
+    assert response.json() == {"detail": {"code": "invalid_url", "field": "source_url"}}
+    assert await _counts(db_session) == (0, 0)

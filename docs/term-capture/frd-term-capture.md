@@ -40,12 +40,12 @@ Em ambos os casos, o formulário é limpo para a próxima captura e o usuário r
 
 ### Importação em lote
 
-**RF-004 — Prévia da importação.** O usuário cola um texto com um termo por linha, no formato `termo` ou `termo | frase de contexto` (RN-007). O sistema exibe, sem salvar nada, cada linha classificada como:
+**RF-004 — Prévia da importação.** O usuário cola um texto com um termo por linha, no formato `termo` ou `termo | frase de contexto` (RN-007), e pode informar um link de origem comum ao lote (RN-013). O sistema exibe, sem salvar nada, cada linha classificada como:
 - **novo**: o termo não existe e será criado;
 - **já existe**: o termo existe e receberá uma nova ocorrência;
 - **inválida**: a linha será ignorada, com o motivo (seção 7).
 
-A prévia mostra os totais por classe.
+A prévia mostra os totais por classe e o link de origem como será salvo.
 
 **RF-005 — Confirmar importação.** Ao confirmar a prévia, o sistema salva todas as linhas válidas, aplicando as mesmas regras da captura individual (RN-001 a RN-006). Linhas inválidas são ignoradas. Ao final, exibe o resumo: termos criados, ocorrências adicionadas a termos existentes e linhas ignoradas.
 
@@ -115,6 +115,8 @@ Não há lematização: `gave up` e `give up` são termos distintos nesta entreg
 
 **RN-012 — Isolamento por usuário.** Todas as operações consideram apenas os termos e ocorrências do usuário autenticado. Termo ou ocorrência de outro usuário é tratado como inexistente.
 
+**RN-013 — Fonte comum ao lote.** O link de origem informado na importação vai para o `source_url` de todas as ocorrências criadas pelo lote. As ocorrências do lote ficam sem timestamp: num link do YouTube, o parâmetro `t` é removido do link salvo e não preenche o timestamp (RN-011 não se aplica), porque cada termo aparece num momento diferente do vídeo. Link inválido recusa a prévia e a confirmação inteiras.
+
 ## 5. Dados de Entrada
 
 ### Captura individual
@@ -134,6 +136,7 @@ Campos opcionais vazios (ou só com espaços) equivalem a não informados.
 | Campo | Tipo | Obrigatório | Validações |
 |---|---|---|---|
 | Texto colado | texto multilinha | Sim | Até 1000 linhas não vazias; cada linha segue RN-007 e as validações de `term` e `context_sentence` acima |
+| `source_url` | texto (URL) | Não | As validações de `source_url` acima; sem o `t` em links do YouTube (RN-013) |
 
 ### Edição
 
@@ -188,7 +191,8 @@ Ciclo de vida das entidades:
 - Adicionar ocorrência pela página de detalhe (o novo contexto entra recapturando o termo).
 - Mesclar termos.
 - Busca do título da página/vídeo a partir da URL (`source_title`).
-- Separadores além de `|` no lote (ex.: tab) e fonte comum a um lote.
+- Separadores além de `|` no lote (ex.: tab).
+- Timestamp por linha no lote.
 - Web Share Target, extensão de navegador e exportação (F-14).
 - Uso offline.
 

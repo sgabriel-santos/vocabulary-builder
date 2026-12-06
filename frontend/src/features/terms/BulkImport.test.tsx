@@ -52,11 +52,13 @@ const PREVIEW: Preview = {
     },
   ],
   totals: { new: 1, existing: 2, invalid: 1 },
+  source_url: null,
 };
 
 const ONLY_INVALID: Preview = {
   lines: [INVALID_LINE],
   totals: { new: 0, existing: 0, invalid: 1 },
+  source_url: null,
 };
 
 function servePreview(preview: Preview) {
@@ -86,7 +88,7 @@ describe("BulkImport", () => {
     await pasteAndPreview();
 
     const previewSection = await screen.findByRole("region", { name: "Prévia da importação" });
-    expect(bodies).toEqual([{ text: TEXT }]);
+    expect(bodies).toEqual([{ text: TEXT, source_url: null }]);
     expect(previewSection).toHaveTextContent("1 novos · 2 já existem · 1 inválidas");
     const rows = within(previewSection).getAllByRole("listitem");
     expect(rows).toHaveLength(4);
@@ -136,11 +138,67 @@ describe("BulkImport", () => {
     expect(await screen.findByRole("status")).toHaveTextContent(
       "1 termos criados, 2 ocorrências adicionadas a termos existentes, 1 linhas ignoradas.",
     );
-    expect(confirmBody).toEqual({ text: TEXT });
+    expect(confirmBody).toEqual({ text: TEXT, source_url: null });
     expect(screen.getByRole("link", { name: "Ver lista" })).toHaveAttribute("href", "/terms");
 
     await user.click(screen.getByRole("button", { name: "Importar outra lista" }));
     expect(screen.getByLabelText("Lista de termos")).toHaveValue("");
+  });
+
+  it("envia o link de origem na prévia e na confirmação e o mostra na prévia", async () => {
+    const bodies = servePreview({ ...PREVIEW, source_url: "https://youtu.be/abc" });
+    let confirmBody: unknown;
+    server.use(
+      http.post("/api/v1/terms/bulk", async ({ request, response }) => {
+        confirmBody = await request.json();
+        return response(200).json({ terms_created: 1, occurrences_added: 2, lines_ignored: 1 });
+      }),
+    );
+    await renderWithRouter(<BulkImport />);
+    const user = userEvent.setup();
+    await user.type(
+      screen.getByLabelText("Link de origem (opcional)"),
+      " https://youtu.be/abc?t=42 ",
+    );
+    await pasteAndPreview();
+
+    const previewSection = await screen.findByRole("region", { name: "Prévia da importação" });
+    expect(bodies).toEqual([{ text: TEXT, source_url: "https://youtu.be/abc?t=42" }]);
+    expect(
+      within(previewSection).getByRole("link", { name: "https://youtu.be/abc" }),
+    ).toHaveAttribute("href", "https://youtu.be/abc");
+
+    await user.click(within(previewSection).getByRole("button", { name: "Importar" }));
+    await screen.findByRole("status");
+    expect(confirmBody).toEqual({ text: TEXT, source_url: "https://youtu.be/abc?t=42" });
+
+    await user.click(screen.getByRole("button", { name: "Importar outra lista" }));
+    expect(screen.getByLabelText("Link de origem (opcional)")).toHaveValue("");
+  });
+
+  it("editar o link descarta a prévia", async () => {
+    servePreview(PREVIEW);
+    await renderWithRouter(<BulkImport />);
+    const user = await pasteAndPreview();
+    await screen.findByRole("region", { name: "Prévia da importação" });
+
+    await user.type(screen.getByLabelText("Link de origem (opcional)"), "h");
+
+    expect(screen.queryByRole("region", { name: "Prévia da importação" })).not.toBeInTheDocument();
+  });
+
+  it("mostra o erro de link inválido", async () => {
+    server.use(
+      http.post("/api/v1/terms/bulk/preview", ({ response }) =>
+        response(422).json({ detail: { code: "invalid_url", field: "source_url" } }),
+      ),
+    );
+    await renderWithRouter(<BulkImport />);
+    await pasteAndPreview();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Informe uma URL começando com http:// ou https://.",
+    );
   });
 
   it("mostra a mensagem do FRD quando o lote passa de 1000 linhas", async () => {
