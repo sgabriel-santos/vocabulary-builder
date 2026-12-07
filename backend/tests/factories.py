@@ -8,6 +8,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.db.models import (
+    AudioClip,
     Card,
     Occurrence,
     ProviderCallLog,
@@ -17,6 +18,7 @@ from app.adapters.db.models import (
     User,
     UserSettings,
 )
+from app.domain.audio import AudioStatus, normalize_audio_text, text_hash
 from app.domain.enrichment import EnrichmentResult, to_payload
 from app.domain.review import ExerciseType, Rating, RatingSource
 from app.domain.terms import TermOrigin, display_text, normalize_term
@@ -174,3 +176,29 @@ async def make_review_log(
     db.add(log)
     await db.flush()
     return log
+
+
+async def make_audio_clip(
+    db: AsyncSession,
+    user: User,
+    text: str,
+    *,
+    voice: str = "en-US-Chirp3-HD-Achird",
+    status: AudioStatus = AudioStatus.PENDING,
+    queued_at: datetime = DEFAULT_CREATED_AT,
+    **overrides: Any,
+) -> AudioClip:
+    normalized = normalize_audio_text(text)
+    assert normalized is not None
+    clip = AudioClip(
+        user_id=user.id,
+        voice=voice,
+        text=normalized,
+        text_hash=text_hash(normalized),
+        status=status.value,
+        queued_at=queued_at,
+        **overrides,
+    )
+    db.add(clip)
+    await db.flush()
+    return clip

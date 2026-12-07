@@ -8,6 +8,7 @@ dependencies = [
     "argon2-cffi>=25.1.0",
     "fastapi>=0.165.0",
     "fsrs>=6.3.4,<7",
+    "google-auth[requests]>=2.63.2",
     "google-genai>=3.7.0",
     "httpx>=0.29.0",
     "psycopg[binary]>=3.3.9",

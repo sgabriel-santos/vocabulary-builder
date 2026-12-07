@@ -1,5 +1,6 @@
 """Modelos ORM. Importados aqui para o Alembic enxergar o metadata completo."""
 
+from app.adapters.db.models.audio_clip import AudioClip
 from app.adapters.db.models.card import Card
 from app.adapters.db.models.example_sentence import ExampleSentence
 from app.adapters.db.models.occurrence import Occurrence
@@ -12,6 +13,7 @@ from app.adapters.db.models.user import User
 from app.adapters.db.models.user_settings import UserSettings
 
 __all__ = [
+    "AudioClip",
     "Card",
     "ExampleSentence",
     "Occurrence",

@@ -32,6 +32,8 @@ class ProviderCallLog(UUIDPrimaryKeyMixin, Base):
     operation: Mapped[str] = mapped_column(String(24))
     input_tokens: Mapped[int | None] = mapped_column(Integer)
     output_tokens: Mapped[int | None] = mapped_column(Integer)
+    # Caracteres cobrados pelo TTS; nulo nas chamadas de LLM e nas falhas.
+    input_characters: Mapped[int | None] = mapped_column(Integer)
     latency_ms: Mapped[int] = mapped_column(Integer)
     estimated_cost_usd: Mapped[Decimal] = mapped_column(Numeric(12, 8))
     success: Mapped[bool]
