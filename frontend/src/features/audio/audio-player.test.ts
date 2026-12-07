@@ -110,4 +110,54 @@ describe("audioPlayer", () => {
     expect(pause).toHaveBeenCalled();
     expect(player.getNowPlaying()).toBeNull();
   });
+
+  describe("unlock (autoplay no iOS)", () => {
+    it("toca um silêncio e pausa, só uma vez", async () => {
+      const { element, play, pause, player } = setup();
+
+      player.unlock();
+      await vi.waitFor(() => {
+        expect(pause).toHaveBeenCalled();
+      });
+      player.unlock();
+
+      expect(element.src).toMatch(/^data:audio\/wav/);
+      expect(play).toHaveBeenCalledOnce();
+      expect(player.getNowPlaying()).toBeNull();
+    });
+
+    it("não interrompe o que está tocando", async () => {
+      const { element, play, player } = setup();
+      await player.play("/api/v1/audio/a");
+
+      player.unlock();
+
+      expect(element.src).toContain("/api/v1/audio/a");
+      expect(play).toHaveBeenCalledOnce();
+    });
+
+    it("um áudio pedido logo depois não é pausado pelo desbloqueio", async () => {
+      const { pause, player } = setup();
+
+      player.unlock();
+      await player.play("/api/v1/audio/a");
+      await Promise.resolve();
+
+      // Só o `stop()` do `play` pausa; o fim do silêncio não pausa o áudio novo.
+      expect(pause).toHaveBeenCalledOnce();
+      expect(player.getNowPlaying()).toEqual({ url: "/api/v1/audio/a", rate: 1 });
+    });
+
+    it("recusado (fora de um gesto), tenta de novo no próximo", async () => {
+      const { play, player } = setup();
+      play.mockRejectedValueOnce(new DOMException("blocked", "NotAllowedError"));
+
+      player.unlock();
+      await Promise.resolve();
+      await Promise.resolve();
+      player.unlock();
+
+      expect(play).toHaveBeenCalledTimes(2);
+    });
+  });
 });

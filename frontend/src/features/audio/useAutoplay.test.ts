@@ -10,7 +10,9 @@ const BOTH: AutoplaySettings = { autoplay_term: true, autoplay_sentence: true };
 
 function fakePlayer() {
   const calls: { url: string; options: PlayOptions | undefined }[] = [];
+  const unlock = vi.fn();
   const player: AudioPlayer = {
+    unlock,
     play: (url, options) => {
       calls.push({ url, options });
       return Promise.resolve();
@@ -22,7 +24,7 @@ function fakePlayer() {
   const end = (index: number) => {
     calls[index]?.options?.onEnded?.();
   };
-  return { player, calls, urls: () => calls.map((call) => call.url), end };
+  return { player, unlock, calls, urls: () => calls.map((call) => call.url), end };
 }
 
 type Props = Parameters<typeof useAutoplay>[0];
@@ -128,5 +130,22 @@ describe("useAutoplay", () => {
   it("sem cartão não toca", () => {
     const { urls } = setup({ cardKey: null });
     expect(urls()).toEqual([]);
+  });
+
+  it("com autoplay ligado, libera o áudio no primeiro gesto, uma vez", () => {
+    const { unlock } = setup();
+
+    window.dispatchEvent(new Event("touchend"));
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: " " }));
+
+    expect(unlock).toHaveBeenCalledOnce();
+  });
+
+  it("com autoplay desligado, não mexe no áudio nos gestos", () => {
+    const { unlock } = setup({ settings: { autoplay_term: false, autoplay_sentence: false } });
+
+    window.dispatchEvent(new Event("click"));
+
+    expect(unlock).not.toHaveBeenCalled();
   });
 });

@@ -508,6 +508,19 @@ describe("ReviewSession — áudio", () => {
     ).toBeInTheDocument();
   });
 
+  it("espaço num botão de áudio focado pelo Tab toca sem revelar o verso", async () => {
+    serveSession(session(AUDIO_CARD));
+    const { user } = await renderSession();
+    const playSpy = vi.spyOn(audioPlayer, "play");
+    const button = screen.getByRole("button", { name: "Ouvir: give up" });
+
+    while (document.activeElement !== button) await user.tab();
+    await user.keyboard(" ");
+
+    expect(playSpy).toHaveBeenCalledWith("/api/v1/audio/term", expect.anything());
+    expect(screen.queryByText("to stop doing something")).not.toBeInTheDocument();
+  });
+
   it("as teclas continuam valendo depois de tocar um áudio", async () => {
     serveSession(session(AUDIO_CARD));
     const requests = captureGrade(gradedOk);

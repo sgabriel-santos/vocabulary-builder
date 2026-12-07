@@ -2,6 +2,7 @@ import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 
+import { AUDIO_POLL_MAX_MS, POLL_INTERVAL_MS } from "@/features/enrichment/polling";
 import { http } from "@/test/handlers";
 import { renderWithRouter } from "@/test/render";
 import { server } from "@/test/server";
@@ -542,7 +543,11 @@ describe("TermDetail", () => {
         .setup()
         .click(await screen.findByRole("button", { name: "Gerar áudio de novo" }));
 
-      expect(await screen.findByText(/Limite diário de IA atingido/)).toBeInTheDocument();
+      expect(
+        await screen.findByText(
+          "Limite diário de IA atingido (US$ 0,50). Tente amanhã ou aumente o limite nas configurações.",
+        ),
+      ).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Gerar áudio de novo" })).toBeInTheDocument();
     });
 
@@ -582,6 +587,71 @@ describe("TermDetail", () => {
 
         await act(() => vi.advanceTimersByTimeAsync(9000));
         expect(calls).toBe(2);
+      });
+
+      it("para de recarregar quando os áudios ficam parados em 'gerando' por 2 min", async () => {
+        const calls = serveDetail({
+          enrichment: enrichment(),
+          audio: audioRef(1, "generating"),
+        });
+        await renderWithRouter(<TermDetail termId={TERM_ID} />, { path: PATH });
+        await screen.findByRole("button", { name: "Ouvir: give up" });
+
+        await act(() => vi.advanceTimersByTimeAsync(AUDIO_POLL_MAX_MS + POLL_INTERVAL_MS));
+        const stopped = calls();
+        await act(() => vi.advanceTimersByTimeAsync(10 * POLL_INTERVAL_MS));
+
+        expect(stopped).toBeGreaterThan(30);
+        expect(calls()).toBe(stopped);
+      });
+
+      it("editar a frase própria mostra o áudio novo 'gerando' e volta a recarregar", async () => {
+        let edited = false;
+        let calls = 0;
+        const own = (text: string, audio: ReturnType<typeof audioRef> | null) =>
+          sentence(2, { text, origin: "user_written", translation_pt: null, audio });
+        server.use(
+          http.get("/api/v1/terms/{term_id}", ({ response }) => {
+            calls += 1;
+            return response(200).json(
+              termDetail({
+                enrichment: enrichment(),
+                audio: audioRef(1),
+                sentences: [
+                  edited
+                    ? own("I will never give up.", { status: "generating", clip_id: null })
+                    : own("I won't give up.", audioRef(3)),
+                ],
+              }),
+            );
+          }),
+          http.patch("/api/v1/terms/{term_id}/sentences/{sentence_id}", ({ response }) => {
+            edited = true;
+            return response(200).json(own("I will never give up.", null));
+          }),
+        );
+        await renderWithRouter(<TermDetail termId={TERM_ID} />, { path: PATH });
+        const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime.bind(vi) });
+
+        expect(
+          await screen.findByRole("button", { name: "Ouvir: I won't give up." }),
+        ).not.toHaveAttribute("aria-disabled");
+        await user.click(screen.getByRole("button", { name: "Editar frase: I won't give up." }));
+        const field = screen.getByLabelText("Frase");
+        await user.clear(field);
+        await user.type(field, "I will never give up.");
+        await user.click(screen.getByRole("button", { name: "Salvar" }));
+
+        const button = await screen.findByRole("button", {
+          name: "Ouvir: I will never give up.",
+        });
+        expect(button).toHaveAttribute("aria-disabled", "true");
+        expect(button).toHaveAccessibleDescription("Áudio sendo gerado");
+        expect(screen.queryByRole("button", { name: "Ouvir: I won't give up." })).toBeNull();
+
+        const before = calls;
+        await act(() => vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS));
+        expect(calls).toBeGreaterThan(before);
       });
     });
   });

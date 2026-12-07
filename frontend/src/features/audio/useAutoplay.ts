@@ -23,6 +23,9 @@ interface AutoplayOptions {
   player?: AudioPlayer;
 }
 
+// Eventos que contam como gesto do usuário para liberar mídia nos navegadores.
+const UNLOCK_EVENTS = ["touchend", "click", "keydown"] as const;
+
 function readyUrl(audio: AudioRef | null | undefined): string | undefined {
   if (audio?.status !== "ready" || audio.clip_id === null) return undefined;
   return audioUrl(audio.clip_id);
@@ -42,6 +45,22 @@ export function useAutoplay({
   player = audioPlayer,
 }: AutoplayOptions) {
   const settingsLoaded = settings !== undefined;
+  const wantsAutoplay =
+    settings !== undefined && (settings.autoplay_term || settings.autoplay_sentence);
+
+  // Libera o elemento de áudio no primeiro gesto, para o autoplay dos cartões seguintes (iOS).
+  useEffect(() => {
+    if (!wantsAutoplay) return;
+    function handle() {
+      player.unlock();
+      remove();
+    }
+    function remove() {
+      for (const type of UNLOCK_EVENTS) window.removeEventListener(type, handle, true);
+    }
+    for (const type of UNLOCK_EVENTS) window.addEventListener(type, handle, true);
+    return remove;
+  }, [wantsAutoplay, player]);
 
   // Lê o estado atual sem que mudanças nele (revelar, recarregar configurações) toquem de novo.
   const start = useEffectEvent((isCancelled: () => boolean) => {

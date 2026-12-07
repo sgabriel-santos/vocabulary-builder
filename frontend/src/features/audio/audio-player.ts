@@ -15,12 +15,17 @@ export interface NowPlaying {
 
 type Listener = () => void;
 
+// 10 ms de silêncio (WAV 8 kHz, 8 bits): só para o `play()` do desbloqueio ter o que tocar.
+const SILENT_WAV =
+  "data:audio/wav;base64,UklGRnQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YVAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==";
+
 /** Um único elemento de áudio para o app inteiro: começar um áudio interrompe o atual (RF-005). */
 export function createAudioPlayer(createElement: () => HTMLAudioElement = () => new Audio()) {
   let element: HTMLAudioElement | undefined;
   let nowPlaying: NowPlaying | null = null;
   // Cada reprodução tem um número; eventos de uma reprodução já substituída são ignorados.
   let generation = 0;
+  let unlocked = false;
   const listeners = new Set<Listener>();
 
   function setNowPlaying(value: NowPlaying | null) {
@@ -77,9 +82,33 @@ export function createAudioPlayer(createElement: () => HTMLAudioElement = () => 
     }
   }
 
+  /**
+   * O Safari do iOS só deixa um elemento tocar sem gesto (autoplay, RF-010) depois de um `play()`
+   * dele dentro de um gesto. Chamado num toque ou tecla, toca um silêncio uma vez.
+   */
+  function unlock() {
+    if (unlocked) return;
+    unlocked = true;
+    // Já tocando: o `play()` foi num gesto ou foi aceito, o elemento está liberado.
+    if (nowPlaying) return;
+    stop();
+    const current = generation;
+    const el = getElement();
+    el.src = SILENT_WAV;
+    el.play().then(
+      () => {
+        if (current === generation) el.pause();
+      },
+      () => {
+        unlocked = false;
+      },
+    );
+  }
+
   return {
     play,
     stop,
+    unlock,
     getNowPlaying: (): NowPlaying | null => nowPlaying,
     subscribe: (listener: Listener): (() => void) => {
       listeners.add(listener);

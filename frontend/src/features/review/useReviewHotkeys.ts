@@ -13,6 +13,11 @@ function isTyping(target: EventTarget | null): boolean {
   return target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
 }
 
+// Com um botão ou link focado (Tab), o espaço é dele: num botão de áudio, toca sem revelar (RF-007).
+function isControl(target: EventTarget | null): boolean {
+  return target instanceof HTMLElement && ["BUTTON", "A"].includes(target.tagName);
+}
+
 /** Desktop: espaço revela o verso; 1 a 4 dão a nota (RF-006, RF-007). */
 export function useReviewHotkeys({ revealed, onReveal, onGrade }: Hotkeys) {
   useEffect(() => {
@@ -20,7 +25,7 @@ export function useReviewHotkeys({ revealed, onReveal, onGrade }: Hotkeys) {
       if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
       if (isTyping(event.target)) return;
       if (!revealed) {
-        if (event.key === " ") {
+        if (event.key === " " && !isControl(event.target)) {
           event.preventDefault(); // senão a página rola
           onReveal();
         }
