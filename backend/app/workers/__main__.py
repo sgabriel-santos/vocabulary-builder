@@ -1,4 +1,4 @@
-"""Worker de enriquecimento: `python -m app.workers`. Encerra no SIGTERM/SIGINT."""
+"""Worker de enriquecimento e áudio: `python -m app.workers`. Encerra no SIGTERM/SIGINT."""
 
 import asyncio
 import signal
@@ -9,9 +9,14 @@ from app.adapters.clock import SystemClock
 from app.adapters.db.engine import build_engine, build_sessionmaker
 from app.application.enrichment.process import ProcessingConfig
 from app.core.config import Settings, get_settings
-from app.core.container import get_llm_provider
+from app.core.container import (
+    get_audio_config,
+    get_audio_storage,
+    get_llm_provider,
+    get_tts_provider,
+)
 from app.core.logging import configure_logging
-from app.workers.enrichment import run_worker
+from app.workers.loop import run_worker
 
 
 async def _main(settings: Settings) -> None:
@@ -24,18 +29,25 @@ async def _main(settings: Settings) -> None:
         structlog.get_logger(__name__).warning(
             "gemini_api_key_missing", detail="enrichment calls will fail"
         )
+    if settings.gcp_tts_credentials_file is None:
+        structlog.get_logger(__name__).warning(
+            "gcp_tts_credentials_missing", detail="audio queue will pause"
+        )
 
     engine = build_engine(settings)
     try:
         await run_worker(
             build_sessionmaker(engine),
             get_llm_provider(settings),
+            get_tts_provider(settings),
+            get_audio_storage(settings),
             SystemClock(),
             ProcessingConfig(
                 input_usd_per_mtok=settings.llm_input_usd_per_mtok,
                 output_usd_per_mtok=settings.llm_output_usd_per_mtok,
                 retry_base_seconds=settings.enrichment_retry_base_seconds,
             ),
+            get_audio_config(settings),
             stop=stop,
             poll_seconds=settings.worker_poll_seconds,
             heartbeat_path=settings.worker_heartbeat_path,

@@ -1,6 +1,8 @@
 """Montagem de cenários via ORM, sem passar pelos casos de uso."""
 
 import uuid
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
@@ -18,13 +20,24 @@ from app.adapters.db.models import (
     User,
     UserSettings,
 )
+from app.application.session import SessionFactory
 from app.domain.audio import AudioStatus, normalize_audio_text, text_hash
-from app.domain.enrichment import EnrichmentResult, to_payload
+from app.domain.enrichment import EnrichmentResult, ProviderOperation, to_payload
 from app.domain.review import ExerciseType, Rating, RatingSource
 from app.domain.terms import TermOrigin, display_text, normalize_term
 from tests.fakes.llm import enrichment_response
 
 DEFAULT_CREATED_AT = datetime(2025, 12, 1, 12, tzinfo=UTC)
+
+
+def single_session_factory(db: AsyncSession) -> SessionFactory:
+    """Fábrica para o worker que entrega sempre a sessão do teste (transação desfeita no fim)."""
+
+    @asynccontextmanager
+    async def session() -> AsyncGenerator[AsyncSession]:
+        yield db
+
+    return session
 
 
 async def make_term(
@@ -202,3 +215,29 @@ async def make_audio_clip(
     db.add(clip)
     await db.flush()
     return clip
+
+
+async def make_tts_log(
+    db: AsyncSession,
+    user: User,
+    characters: int | None,
+    at: datetime,
+    *,
+    cost: str = "0",
+    success: bool = True,
+) -> None:
+    db.add(
+        ProviderCallLog(
+            user_id=user.id,
+            processing_id=uuid.uuid4(),
+            provider="fake",
+            model="fake-voice",
+            operation=ProviderOperation.SYNTHESIZE_SPEECH.value,
+            input_characters=characters,
+            latency_ms=700,
+            estimated_cost_usd=Decimal(cost),
+            success=success,
+            created_at=at,
+        )
+    )
+    await db.flush()

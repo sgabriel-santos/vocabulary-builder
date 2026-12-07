@@ -1,3 +1,5 @@
+from collections.abc import Awaitable, Callable
+
 from app.ports.tts import TTSError, TTSResult
 
 
@@ -17,9 +19,14 @@ class FakeTTSProvider:
     """
 
     def __init__(
-        self, script: list[TTSResult | TTSError] | None = None, *, voice: str = "fake-voice"
+        self,
+        script: list[TTSResult | TTSError] | None = None,
+        *,
+        voice: str = "fake-voice",
+        on_call: Callable[[str], Awaitable[None]] | None = None,
     ) -> None:
         self._script = list(script or [])
+        self._on_call = on_call
         self._voice = voice
         self.calls: list[str] = []
 
@@ -36,6 +43,8 @@ class FakeTTSProvider:
 
     async def synthesize(self, text: str) -> TTSResult:
         self.calls.append(text)
+        if self._on_call is not None:
+            await self._on_call(text)
         if not self._script:
             return tts_result(text)
         step = self._script.pop(0)

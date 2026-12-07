@@ -487,6 +487,8 @@ run_worker(session_factory, llm, tts, storage, clock, processing_config, audio_c
 
 `process_next_audio` envolve `claim_next_audio` + `run_synthesis` com o mesmo tratamento de erro inesperado do `process_next` da E2 (sessão nova; o clip volta para `pending` e o erro vai para o log).
 
+- **Ajuste na implementação (T-006/T-007, 2026-12-07):** o erro inesperado também **pausa a fila de áudio** pelo mesmo `TTS_CONFIG_ERROR_PAUSE_SECONDS` (desfecho `UNEXPECTED_ERROR`, ao lado do `CONFIG_ERROR`). Motivo: se o erro vier depois da chamada (ex.: disco sem permissão no `save`), retentar na volta seguinte pagaria a síntese do mesmo clip a cada `WORKER_POLL_SECONDS`. O enriquecimento segue durante a pausa. O tipo `SessionFactory` passou para `application/session.py`, usado pelo worker e por `process_next_audio`.
+
 ### 6.6 Próximo cartão provável (`domain/review.plan_session`; RF-009)
 
 ```

@@ -30,7 +30,7 @@ dev: db-up
 dev-backend:
     cd backend && uv run uvicorn app.main:create_app --factory --reload --port ${API_PORT:-8000}
 
-# Worker de enriquecimento por IA (sem reload; reinicie após mudar o código)
+# Worker de enriquecimento e áudio (sem reload; reinicie após mudar o código)
 dev-worker:
     cd backend && uv run python -m app.workers
 
