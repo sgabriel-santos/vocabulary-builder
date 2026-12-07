@@ -21,6 +21,8 @@ const SETTINGS: Settings = {
   reviews_per_day: 100,
   mastered_stability_days: 60,
   leech_lapses: 5,
+  autoplay_term: false,
+  autoplay_sentence: false,
 };
 
 function serveSettings(initial: Settings = SETTINGS) {

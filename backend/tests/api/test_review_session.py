@@ -17,6 +17,7 @@ from tests.fakes.clock import FakeClock
 SESSION = "/api/v1/review/session"
 DAY = timedelta(days=1)
 IPA = "/ɡɪv ʌp/"  # noqa: RUF001
+NO_AUDIO = {"status": "generating", "clip_id": None}
 
 
 async def _term(
@@ -124,11 +125,12 @@ async def test_new_card_with_front_back_and_intervals(
     assert (summary["tomorrow_new"], summary["has_any_card"]) == (1, True)
     shown = body["card"]
     assert (shown["card_id"], shown["version"]) == (str(card.id), 1)
-    assert shown["term"] == {"id": str(term.id), "text": "give up", "ipa": IPA}
+    assert shown["term"] == {"id": str(term.id), "text": "give up", "ipa": IPA, "audio": NO_AUDIO}
     assert shown["front"] == {
         "text": "She gave up smoking.",
         "highlight": [4, 11],
         "kind": "occurrence",
+        "audio": NO_AUDIO,
     }
     back = shown["back"]
     assert (back["highlighted_sense"], back["sentence_translation"], back["reprocess_hint"]) == (
@@ -141,6 +143,7 @@ async def test_new_card_with_front_back_and_intervals(
     assert back["senses"][0]["example"] == {
         "text": "I gave it up.",
         "translation_pt": "I gave it up. (pt)",
+        "audio": NO_AUDIO,
     }
     assert back["senses"][1]["example"]["text"] == "Never give up."
     assert shown["leech"] is None
@@ -169,7 +172,12 @@ async def test_ai_sentence_front_without_sense_has_hint(
 
     shown = (await _session(auth_client))["card"]
 
-    assert shown["front"] == {"text": "Don't give up!", "highlight": [6, 13], "kind": "ai_sentence"}
+    assert shown["front"] == {
+        "text": "Don't give up!",
+        "highlight": [6, 13],
+        "kind": "ai_sentence",
+        "audio": NO_AUDIO,
+    }
     back = shown["back"]
     assert (back["highlighted_sense"], back["sentence_translation"], back["reprocess_hint"]) == (
         None,

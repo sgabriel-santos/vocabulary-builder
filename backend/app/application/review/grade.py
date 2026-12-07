@@ -29,6 +29,7 @@ async def grade_card(
     rating: Rating,
     duration_ms: int,
     version: int,
+    voice: str,
     extend: bool = False,
 ) -> tuple[uuid.UUID, ReviewSessionView]:
     """Grava a nota e devolve a sessão recalculada, já com o próximo cartão."""
@@ -77,5 +78,5 @@ async def grade_card(
         rating=rating.value,
         server_ms=round((time.perf_counter() - started) * 1000),
     )
-    session = await get_session(db, scheduler, now, user_id=user_id, extend=extend)
+    session = await get_session(db, scheduler, now, user_id=user_id, voice=voice, extend=extend)
     return log.id, session

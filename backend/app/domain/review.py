@@ -319,6 +319,8 @@ class SessionSummary:
 @dataclass(frozen=True)
 class SessionPlan:
     next_card_id: uuid.UUID | None
+    # Cartão que viria depois do próximo, com os mesmos contadores (pré-carregamento, RF-009).
+    upcoming_card_id: uuid.UUID | None
     summary: SessionSummary
 
 
@@ -358,14 +360,22 @@ def _relative_overdue(card: CardCandidate, now: datetime) -> float:
     return (now - card.due_at).total_seconds() / interval
 
 
-def plan_session(
+@dataclass(frozen=True)
+class _Queues:
+    minute_due: list[CardCandidate]
+    minute_ahead: list[CardCandidate]
+    reviews: list[CardCandidate]
+    new_today: list[CardCandidate]
+    beyond_limit: int
+
+
+def _queues(
     candidates: Sequence[CardCandidate],
     counters: DayCounters,
     settings: ReviewSettings,
     now: datetime,
-    *,
-    extend: bool = False,
-) -> SessionPlan:
+    extend: bool,
+) -> _Queues:
     today = business_date(now)
     stepping = [c for c in candidates if c.reps > 0 and c.phase in _STEP_PHASES]
     minute_due = sorted((c for c in stepping if c.due_at <= now), key=lambda c: (c.due_at, c.id))
@@ -387,39 +397,74 @@ def plan_session(
         len(day_due) if extend else max(0, settings.reviews_per_day - counters.reviews_done)
     )
     reviews = day_due[:review_room]
-    beyond = len(day_due) - len(reviews)
     new_room = max(0, settings.new_cards_per_day - counters.new_done)
     # RN-009: com revisões vencidas acima do saldo do dia, novos não entram.
     new_today = new[:new_room] if len(day_due) <= review_room else []
+    return _Queues(minute_due, minute_ahead, reviews, new_today, len(day_due) - len(reviews))
 
-    next_card: CardCandidate | None
-    if minute_due:
-        next_card = minute_due[0]
-    elif reviews or new_today:
-        next_card = (
+
+def _choose(queues: _Queues, counters: DayCounters) -> CardCandidate | None:
+    if queues.minute_due:
+        return queues.minute_due[0]
+    reviews, new_today = queues.reviews, queues.new_today
+    if reviews or new_today:
+        return (
             new_today[0]
             if new_today and (not reviews or _new_is_behind(counters, new_today, reviews))
             else reviews[0]
         )
-    elif minute_ahead:
-        next_card = minute_ahead[0]
-    else:
-        next_card = None
+    if queues.minute_ahead:
+        return queues.minute_ahead[0]
+    return None
 
-    ahead_served = len(minute_ahead) if not (minute_due or reviews or new_today) else 0
+
+def _pick_next(
+    candidates: Sequence[CardCandidate],
+    counters: DayCounters,
+    settings: ReviewSettings,
+    now: datetime,
+    extend: bool,
+) -> CardCandidate | None:
+    return _choose(_queues(candidates, counters, settings, now, extend), counters)
+
+
+def plan_session(
+    candidates: Sequence[CardCandidate],
+    counters: DayCounters,
+    settings: ReviewSettings,
+    now: datetime,
+    *,
+    extend: bool = False,
+) -> SessionPlan:
+    queues = _queues(candidates, counters, settings, now, extend)
+    next_card = _choose(queues, counters)
+    upcoming = (
+        None
+        if next_card is None
+        else _pick_next(
+            [c for c in candidates if c.id != next_card.id], counters, settings, now, extend
+        )
+    )
+
+    minute_due, reviews, new_today = queues.minute_due, queues.reviews, queues.new_today
+    ahead_served = len(queues.minute_ahead) if not (minute_due or reviews or new_today) else 0
     tomorrow_reviews, tomorrow_new = tomorrow_forecast(candidates, settings, now)
     summary = SessionSummary(
         total=len(minute_due) + len(reviews) + len(new_today) + ahead_served,
         reviews=len(minute_due) + len(reviews) + ahead_served,
         new=len(new_today),
-        beyond_limit=beyond,
+        beyond_limit=queues.beyond_limit,
         done_reviews=counters.reviews_done,
         done_new=counters.new_done,
         tomorrow_reviews=tomorrow_reviews,
         tomorrow_new=tomorrow_new,
         has_any_card=bool(candidates),
     )
-    return SessionPlan(None if next_card is None else next_card.id, summary)
+    return SessionPlan(
+        None if next_card is None else next_card.id,
+        None if upcoming is None else upcoming.id,
+        summary,
+    )
 
 
 def _new_is_behind(

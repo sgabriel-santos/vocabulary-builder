@@ -544,6 +544,7 @@ export interface components {
                 number
             ] | null;
             kind: components["schemas"]["FrontKind"];
+            audio: components["schemas"]["AudioRefOut"];
         };
         /** CardReviewResponse */
         CardReviewResponse: {
@@ -841,6 +842,11 @@ export interface components {
         ReviewSessionResponse: {
             summary: components["schemas"]["SessionSummarySchema"];
             card: components["schemas"]["ReviewCard"] | null;
+            /**
+             * Upcoming Audio
+             * @description Áudios prontos do termo e da frente do próximo cartão provável
+             */
+            upcoming_audio: components["schemas"]["AudioRefOut"][];
         };
         /** ReviewTermRef */
         ReviewTermRef: {
@@ -853,6 +859,7 @@ export interface components {
             text: string;
             /** Ipa */
             ipa: string | null;
+            audio: components["schemas"]["AudioRefOut"];
         };
         /** SenseExample */
         SenseExample: {
@@ -860,6 +867,7 @@ export interface components {
             text: string;
             /** Translation Pt */
             translation_pt: string | null;
+            audio: components["schemas"]["AudioRefOut"];
         };
         /** SensePatchRequest */
         SensePatchRequest: {
@@ -956,6 +964,10 @@ export interface components {
             mastered_stability_days: number;
             /** Leech Lapses */
             leech_lapses: number;
+            /** Autoplay Term */
+            autoplay_term: boolean;
+            /** Autoplay Sentence */
+            autoplay_sentence: boolean;
         };
         /** SettingsUpdateRequest */
         SettingsUpdateRequest: {
@@ -975,6 +987,16 @@ export interface components {
             mastered_stability_days: number;
             /** Leech Lapses */
             leech_lapses: number;
+            /**
+             * Autoplay Term
+             * @description Ausente mantém o valor salvo
+             */
+            autoplay_term?: boolean | null;
+            /**
+             * Autoplay Sentence
+             * @description Ausente mantém o valor salvo
+             */
+            autoplay_sentence?: boolean | null;
         };
         /** TermDetailResponse */
         TermDetailResponse: {

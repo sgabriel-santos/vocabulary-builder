@@ -20,6 +20,8 @@ class SettingsResponse(BaseModel):
     reviews_per_day: int
     mastered_stability_days: int
     leech_lapses: int
+    autoplay_term: bool
+    autoplay_sentence: bool
 
 
 class SettingsUpdateRequest(BaseModel):
@@ -33,3 +35,5 @@ class SettingsUpdateRequest(BaseModel):
     reviews_per_day: int
     mastered_stability_days: int
     leech_lapses: int
+    autoplay_term: bool | None = Field(default=None, description="Ausente mantém o valor salvo")
+    autoplay_sentence: bool | None = Field(default=None, description="Ausente mantém o valor salvo")

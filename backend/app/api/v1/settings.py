@@ -1,4 +1,4 @@
-"""Configurações do usuário: IA (nível, interesses, limite, gasto, custo médio) e revisão."""
+"""Configurações do usuário: IA (nível, interesses, limite, gasto, custo médio), revisão e áudio."""
 
 from typing import Any
 
@@ -43,5 +43,7 @@ async def save(
         reviews_per_day=body.reviews_per_day,
         mastered_stability_days=body.mastered_stability_days,
         leech_lapses=body.leech_lapses,
+        autoplay_term=body.autoplay_term,
+        autoplay_sentence=body.autoplay_sentence,
     )
     return SettingsResponse.model_validate(view, from_attributes=True)

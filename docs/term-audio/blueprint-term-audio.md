@@ -503,6 +503,8 @@ plan_session(...):
 
 Implementação: extrair a escolha do próximo cartão para `_pick_next(candidates, counters, settings, now, extend)` e chamá-la duas vezes. `session.py` monta, para o `upcoming_card_id`, o termo e a frase da frente (`load_card_content` + `select_front`) e devolve os `AudioRef` `ready` deles em `upcoming_audio`.
 
+- **Ajuste na implementação (T-010, 2026-12-07):** `_pick_next` usa dois auxiliares internos, `_queues` (filas e corte por limite) e `_choose` (prioridade), para que o `plan_session` monte as filas uma vez só para o cartão e o `summary`. No **desfazer** (`force_card_id`), o cartão mostrado é o restaurado; o próximo provável passa a ser o `next_card_id` do plano (o que seria mostrado sem o desfazer), e não o `upcoming_card_id`. O `upcoming_audio` tem a ordem termo → frente. `get_session`, `grade_card`, `undo_review` e `build_card_view` recebem `voice` (da `AudioConfig`, como no detalhe do termo).
+
 ### 6.7 Montagem do `AudioRef` na leitura (`application/audio/lookup.py`; RF-005, RF-006, RF-007)
 
 ```
@@ -676,6 +678,8 @@ A E4 vai num único PR (`feat/F-11-term-audio`). Cada sessão roda numa conversa
 - **Critério de aceite**: RF-010 (padrão desligado; persistência por usuário, RN-009).
 - **Testes**: API — GET padrão `false`/`false`; PUT liga cada um; PUT sem os campos mantém; tipo inválido → 422; `updated_at` atualizado (fix do PR #21); isolamento entre usuários.
 - **Complexidade**: Baixa.
+
+- **Ajuste na implementação (T-010/T-011, 2026-12-07):** os testes da T-011 ficaram no arquivo existente `tests/api/test_settings.py` (não há `test_settings_api.py`). No PUT, `autoplay_term`/`autoplay_sentence` com `null` explícito mantêm o valor salvo, como os campos ausentes. Os dados de teste do frontend (`features/review/test-data.ts`, `ReviewSession.test.tsx`, `SettingsForm.test.tsx`, `src/test/handlers.ts`) ganharam os campos novos (`audio` como `generating`, `upcoming_audio: []`, autoplay desligado) só para o `typecheck`; os componentes ficam para as sessões 7 e 8.
 
 ### 7.6 Fase E — Frontend
 

@@ -21,6 +21,7 @@ from app.adapters.db.models import (
     Term,
     TermEnrichment,
 )
+from app.application.audio.lookup import AudioRef, audio_refs
 from app.application.review.cards import card_mastery, card_state, schedule_seed
 from app.application.review.dto import (
     BackView,
@@ -34,6 +35,7 @@ from app.application.review.dto import (
     TermRefView,
 )
 from app.application.review.settings import get_review_settings
+from app.domain.audio import AudioUiStatus, ui_status
 from app.domain.enrichment import CefrLevel, Frequency, SentenceOrigin, day_start_utc
 from app.domain.review import (
     AiSentenceSource,
@@ -61,6 +63,7 @@ async def get_session(
     now: datetime,
     *,
     user_id: uuid.UUID,
+    voice: str,
     extend: bool = False,
     force_card_id: uuid.UUID | None = None,
 ) -> ReviewSessionView:
@@ -72,10 +75,28 @@ async def get_session(
         [candidate for _, candidate in cards.values()], counters, settings, now, extend=extend
     )
     next_id = force_card_id if force_card_id in cards else plan.next_card_id
+    # Com o cartão forçado, o escolhido pelo plano é o provável seguinte.
+    upcoming_id = plan.upcoming_card_id if next_id == plan.next_card_id else plan.next_card_id
     card_view = None
     if next_id is not None:
-        card_view = await build_card_view(db, scheduler, cards[next_id][0], settings, now)
-    return ReviewSessionView(summary=plan.summary, card=card_view)
+        card_view = await build_card_view(
+            db, scheduler, cards[next_id][0], settings, now, voice=voice
+        )
+    upcoming_audio: tuple[AudioRef, ...] = ()
+    if upcoming_id is not None:
+        upcoming_audio = await _upcoming_audio(db, cards[upcoming_id][0], voice)
+    return ReviewSessionView(summary=plan.summary, card=card_view, upcoming_audio=upcoming_audio)
+
+
+async def _upcoming_audio(db: AsyncSession, card: Card, voice: str) -> tuple[AudioRef, ...]:
+    """RF-009: só o termo e a frase da frente, os primeiros a tocar no cartão seguinte."""
+    content = await load_card_content(db, card)
+    texts = [content.term.text]
+    if content.choice is not None:
+        texts.append(content.choice.text)
+    refs = await audio_refs(db, user_id=card.user_id, voice=voice, texts=texts)
+    ready = (refs.get(t) for t in texts)
+    return tuple(r for r in ready if r is not None and r.status == AudioUiStatus.READY)
 
 
 async def _candidates(
@@ -172,19 +193,38 @@ async def load_card_content(db: AsyncSession, card: Card) -> CardContent:
 
 
 async def build_card_view(
-    db: AsyncSession, scheduler: Scheduler, card: Card, settings: ReviewSettings, now: datetime
+    db: AsyncSession,
+    scheduler: Scheduler,
+    card: Card,
+    settings: ReviewSettings,
+    now: datetime,
+    *,
+    voice: str,
 ) -> ReviewCardView:
     """Conteúdo vigente do termo (RN-003) com a prévia dos quatro botões (RF-007)."""
     content = await load_card_content(db, card)
     term, payload, choice = content.term, content.payload, content.choice
     layout = back_layout(_senses(payload), choice, content.ai_sentences)
+    texts = [term.text, *(s.example.text for s in layout.senses if s.example is not None)]
+    if choice is not None:
+        texts.append(choice.text)
+    refs = await audio_refs(db, user_id=card.user_id, voice=voice, texts=texts)
+
+    def audio(text: str) -> AudioRef:
+        return refs.get(text) or AudioRef(ui_status(None), None)
+
     return ReviewCardView(
         card_id=card.id,
         version=card.version,
-        term=TermRefView(term.id, term.text, payload.get("ipa_us") or None),
+        term=TermRefView(term.id, term.text, payload.get("ipa_us") or None, audio(term.text)),
         front=None
         if choice is None
-        else FrontView(choice.text, find_highlight(choice.text, choice.forms), choice.kind),
+        else FrontView(
+            choice.text,
+            find_highlight(choice.text, choice.forms),
+            choice.kind,
+            audio(choice.text),
+        ),
         back=BackView(
             highlighted_sense=layout.highlighted_sense,
             sentence_translation=layout.sentence_translation,
@@ -197,7 +237,9 @@ async def build_card_view(
                     translation_pt=s.content.translation_pt,
                     example=None
                     if s.example is None
-                    else ExampleView(s.example.text, s.example.translation_pt),
+                    else ExampleView(
+                        s.example.text, s.example.translation_pt, audio(s.example.text)
+                    ),
                 )
                 for s in layout.senses
             ),

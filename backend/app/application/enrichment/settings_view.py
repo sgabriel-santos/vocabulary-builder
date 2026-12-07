@@ -1,4 +1,4 @@
-"""Configurações do usuário com o gasto de hoje e o custo médio (RF-017, RF-018)."""
+"""Configurações do usuário com o gasto de hoje e o custo médio (RF-017, RF-018) e o autoplay."""
 
 import uuid
 from dataclasses import dataclass
@@ -8,7 +8,11 @@ from decimal import Decimal
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.enrichment.budget import avg_cost_per_term, spent_today
-from app.application.enrichment.settings import get_settings, update_settings
+from app.application.enrichment.settings import (
+    get_autoplay_settings,
+    get_settings,
+    update_settings,
+)
 from app.application.review.settings import get_review_settings
 from app.domain.enrichment import CefrLevel, validate_settings
 from app.domain.review import validate_review_settings
@@ -26,11 +30,14 @@ class SettingsView:
     reviews_per_day: int
     mastered_stability_days: int
     leech_lapses: int
+    autoplay_term: bool
+    autoplay_sentence: bool
 
 
 async def get_settings_view(db: AsyncSession, user_id: uuid.UUID, now: datetime) -> SettingsView:
     settings = await get_settings(db, user_id)
     review = await get_review_settings(db, user_id)
+    autoplay = await get_autoplay_settings(db, user_id)
     return SettingsView(
         cefr_level=settings.cefr_level,
         interests=settings.interests,
@@ -42,6 +49,8 @@ async def get_settings_view(db: AsyncSession, user_id: uuid.UUID, now: datetime)
         reviews_per_day=review.reviews_per_day,
         mastered_stability_days=review.mastered_stability_days,
         leech_lapses=review.leech_lapses,
+        autoplay_term=autoplay.term,
+        autoplay_sentence=autoplay.sentence,
     )
 
 
@@ -58,6 +67,8 @@ async def save_settings(
     reviews_per_day: int,
     mastered_stability_days: int,
     leech_lapses: int,
+    autoplay_term: bool | None = None,
+    autoplay_sentence: bool | None = None,
 ) -> SettingsView:
     validated = validate_settings(
         cefr_level=cefr_level, interests=interests, daily_cost_limit_usd=daily_cost_limit_usd
@@ -69,5 +80,13 @@ async def save_settings(
         mastered_stability_days=mastered_stability_days,
         leech_lapses=leech_lapses,
     )
-    await update_settings(db, user_id, validated, review, now)
+    await update_settings(
+        db,
+        user_id,
+        validated,
+        review,
+        now,
+        autoplay_term=autoplay_term,
+        autoplay_sentence=autoplay_sentence,
+    )
     return await get_settings_view(db, user_id, now)

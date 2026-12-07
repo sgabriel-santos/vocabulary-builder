@@ -37,6 +37,6 @@ export const handlers = [
   ),
   // O AppShell consulta a sessão em toda tela ("Revisar · N").
   http.get("/api/v1/review/session", ({ response }) =>
-    response(200).json({ summary: emptySummary(), card: null }),
+    response(200).json({ summary: emptySummary(), card: null, upcoming_audio: [] }),
   ),
 ];

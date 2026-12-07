@@ -5,6 +5,9 @@ import { emptySummary } from "@/test/handlers";
 type ReviewCard = components["schemas"]["ReviewCard"];
 
 type Summary = ReturnType<typeof emptySummary>;
+type AudioRef = components["schemas"]["AudioRefOut"];
+
+export const NO_AUDIO: AudioRef = { status: "generating", clip_id: null };
 
 export const CARD_ID = "11111111-1111-4111-8111-111111111111";
 export const TERM_ID = "22222222-2222-4222-8222-222222222222";
@@ -13,8 +16,13 @@ export function reviewCard(overrides: Partial<ReviewCard> = {}): ReviewCard {
   return {
     card_id: CARD_ID,
     version: 3,
-    term: { id: TERM_ID, text: "give up", ipa: "/ɡɪv ʌp/" },
-    front: { text: "She gave up smoking.", highlight: [4, 11], kind: "occurrence" },
+    term: { id: TERM_ID, text: "give up", ipa: "/ɡɪv ʌp/", audio: NO_AUDIO },
+    front: {
+      text: "She gave up smoking.",
+      highlight: [4, 11],
+      kind: "occurrence",
+      audio: NO_AUDIO,
+    },
     back: {
       highlighted_sense: 0,
       sentence_translation: null,
@@ -35,6 +43,7 @@ export function reviewCard(overrides: Partial<ReviewCard> = {}): ReviewCard {
           example: {
             text: "They gave up after a long siege.",
             translation_pt: "Eles se renderam.",
+            audio: NO_AUDIO,
           },
         },
       ],
@@ -55,5 +64,6 @@ export function session(card: ReviewCard | null, summary: Partial<Summary> = {})
       ...summary,
     },
     card,
+    upcoming_audio: [],
   };
 }

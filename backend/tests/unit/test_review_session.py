@@ -323,3 +323,55 @@ def test_all_done_today_keeps_has_any_card() -> None:
     result = plan([review_card(1, due=NOW + timedelta(days=3))])
     assert result.next_card_id is None
     assert result.summary.has_any_card
+
+
+# --- próximo cartão provável (RF-009 da E4) ---
+
+
+def test_upcoming_is_the_next_choice_without_the_current_card() -> None:
+    cards = [
+        step_card(1, due=NOW - timedelta(minutes=1)),
+        *due_reviews(3),
+        new_card(2),
+        new_card(3, ready_days_ago=1),
+    ]
+    counters = DayCounters(new_done=1, reviews_done=4)
+
+    result = plan(cards, counters)
+
+    assert result.next_card_id == _id(1)
+    rest = [c for c in cards if c.id != result.next_card_id]
+    assert result.upcoming_card_id == plan(rest, counters).next_card_id
+    assert result.upcoming_card_id is not None
+
+
+def test_upcoming_uses_the_same_counters_and_limits() -> None:
+    settings = replace(SETTINGS, reviews_per_day=11)
+    cards = [*due_reviews(3), new_card(1)]
+    counters = DayCounters(reviews_done=10)
+
+    result = plan(cards, counters, settings)
+
+    # Saldo de 1 revisão com 2 vencidas restantes: o novo continua bloqueado (RN-009).
+    assert result.next_card_id == _id(102)
+    assert result.upcoming_card_id == _id(101)
+    assert result.summary.beyond_limit == 2
+
+
+def test_upcoming_none_with_a_single_card() -> None:
+    result = plan([new_card(1)])
+    assert result.next_card_id == _id(1)
+    assert result.upcoming_card_id is None
+
+
+def test_upcoming_none_without_next_card() -> None:
+    assert plan([review_card(1, due=NOW + timedelta(days=3))]).upcoming_card_id is None
+    assert plan([]).upcoming_card_id is None
+
+
+def test_upcoming_may_be_an_anticipated_step() -> None:
+    cards = [review_card(1, due=NOW), step_card(2, due=NOW + timedelta(minutes=5))]
+    result = plan(cards)
+    assert (result.next_card_id, result.upcoming_card_id) == (_id(1), _id(2))
+    # O resumo continua sem contar o passo antecipado.
+    assert result.summary.total == 1

@@ -9,15 +9,15 @@ import { server } from "@/test/server";
 
 import { REPROCESS_HINT } from "./labels";
 import { ReviewSession } from "./ReviewSession";
-import { CARD_ID, reviewCard, session, TERM_ID } from "./test-data";
+import { CARD_ID, NO_AUDIO, reviewCard, session, TERM_ID } from "./test-data";
 
 type GradeBody = components["schemas"]["GradeRequest"];
 
 const NEXT = reviewCard({
   card_id: "33333333-3333-4333-8333-333333333333",
   version: 1,
-  term: { id: "44444444-4444-4444-8444-444444444444", text: "bank", ipa: null },
-  front: { text: "I went to the bank.", highlight: [14, 18], kind: "occurrence" },
+  term: { id: "44444444-4444-4444-8444-444444444444", text: "bank", ipa: null, audio: NO_AUDIO },
+  front: { text: "I went to the bank.", highlight: [14, 18], kind: "occurrence", audio: NO_AUDIO },
 });
 
 function serveSession(...bodies: ReturnType<typeof session>[]) {
@@ -133,7 +133,7 @@ describe("ReviewSession", () => {
 
   it("frase da IA sem sentido: tradução da frase, todos os sentidos e a dica", async () => {
     const card = reviewCard({
-      front: { text: "Never give up.", highlight: [6, 13], kind: "ai_sentence" },
+      front: { text: "Never give up.", highlight: [6, 13], kind: "ai_sentence", audio: NO_AUDIO },
       back: {
         ...reviewCard().back,
         highlighted_sense: null,
@@ -253,7 +253,7 @@ describe("ReviewSession", () => {
   it("nova nota troca a nota que o desfazer desfaz", async () => {
     const third = reviewCard({
       card_id: "66666666-6666-4666-8666-666666666666",
-      term: { id: TERM_ID, text: "run out", ipa: null },
+      term: { id: TERM_ID, text: "run out", ipa: null, audio: NO_AUDIO },
       front: null,
     });
     serveSession(session(reviewCard()));
