@@ -126,7 +126,16 @@ Para cada sessão, registre:
 - **Entrega**: o que passa a funcionar ao final;
 - **Leitura inicial**: as seções do Blueprint (e arquivos de código existentes) que a sessão precisa ler, para não carregar o documento inteiro sem necessidade;
 - **Abertura**: a frase para iniciar a conversa (ex.: "Implemente a sessão 3 do blueprint `docs/<feature>/blueprint-<feature>.md` (T-006, T-007) com a skill feature-development");
-- **Encerramento**: verificações finais, checagens manuais (quando houver) e o que registrar para a próxima sessão (ex.: commit feito, desvios do Blueprint, pendências).
+- **Encerramento**: verificações finais, checagens manuais (quando houver) e o que registrar para a próxima sessão (ex.: commit feito, desvios do Blueprint, pendências);
+- **Modo**: `autônoma` ou `manual`, quando o projeto tiver o workflow `blueprint-sessions` (`.claude/workflows/`).
+
+#### Execução autônoma (se o projeto tiver o workflow `blueprint-sessions`)
+
+O workflow roda sessões em sequência, cada uma em agente novo (implementar, revisar, corrigir, verificar, commitar), e para na primeira escalada. Classifique cada sessão:
+- **Autônoma**: o critério de pronto é verificável por comando (lint, typecheck, testes, `gen-client`). Checagens manuais no navegador ou no celular não impedem: viram pendências no relatório do workflow, para o usuário conferir depois.
+- **Manual**: a sessão exige decisão ou ação do usuário no meio (escolher entre opções, ouvir amostras, credencial, abertura de PR, ação em produção).
+
+Depois da tabela, registre o comando para as sessões autônomas consecutivas, ex.: `/blueprint-sessions docs/<feature>/blueprint-<feature>.md 1 2 3 4` (acrescente `--fix-medium` para corrigir também os achados médios da revisão). Ao entregar o Blueprint, indique as duas formas de seguir: o comando acima ou a abertura manual da primeira sessão.
 
 Apresente e confirme.
 
@@ -196,7 +205,7 @@ O documento deve ser **autocontido**. Quem executar não pode precisar consultar
 
 ## 7. Tarefas de Implementação
 ### 7.1 Sessões de desenvolvimento
-(tabela: sessão, tarefas, entrega, leitura inicial; abertura e encerramento de cada sessão; tarefas operacionais e quando ocorrem)
+(tabela: sessão, tarefas, entrega, leitura inicial, modo; abertura e encerramento de cada sessão; comando do workflow para as sessões autônomas, se houver; tarefas operacionais e quando ocorrem)
 ### 7.2 em diante: fases
 (T-001... agrupadas por fase, com dependências, critérios de aceite e testes planejados; grafo de dependências)
 
