@@ -394,6 +394,7 @@ reconcile_audio(db, voice, now):
 ```
 
 - O `btrim` do Postgres remove só espaços; os textos já chegam sem espaços nas pontas (validação das E1/E2). Para garantir a igualdade com o `strip()` do Python, a inserção usa `normalize_audio_text` sobre o texto devolvido pela consulta, e o hash é calculado em Python. O `NOT EXISTS` do `DELETE` compara pelo hash calculado em SQL com `sha256(convert_to(text, 'UTF8'))` (Postgres ≥ 11) sobre `btrim`. Teste de integração garante que os dois hashes coincidem.
+- **Ajuste na implementação (T-005, 2026-12-07):** a identidade é calculada **só em Python**. A consulta devolve os textos crus; `normalize_audio_text` e `text_hash` montam o conjunto desejado; os clips existentes (`id`, `user_id`, `voice`, `text_hash`) são comparados em Python, e o `DELETE` remove por `id` (`RETURNING user_id, id, status`). Motivo: o `btrim` só remove espaço, enquanto o `strip()` remove também tab, quebra de linha e NBSP; um texto assim seria apagado e recriado a cada ciclo, regerando o áudio. O teste com acentos, aspas curvas e espaços variados nas pontas confirma a estabilidade e que o hash gravado é igual ao `sha256(convert_to(text, 'UTF8'))` do Postgres.
 - O worker chama `storage.delete(key)` para cada chave devolvida, depois do commit.
 - Executada só com a fila de enriquecimento vazia (laço da §6.5) e no máximo a cada `WORKER_POLL_SECONDS`.
 
@@ -846,6 +847,7 @@ T-001..T-016 → T-017 → merge → T-018
 | Duração do áudio | Nenhuma tela usa |
 | Reserva de saldo para o enriquecimento | FRD §11.1 resolvida: sem reserva |
 | Escolha de voz/sotaque pelo usuário; velocidades além de 1× e 0,75×; reprodução lenta do termo | Fora do escopo do FRD (q7 resolvida) |
+| Troca de voz sem perder os áudios existentes | Voz fixa; mudar `TTS_VOICE` regera tudo (dentro da trava mensal). Melhoria futura registrada em [`ideas.md`, I-06](../ideas.md#i-06--troca-da-voz-do-áudio) |
 | Áudio na lista de termos, em definições, traduções e colocações | Fora do escopo do FRD |
 | Exercício de escuta (F-08 nível 2), cartão de pronúncia (F-09), gravação e shadowing (F-10) | Entregas futuras |
 | Lacuna, progressão e notas automáticas (F-08, q9) | Em espera, depois do áudio |
