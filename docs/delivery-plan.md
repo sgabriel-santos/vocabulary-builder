@@ -21,7 +21,7 @@
 | E1 | Para de perder palavras | Backup externo | — |
 | E2 | Termos explicados automaticamente | Fila, worker, LLM | q4, q5 |
 | E3 | Hábito diário de revisão | FSRS | q10 |
-| E4 | Ouvir e praticar | Object storage, TTS | provedor TTS, q7, q9 |
+| E4 | Ouvir termos e frases | Object storage, TTS | provedor TTS, storage (q7 resolvida) |
 | E5 | Ponto de partida sem lista própria | Listas de frequência | q14, q8 |
 
 Ao final da E5, o **critério de pronto do MVP** (seção 14) é atingido.
@@ -119,23 +119,35 @@ Ao final da E5, o **critério de pronto do MVP** (seção 14) é atingido.
 
 ---
 
-## E4 — Áudio, lacuna e exportação
+## E4 — Áudio dos termos e das frases
 
-**Objetivo:** enriquecer a revisão com áudio e exercícios objetivos e garantir a portabilidade dos dados.
+**Status:** FRD em [`term-audio/frd-term-audio.md`](term-audio/frd-term-audio.md).
+
+**Objetivo:** ouvir como o termo e as frases soam, com voz natural, no detalhe do termo e na revisão.
 
 **Escopo:**
-- F-11: TTS do termo e das frases, gerado no worker, armazenado e reaproveitado; pré-carregamento do áudio do próximo cartão.
+- F-11: TTS do termo, das frases da IA, das frases de contexto e das frases próprias, gerado no worker depois do enriquecimento (que tem prioridade), guardado e reaproveitado; inclui o backlog.
+- Botões de ouvir no detalhe e no cartão (frente e verso), ouvir frases a 0,75×, pré-carregamento do próximo cartão, reprodução automática opcional (desligada por padrão).
 - Object storage (MinIO local, S3 compatível em produção); ports `ObjectStorage` (URLs assinadas) e `TTSProvider`.
-- F-08: **cloze** com frase gerada sob demanda, correção automática tolerante a flexões e nota automática (seção 10.4).
-- Regra de progressão de exercício por estabilidade do cartão.
-- F-14: exportação completa em JSON.
+- Custo no mesmo limite diário do enriquecimento.
 - Modelo: `MediaAsset`.
 
-**Fora do escopo:** gravação de voz (Fase 2), imagens, exportação Anki.
+**Fora do escopo:** lacuna e progressão (em espera, abaixo), exportação (fim do MVP), gravação de voz (Fase 2), imagens.
 
-**Decisões necessárias:** provedor de TTS, q7 (sotaque; padrão americano), q9 (limiar de progressão; valor inicial simples e calibrável).
+**Decisões necessárias:** provedor de TTS (amostras ouvidas pelo usuário), storage de arquivos. q7 resolvida: sotaque americano, sem opção de troca.
 
-**Pronto quando:** os cartões tocam áudio sem atraso, o cloze aparece para cartões mais estáveis e o JSON com todos os dados pode ser baixado.
+**Pronto quando:** o termo e as frases tocam com voz natural e sem atraso no celular, inclusive os termos antigos.
+
+> **Mudança de 2026-12-06:** a E4 original (áudio, lacuna e exportação) foi dividida para entregar o áudio antes. A lacuna e a progressão ficam em espera, para depois do áudio; a exportação vai para o fim do MVP.
+
+---
+
+## Em espera — Lacuna e progressão de exercício
+
+Retirada da E4 original. Volta à discussão depois da E4, com o uso real dos cartões (faz diferença quando houver cartões estáveis).
+
+- F-08: **cloze** com frase gerada sob demanda, correção automática tolerante a flexões e nota automática (seção 10.4 do overview).
+- Regra de progressão de exercício por estabilidade do cartão (q9).
 
 ---
 
@@ -155,6 +167,12 @@ Ao final da E5, o **critério de pronto do MVP** (seção 14) é atingido.
 **Decisões necessárias:** q14 (listas de frequência e licenças), q8 (nível; começar autodeclarado).
 
 **Pronto quando:** sem lista própria, o usuário gera termos pelo app, estuda esses termos e não vê de novo o que marcou como conhecido.
+
+---
+
+## Fim do MVP — Exportação
+
+- F-14: exportação completa em JSON. Retirada da E4 original em 2026-12-06: não entrega valor imediato ao usuário.
 
 ---
 
