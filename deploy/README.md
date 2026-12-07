@@ -493,13 +493,21 @@ O Cloud TTS não aceita chave de API, só service account. A conta `vocab-tts` j
 
 ### 9.2 Segredo e variáveis na VPS
 
-**Antes do primeiro deploy da E4.** Sem o arquivo, o `docker compose up` falha e o deploy fica vermelho.
+**Antes do merge da E4, as duas coisas.** Sem o arquivo do segredo, o `docker compose up` falha e o deploy fica vermelho. Sem as variáveis, o deploy passa, mas a fila de áudio fica parada.
+
+Copie o JSON da sua máquina com `scp`. Colar no terminal falha fácil: o arquivo fica incompleto ou com outro conteúdo.
 
 ```bash
-# Cole o JSON inteiro e tecle Ctrl+D numa linha vazia
-sudo -u deploy sh -c 'umask 077; cat > /opt/vocab/deploy/secrets/gcp_tts_credentials'
+# Na sua máquina
+scp ~/.config/vocab/gcp-tts.json root@<ip da VPS>:/opt/vocab/deploy/secrets/gcp_tts_credentials
+```
+
+```bash
+# Na VPS, como root
+chown deploy:deploy /opt/vocab/deploy/secrets/gcp_tts_credentials
 chmod 444 /opt/vocab/deploy/secrets/gcp_tts_credentials
-sudo -u deploy python3 -m json.tool /opt/vocab/deploy/secrets/gcp_tts_credentials > /dev/null && echo "JSON ok"
+wc -c /opt/vocab/deploy/secrets/gcp_tts_credentials   # cerca de 2.400 bytes
+python3 -m json.tool /opt/vocab/deploy/secrets/gcp_tts_credentials > /dev/null && echo "JSON ok"
 ```
 
 O modo `444` segue o mesmo motivo do `postgres_password` (seção 1.3).
@@ -516,7 +524,17 @@ TTS_FREE_CHARS_PER_MONTH=900000
 TTS_STOP_AT_FREE_TIER=true
 ```
 
-Os demais `TTS_*` têm padrão no código (`.env.example`). Com o `GCP_TTS_CREDENTIALS_FILE` vazio ou com uma credencial inválida, o worker sobe e o enriquecimento segue: só a fila de áudio pausa (10 min por vez), com o log `gcp_tts_credentials_missing` na partida ou os códigos `credentials_*`/`http_4xx` em `provider_call_logs` (consulta abaixo).
+Os demais `TTS_*` têm padrão no código (`.env.example`). Sem o `AUDIO_STORAGE_DIR`, o worker gravaria os áudios dentro do container, fora do volume, e a `api` não os acharia.
+
+Depois de mudar o segredo ou o `.env` com o app no ar: `dc up -d --force-recreate worker` (e `api`, se mudou o `.env`). Confira com `dc logs --tail=20 worker | grep -E "audio_generated|gcp_tts|error"`: o esperado são linhas `audio_generated` com custo zero.
+
+Com problema na credencial, o worker sobe e o enriquecimento segue; só a fila de áudio pausa (10 min por vez), sem gastar tentativas:
+
+| Log do worker | Causa | Correção |
+|---|---|---|
+| `gcp_tts_credentials_missing` na partida, `credentials_missing` nas chamadas | `GCP_TTS_CREDENTIALS_FILE` ausente ou vazio no `.env` | Acrescentar as variáveis acima e recriar `worker` e `api` |
+| `credentials_invalid` (`Expecting value: line 1 column 1`) | O arquivo do segredo não é o JSON da service account | Copiar de novo com `scp` e recriar o `worker` |
+| `http_403`/`http_401` em `provider_call_logs` | API Cloud Text-to-Speech desativada no projeto ou chave revogada | Ativar a API ou gerar uma chave nova (seção 9.1) |
 
 ### 9.3 Custo e acompanhamento
 
