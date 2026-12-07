@@ -14,7 +14,8 @@ Projeto compose `vocab`:                               ▼
                      └── /*      → SPA (fallback index.html)
                     api ──▶ db (postgres:18, volume vocab_db_data)
                     migrate (one-off: alembic upgrade head, antes da api e do worker)
-                    worker (enriquecimento por IA: fila no db ──▶ API do Gemini; sem porta)
+                    worker (enriquecimento por IA e áudio: fila no db ──▶ Gemini e Cloud TTS; sem porta)
+                     └── grava os áudios no volume vocab_audio_data, que a api lê e serve
 ```
 
 | Item | Valor |
@@ -44,7 +45,8 @@ Projeto compose `vocab`:                               ▼
     ├── README.md
     └── secrets/                     # chmod 700, dono deploy; criado à mão, nunca sobrescrito pelo deploy
         ├── postgres_password        # chmod 444 (ver "Segredos")
-        └── gemini_api_key           # chmod 444, só o worker recebe (seção 7)
+        ├── gemini_api_key           # chmod 444, só o worker recebe (seção 7)
+        └── gcp_tts_credentials      # chmod 444, JSON da service account do TTS, só o worker recebe (seção 9)
 ```
 
 Fora de `/opt/vocab`: `~deploy/.config/rclone/rclone.conf` (credencial do R2, `chmod 600`) e as units em `/etc/systemd/system/vocab-backup.{service,timer}`.
@@ -120,7 +122,7 @@ sudo -u deploy sh -c 'umask 077; openssl rand -base64 32 | tr -d "\n" > /opt/voc
 chmod 444 /opt/vocab/deploy/secrets/postgres_password
 ```
 
-Chave do Gemini e variáveis do LLM: seção [7](#7-gemini-enriquecimento-por-ia). Sem o arquivo `secrets/gemini_api_key`, o `docker compose up` falha.
+Chave do Gemini e variáveis do LLM: seção [7](#7-gemini-enriquecimento-por-ia). Credencial e variáveis do áudio: seção [9](#9-áudio-e4). Sem os arquivos `secrets/gemini_api_key` e `secrets/gcp_tts_credentials`, o `docker compose up` falha.
 
 **Por que 444 e não 600:** sem Swarm, o Compose monta o arquivo de secret por bind mount, preservando dono e modo do host. O processo da `api` roda como `app` (uid 1000) dentro do container. Com `600`, ele só conseguiria ler o arquivo se o `deploy` também tivesse uid 1000. A proteção fica no diretório `secrets/` (`700`, dono `deploy`): nenhum outro usuário do host chega ao arquivo. A senha só é usada pelo Postgres na **primeira** inicialização do volume `db_data`; trocá-la depois exige `ALTER USER` no banco.
 
@@ -226,6 +228,7 @@ Depois, faça o rollback normal para a tag anterior.
 | Volume | Conteúdo | Perder significa |
 |---|---|---|
 | `vocab_db_data` | Banco de dados | Restaurar o último backup diário (seção 6.5); perda de até 24 h de dados |
+| `vocab_audio_data` | Áudios dos termos e frases (MP3) | Regerar (seção 9.4); fica fora do backup de propósito |
 
 Os certificados ficam com o Caddy do host (`/var/lib/caddy/`), fora deste projeto.
 
@@ -479,3 +482,77 @@ Com o limite diário de US$ 0,50 e ~US$ 0,0016 por termo, a fila anda cerca de 3
 ```bash
 dc exec db psql -U vocab vocab -c "select count(*) from terms t join term_enrichments e on e.term_id = t.id where t.status = 'ready' and e.prompt_version = 'enrich_term.v1' and not e.edited_by_user"
 ```
+
+## 9. Áudio (E4)
+
+O `worker` gera o áudio dos termos e das frases com o Google Cloud Text-to-Speech, voz `en-US-Chirp3-HD-Achird` ([ADR 0017](../docs/adr/0017-tts-google-cloud-chirp3.md)), e grava os MP3 no volume `vocab_audio_data`. A `api` monta o volume só para leitura e serve cada arquivo em `GET /api/v1/audio/{id}`, com a sessão do dono ([ADR 0018](../docs/adr/0018-audio-storage-vps-volume.md)). A fila é a tabela `audio_clips`: com a fila de enriquecimento vazia, no máximo a cada `WORKER_POLL_SECONDS`, o worker compara os textos com áudio com os clips existentes, enfileira os que faltam e apaga os sem uso. O enriquecimento sempre vem antes do áudio.
+
+### 9.1 Credencial (uma vez)
+
+O Cloud TTS não aceita chave de API, só service account. A conta `vocab-tts` já existe no projeto `gen-lang-client-0005564064` (o mesmo do Gemini) e não precisa de papel IAM: basta a API **Cloud Text-to-Speech** ativada no projeto. Para uma credencial nova: Console do Google Cloud → IAM → Contas de serviço → `vocab-tts` → Chaves → Adicionar chave → JSON.
+
+### 9.2 Segredo e variáveis na VPS
+
+**Antes do primeiro deploy da E4.** Sem o arquivo, o `docker compose up` falha e o deploy fica vermelho.
+
+```bash
+# Cole o JSON inteiro e tecle Ctrl+D numa linha vazia
+sudo -u deploy sh -c 'umask 077; cat > /opt/vocab/deploy/secrets/gcp_tts_credentials'
+chmod 444 /opt/vocab/deploy/secrets/gcp_tts_credentials
+sudo -u deploy python3 -m json.tool /opt/vocab/deploy/secrets/gcp_tts_credentials > /dev/null && echo "JSON ok"
+```
+
+O modo `444` segue o mesmo motivo do `postgres_password` (seção 1.3).
+
+Acrescente ao `/opt/vocab/.env`:
+
+```dotenv
+GCP_TTS_CREDENTIALS_FILE=/run/secrets/gcp_tts_credentials
+AUDIO_STORAGE_DIR=/data/audio
+TTS_VOICE=en-US-Chirp3-HD-Achird
+TTS_LANGUAGE_CODE=en-US
+TTS_USD_PER_MCHAR=30
+TTS_FREE_CHARS_PER_MONTH=900000
+TTS_STOP_AT_FREE_TIER=true
+```
+
+Os demais `TTS_*` têm padrão no código (`.env.example`). Com o `GCP_TTS_CREDENTIALS_FILE` vazio ou com uma credencial inválida, o worker sobe e o enriquecimento segue: só a fila de áudio pausa (10 min por vez), com o log `gcp_tts_credentials_missing` na partida ou os códigos `credentials_*`/`http_4xx` em `provider_call_logs` (consulta abaixo).
+
+### 9.3 Custo e acompanhamento
+
+- **Custo real:** o Chirp 3 HD tem franquia de 1M de caracteres por mês por conta de faturamento. Dentro dela, cada chamada é gravada com custo zero; acima, a US$ 30/1M. O custo do áudio entra no mesmo limite diário do enriquecimento.
+- **Trava mensal:** com `TTS_STOP_AT_FREE_TIER=true`, o worker não começa nenhuma geração depois de 900 mil caracteres no mês (de Brasília); os textos ficam "gerando" até o mês seguinte. A folga cobre a diferença entre o mês do Google e o de Brasília e outro uso de Chirp 3 HD na mesma conta.
+- **Backlog na entrada da E4:** todos os textos dos termos enriquecidos entram na fila no primeiro ciclo do worker novo (cerca de 3.000 textos, ~1 h, custo zero).
+
+```bash
+# Fila de áudio por estado (ready ao fim; failed = 3 falhas, ver o detalhe do termo)
+dc exec db psql -U vocab vocab -c "select status, count(*) from audio_clips group by 1"
+# Caracteres sintetizados no mês de Brasília (a trava compara com TTS_FREE_CHARS_PER_MONTH)
+dc exec db psql -U vocab vocab -c "select coalesce(sum(input_characters), 0) from provider_call_logs where operation = 'synthesize_speech' and success and created_at >= date_trunc('month', now() at time zone 'America/Sao_Paulo') at time zone 'America/Sao_Paulo'"
+# Erros recentes do TTS
+dc exec db psql -U vocab vocab -c "select created_at, error_code, error_message from provider_call_logs where operation = 'synthesize_speech' and not success order by created_at desc limit 10"
+```
+
+Confira a cobrança no console do Google (Faturamento → Relatórios, SKU `F977-2280-6F1B`, Chirp 3 HD): deve ficar em zero. Um alerta de orçamento no console é uma segunda proteção opcional.
+
+### 9.4 Volume perdido ou corrompido
+
+O volume `vocab_audio_data` fica fora do backup: todo áudio pode ser regerado a partir dos textos, dentro da franquia. Um arquivo ausente pedido pelo app responde 404 e o clip volta sozinho para a fila. Para regerar tudo de uma vez:
+
+```bash
+dc stop worker api
+docker volume rm vocab_audio_data
+dc exec db psql -U vocab vocab -c "delete from audio_clips"   # a reconciliação recria todos
+dc up -d
+```
+
+Até o worker terminar, os botões ficam em "Áudio sendo gerado". Se o volume de texto passar da trava do mês, o restante fica para o mês seguinte.
+
+### 9.5 Trocar de voz
+
+`TTS_VOICE` é configuração do operador (sem opção na interface). Mudar a voz e recriar o worker (`dc up -d worker api`) faz a reconciliação apagar todos os áudios da voz antiga e gerar de novo (~176 caracteres por termo, dentro da trava mensal). Manter os áudios antigos durante a troca é a ideia [I-06](../docs/ideas.md#i-06--troca-da-voz-do-áudio).
+
+### 9.6 Pausar
+
+- **Só o áudio:** `TTS_STOP_AT_FREE_TIER=true` com `TTS_FREE_CHARS_PER_MONTH=0` no `.env` e `dc up -d worker`.
+- **Áudio e enriquecimento:** limite diário zero na tela de configurações, ou `dc stop worker`.

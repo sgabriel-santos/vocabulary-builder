@@ -29,3 +29,12 @@ O overview deixava em aberto (§15, q4) se a fila seria `arq` + Redis ou uma tab
 - Captura e importação seguem rápidas; o enriquecimento é assíncrono e o frontend consulta o status (polling). Trocar o polling por WebSocket fica como evolução futura.
 - Throughput limitado a um termo por vez (cerca de 2 a 3 s cada). Basta para o uso pessoal; paralelizar exigiria rever o limite diário de custo, que hoje é checado a cada reserva.
 - Novos jobs de outras entregas devem avaliar primeiro se cabem no mesmo padrão (a entidade como item da fila) antes de introduzir uma tabela de jobs.
+
+## Atualização (E4, 2026-12-07)
+
+O áudio (F-11, ADR 0017) seguiu o mesmo padrão, com uma diferença: o item da fila é o próprio áudio, não o termo.
+
+- **`audio_clips` é o áudio e o item da fila** (`status = 'pending' ORDER BY queued_at, id`, índice parcial `ix_audio_clips_queue`, reserva com `SKIP LOCKED` e `processing_id`, como em `terms`). Um áudio pode servir a vários termos (mesmo texto), então não cabe em colunas de `terms`.
+- **Reconciliação em vez de gatilhos:** com a fila de enriquecimento vazia, no máximo a cada `WORKER_POLL_SECONDS`, o worker compara o conjunto desejado (textos com áudio dos termos com enriquecimento vigente) com os clips existentes, numa transação: insere os que faltam e apaga os sem uso (e depois os arquivos). Isso cobre geração inicial, texto novo ou alterado, backlog, limpeza, fusão, reprocessamento e troca de voz, sem tocar nos casos de uso das E1 a E3. É idempotente.
+- **Laço único no worker** (`workers/loop.py`): enriquecimento → reconciliação → um áudio. O enriquecimento é tentado antes de cada áudio, então uma captura espera no máximo uma síntese (~1 s). Erros de configuração do TTS pausam só a fila de áudio.
+- Continua sem tabela genérica de jobs: o critério do último item das Consequências se manteve.

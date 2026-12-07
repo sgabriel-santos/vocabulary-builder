@@ -15,6 +15,8 @@ COPY alembic.ini ./
 FROM python:3.14.10-slim
 LABEL org.opencontainers.image.source="https://github.com/sgabriel-santos/vocabulary-builder"
 RUN useradd --uid 1000 --create-home app
+# Volume nomeado vazio herda o dono do diretório da imagem: o worker (como app) grava os áudios
+RUN mkdir -p /data/audio && chown app:app /data/audio
 WORKDIR /app
 COPY --from=builder --chown=app:app /app /app
 ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1
