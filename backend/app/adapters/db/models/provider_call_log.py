@@ -6,7 +6,7 @@ from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Integer, Nu
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.adapters.db.base import Base, UUIDPrimaryKeyMixin, in_list
-from app.domain.enrichment import LLMOperation, ProcessingOutcome
+from app.domain.enrichment import ProcessingOutcome, ProviderOperation
 
 ERROR_MESSAGE_MAX = 500
 
@@ -16,7 +16,7 @@ class ProviderCallLog(UUIDPrimaryKeyMixin, Base):
 
     __tablename__ = "provider_call_logs"
     __table_args__ = (
-        CheckConstraint(in_list("operation", LLMOperation), name="operation"),
+        CheckConstraint(in_list("operation", ProviderOperation), name="operation"),
         CheckConstraint(
             in_list("processing_outcome", ProcessingOutcome), name="processing_outcome"
         ),

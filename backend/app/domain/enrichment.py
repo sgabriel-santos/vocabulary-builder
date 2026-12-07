@@ -74,9 +74,10 @@ class SentenceOrigin(StrEnum):
     USER_WRITTEN = "user_written"
 
 
-class LLMOperation(StrEnum):
+class ProviderOperation(StrEnum):
     ENRICH_TERM = "enrich_term"
     ENRICH_TERM_REPAIR = "enrich_term_repair"
+    SYNTHESIZE_SPEECH = "synthesize_speech"
 
 
 class ProcessingOutcome(StrEnum):
