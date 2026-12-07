@@ -7,7 +7,15 @@ import { renderWithRouter } from "@/test/render";
 import { server } from "@/test/server";
 
 import { TermDetail } from "./TermDetail";
-import { enrichment, occurrence, OTHER_TERM_ID, sentence, TERM_ID, termDetail } from "./test-data";
+import {
+  audioRef,
+  enrichment,
+  occurrence,
+  OTHER_TERM_ID,
+  sentence,
+  TERM_ID,
+  termDetail,
+} from "./test-data";
 
 type Detail = Parameters<typeof termDetail>[0];
 
@@ -431,6 +439,150 @@ describe("TermDetail", () => {
       await user.click(screen.getByRole("button", { name: "Reativar" }));
       expect(await screen.findByRole("button", { name: "Suspender" })).toBeInTheDocument();
       expect(sent).toEqual([true, false]);
+    });
+  });
+
+  describe("áudio", () => {
+    const WITH_AUDIO: Detail = {
+      enrichment: enrichment(),
+      audio: audioRef(1),
+      sentences: [
+        sentence(1, { text: "She gave up smoking.", audio: audioRef(2) }),
+        sentence(2, { text: "I won't give up.", origin: "user_written", audio: audioRef(3) }),
+      ],
+      occurrences: [
+        occurrence(1, { context_sentence: "Never give up.", context_audio: audioRef(4) }),
+      ],
+    };
+
+    function audioButtons() {
+      return screen
+        .queryAllByRole("button", { name: /^Ouvir/ })
+        .map((button) => button.getAttribute("aria-label"));
+    }
+
+    it("com enriquecimento: termo sem tartaruga; frases com os dois botões", async () => {
+      serveDetail(WITH_AUDIO);
+      await renderWithRouter(<TermDetail termId={TERM_ID} />, { path: PATH });
+      await screen.findByText("She gave up smoking.");
+
+      expect(audioButtons()).toEqual([
+        "Ouvir: give up",
+        "Ouvir: She gave up smoking.",
+        "Ouvir devagar: She gave up smoking.",
+        "Ouvir: I won't give up.",
+        "Ouvir devagar: I won't give up.",
+        // A frase de contexto aparece nas frases e na ocorrência.
+        "Ouvir: Never give up.",
+        "Ouvir devagar: Never give up.",
+        "Ouvir: Never give up.",
+        "Ouvir devagar: Never give up.",
+      ]);
+      expect(screen.queryByRole("button", { name: "Ouvir devagar: give up" })).toBeNull();
+    });
+
+    it("sem enriquecimento não mostra botões", async () => {
+      serveDetail({
+        status: "failed",
+        occurrences: [occurrence(1, { context_sentence: "Never give up." })],
+      });
+      await renderWithRouter(<TermDetail termId={TERM_ID} />, { path: PATH });
+      await screen.findByText("Never give up.");
+
+      expect(audioButtons()).toEqual([]);
+    });
+
+    it("áudio que falhou oferece 'Gerar áudio de novo', que chama o retry e recarrega", async () => {
+      const failed = audioRef(1, "failed");
+      let retried = false;
+      const retries: string[] = [];
+      server.use(
+        http.get("/api/v1/terms/{term_id}", ({ response }) =>
+          response(200).json(
+            termDetail({
+              enrichment: enrichment(),
+              audio: retried ? audioRef(1, "generating") : failed,
+            }),
+          ),
+        ),
+        http.post("/api/v1/audio/{clip_id}/retry", ({ params, response }) => {
+          retries.push(params.clip_id);
+          retried = true;
+          return response(200).json({ status: "generating", clip_id: params.clip_id });
+        }),
+      );
+      await renderWithRouter(<TermDetail termId={TERM_ID} />, { path: PATH });
+
+      const term = await screen.findByRole("button", { name: "Ouvir: give up" });
+      expect(term).toHaveAttribute("aria-disabled", "true");
+      expect(term).toHaveAccessibleDescription("Não foi possível gerar o áudio");
+      await userEvent.setup().click(screen.getByRole("button", { name: "Gerar áudio de novo" }));
+
+      await vi.waitFor(() => {
+        expect(screen.queryByRole("button", { name: "Gerar áudio de novo" })).toBeNull();
+      });
+      expect(retries).toEqual([failed.clip_id]);
+      expect(screen.getByRole("button", { name: "Ouvir: give up" })).toHaveAccessibleDescription(
+        "Áudio sendo gerado",
+      );
+    });
+
+    it("retry com o limite diário atingido mostra a mensagem", async () => {
+      serveDetail({ enrichment: enrichment(), audio: audioRef(1, "failed") });
+      server.use(
+        http.post("/api/v1/audio/{clip_id}/retry", ({ response }) =>
+          response(409).json({
+            detail: { code: "daily_limit_reached", spent: "0.50", limit: "0.50" },
+          }),
+        ),
+      );
+      await renderWithRouter(<TermDetail termId={TERM_ID} />, { path: PATH });
+
+      await userEvent
+        .setup()
+        .click(await screen.findByRole("button", { name: "Gerar áudio de novo" }));
+
+      expect(await screen.findByText(/Limite diário de IA atingido/)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Gerar áudio de novo" })).toBeInTheDocument();
+    });
+
+    describe("atualização automática", () => {
+      beforeEach(() => {
+        vi.useFakeTimers({ shouldAdvanceTime: true });
+      });
+      afterEach(() => {
+        vi.useRealTimers();
+      });
+
+      it("recarrega enquanto há áudio sendo gerado e para quando fica pronto", async () => {
+        let calls = 0;
+        server.use(
+          http.get("/api/v1/terms/{term_id}", ({ response }) => {
+            calls += 1;
+            const status = calls < 2 ? "generating" : "ready";
+            return response(200).json(
+              termDetail({
+                enrichment: enrichment(),
+                audio: audioRef(1),
+                sentences: [sentence(1, { audio: audioRef(2, status) })],
+              }),
+            );
+          }),
+        );
+        await renderWithRouter(<TermDetail termId={TERM_ID} />, { path: PATH });
+        const button = await screen.findByRole("button", { name: "Ouvir: Sentence 1." });
+        expect(button).toHaveAttribute("aria-disabled", "true");
+
+        await act(() => vi.advanceTimersByTimeAsync(3000));
+        await vi.waitFor(() => {
+          expect(screen.getByRole("button", { name: "Ouvir: Sentence 1." })).not.toHaveAttribute(
+            "aria-disabled",
+          );
+        });
+
+        await act(() => vi.advanceTimersByTimeAsync(9000));
+        expect(calls).toBe(2);
+      });
     });
   });
 });

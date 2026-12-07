@@ -3,6 +3,8 @@ import { toast } from "sonner";
 
 import type { components } from "@/api/schema";
 import { Button } from "@/components/ui/button";
+import { RetryAudioButton } from "@/features/audio/RetryAudioButton";
+import { SentenceAudio } from "@/features/audio/SentenceAudio";
 
 import { ConfirmDialog } from "./ConfirmDialog";
 import { extractApiError, GENERIC_ERROR_MESSAGE, messageFor } from "./error-messages";
@@ -65,7 +67,15 @@ export function OccurrenceItem({ termId, occurrence, sense }: OccurrenceItemProp
     <div className="space-y-2">
       <p className="font-medium break-words">{occurrence.original_text}</p>
       {occurrence.context_sentence && (
-        <p className="break-words whitespace-pre-wrap">{occurrence.context_sentence}</p>
+        <div className="space-y-1">
+          <p className="break-words whitespace-pre-wrap">{occurrence.context_sentence}</p>
+          {occurrence.context_audio && (
+            <div className="-ml-1 flex flex-wrap items-center gap-1">
+              <SentenceAudio audio={occurrence.context_audio} label={occurrence.context_sentence} />
+              <RetryAudioButton termId={termId} audio={occurrence.context_audio} />
+            </div>
+          )}
+        </div>
       )}
       {sense && occurrence.sense_index != null && (
         <p className="text-muted-foreground text-sm break-words">

@@ -4,6 +4,8 @@ import { toast } from "sonner";
 import type { components } from "@/api/schema";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { RetryAudioButton } from "@/features/audio/RetryAudioButton";
+import { SentenceAudio } from "@/features/audio/SentenceAudio";
 import { ConfirmDialog } from "@/features/terms/ConfirmDialog";
 import { errorMessage } from "@/features/terms/error-messages";
 
@@ -75,7 +77,9 @@ function SentenceItem({ termId, sentence }: { termId: string; sentence: Sentence
         )}
       </p>
       {sentence.translation_pt && <Reveal>{sentence.translation_pt}</Reveal>}
-      <div className="-ml-2 flex gap-1">
+      <div className="-ml-2 flex flex-wrap items-center gap-1">
+        <SentenceAudio audio={sentence.audio} label={sentence.text} />
+        <RetryAudioButton termId={termId} audio={sentence.audio} />
         {own && (
           <Button
             size="xs"
@@ -174,13 +178,22 @@ export function SentenceList({ termId, sentences, occurrences }: SentenceListPro
             </li>
           ))}
           {contexts.map((occurrence) => (
-            <li key={occurrence.id}>
+            <li key={occurrence.id} className="space-y-1">
               <p className="break-words">
                 {occurrence.context_sentence}
                 <Badge variant="outline" className="ml-2 align-middle">
                   sua frase de contexto
                 </Badge>
               </p>
+              {occurrence.context_audio && (
+                <div className="-ml-2 flex flex-wrap items-center gap-1">
+                  <SentenceAudio
+                    audio={occurrence.context_audio}
+                    label={occurrence.context_sentence ?? ""}
+                  />
+                  <RetryAudioButton termId={termId} audio={occurrence.context_audio} />
+                </div>
+              )}
             </li>
           ))}
         </ul>

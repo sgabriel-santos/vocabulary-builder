@@ -3,7 +3,10 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { $api, ApiError } from "@/api/client";
+import type { components } from "@/api/schema";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { AudioButton } from "@/features/audio/AudioButton";
+import { RetryAudioButton } from "@/features/audio/RetryAudioButton";
 import { EnrichmentEditForm } from "@/features/enrichment/EnrichmentEditForm";
 import { EnrichmentNotices } from "@/features/enrichment/EnrichmentNotices";
 import { EnrichmentView } from "@/features/enrichment/EnrichmentView";
@@ -21,6 +24,21 @@ import { OccurrenceItem } from "./OccurrenceItem";
 import { TermEditForm } from "./TermEditForm";
 import { useDeleteTerm } from "./useTermMutations";
 
+type Detail = components["schemas"]["TermDetailResponse"];
+
+/** Áudio ainda na fila: o detalhe se atualiza até ficar pronto (ou falhar). */
+function hasGeneratingAudio(term: Detail): boolean {
+  return [
+    term.audio,
+    ...term.sentences.map((sentence) => sentence.audio),
+    ...term.occurrences.map((occurrence) => occurrence.context_audio),
+  ].some((audio) => audio?.status === "generating");
+}
+
+function shouldPoll(term: Detail): boolean {
+  return isProcessing(term.status) || hasGeneratingAudio(term);
+}
+
 function deleteTitle(text: string, count: number): string {
   return count === 1
     ? `Excluir ${text} e sua 1 ocorrência?`
@@ -34,7 +52,7 @@ export function TermDetail({ termId }: { termId: string }) {
     { params: { path: { term_id: termId } } },
     {
       refetchInterval: (current) =>
-        current.state.data && isProcessing(current.state.data.status) ? POLL_INTERVAL_MS : false,
+        current.state.data && shouldPoll(current.state.data) ? POLL_INTERVAL_MS : false,
     },
   );
   const [editing, setEditing] = useState(false);
@@ -101,6 +119,8 @@ export function TermDetail({ termId }: { termId: string }) {
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-semibold break-words">{term.text}</h1>
+            <AudioButton audio={term.audio} label={term.text} variant="term" />
+            <RetryAudioButton termId={termId} audio={term.audio} />
             <StatusBadges status={term.status} mergePending={term.merge_proposal !== null} />
           </div>
           {term.notes && <p className="break-words whitespace-pre-wrap">{term.notes}</p>}

@@ -39,4 +39,7 @@ export const handlers = [
   http.get("/api/v1/review/session", ({ response }) =>
     response(200).json({ summary: emptySummary(), card: null, upcoming_audio: [] }),
   ),
+  http.post("/api/v1/audio/{clip_id}/retry", ({ params, response }) =>
+    response(200).json({ status: "generating", clip_id: params.clip_id }),
+  ),
 ];

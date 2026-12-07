@@ -5,9 +5,14 @@ type Occurrence = components["schemas"]["OccurrenceResponse"];
 type Payload = components["schemas"]["EnrichmentPayloadResponse"];
 type Enrichment = components["schemas"]["EnrichmentResponse"];
 type Sentence = components["schemas"]["SentenceResponse"];
+type AudioRef = components["schemas"]["AudioRefOut"];
 
 export const TERM_ID = "01900000-0000-7000-8000-000000000001";
 export const OTHER_TERM_ID = "01900000-0000-7000-8000-000000000009";
+
+export function audioRef(n: number, status: AudioRef["status"] = "ready"): AudioRef {
+  return { status, clip_id: `01900000-0000-7000-8000-3000000000${String(n).padStart(2, "0")}` };
+}
 
 export function occurrence(n: number, overrides: Partial<Occurrence> = {}): Occurrence {
   return {
