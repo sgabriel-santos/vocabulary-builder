@@ -1,6 +1,11 @@
 import { Undo2Icon } from "lucide-react";
+import { useEffect } from "react";
 
+import { $api } from "@/api/client";
 import { Button } from "@/components/ui/button";
+import { audioPlayer } from "@/features/audio/audio-player";
+import { prefetchAudio } from "@/features/audio/prefetch";
+import { useAutoplay } from "@/features/audio/useAutoplay";
 
 import { CardBack } from "./CardBack";
 import { CardFront } from "./CardFront";
@@ -16,6 +21,7 @@ export function ReviewSession({ extend }: { extend: boolean }) {
   const {
     session,
     card,
+    cardKey,
     revealed,
     reveal,
     submit,
@@ -27,6 +33,35 @@ export function ReviewSession({ extend }: { extend: boolean }) {
   } = useReviewSession(extend);
 
   useReviewHotkeys({ revealed, onReveal: reveal, onGrade: submit });
+
+  const settings = $api.useQuery("get", "/api/v1/settings");
+  useAutoplay({
+    cardKey,
+    revealed,
+    term: card?.term.audio,
+    front: card?.front?.audio,
+    settings: settings.data,
+  });
+
+  // Cada resposta traz a sessão nova: aquece o cartão atual e o próximo provável (RF-009).
+  const data = session.data;
+  useEffect(() => {
+    if (!data) return;
+    const current = data.card;
+    prefetchAudio([
+      current?.term.audio,
+      current?.front?.audio,
+      ...(current?.back.senses.map((sense) => sense.example?.audio) ?? []),
+      ...data.upcoming_audio,
+    ]);
+  }, [data]);
+
+  useEffect(
+    () => () => {
+      audioPlayer.stop();
+    },
+    [cardKey],
+  );
 
   if (session.isPending) {
     return <p className="text-muted-foreground">Carregando…</p>;

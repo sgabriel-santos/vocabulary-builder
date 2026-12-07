@@ -5,9 +5,14 @@ type Occurrence = components["schemas"]["OccurrenceResponse"];
 type Payload = components["schemas"]["EnrichmentPayloadResponse"];
 type Enrichment = components["schemas"]["EnrichmentResponse"];
 type Sentence = components["schemas"]["SentenceResponse"];
+type AudioRef = components["schemas"]["AudioRefOut"];
 
 export const TERM_ID = "01900000-0000-7000-8000-000000000001";
 export const OTHER_TERM_ID = "01900000-0000-7000-8000-000000000009";
+
+export function audioRef(n: number, status: AudioRef["status"] = "ready"): AudioRef {
+  return { status, clip_id: `01900000-0000-7000-8000-3000000000${String(n).padStart(2, "0")}` };
+}
 
 export function occurrence(n: number, overrides: Partial<Occurrence> = {}): Occurrence {
   return {
@@ -18,6 +23,7 @@ export function occurrence(n: number, overrides: Partial<Occurrence> = {}): Occu
     source_timestamp_seconds: null,
     captured_at: "2026-03-05T12:30:00Z",
     sense_index: null,
+    context_audio: null,
     ...overrides,
   };
 }
@@ -37,6 +43,7 @@ export function termDetail(overrides: Partial<TermDetail> = {}): TermDetail {
     spelling_corrected_from: null,
     text_confirmed: false,
     review: null,
+    audio: null,
     ...overrides,
   };
 }
@@ -87,6 +94,7 @@ export function sentence(n: number, overrides: Partial<Sentence> = {}): Sentence
     text: `Sentence ${String(n)}.`,
     translation_pt: `Frase ${String(n)}.`,
     origin: "ai_generated",
+    audio: null,
     ...overrides,
   };
 }

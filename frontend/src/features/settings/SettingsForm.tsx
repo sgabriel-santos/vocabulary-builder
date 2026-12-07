@@ -54,6 +54,33 @@ function SpendingSummary({ settings }: { settings: Settings }) {
   );
 }
 
+interface AutoplaySwitchProps {
+  id: string;
+  label: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}
+
+function AutoplaySwitch({ id, label, checked, onChange }: AutoplaySwitchProps) {
+  return (
+    <div className="flex items-center gap-2">
+      <input
+        id={id}
+        type="checkbox"
+        role="switch"
+        checked={checked}
+        onChange={(event) => {
+          onChange(event.target.checked);
+        }}
+        className="accent-primary size-4"
+      />
+      <label htmlFor={id} className="text-sm font-medium">
+        {label}
+      </label>
+    </div>
+  );
+}
+
 function SettingsFields({ settings }: { settings: Settings }) {
   const queryClient = useQueryClient();
   const [level, setLevel] = useState<CefrLevel>(settings.cefr_level);
@@ -61,6 +88,8 @@ function SettingsFields({ settings }: { settings: Settings }) {
   const [limit, setLimit] = useState(costLimitInput(settings.daily_cost_limit_usd));
   const [limitError, setLimitError] = useState<string>();
   const [review, setReview] = useState<ReviewInputs>(() => reviewInputs(settings));
+  const [autoplayTerm, setAutoplayTerm] = useState(settings.autoplay_term);
+  const [autoplaySentence, setAutoplaySentence] = useState(settings.autoplay_sentence);
   const [reviewErrors, setReviewErrors] = useState<Partial<Record<ReviewField, string>>>({});
   const save = $api.useMutation("put", "/api/v1/settings", {
     onSuccess: async (saved) => {
@@ -107,12 +136,16 @@ function SettingsFields({ settings }: { settings: Settings }) {
           interests: interests.trim() === "" ? null : interests,
           daily_cost_limit_usd: parsedLimit,
           ...parsedReview.values,
+          autoplay_term: autoplayTerm,
+          autoplay_sentence: autoplaySentence,
         },
       },
       {
         onSuccess: (saved) => {
           setLimit(costLimitInput(saved.daily_cost_limit_usd));
           setReview(reviewInputs(saved));
+          setAutoplayTerm(saved.autoplay_term);
+          setAutoplaySentence(saved.autoplay_sentence);
           toast.success("Configurações salvas.");
         },
       },
@@ -212,6 +245,25 @@ function SettingsFields({ settings }: { settings: Settings }) {
             )}
           </FormField>
         ))}
+      </fieldset>
+
+      <fieldset className="space-y-3 border-t pt-5">
+        <legend className="pt-1 pr-2 text-lg font-semibold">Áudio</legend>
+        <AutoplaySwitch
+          id="autoplay-term"
+          label="Tocar o termo automaticamente"
+          checked={autoplayTerm}
+          onChange={setAutoplayTerm}
+        />
+        <AutoplaySwitch
+          id="autoplay-sentence"
+          label="Tocar a frase automaticamente"
+          checked={autoplaySentence}
+          onChange={setAutoplaySentence}
+        />
+        <p className="text-muted-foreground text-sm">
+          Toca quando a frente do cartão aparece na revisão.
+        </p>
       </fieldset>
 
       {generalError && (

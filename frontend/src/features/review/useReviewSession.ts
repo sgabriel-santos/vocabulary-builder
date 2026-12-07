@@ -137,6 +137,7 @@ export function useReviewSession(extend: boolean) {
   return {
     session,
     card,
+    cardKey,
     revealed,
     reveal,
     submit,

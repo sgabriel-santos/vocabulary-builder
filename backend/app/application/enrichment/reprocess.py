@@ -26,7 +26,7 @@ async def _ensure_budget(db: AsyncSession, user_id: uuid.UUID, now: datetime) ->
 
 
 async def reprocess_term(
-    db: AsyncSession, clock: Clock, *, user_id: uuid.UUID, term_id: uuid.UUID
+    db: AsyncSession, clock: Clock, *, user_id: uuid.UUID, term_id: uuid.UUID, voice: str
 ) -> TermDetail:
     """A confirmação quando há edições manuais é feita pelo cliente."""
     term = await get_owned_term(db, user_id, term_id, for_update=True)
@@ -36,7 +36,7 @@ async def reprocess_term(
     await _ensure_budget(db, user_id, now)
     await request_processing(db, term, TriggerReason.MANUAL, now)
     await db.commit()
-    return await get_term(db, user_id=user_id, term_id=term_id, now=now)
+    return await get_term(db, user_id=user_id, term_id=term_id, now=now, voice=voice)
 
 
 async def reprocess_failed(db: AsyncSession, clock: Clock, *, user_id: uuid.UUID) -> int:

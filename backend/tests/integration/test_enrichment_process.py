@@ -29,7 +29,7 @@ from app.application.enrichment.process import (
     run_processing,
 )
 from app.application.enrichment.prompt import PROMPT_VERSION
-from app.domain.enrichment import LLMOperation, ProcessingOutcome, SentenceOrigin
+from app.domain.enrichment import ProcessingOutcome, ProviderOperation, SentenceOrigin
 from app.domain.review import Phase
 from app.domain.terms import TermStatus
 from app.ports.llm import LLMConfigError, LLMResult, LLMTransientError
@@ -195,7 +195,7 @@ async def test_success_stores_enrichment_and_logs_the_call(
     assert [o.sense_index for o in await _occurrences(db_session, term.id)] == [1, None]
     [log] = await _logs(db_session, user)
     assert (log.operation, log.success, log.input_tokens, log.output_tokens) == (
-        LLMOperation.ENRICH_TERM,
+        ProviderOperation.ENRICH_TERM,
         True,
         1000,
         1000,
@@ -517,8 +517,8 @@ async def test_invalid_response_gets_one_repair_call(
     assert "invalid" in repair.repair_instruction
     logs = await _logs(db_session, user)
     assert [log.operation for log in logs] == [
-        LLMOperation.ENRICH_TERM,
-        LLMOperation.ENRICH_TERM_REPAIR,
+        ProviderOperation.ENRICH_TERM,
+        ProviderOperation.ENRICH_TERM_REPAIR,
     ]
     assert {log.processing_outcome for log in logs} == {ProcessingOutcome.READY}
     stored = await _reload(db_session, term.id)

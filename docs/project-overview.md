@@ -3,7 +3,7 @@
 > **Propósito deste documento:** servir como fonte única de contexto de alto nível para agentes de IA (e humanos) que vão participar do desenvolvimento. Ele descreve o problema, os objetivos, o escopo funcional, as decisões técnicas já tomadas, o modelo de domínio proposto, o roadmap e as questões em aberto.
 >
 > **Status:** ideia inicial / pré-desenvolvimento.
-> **Versão do documento:** 1.4 — registra a E3 como implementada: `Card`, `ReviewLog` e campos de revisão (§9.2), limiares de domínio (§10.3), montagem da sessão (§10.5), rotas de revisão (§13) e q10 resolvida em parte (§15); decisão no [ADR 0016](adr/0016-review-scheduling-and-session.md). Versão 1.3 registra que é um projeto pessoal, não acadêmico (§3). Versão 1.2 resolve q2 (autenticação) e q3 (hospedagem), consolida a stack escolhida no scaffolding (ver [`scaffolding-specification.md`](scaffolding-specification.md) e [`adr/`](adr/README.md)). Versão 1.1 adicionou F-16 (gerador de palavras frequentes), F-17 (estúdio de vídeo), F-18 (diário) e F-19 (modelo do aprendiz).
+> **Versão do documento:** 1.5 — registra a E4 como implementada: F-11 com Google Cloud TTS ([ADR 0017](adr/0017-tts-google-cloud-chirp3.md)), áudios no volume da VPS em vez de object storage (§7.2, §8.1, [ADR 0018](adr/0018-audio-storage-vps-volume.md)), `AudioClip` e configurações de autoplay (§9.2), q3 (storage do áudio) e q7 resolvidas (§15). Versão 1.4 registra a E3 como implementada: `Card`, `ReviewLog` e campos de revisão (§9.2), limiares de domínio (§10.3), montagem da sessão (§10.5), rotas de revisão (§13) e q10 resolvida em parte (§15); decisão no [ADR 0016](adr/0016-review-scheduling-and-session.md). Versão 1.3 registra que é um projeto pessoal, não acadêmico (§3). Versão 1.2 resolve q2 (autenticação) e q3 (hospedagem), consolida a stack escolhida no scaffolding (ver [`scaffolding-specification.md`](scaffolding-specification.md) e [`adr/`](adr/README.md)). Versão 1.1 adicionou F-16 (gerador de palavras frequentes), F-17 (estúdio de vídeo), F-18 (diário) e F-19 (modelo do aprendiz).
 > **Nome do projeto:** provisório ("Vocabulary Builder"). Pode ser alterado.
 > **Idioma do código:** inglês (nomes de variáveis, classes, tabelas, endpoints, commits). **Idioma da documentação e da interface:** português (pt-BR), com o conteúdo de estudo em inglês.
 
@@ -218,6 +218,7 @@ Regra de progressão (proposta inicial, ajustável): o tipo de exercício aprese
 - Geração de áudio para o termo e para cada frase de exemplo, via serviço de TTS.
 - Áudios gerados são armazenados e reaproveitados (evitar regenerar a cada reprodução).
 - Variante de sotaque padrão: americano (configurável no futuro).
+- **Implementado na E4** ([FRD](term-audio/frd-term-audio.md)): áudio do termo, das frases da IA, das frases de contexto e das frases próprias, gerado no worker depois do enriquecimento, inclusive para os termos antigos; botões no detalhe e no cartão (frente e verso), frases também a 0,75×, pré-carregamento do próximo cartão e reprodução automática opcional. Voz única `en-US-Chirp3-HD-Achird` (Google Cloud TTS), sotaque americano sem opção de troca (q7). Custo real (zero dentro da franquia mensal) no limite diário da E2, com trava mensal da franquia.
 
 ### F-12 — Painel e estatísticas
 
@@ -459,6 +460,7 @@ Regra: toda alteração no modelo do aprendiz é registrada como `KnowledgeEvent
 
 - Object storage compatível com S3 para imagens, áudios TTS e gravações do usuário.
 - Em desenvolvimento local: MinIO via Docker, ou sistema de arquivos local atrás da mesma interface.
+- **Decidido na E4** ([ADR 0018](adr/0018-audio-storage-vps-volume.md)): os áudios do TTS ficam no disco da VPS (volume Docker), atrás do port `AudioStorage`, servidos pela API com a sessão do dono. O MinIO foi descartado (repositório arquivado em 2026-04). Object storage (Cloudflare R2, com URLs assinadas) volta a ser avaliado quando houver arquivos grandes (vídeos e áudios longos, F-17) ou API e worker em máquinas diferentes.
 
 **Provedores externos (candidatos, intercambiáveis)**
 
@@ -466,7 +468,7 @@ Regra: toda alteração no modelo do aprendiz é registrada como `KnowledgeEvent
 |---|---|
 | LLM (enriquecimento, frases, feedback) | Anthropic Claude, OpenAI |
 | Geração de imagem | OpenAI Images, Stability, outros |
-| Text-to-speech | Azure Speech, OpenAI TTS, Google Cloud TTS |
+| Text-to-speech | **Escolhido na E4:** Google Cloud TTS, voz Chirp 3 HD Achird ([ADR 0017](adr/0017-tts-google-cloud-chirp3.md)); alternativa registrada: Gemini TTS |
 | Speech-to-text | OpenAI Whisper (API ou local), Azure Speech |
 | Avaliação de pronúncia | Azure Speech Pronunciation Assessment (candidato principal), Speechace, SpeechSuper |
 | Transcrição com timestamps (vídeos, diário em áudio) | Whisper (API OpenAI ou local), Azure Speech, outros |
@@ -537,7 +539,7 @@ Interfaces (ports) previstas:
 - `TTSProvider` — sintetizar áudio a partir de texto.
 - `SpeechToTextProvider` — transcrever áudio, com timestamps por palavra quando solicitado (vídeos e diário).
 - `PronunciationAssessor` — avaliar áudio contra texto de referência.
-- `ObjectStorage` — salvar, ler, gerar URL assinada, apagar.
+- `ObjectStorage` — salvar, ler, gerar URL assinada, apagar. Na E4, os áudios usam o port mais simples `AudioStorage` (salvar, apagar, caminho do arquivo) sobre o disco da VPS ([ADR 0018](adr/0018-audio-storage-vps-volume.md)).
 - `Scheduler` (SRS) — encapsula a biblioteca FSRS.
 - `VideoTranscriptSource` — obter transcrição de vídeos externos (ex.: YouTube); isolado e desativável (ver F-17.1).
 - `WordFrequencyProvider` — consultar frequência e faixa de lemas; fornecer listas de frequência.
@@ -688,6 +690,7 @@ erDiagram
 - `settings` (JSON): nível estimado, interesses, sotaque preferido, limites diários, metas, limiares de `mastered`/`leech`, retenção de gravações, parâmetros FSRS (retenção desejada).
   - **Implementado na E2** como tabela `user_settings` (1:1, colunas): `cefr_level` (padrão B1), `interests` (texto livre), `daily_cost_limit_usd` (padrão 0,50). Os demais itens entram como colunas nas entregas que os usarem.
   - **E3** acrescentou `desired_retention` (padrão 0,90; 0,80 a 0,97), `new_cards_per_day` (10; 0 a 50), `reviews_per_day` (100; 10 a 500), `mastered_stability_days` (60; 14 a 365) e `leech_lapses` (5; 2 a 20). Retenção vale para agendamentos futuros, limites na próxima montagem da sessão e limiares reclassificam na hora.
+  - **E4** acrescentou `autoplay_term` e `autoplay_sentence` (reprodução automática na revisão, desligadas por padrão). As chamadas ao TTS entram em `provider_call_logs` com `operation = synthesize_speech` e `input_characters`.
 
 **Term** — o termo canônico.
 - `user_id`
@@ -721,13 +724,14 @@ erDiagram
 - `origin` (enum: ai_generated, user_written; a frase de contexto fica na Occurrence)
 - `position` (ordem das frases da IA)
 - `sense_index` (E3: sentido usado pela frase da IA, índice em `payload.senses`; nulo nas frases próprias e nas geradas antes do prompt v2)
-- `audio_asset_id` (opcional, futuro)
+- `audio_asset_id` (opcional, futuro). Na E4, o áudio de uma frase é achado pelo texto (`AudioClip`), sem coluna na frase.
 
 **MediaAsset** — qualquer arquivo armazenado.
 - `user_id`, `term_id` (opcional)
 - `kind` (enum: image, tts_audio, user_recording)
 - `storage_key`, `mime_type`, `size_bytes`, `duration_ms` (áudio)
 - `metadata` (JSON: prompt da imagem, voz do TTS etc.)
+- **E4:** o áudio do TTS virou a entidade própria **AudioClip** (tabela `audio_clips`), que é também o item da fila de áudio ([ADR 0014](adr/0014-postgres-queue-and-worker-service.md)): `user_id`, `voice`, `text` (exato, sem espaço nas pontas) e `text_hash` (sha256), únicos por (`user_id`, `voice`, `text_hash`): textos iguais compartilham o áudio, e mudar o texto pede outro; `status` (`pending`, `generating`, `ready`, `failed`), `attempts` (até 3), `processing_id`, `queued_at`, `ready_at`, `size_bytes`, `mime_type`, `last_error_code`. Sem `term_id`: um áudio pode servir a vários termos. O arquivo fica em `{user_id}/{id}.mp3` (chave derivada, não gravada). `MediaAsset` fica para imagens e gravações.
 
 **Card** — unidade de revisão (uma por habilidade por termo, ou uma por padrão de erro).
 - `term_id` (opcional) **ou** `error_pattern_id` (opcional); exatamente um dos dois deve estar preenchido
@@ -1099,11 +1103,11 @@ Limiares configuráveis e a calibrar com uso real.
 
 1. **Nome definitivo do projeto.**
 2. ~~**Autenticação:** senha única com sessão, magic link por e-mail ou provedor OAuth?~~ **Resolvida:** e-mail + senha (Argon2) com sessão server-side em cookie `HttpOnly` ([ADR 0003](adr/0003-auth-password-server-side-sessions.md)).
-3. ~~**Hospedagem:** onde rodar backend, worker, banco e storage (priorizando camadas gratuitas ou baratas)?~~ **Resolvida:** VPS Hostinger (Brasil) com Docker Compose e Caddy; Postgres em container com backup externo ([ADR 0001](adr/0001-hosting-vps-compose-caddy.md), [ADR 0002](adr/0002-postgres-on-vps-with-offsite-backup.md)). Storage de arquivos (E4) ainda a definir.
+3. ~~**Hospedagem:** onde rodar backend, worker, banco e storage (priorizando camadas gratuitas ou baratas)?~~ **Resolvida:** VPS Hostinger (Brasil) com Docker Compose e Caddy; Postgres em container com backup externo ([ADR 0001](adr/0001-hosting-vps-compose-caddy.md), [ADR 0002](adr/0002-postgres-on-vps-with-offsite-backup.md)). Storage de arquivos: **resolvido para o áudio na E4** (volume na VPS, [ADR 0018](adr/0018-audio-storage-vps-volume.md)); imagens e vídeos reavaliam quando chegarem.
 4. ~~**Fila de jobs:** `arq` + Redis ou fila em tabela do Postgres (menos infraestrutura)?~~ **Resolvida:** fila no Postgres, com o próprio termo como item, e serviço `worker` ([ADR 0014](adr/0014-postgres-queue-and-worker-service.md)).
 5. ~~**Provedor de LLM** principal e modelo a usar em cada operação (custo × qualidade).~~ **Resolvida para o enriquecimento:** Gemini pago por uso, `gemini-3.5-flash-lite` ([ADR 0015](adr/0015-llm-provider-gemini.md)). Outras operações (E3+) reavaliam o modelo.
 6. **Provedor de avaliação de pronúncia:** confirmar Azure (verificar limites da camada gratuita e suporte a prosódia) ou alternativa.
-7. **Sotaque de referência:** americano apenas, ou permitir britânico?
+7. ~~**Sotaque de referência:** americano apenas, ou permitir britânico?~~ **Resolvida (E4):** americano apenas, sem opção de troca; voz única definida pelo operador ([ADR 0017](adr/0017-tts-google-cloud-chirp3.md)).
 8. **Nível do usuário:** autodeclarado nas configurações, ou estimado a partir dos termos e do desempenho?
 9. **Regra exata de progressão** entre tipos de exercício (limiares de estabilidade).
 10. ~~**Limiares** de `mastered`, `leech`~~ e de mapeamento de notas de pronúncia → rating. **Resolvida em parte (E3):** `mastered` = estabilidade ≥ 60 dias e `leech` = 5 lapsos, ambos configuráveis (§10.3). O mapeamento de pronúncia → rating segue aberto (Fase 2, §12.4).

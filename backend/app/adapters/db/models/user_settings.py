@@ -2,7 +2,16 @@ import uuid
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Numeric, SmallInteger, String, func
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Numeric,
+    SmallInteger,
+    String,
+    false,
+    func,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.adapters.db.base import Base, in_list
@@ -74,6 +83,8 @@ class UserSettings(Base):
     leech_lapses: Mapped[int] = mapped_column(
         SmallInteger, server_default=str(DEFAULT_LEECH_LAPSES)
     )
+    autoplay_term: Mapped[bool] = mapped_column(server_default=false())
+    autoplay_sentence: Mapped[bool] = mapped_column(server_default=false())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )

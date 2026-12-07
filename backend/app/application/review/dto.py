@@ -3,6 +3,7 @@
 import uuid
 from dataclasses import dataclass
 
+from app.application.audio.lookup import AudioRef
 from app.domain.review import FrontKind, Mastery, SessionSummary
 
 
@@ -11,6 +12,7 @@ class TermRefView:
     id: uuid.UUID
     text: str
     ipa: str | None
+    audio: AudioRef
 
 
 @dataclass(frozen=True)
@@ -19,12 +21,14 @@ class FrontView:
     # `[start, end)` em code points; `None` quando nenhuma forma foi encontrada.
     highlight: tuple[int, int] | None
     kind: FrontKind
+    audio: AudioRef
 
 
 @dataclass(frozen=True)
 class ExampleView:
     text: str
     translation_pt: str | None
+    audio: AudioRef
 
 
 @dataclass(frozen=True)
@@ -75,6 +79,8 @@ class ReviewCardView:
 class ReviewSessionView:
     summary: SessionSummary
     card: ReviewCardView | None
+    # Áudios prontos do termo e da frente do próximo cartão provável (RF-009).
+    upcoming_audio: tuple[AudioRef, ...]
 
 
 @dataclass(frozen=True)

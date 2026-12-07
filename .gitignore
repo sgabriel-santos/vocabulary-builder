@@ -29,6 +29,9 @@ deploy/secrets/*
 *.log
 tmp/
 
+# Arquivos gerados em dev (áudios do worker)
+.data/
+
 # IDEs e editores
 .idea/
 .vscode/

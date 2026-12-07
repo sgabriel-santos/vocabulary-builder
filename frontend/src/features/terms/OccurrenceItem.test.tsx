@@ -8,7 +8,7 @@ import { server } from "@/test/server";
 
 import { OccurrenceItem } from "./OccurrenceItem";
 import { TermDetail } from "./TermDetail";
-import { occurrence, TERM_ID, termDetail } from "./test-data";
+import { audioRef, occurrence, TERM_ID, termDetail } from "./test-data";
 
 const OCC = occurrence(1, {
   context_sentence: "Never give up.",
@@ -156,5 +156,29 @@ describe("OccurrenceItem (no detalhe)", () => {
     await vi.waitFor(() => {
       expect(detail.count).toBe(2);
     });
+  });
+
+  it("frase de contexto com áudio tem ouvir e ouvir devagar", async () => {
+    server.use(
+      http.get("/api/v1/terms/{term_id}", ({ response }) =>
+        response(200).json(termDetail({ occurrences: [{ ...OCC, context_audio: audioRef(1) }] })),
+      ),
+    );
+    await renderItem();
+
+    const item = within(screen.getByRole("listitem"));
+    expect(item.getByRole("button", { name: "Ouvir: Never give up." })).not.toHaveAttribute(
+      "aria-disabled",
+    );
+    expect(item.getByRole("button", { name: "Ouvir devagar: Never give up." })).not.toHaveAttribute(
+      "aria-disabled",
+    );
+  });
+
+  it("ocorrência sem áudio (termo sem enriquecimento) não mostra botões", async () => {
+    serveDetail();
+    await renderItem();
+
+    expect(screen.queryByRole("button", { name: /^Ouvir/ })).toBeNull();
   });
 });

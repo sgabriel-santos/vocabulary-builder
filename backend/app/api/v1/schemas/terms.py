@@ -5,6 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.api.v1.schemas.audio import AudioRefOut
 from app.api.v1.schemas.enrichment import (
     EnrichmentResponse,
     MergeProposalResponse,
@@ -50,6 +51,8 @@ ErrorCode = Literal[
     "card_stale",
     "review_not_found",
     "undo_unavailable",
+    "audio_not_found",
+    "audio_not_failed",
 ]
 
 
@@ -154,6 +157,9 @@ class OccurrenceResponse(BaseModel):
     sense_index: int | None = Field(
         description="Posição do sentido em `payload.senses`, a partir de 0"
     )
+    context_audio: AudioRefOut | None = Field(
+        description="Só no detalhe do termo; nulo sem enriquecimento ou sem frase"
+    )
 
 
 class TermDetailResponse(BaseModel):
@@ -170,6 +176,7 @@ class TermDetailResponse(BaseModel):
     spelling_corrected_from: str | None
     text_confirmed: bool
     review: CardReviewResponse | None = Field(description="Nulo quando o termo não tem cartão")
+    audio: AudioRefOut | None = Field(description="Nulo quando o termo não tem enriquecimento")
 
 
 class TermUpdateRequest(BaseModel):

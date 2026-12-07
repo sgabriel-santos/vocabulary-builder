@@ -56,6 +56,7 @@ async def test_concurrent_grades_accept_only_one(
                     rating=rating,
                     duration_ms=1000,
                     version=committed_card.version,
+                    voice="en-US-Chirp3-HD-Achird",
                 )
             except CardStale:
                 return "stale"

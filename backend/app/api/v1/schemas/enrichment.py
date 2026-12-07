@@ -2,6 +2,7 @@ import uuid
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.api.v1.schemas.audio import AudioRefOut
 from app.domain.enrichment import CefrLevel, Frequency, Register, SentenceOrigin
 from app.domain.terms import TermType
 
@@ -54,6 +55,7 @@ class SentenceResponse(BaseModel):
     text: str
     translation_pt: str | None
     origin: SentenceOrigin
+    audio: AudioRefOut | None = Field(description="Só no detalhe do termo; nulo sem enriquecimento")
 
 
 class MergeProposalResponse(BaseModel):

@@ -1,14 +1,17 @@
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { $api, ApiError } from "@/api/client";
+import type { components } from "@/api/schema";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { AudioButton } from "@/features/audio/AudioButton";
+import { RetryAudioButton } from "@/features/audio/RetryAudioButton";
 import { EnrichmentEditForm } from "@/features/enrichment/EnrichmentEditForm";
 import { EnrichmentNotices } from "@/features/enrichment/EnrichmentNotices";
 import { EnrichmentView } from "@/features/enrichment/EnrichmentView";
 import { MergeBanner } from "@/features/enrichment/MergeBanner";
-import { isProcessing, POLL_INTERVAL_MS } from "@/features/enrichment/polling";
+import { AUDIO_POLL_MAX_MS, isProcessing, POLL_INTERVAL_MS } from "@/features/enrichment/polling";
 import { ProcessingNotice } from "@/features/enrichment/ProcessingNotice";
 import { ReprocessButton } from "@/features/enrichment/ReprocessButton";
 import { SentenceList } from "@/features/enrichment/SentenceList";
@@ -21,6 +24,19 @@ import { OccurrenceItem } from "./OccurrenceItem";
 import { TermEditForm } from "./TermEditForm";
 import { useDeleteTerm } from "./useTermMutations";
 
+type Detail = components["schemas"]["TermDetailResponse"];
+
+/** Identifica os áudios "gerando"; `null` sem nenhum. */
+function generatingSignature(term: Detail): string | null {
+  const generating = [
+    term.audio,
+    ...term.sentences.map((sentence) => sentence.audio),
+    ...term.occurrences.map((occurrence) => occurrence.context_audio),
+  ].filter((audio) => audio?.status === "generating");
+  if (generating.length === 0) return null;
+  return generating.map((audio) => audio?.clip_id ?? "new").join(",");
+}
+
 function deleteTitle(text: string, count: number): string {
   return count === 1
     ? `Excluir ${text} e sua 1 ocorrência?`
@@ -28,13 +44,28 @@ function deleteTitle(text: string, count: number): string {
 }
 
 export function TermDetail({ termId }: { termId: string }) {
+  const audioPoll = useRef<{ signature: string; since: number } | null>(null);
   const query = $api.useQuery(
     "get",
     "/api/v1/terms/{term_id}",
     { params: { path: { term_id: termId } } },
     {
-      refetchInterval: (current) =>
-        current.state.data && isProcessing(current.state.data.status) ? POLL_INTERVAL_MS : false,
+      // Enquanto o termo está na fila, sempre; áudio "gerando", até AUDIO_POLL_MAX_MS sem mudança.
+      refetchInterval: (current) => {
+        const data = current.state.data;
+        if (!data) return false;
+        if (isProcessing(data.status)) return POLL_INTERVAL_MS;
+        const signature = generatingSignature(data);
+        if (signature === null) {
+          audioPoll.current = null;
+          return false;
+        }
+        const now = Date.now();
+        if (audioPoll.current?.signature !== signature) {
+          audioPoll.current = { signature, since: now };
+        }
+        return now - audioPoll.current.since < AUDIO_POLL_MAX_MS ? POLL_INTERVAL_MS : false;
+      },
     },
   );
   const [editing, setEditing] = useState(false);
@@ -101,6 +132,8 @@ export function TermDetail({ termId }: { termId: string }) {
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-semibold break-words">{term.text}</h1>
+            <AudioButton audio={term.audio} label={term.text} variant="term" />
+            <RetryAudioButton termId={termId} audio={term.audio} />
             <StatusBadges status={term.status} mergePending={term.merge_proposal !== null} />
           </div>
           {term.notes && <p className="break-words whitespace-pre-wrap">{term.notes}</p>}

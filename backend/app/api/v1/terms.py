@@ -5,7 +5,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Query, Response, status
 
-from app.api.deps import ClockDep, CurrentUser, DbSession
+from app.api.deps import AudioConfigDep, ClockDep, CurrentUser, DbSession
 from app.api.v1.schemas.terms import (
     BulkLineError,
     BulkLineResponse,
@@ -147,9 +147,15 @@ async def search(
 
 @router.get("/{term_id}", response_model=TermDetailResponse, responses=_UNAUTHORIZED | _NOT_FOUND)
 async def detail(
-    term_id: uuid.UUID, user: CurrentUser, db: DbSession, clock: ClockDep
+    term_id: uuid.UUID,
+    user: CurrentUser,
+    db: DbSession,
+    clock: ClockDep,
+    audio_config: AudioConfigDep,
 ) -> TermDetailResponse:
-    term = await get_term(db, user_id=user.id, term_id=term_id, now=clock.now())
+    term = await get_term(
+        db, user_id=user.id, term_id=term_id, now=clock.now(), voice=audio_config.voice
+    )
     return TermDetailResponse.model_validate(term, from_attributes=True)
 
 
@@ -159,7 +165,12 @@ async def detail(
     responses=_UNAUTHORIZED | _NOT_FOUND | _CONFLICT | _VALIDATION_ERROR,
 )
 async def update(
-    term_id: uuid.UUID, body: TermUpdateRequest, user: CurrentUser, db: DbSession, clock: ClockDep
+    term_id: uuid.UUID,
+    body: TermUpdateRequest,
+    user: CurrentUser,
+    db: DbSession,
+    clock: ClockDep,
+    audio_config: AudioConfigDep,
 ) -> TermDetailResponse:
     present = body.model_fields_set
     term = await update_term(
@@ -169,6 +180,7 @@ async def update(
         term_id=term_id,
         term_raw=body.term if "term" in present else UNSET,
         notes_raw=body.notes if "notes" in present else UNSET,
+        voice=audio_config.voice,
     )
     return TermDetailResponse.model_validate(term, from_attributes=True)
 

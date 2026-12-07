@@ -82,6 +82,8 @@ export function messageFor(info: ErrorInfo): string {
     case "sentence_not_found":
     case "no_merge_proposal":
     case "invalid_sense":
+    case "audio_not_failed":
+    case "audio_not_found":
       return STALE_MESSAGE;
     default:
       return GENERIC_ERROR_MESSAGE;

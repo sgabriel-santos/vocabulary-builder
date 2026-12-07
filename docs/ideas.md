@@ -13,6 +13,7 @@ Caderno de ideias que surgiram durante o desenvolvimento e que **ainda não faze
 | [I-03](#i-03--cartão-por-sentido) | Cartão por sentido | Em incubação (aguarda validação com o uso da E3) |
 | [I-04](#i-04--página-do-vídeo) | Página do vídeo | Em incubação |
 | [I-05](#i-05--outros-idiomas-além-do-inglês) | Outros idiomas além do inglês | Em incubação |
+| [I-06](#i-06--troca-da-voz-do-áudio) | Troca da voz do áudio | Em incubação |
 
 ---
 
@@ -173,3 +174,39 @@ Ampliar o app para estudar outros idiomas, e não só o inglês. Os idiomas que 
 - Quais idiomas entram, e em que ordem?
 - O idioma fica no termo, num "baralho" por idioma ou nas configurações do usuário?
 - Em que entrega entra? Quanto mais tarde, mais funcionalidades presas ao inglês teriam de ser adaptadas. Vale ao menos registrar o idioma no termo antes disso?
+
+---
+
+## I-06 — Troca da voz do áudio
+
+**Registrada em:** 2026-12-07 · **Status:** em incubação
+
+### Ideia
+
+Permitir trocar a voz do áudio dos termos e das frases (F-11) sem perder os áudios existentes durante a troca, e talvez deixar o usuário escolher a voz.
+
+### Motivação
+
+- Na E4, a voz é única e fixa (`en-US-Chirp3-HD-Achird`, RN-003). Ela vem da variável de ambiente `TTS_VOICE`, que só o operador muda; o usuário não escolhe e não há opção na interface.
+- Trocar a variável hoje funciona, mas de forma bruta: a reconciliação do worker remove na hora todos os áudios da voz antiga e enfileira tudo de novo com a voz nova. Até a fila andar, os textos ficam em "Áudio sendo gerado".
+
+### Custo de regerar tudo (medido em 2026-12-07)
+
+- ~176 caracteres por termo enriquecido (texto do termo, frases da IA, frases de contexto e frases próprias).
+- 1.000 termos ≈ 176 mil caracteres ≈ 20% da franquia mensal do Chirp 3 HD (1M de caracteres; o app considera 900 mil).
+- Com a trava mensal ligada (`TTS_STOP_AT_FREE_TIER=true`, padrão), o custo continua zero: passando da franquia, a geração espera o mês seguinte. Sem a trava, acima da franquia: US$ 30/1M de caracteres.
+- O risco real é o tempo sem áudio, não o dinheiro: uma base grande com a franquia do mês já consumida ficaria sem áudio até o mês seguinte.
+
+### Caminhos possíveis (a discutir)
+
+1. **Regerar tudo** (comportamento atual ao mudar `TTS_VOICE`).
+2. **Voz nova só para textos novos**: os áudios existentes ficam com a voz antiga (vozes misturadas). Exige tirar a voz da identidade do áudio (RN-002).
+3. **Manter o áudio antigo até o novo ficar pronto**: a consulta do áudio cai para a voz anterior enquanto a nova não está `ready`, e a limpeza só remove o antigo depois disso.
+
+A coluna `audio_clips.voice` já registra a voz de cada arquivo, o que permite qualquer um dos caminhos sem perder dados.
+
+### Para discutir ao retomar
+
+- A troca é do operador (variável de ambiente) ou vira uma configuração do usuário?
+- Vale oferecer amostras das vozes nas configurações?
+- Qual caminho, e com que ritmo de regeração (franquia mensal, limite diário)?

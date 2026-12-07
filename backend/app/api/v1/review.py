@@ -5,7 +5,7 @@ from typing import Any
 
 from fastapi import APIRouter, status
 
-from app.api.deps import ClockDep, CurrentUser, DbSession, SchedulerDep
+from app.api.deps import AudioConfigDep, ClockDep, CurrentUser, DbSession, SchedulerDep
 from app.api.v1.schemas.review import (
     CardReviewResponse,
     CardUpdateRequest,
@@ -35,10 +35,13 @@ async def read_session(
     db: DbSession,
     clock: ClockDep,
     scheduler: SchedulerDep,
+    audio_config: AudioConfigDep,
     extend: bool = False,
 ) -> ReviewSessionResponse:
     """`extend`: "Continuar revisando", sem o limite de revisões do dia (RF-011)."""
-    view = await get_session(db, scheduler, clock.now(), user_id=user.id, extend=extend)
+    view = await get_session(
+        db, scheduler, clock.now(), user_id=user.id, voice=audio_config.voice, extend=extend
+    )
     return ReviewSessionResponse.model_validate(view, from_attributes=True)
 
 
@@ -54,6 +57,7 @@ async def grade(
     db: DbSession,
     clock: ClockDep,
     scheduler: SchedulerDep,
+    audio_config: AudioConfigDep,
 ) -> GradeResponse:
     review_id, view = await grade_card(
         db,
@@ -64,6 +68,7 @@ async def grade(
         rating=body.rating,
         duration_ms=body.duration_ms,
         version=body.version,
+        voice=audio_config.voice,
         extend=body.extend,
     )
     return GradeResponse(
@@ -84,9 +89,16 @@ async def undo(
     db: DbSession,
     clock: ClockDep,
     scheduler: SchedulerDep,
+    audio_config: AudioConfigDep,
 ) -> ReviewSessionResponse:
     view = await undo_review(
-        db, scheduler, clock.now(), user_id=user.id, review_id=review_id, extend=body.extend
+        db,
+        scheduler,
+        clock.now(),
+        user_id=user.id,
+        review_id=review_id,
+        voice=audio_config.voice,
+        extend=body.extend,
     )
     return ReviewSessionResponse.model_validate(view, from_attributes=True)
 

@@ -26,6 +26,7 @@ async def merge_terms(
     absorbed_id: uuid.UUID,
     target_id: uuid.UUID,
     target_text: str,
+    voice: str,
 ) -> TermDetail:
     """O alvo sobrevive com texto, origem e data; o absorvido é excluído. Tudo ou nada."""
     # Trava os dois em ordem de id: duas fusões cruzadas não entram em deadlock.
@@ -70,11 +71,11 @@ async def merge_terms(
     except Exception:
         await db.rollback()
         raise
-    return await get_term(db, user_id=user_id, term_id=target_id, now=clock.now())
+    return await get_term(db, user_id=user_id, term_id=target_id, now=clock.now(), voice=voice)
 
 
 async def dismiss_merge(
-    db: AsyncSession, *, user_id: uuid.UUID, term_id: uuid.UUID, now: datetime
+    db: AsyncSession, *, user_id: uuid.UUID, term_id: uuid.UUID, now: datetime, voice: str
 ) -> TermDetail:
     """Manter separados: a IA não volta a propor nem a trocar o texto (RN-007)."""
     term = await get_owned_term(db, user_id, term_id, for_update=True)
@@ -83,4 +84,4 @@ async def dismiss_merge(
     term.merge_target_id = None
     term.text_confirmed = True
     await db.commit()
-    return await get_term(db, user_id=user_id, term_id=term_id, now=now)
+    return await get_term(db, user_id=user_id, term_id=term_id, now=now, voice=voice)

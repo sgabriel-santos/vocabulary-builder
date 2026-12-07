@@ -22,6 +22,7 @@ async def undo_review(
     *,
     user_id: uuid.UUID,
     review_id: uuid.UUID,
+    voice: str,
     extend: bool = False,
 ) -> ReviewSessionView:
     """Restaura o estado anterior, apaga o log e devolve a sessão com este cartão na frente."""
@@ -45,5 +46,11 @@ async def undo_review(
     await db.delete(log)
     await db.commit()
     return await get_session(
-        db, scheduler, now, user_id=user_id, extend=extend, force_card_id=card.id
+        db,
+        scheduler,
+        now,
+        user_id=user_id,
+        voice=voice,
+        extend=extend,
+        force_card_id=card.id,
     )

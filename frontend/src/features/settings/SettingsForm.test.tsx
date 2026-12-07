@@ -21,6 +21,8 @@ const SETTINGS: Settings = {
   reviews_per_day: 100,
   mastered_stability_days: 60,
   leech_lapses: 5,
+  autoplay_term: false,
+  autoplay_sentence: false,
 };
 
 function serveSettings(initial: Settings = SETTINGS) {
@@ -90,6 +92,8 @@ describe("SettingsForm", () => {
         reviews_per_day: 100,
         mastered_stability_days: 60,
         leech_lapses: 5,
+        autoplay_term: false,
+        autoplay_sentence: false,
       },
     ]);
     expect(screen.getByText("US$ 0,0032 de US$ 0,75")).toBeInTheDocument();
@@ -204,6 +208,51 @@ describe("SettingsForm", () => {
         "true",
       );
       expect(screen.queryByText(/Não foi possível concluir/)).not.toBeInTheDocument();
+    });
+  });
+
+  describe("seção Áudio", () => {
+    it("carrega os interruptores desligados por padrão, com a explicação", async () => {
+      serveSettings();
+      await renderWithRouter(<SettingsForm />);
+
+      expect(
+        await screen.findByRole("switch", { name: "Tocar o termo automaticamente" }),
+      ).not.toBeChecked();
+      expect(
+        screen.getByRole("switch", { name: "Tocar a frase automaticamente" }),
+      ).not.toBeChecked();
+      expect(
+        screen.getByText("Toca quando a frente do cartão aparece na revisão."),
+      ).toBeInTheDocument();
+    });
+
+    it("carrega os valores salvos", async () => {
+      serveSettings({ ...SETTINGS, autoplay_term: true, autoplay_sentence: false });
+      await renderWithRouter(<SettingsForm />);
+
+      expect(
+        await screen.findByRole("switch", { name: "Tocar o termo automaticamente" }),
+      ).toBeChecked();
+      expect(
+        screen.getByRole("switch", { name: "Tocar a frase automaticamente" }),
+      ).not.toBeChecked();
+    });
+
+    it("alternar e salvar envia os dois campos", async () => {
+      const sent = serveSettings({ ...SETTINGS, autoplay_term: true });
+      await renderWithRouter(<SettingsForm />);
+      const user = userEvent.setup();
+
+      await user.click(
+        await screen.findByRole("switch", { name: "Tocar o termo automaticamente" }),
+      );
+      await user.click(screen.getByRole("switch", { name: "Tocar a frase automaticamente" }));
+      await user.click(screen.getByRole("button", { name: "Salvar" }));
+
+      expect(await screen.findByText("Configurações salvas.")).toBeInTheDocument();
+      expect(sent[0]).toMatchObject({ autoplay_term: false, autoplay_sentence: true });
+      expect(screen.getByRole("switch", { name: "Tocar a frase automaticamente" })).toBeChecked();
     });
   });
 });

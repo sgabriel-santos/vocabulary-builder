@@ -2,6 +2,7 @@ import uuid
 
 from pydantic import BaseModel, Field
 
+from app.api.v1.schemas.audio import AudioRefOut
 from app.domain.review import FrontKind, Mastery, Rating
 
 
@@ -21,6 +22,7 @@ class ReviewTermRef(BaseModel):
     id: uuid.UUID
     text: str
     ipa: str | None
+    audio: AudioRefOut
 
 
 class CardFront(BaseModel):
@@ -28,11 +30,13 @@ class CardFront(BaseModel):
     # `[start, end)` em code points (Python); o cliente confere o trecho antes de marcar.
     highlight: tuple[int, int] | None
     kind: FrontKind
+    audio: AudioRefOut
 
 
 class SenseExample(BaseModel):
     text: str
     translation_pt: str | None
+    audio: AudioRefOut
 
 
 class BackSense(BaseModel):
@@ -76,6 +80,9 @@ class ReviewCard(BaseModel):
 class ReviewSessionResponse(BaseModel):
     summary: SessionSummarySchema
     card: ReviewCard | None
+    upcoming_audio: list[AudioRefOut] = Field(
+        description="Áudios prontos do termo e da frente do próximo cartão provável"
+    )
 
 
 class GradeRequest(BaseModel):

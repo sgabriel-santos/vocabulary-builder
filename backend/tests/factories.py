@@ -1,6 +1,8 @@
 """Montagem de cenários via ORM, sem passar pelos casos de uso."""
 
 import uuid
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
@@ -8,6 +10,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.db.models import (
+    AudioClip,
     Card,
     Occurrence,
     ProviderCallLog,
@@ -17,12 +20,24 @@ from app.adapters.db.models import (
     User,
     UserSettings,
 )
-from app.domain.enrichment import EnrichmentResult, to_payload
+from app.application.session import SessionFactory
+from app.domain.audio import AudioStatus, normalize_audio_text, text_hash
+from app.domain.enrichment import EnrichmentResult, ProviderOperation, to_payload
 from app.domain.review import ExerciseType, Rating, RatingSource
 from app.domain.terms import TermOrigin, display_text, normalize_term
 from tests.fakes.llm import enrichment_response
 
 DEFAULT_CREATED_AT = datetime(2025, 12, 1, 12, tzinfo=UTC)
+
+
+def single_session_factory(db: AsyncSession) -> SessionFactory:
+    """Fábrica para o worker que entrega sempre a sessão do teste (transação desfeita no fim)."""
+
+    @asynccontextmanager
+    async def session() -> AsyncGenerator[AsyncSession]:
+        yield db
+
+    return session
 
 
 async def make_term(
@@ -174,3 +189,55 @@ async def make_review_log(
     db.add(log)
     await db.flush()
     return log
+
+
+async def make_audio_clip(
+    db: AsyncSession,
+    user: User,
+    text: str,
+    *,
+    voice: str = "en-US-Chirp3-HD-Achird",
+    status: AudioStatus = AudioStatus.PENDING,
+    queued_at: datetime = DEFAULT_CREATED_AT,
+    **overrides: Any,
+) -> AudioClip:
+    normalized = normalize_audio_text(text)
+    assert normalized is not None
+    clip = AudioClip(
+        user_id=user.id,
+        voice=voice,
+        text=normalized,
+        text_hash=text_hash(normalized),
+        status=status.value,
+        queued_at=queued_at,
+        **overrides,
+    )
+    db.add(clip)
+    await db.flush()
+    return clip
+
+
+async def make_tts_log(
+    db: AsyncSession,
+    user: User,
+    characters: int | None,
+    at: datetime,
+    *,
+    cost: str = "0",
+    success: bool = True,
+) -> None:
+    db.add(
+        ProviderCallLog(
+            user_id=user.id,
+            processing_id=uuid.uuid4(),
+            provider="fake",
+            model="fake-voice",
+            operation=ProviderOperation.SYNTHESIZE_SPEECH.value,
+            input_characters=characters,
+            latency_ms=700,
+            estimated_cost_usd=Decimal(cost),
+            success=success,
+            created_at=at,
+        )
+    )
+    await db.flush()

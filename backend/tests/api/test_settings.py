@@ -9,7 +9,7 @@ from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.adapters.db.models import Card, Term, User
+from app.adapters.db.models import Card, Term, User, UserSettings
 from app.domain.terms import TermStatus
 from tests.factories import make_call_log, make_card, make_term, set_daily_limit
 from tests.fakes.clock import FakeClock
@@ -224,3 +224,82 @@ async def test_settings_are_isolated_per_user(
 async def test_settings_require_session(client: AsyncClient) -> None:
     assert (await client.get(SETTINGS)).status_code == 401
     assert (await client.put(SETTINGS, json=VALID)).status_code == 401
+
+
+# --- Áudio (E4: RF-010) ---
+
+
+async def test_autoplay_is_off_by_default(auth_client: AsyncClient) -> None:
+    body = (await auth_client.get(SETTINGS)).json()
+
+    assert (body["autoplay_term"], body["autoplay_sentence"]) == (False, False)
+
+
+@pytest.mark.parametrize(
+    "autoplay",
+    [
+        {"autoplay_term": True},
+        {"autoplay_sentence": True},
+        {"autoplay_term": True, "autoplay_sentence": True},
+    ],
+)
+async def test_put_turns_autoplay_on(auth_client: AsyncClient, autoplay: dict[str, bool]) -> None:
+    saved = await auth_client.put(SETTINGS, json=VALID | autoplay)
+    read = await auth_client.get(SETTINGS)
+
+    expected = {"autoplay_term": False, "autoplay_sentence": False} | autoplay
+    for body in (saved.json(), read.json()):
+        assert {k: body[k] for k in expected} == expected
+
+
+async def test_put_without_autoplay_keeps_saved_values(auth_client: AsyncClient) -> None:
+    await auth_client.put(SETTINGS, json=VALID | {"autoplay_term": True})
+    await auth_client.put(SETTINGS, json=VALID | {"autoplay_sentence": True})
+    body = (await auth_client.put(SETTINGS, json=VALID | {"interests": "music"})).json()
+
+    assert (body["autoplay_term"], body["autoplay_sentence"]) == (True, True)
+    assert body["interests"] == "music"
+
+
+async def test_put_turns_autoplay_off(auth_client: AsyncClient) -> None:
+    on = {"autoplay_term": True, "autoplay_sentence": True}
+    await auth_client.put(SETTINGS, json=VALID | on)
+
+    body = (await auth_client.put(SETTINGS, json=VALID | {"autoplay_term": False})).json()
+
+    assert (body["autoplay_term"], body["autoplay_sentence"]) == (False, True)
+
+
+async def test_put_autoplay_with_invalid_type_is_rejected(auth_client: AsyncClient) -> None:
+    response = await auth_client.put(SETTINGS, json=VALID | {"autoplay_term": "maybe"})
+
+    assert response.status_code == 422
+    assert (await auth_client.get(SETTINGS)).json()["autoplay_term"] is False
+
+
+async def test_put_autoplay_updates_updated_at(
+    auth_client: AsyncClient, db_session: AsyncSession, user: User, fake_clock: FakeClock
+) -> None:
+    await auth_client.put(SETTINGS, json=VALID)
+    fake_clock.advance(timedelta(hours=1))
+
+    await auth_client.put(SETTINGS, json=VALID | {"autoplay_sentence": True})
+
+    row = await db_session.scalar(
+        select(UserSettings)
+        .where(UserSettings.user_id == user.id)
+        .execution_options(populate_existing=True)
+    )
+    assert row is not None
+    assert (row.autoplay_sentence, row.updated_at) == (True, fake_clock.now())
+
+
+async def test_autoplay_is_isolated_per_user(
+    auth_client: AsyncClient, db_session: AsyncSession, other_user: User
+) -> None:
+    db_session.add(UserSettings(user_id=other_user.id, autoplay_term=True, autoplay_sentence=True))
+    await db_session.flush()
+
+    body = (await auth_client.get(SETTINGS)).json()
+
+    assert (body["autoplay_term"], body["autoplay_sentence"]) == (False, False)

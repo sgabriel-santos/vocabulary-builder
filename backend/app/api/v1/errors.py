@@ -7,6 +7,7 @@ from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
 
 from app.api.v1.schemas.terms import ErrorInfo, ErrorResponse, TermRef
+from app.application.audio.errors import AudioNotFailed, AudioNotFound
 from app.application.enrichment.errors import (
     DailyLimitReached,
     MergeStale,
@@ -76,6 +77,8 @@ _SIMPLE_ERRORS = {
     CardStale: (status.HTTP_409_CONFLICT, "card_stale"),
     ReviewNotFound: (status.HTTP_404_NOT_FOUND, "review_not_found"),
     UndoUnavailable: (status.HTTP_409_CONFLICT, "undo_unavailable"),
+    AudioNotFound: (status.HTTP_404_NOT_FOUND, "audio_not_found"),
+    AudioNotFailed: (status.HTTP_409_CONFLICT, "audio_not_failed"),
 }
 
 

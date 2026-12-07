@@ -41,9 +41,9 @@ from app.domain.enrichment import (
     EnrichmentResult,
     EnrichmentValidationError,
     KeepText,
-    LLMOperation,
     ProcessingOutcome,
     ProposeMerge,
+    ProviderOperation,
     SentenceOrigin,
     day_start_utc,
     decide_text,
@@ -144,7 +144,7 @@ async def run_processing(
     prompt = claimed.prompt
     schema = enrichment_json_schema()
     history: list[RepairTurn] = []
-    operation = LLMOperation.ENRICH_TERM
+    operation = ProviderOperation.ENRICH_TERM
     transient_failures = 0
 
     while True:
@@ -176,7 +176,7 @@ async def run_processing(
             if history:
                 return await mark_failed(db, claimed, clock, "invalid_response", error.message)
             history = [RepairTurn(response.text, repair_instruction(error.message))]
-            operation = LLMOperation.ENRICH_TERM_REPAIR
+            operation = ProviderOperation.ENRICH_TERM_REPAIR
             continue
         return await apply_result(db, claimed, result, llm, clock)
 
@@ -187,7 +187,7 @@ async def _log_call(
     llm: LLMProvider,
     clock: Clock,
     config: ProcessingConfig,
-    operation: LLMOperation,
+    operation: ProviderOperation,
     outcome: LLMResult | LLMError,
 ) -> None:
     """Grava a chamada numa transação própria: o gasto conta seja qual for o desfecho."""

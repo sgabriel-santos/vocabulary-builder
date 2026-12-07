@@ -1,6 +1,7 @@
-"""Configurações do usuário (IA e revisão): leitura com padrões e upsert."""
+"""Configurações do usuário (IA, revisão e áudio): leitura com padrões e upsert."""
 
 import uuid
+from dataclasses import dataclass
 from datetime import datetime
 
 from sqlalchemy import select
@@ -24,15 +25,36 @@ async def get_settings(db: AsyncSession, user_id: uuid.UUID) -> ValidatedSetting
     return ValidatedSettings(CefrLevel(row.cefr_level), row.interests, row.daily_cost_limit_usd)
 
 
+@dataclass(frozen=True)
+class AutoplaySettings:
+    """RF-010 da E4: desligadas por padrão."""
+
+    term: bool = False
+    sentence: bool = False
+
+
+async def get_autoplay_settings(db: AsyncSession, user_id: uuid.UUID) -> AutoplaySettings:
+    row = await db.scalar(select(UserSettings).where(UserSettings.user_id == user_id))
+    if row is None:
+        return AutoplaySettings()
+    return AutoplaySettings(term=row.autoplay_term, sentence=row.autoplay_sentence)
+
+
 async def update_settings(
     db: AsyncSession,
     user_id: uuid.UUID,
     settings: ValidatedSettings,
     review: ReviewSettings,
     now: datetime,
+    *,
+    autoplay_term: bool | None = None,
+    autoplay_sentence: bool | None = None,
 ) -> None:
-    """Não reprocessa termos nem altera cartões: valem dali em diante (RN-015 da E2 e da E3)."""
-    values = {
+    """Não reprocessa termos nem altera cartões: valem dali em diante (RN-015 da E2 e da E3).
+
+    Autoplay `None` mantém o valor salvo (ou o padrão, na primeira gravação).
+    """
+    values: dict[str, object] = {
         "cefr_level": settings.cefr_level.value,
         "interests": settings.interests,
         "daily_cost_limit_usd": settings.daily_cost_limit_usd,
@@ -44,6 +66,10 @@ async def update_settings(
         # O upsert não dispara o onupdate do modelo.
         "updated_at": now,
     }
+    if autoplay_term is not None:
+        values["autoplay_term"] = autoplay_term
+    if autoplay_sentence is not None:
+        values["autoplay_sentence"] = autoplay_sentence
     await db.execute(
         pg_insert(UserSettings)
         .values(user_id=user_id, **values)

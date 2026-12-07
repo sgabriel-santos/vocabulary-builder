@@ -10,7 +10,7 @@
 - **Hospedagem (q3, resolvida):** VPS (Hostinger KVM 2, Brasil) com Docker Compose e Caddy; frontend e API na mesma origem; Postgres em container no VPS com backup diário criptografado em storage externo (implementado na E1, quando passam a existir dados reais). Ver [ADR 0001](adr/0001-hosting-vps-compose-caddy.md) e [ADR 0002](adr/0002-postgres-on-vps-with-offsite-backup.md).
 - **Autenticação (q2, resolvida):** e-mail + senha com sessão server-side em cookie `HttpOnly`. Ver [ADR 0003](adr/0003-auth-password-server-side-sessions.md).
 - **Scaffolding completo:** [`scaffolding-specification.md`](scaffolding-specification.md).
-- **Infraestrutura entra só quando necessária:** backup externo na E1, fila no Postgres e worker na E2 ([ADR 0014](adr/0014-postgres-queue-and-worker-service.md)), object storage na E4.
+- **Infraestrutura entra só quando necessária:** backup externo na E1, fila no Postgres e worker na E2 ([ADR 0014](adr/0014-postgres-queue-and-worker-service.md)), armazenamento de áudio na E4 (volume na VPS, [ADR 0018](adr/0018-audio-storage-vps-volume.md); object storage só quando houver arquivos grandes).
 - **Ordem:** captura → enriquecimento → revisão (a IA vem antes da revisão).
 
 ## Visão geral
@@ -21,7 +21,7 @@
 | E1 | Para de perder palavras | Backup externo | — |
 | E2 | Termos explicados automaticamente | Fila, worker, LLM | q4, q5 |
 | E3 | Hábito diário de revisão | FSRS | q10 |
-| E4 | Ouvir e praticar | Object storage, TTS | provedor TTS, q7, q9 |
+| E4 | Ouvir termos e frases | Volume de áudio na VPS, TTS | provedor TTS, storage (resolvidas no blueprint; q7 resolvida) |
 | E5 | Ponto de partida sem lista própria | Listas de frequência | q14, q8 |
 
 Ao final da E5, o **critério de pronto do MVP** (seção 14) é atingido.
@@ -119,23 +119,35 @@ Ao final da E5, o **critério de pronto do MVP** (seção 14) é atingido.
 
 ---
 
-## E4 — Áudio, lacuna e exportação
+## E4 — Áudio dos termos e das frases
 
-**Objetivo:** enriquecer a revisão com áudio e exercícios objetivos e garantir a portabilidade dos dados.
+**Status:** implementada ([FRD](term-audio/frd-term-audio.md), [blueprint](term-audio/blueprint-term-audio.md)); falta a validação em produção (T-018).
+
+**Objetivo:** ouvir como o termo e as frases soam, com voz natural, no detalhe do termo e na revisão.
 
 **Escopo:**
-- F-11: TTS do termo e das frases, gerado no worker, armazenado e reaproveitado; pré-carregamento do áudio do próximo cartão.
-- Object storage (MinIO local, S3 compatível em produção); ports `ObjectStorage` (URLs assinadas) e `TTSProvider`.
-- F-08: **cloze** com frase gerada sob demanda, correção automática tolerante a flexões e nota automática (seção 10.4).
-- Regra de progressão de exercício por estabilidade do cartão.
-- F-14: exportação completa em JSON.
-- Modelo: `MediaAsset`.
+- F-11: TTS do termo, das frases da IA, das frases de contexto e das frases próprias, gerado no worker depois do enriquecimento (que tem prioridade), guardado e reaproveitado; inclui o backlog.
+- Botões de ouvir no detalhe e no cartão (frente e verso), ouvir frases a 0,75×, pré-carregamento do próximo cartão, reprodução automática opcional (desligada por padrão).
+- Google Cloud TTS, voz Chirp 3 HD Achird ([ADR 0017](adr/0017-tts-google-cloud-chirp3.md)); arquivos no disco da VPS servidos pela API com a sessão ([ADR 0018](adr/0018-audio-storage-vps-volume.md)); ports `TTSProvider` e `AudioStorage`.
+- Custo real (zero dentro da franquia mensal) no mesmo limite diário do enriquecimento, com trava mensal da franquia.
+- Modelo: `AudioClip` (o áudio é também o item da fila, ADR 0014).
 
-**Fora do escopo:** gravação de voz (Fase 2), imagens, exportação Anki.
+**Fora do escopo:** lacuna e progressão (em espera, abaixo), exportação (fim do MVP), gravação de voz (Fase 2), imagens.
 
-**Decisões necessárias:** provedor de TTS, q7 (sotaque; padrão americano), q9 (limiar de progressão; valor inicial simples e calibrável).
+**Decisões:** provedor de TTS (amostras ouvidas pelo usuário) e storage de arquivos, resolvidas no blueprint. q7 resolvida: sotaque americano, sem opção de troca.
 
-**Pronto quando:** os cartões tocam áudio sem atraso, o cloze aparece para cartões mais estáveis e o JSON com todos os dados pode ser baixado.
+**Pronto quando:** o termo e as frases tocam com voz natural e sem atraso no celular, inclusive os termos antigos.
+
+> **Mudança de 2026-12-06:** a E4 original (áudio, lacuna e exportação) foi dividida para entregar o áudio antes. A lacuna e a progressão ficam em espera, para depois do áudio; a exportação vai para o fim do MVP.
+
+---
+
+## Em espera — Lacuna e progressão de exercício
+
+Retirada da E4 original. Volta à discussão depois da E4, com o uso real dos cartões (faz diferença quando houver cartões estáveis).
+
+- F-08: **cloze** com frase gerada sob demanda, correção automática tolerante a flexões e nota automática (seção 10.4 do overview).
+- Regra de progressão de exercício por estabilidade do cartão (q9).
 
 ---
 
@@ -155,6 +167,12 @@ Ao final da E5, o **critério de pronto do MVP** (seção 14) é atingido.
 **Decisões necessárias:** q14 (listas de frequência e licenças), q8 (nível; começar autodeclarado).
 
 **Pronto quando:** sem lista própria, o usuário gera termos pelo app, estuda esses termos e não vê de novo o que marcou como conhecido.
+
+---
+
+## Fim do MVP — Exportação
+
+- F-14: exportação completa em JSON. Retirada da E4 original em 2026-12-06: não entrega valor imediato ao usuário.
 
 ---
 

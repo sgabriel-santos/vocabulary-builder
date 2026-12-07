@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 
 import type { components } from "@/api/schema";
+import { SentenceAudio } from "@/features/audio/SentenceAudio";
 import { cn } from "@/lib/utils";
 
 import { REPROCESS_HINT } from "./labels";
@@ -16,14 +17,17 @@ function Sense({ sense, highlighted = false }: { sense: BackSense; highlighted?:
       <p className={cn(highlighted && "text-lg font-medium")}>{sense.definition_en}</p>
       <p className="text-muted-foreground">{sense.translation_pt}</p>
       {sense.example && (
-        <p className="pt-1 text-sm italic">
-          {sense.example.text}
-          {sense.example.translation_pt && (
-            <span className="text-muted-foreground block not-italic">
-              {sense.example.translation_pt}
-            </span>
-          )}
-        </p>
+        <div className="flex items-start gap-2 pt-1">
+          <p className="text-sm italic">
+            {sense.example.text}
+            {sense.example.translation_pt && (
+              <span className="text-muted-foreground block not-italic">
+                {sense.example.translation_pt}
+              </span>
+            )}
+          </p>
+          <SentenceAudio audio={sense.example.audio} label={sense.example.text} />
+        </div>
       )}
     </div>
   );

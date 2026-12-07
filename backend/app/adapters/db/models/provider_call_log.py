@@ -6,7 +6,7 @@ from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Integer, Nu
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.adapters.db.base import Base, UUIDPrimaryKeyMixin, in_list
-from app.domain.enrichment import LLMOperation, ProcessingOutcome
+from app.domain.enrichment import ProcessingOutcome, ProviderOperation
 
 ERROR_MESSAGE_MAX = 500
 
@@ -16,7 +16,7 @@ class ProviderCallLog(UUIDPrimaryKeyMixin, Base):
 
     __tablename__ = "provider_call_logs"
     __table_args__ = (
-        CheckConstraint(in_list("operation", LLMOperation), name="operation"),
+        CheckConstraint(in_list("operation", ProviderOperation), name="operation"),
         CheckConstraint(
             in_list("processing_outcome", ProcessingOutcome), name="processing_outcome"
         ),
@@ -32,6 +32,8 @@ class ProviderCallLog(UUIDPrimaryKeyMixin, Base):
     operation: Mapped[str] = mapped_column(String(24))
     input_tokens: Mapped[int | None] = mapped_column(Integer)
     output_tokens: Mapped[int | None] = mapped_column(Integer)
+    # Caracteres cobrados pelo TTS; nulo nas chamadas de LLM e nas falhas.
+    input_characters: Mapped[int | None] = mapped_column(Integer)
     latency_ms: Mapped[int] = mapped_column(Integer)
     estimated_cost_usd: Mapped[Decimal] = mapped_column(Numeric(12, 8))
     success: Mapped[bool]

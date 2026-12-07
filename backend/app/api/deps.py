@@ -10,6 +10,8 @@ from app.application.auth.dto import AuthenticatedUser
 from app.application.auth.resolve_session import resolve_session
 from app.core.config import Settings
 from app.core.container import (
+    get_audio_config,
+    get_audio_storage,
     get_clock,
     get_db_session,
     get_password_hasher,
@@ -17,6 +19,8 @@ from app.core.container import (
     get_settings_dep,
 )
 from app.core.rate_limit import InMemoryRateLimiter
+from app.domain.audio import AudioConfig
+from app.ports.audio_storage import AudioStorage
 from app.ports.clock import Clock
 from app.ports.password_hasher import PasswordHasher
 from app.ports.scheduler import Scheduler
@@ -26,6 +30,19 @@ SettingsDep = Annotated[Settings, Depends(get_settings_dep)]
 ClockDep = Annotated[Clock, Depends(get_clock)]
 HasherDep = Annotated[PasswordHasher, Depends(get_password_hasher)]
 SchedulerDep = Annotated[Scheduler, Depends(get_scheduler)]
+
+
+# Wrappers: as funções do container recebem `Settings` puro, que o FastAPI leria como corpo.
+def audio_config(settings: SettingsDep) -> AudioConfig:
+    return get_audio_config(settings)
+
+
+def audio_storage(settings: SettingsDep) -> AudioStorage:
+    return get_audio_storage(settings)
+
+
+AudioConfigDep = Annotated[AudioConfig, Depends(audio_config)]
+AudioStorageDep = Annotated[AudioStorage, Depends(audio_storage)]
 
 _UNSAFE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 

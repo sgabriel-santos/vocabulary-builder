@@ -60,7 +60,21 @@ class Settings(BaseSettings):
     enrichment_retry_base_seconds: float = 2
     worker_heartbeat_path: Path = Path(tempfile.gettempdir()) / "vocab-worker-heartbeat"
 
-    @field_validator("gemini_api_key", "llm_thinking_level", mode="before")
+    # Áudio (TTS). Sem credencial, a fila de áudio fica pausada e o enriquecimento segue.
+    tts_voice: str = "en-US-Chirp3-HD-Achird"
+    tts_language_code: str = "en-US"
+    tts_usd_per_mchar: Decimal = Decimal("30")
+    tts_free_chars_per_month: int = 900_000
+    tts_stop_at_free_tier: bool = True
+    tts_timeout_seconds: float = 30
+    tts_retry_base_seconds: float = 2
+    tts_config_error_pause_seconds: float = 600
+    gcp_tts_credentials_file: Path | None = None
+    audio_storage_dir: Path = Path(".data/audio")
+
+    @field_validator(
+        "gemini_api_key", "llm_thinking_level", "gcp_tts_credentials_file", mode="before"
+    )
     @classmethod
     def _empty_as_none(cls, value: object) -> object:
         # `.env` com `CHAVE=` vazio significa "não definido".

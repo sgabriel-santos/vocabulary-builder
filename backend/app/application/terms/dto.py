@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
+from app.application.audio.lookup import AudioRef
 from app.application.review.dto import CardBadgeView, CardReviewView
 from app.domain.terms import ClassifiedLine
 
@@ -69,6 +70,8 @@ class OccurrenceView:
     source_timestamp_seconds: int | None
     captured_at: datetime
     sense_index: int | None
+    # Só no detalhe do termo; `None` sem enriquecimento ou sem frase (RF-006).
+    context_audio: AudioRef | None = None
 
 
 @dataclass(frozen=True)
@@ -84,6 +87,8 @@ class SentenceView:
     text: str
     translation_pt: str | None
     origin: str
+    # Só no detalhe do termo; `None` sem enriquecimento (RF-006).
+    audio: AudioRef | None = None
 
 
 @dataclass(frozen=True)
@@ -108,3 +113,5 @@ class TermDetail:
     spelling_corrected_from: str | None
     text_confirmed: bool
     review: CardReviewView | None
+    # `None` sem enriquecimento (RF-006).
+    audio: AudioRef | None
