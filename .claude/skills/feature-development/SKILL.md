@@ -98,6 +98,15 @@ Apresente um resumo conciso:
 - **Desvios do plano**: se houve algum ajuste, o que e por quê
 - **Próximas tarefas sugeridas**: com base nas dependências do Blueprint, quais tarefas estão desbloqueadas para a próxima sessão
 
+## Modo autônomo
+
+Quando o pedido vem do workflow `blueprint-sessions` (o prompt diz "modo autônomo"), não há usuário para responder:
+
+- **Fase 2**: monte o plano para si mesmo e siga para a implementação, sem pedir aprovação.
+- **Desvios e erros (Fase 3)**: aplique os critérios da seção "Execução autônoma de sessões" do `CLAUDE.md`. Desvio pequeno e local segue, registrado em nota no blueprint; os demais casos encerram a sessão com status `blocked` e o motivo.
+- **Fase 5**: o relatório é a resposta estruturada pedida pelo workflow.
+- Não faça commit nem atualize a memória: o workflow cuida disso.
+
 ## Princípios
 
 - **Fiel ao Blueprint e ao FRD**: implemente o que foi planejado e especificado — não adicione features, refactors ou melhorias que não estão no escopo da tarefa
