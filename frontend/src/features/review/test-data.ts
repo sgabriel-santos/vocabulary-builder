@@ -64,6 +64,6 @@ export function session(card: ReviewCard | null, summary: Partial<Summary> = {})
       ...summary,
     },
     card,
-    upcoming_audio: [],
+    upcoming_audio: [] as AudioRef[],
   };
 }

@@ -1,0 +1,132 @@
+import { renderHook } from "@testing-library/react";
+
+import type { AudioPlayer, PlayOptions } from "./audio-player";
+import { type AutoplaySettings, useAutoplay } from "./useAutoplay";
+
+const TERM = { status: "ready", clip_id: "term" } as const;
+const FRONT = { status: "ready", clip_id: "front" } as const;
+const GENERATING = { status: "generating", clip_id: null } as const;
+const BOTH: AutoplaySettings = { autoplay_term: true, autoplay_sentence: true };
+
+function fakePlayer() {
+  const calls: { url: string; options: PlayOptions | undefined }[] = [];
+  const player: AudioPlayer = {
+    play: (url, options) => {
+      calls.push({ url, options });
+      return Promise.resolve();
+    },
+    stop: () => undefined,
+    getNowPlaying: () => null,
+    subscribe: () => () => undefined,
+  };
+  const end = (index: number) => {
+    calls[index]?.options?.onEnded?.();
+  };
+  return { player, calls, urls: () => calls.map((call) => call.url), end };
+}
+
+type Props = Parameters<typeof useAutoplay>[0];
+
+function setup(props: Partial<Props> = {}) {
+  const fake = fakePlayer();
+  const initialProps: Props = {
+    cardKey: "card-1:1",
+    revealed: false,
+    term: TERM,
+    front: FRONT,
+    settings: BOTH,
+    player: fake.player,
+    ...props,
+  };
+  const hook = renderHook(
+    (p: Props) => {
+      useAutoplay(p);
+    },
+    { initialProps },
+  );
+  return { ...fake, ...hook, initialProps };
+}
+
+describe("useAutoplay", () => {
+  it("desligado não toca nada", () => {
+    const { urls } = setup({ settings: { autoplay_term: false, autoplay_sentence: false } });
+    expect(urls()).toEqual([]);
+  });
+
+  it("só o termo", () => {
+    const { urls, end } = setup({ settings: { autoplay_term: true, autoplay_sentence: false } });
+    end(0);
+    expect(urls()).toEqual(["/api/v1/audio/term"]);
+  });
+
+  it("só a frase", () => {
+    const { urls } = setup({ settings: { autoplay_term: false, autoplay_sentence: true } });
+    expect(urls()).toEqual(["/api/v1/audio/front"]);
+  });
+
+  it("os dois tocam em sequência: a frase depois do fim do termo", () => {
+    const { urls, end } = setup();
+    expect(urls()).toEqual(["/api/v1/audio/term"]);
+
+    end(0);
+    expect(urls()).toEqual(["/api/v1/audio/term", "/api/v1/audio/front"]);
+    end(1);
+    expect(urls()).toHaveLength(2);
+  });
+
+  it("toca sem `onError`: o bloqueio do navegador é ignorado", () => {
+    const { calls } = setup();
+    expect(calls[0]?.options?.onError).toBeUndefined();
+  });
+
+  it("áudio indisponível é pulado", () => {
+    const { urls } = setup({ term: GENERATING });
+    expect(urls()).toEqual(["/api/v1/audio/front"]);
+  });
+
+  it("cartão sem frase toca só o termo", () => {
+    const { urls, end } = setup({ front: undefined });
+    end(0);
+    expect(urls()).toEqual(["/api/v1/audio/term"]);
+  });
+
+  it("trocar de cartão cancela a sequência e toca o novo", () => {
+    const { urls, end, rerender, initialProps } = setup();
+
+    rerender({
+      ...initialProps,
+      cardKey: "card-2:1",
+      term: { status: "ready", clip_id: "term-2" },
+      front: GENERATING,
+    });
+    end(0); // fim do termo do cartão anterior
+    expect(urls()).toEqual(["/api/v1/audio/term", "/api/v1/audio/term-2"]);
+  });
+
+  it("revelar o verso não toca de novo", () => {
+    const { urls, rerender, initialProps } = setup();
+    rerender({ ...initialProps, revealed: true });
+    expect(urls()).toEqual(["/api/v1/audio/term"]);
+  });
+
+  it("cartão que já aparece revelado não toca", () => {
+    const { urls } = setup({ revealed: true });
+    expect(urls()).toEqual([]);
+  });
+
+  it("espera as configurações carregarem", () => {
+    const { urls, rerender, initialProps } = setup({ settings: undefined });
+    expect(urls()).toEqual([]);
+
+    rerender({ ...initialProps, settings: BOTH });
+    expect(urls()).toEqual(["/api/v1/audio/term"]);
+
+    rerender({ ...initialProps, settings: { ...BOTH } });
+    expect(urls()).toHaveLength(1);
+  });
+
+  it("sem cartão não toca", () => {
+    const { urls } = setup({ cardKey: null });
+    expect(urls()).toEqual([]);
+  });
+});

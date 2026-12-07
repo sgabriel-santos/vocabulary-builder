@@ -73,6 +73,10 @@ export function AudioButton({ audio, label, variant, slow = false }: AudioButton
       aria-disabled={reason !== undefined || undefined}
       data-playing={playing || undefined}
       className="data-playing:text-primary aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+      // Sem foco no clique: o espaço segue com o atalho da revisão (revelar), não com este botão.
+      onMouseDown={(event) => {
+        event.preventDefault();
+      }}
       onClick={handleClick}
     >
       <Icon aria-hidden="true" />

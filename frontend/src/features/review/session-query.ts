@@ -11,6 +11,7 @@ export type ReviewCard = Omit<Schemas["ReviewCard"], "front"> & {
 export interface ReviewSessionData {
   summary: Schemas["SessionSummarySchema"];
   card: ReviewCard | null;
+  upcoming_audio: Schemas["AudioRefOut"][];
 }
 
 export const SESSION_KEY = ["get", "/api/v1/review/session"] as const;

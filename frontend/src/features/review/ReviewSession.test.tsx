@@ -1,9 +1,12 @@
-import { screen } from "@testing-library/react";
+import { cleanup, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
+import type { MockInstance } from "vitest";
 
 import type { components } from "@/api/schema";
-import { http } from "@/test/handlers";
+import { audioPlayer } from "@/features/audio/audio-player";
+import { resetPrefetchedAudio } from "@/features/audio/prefetch";
+import { defaultSettings, http } from "@/test/handlers";
 import { renderWithRouter } from "@/test/render";
 import { server } from "@/test/server";
 
@@ -393,5 +396,217 @@ describe("ReviewSession", () => {
 
     expect(await screen.findByRole("heading", { name: "Sessão concluída" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Desfazer" })).toBeInTheDocument();
+  });
+});
+
+describe("ReviewSession — áudio", () => {
+  type AudioRef = components["schemas"]["AudioRefOut"];
+  const ready = (clipId: string): AudioRef => ({ status: "ready", clip_id: clipId });
+
+  const [firstSense, secondSense] = reviewCard().back.senses;
+  if (!firstSense || !secondSense) throw new Error("sentidos ausentes");
+
+  const AUDIO_CARD = reviewCard({
+    term: { id: TERM_ID, text: "give up", ipa: "/ɡɪv ʌp/", audio: ready("term") },
+    front: {
+      text: "She gave up smoking.",
+      highlight: [4, 11],
+      kind: "occurrence",
+      audio: ready("front"),
+    },
+    back: {
+      ...reviewCard().back,
+      senses: [
+        firstSense,
+        {
+          ...secondSense,
+          example: {
+            text: "They gave up after a long siege.",
+            translation_pt: "Eles se renderam.",
+            audio: ready("example"),
+          },
+        },
+      ],
+    },
+  });
+  const AUDIO_NEXT = reviewCard({
+    card_id: "33333333-3333-4333-8333-333333333333",
+    version: 1,
+    term: {
+      id: "44444444-4444-4444-8444-444444444444",
+      text: "bank",
+      ipa: null,
+      audio: ready("t2"),
+    },
+    front: {
+      text: "I went to the bank.",
+      highlight: [14, 18],
+      kind: "occurrence",
+      audio: NO_AUDIO,
+    },
+  });
+
+  let play: MockInstance<HTMLMediaElement["play"]>;
+
+  beforeEach(() => {
+    resetPrefetchedAudio();
+    play = vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
+    vi.spyOn(HTMLMediaElement.prototype, "pause").mockReturnValue(undefined);
+  });
+  afterEach(() => {
+    // Desmonta antes de restaurar o `pause` (a desmontagem para o áudio).
+    cleanup();
+    audioPlayer.stop();
+    vi.restoreAllMocks();
+  });
+
+  function captureAudioFetches() {
+    const fetched: string[] = [];
+    server.use(
+      http.get("/api/v1/audio/{clip_id}", ({ params, response }) => {
+        fetched.push(params.clip_id);
+        return response.untyped(new HttpResponse(new Uint8Array([0xff]), { status: 200 }));
+      }),
+    );
+    return fetched;
+  }
+
+  function serveSettings(autoplay: { autoplay_term: boolean; autoplay_sentence: boolean }) {
+    server.use(
+      http.get("/api/v1/settings", ({ response }) =>
+        response(200).json({ ...defaultSettings(), ...autoplay }),
+      ),
+    );
+  }
+
+  it("botões na frente e no verso; tocar não revela o verso", async () => {
+    serveSession(session(AUDIO_CARD));
+    const { user } = await renderSession();
+    const playSpy = vi.spyOn(audioPlayer, "play");
+
+    await user.click(screen.getByRole("button", { name: "Ouvir: give up" }));
+    await user.click(screen.getByRole("button", { name: "Ouvir devagar: She gave up smoking." }));
+
+    expect(screen.queryByText("to stop doing something")).not.toBeInTheDocument();
+    expect(playSpy).toHaveBeenNthCalledWith(1, "/api/v1/audio/term", expect.anything());
+    expect(playSpy).toHaveBeenNthCalledWith(
+      2,
+      "/api/v1/audio/front",
+      expect.objectContaining({ rate: 0.75 }),
+    );
+
+    await user.keyboard(" ");
+
+    expect(screen.getByText("to stop doing something")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Ouvir: give up" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Ouvir: She gave up smoking." })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Ouvir: They gave up after a long siege." }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Ouvir devagar: They gave up after a long siege." }),
+    ).toBeInTheDocument();
+  });
+
+  it("as teclas continuam valendo depois de tocar um áudio", async () => {
+    serveSession(session(AUDIO_CARD));
+    const requests = captureGrade(gradedOk);
+    const { user } = await renderSession();
+
+    await user.click(screen.getByRole("button", { name: "Ouvir: give up" }));
+    await user.keyboard(" ");
+    await user.click(
+      screen.getByRole("button", { name: "Ouvir: They gave up after a long siege." }),
+    );
+    await user.keyboard("3");
+
+    expect(await findTerm("bank")).toBeInTheDocument();
+    expect(requests[0]?.body.rating).toBe("good");
+  });
+
+  it("aquece os áudios do cartão e do próximo provável a cada resposta", async () => {
+    const fetched = captureAudioFetches();
+    serveSession({ ...session(AUDIO_CARD), upcoming_audio: [ready("t2"), ready("f2")] });
+    captureGrade(() =>
+      HttpResponse.json({
+        review_id: REVIEW_ID,
+        session: { ...session(AUDIO_NEXT), upcoming_audio: [ready("t3")] },
+      }),
+    );
+    const { user } = await renderSession();
+
+    await vi.waitFor(() => {
+      expect(fetched).toEqual(["term", "front", "example", "t2", "f2"]);
+    });
+
+    await user.keyboard(" ");
+    await user.keyboard("3");
+    await findTerm("bank");
+
+    await vi.waitFor(() => {
+      expect(fetched).toEqual(["term", "front", "example", "t2", "f2", "t3"]);
+    });
+  });
+
+  it("autoplay desligado (padrão) não toca", async () => {
+    serveSession(session(AUDIO_CARD));
+    await renderSession();
+    // A consulta das configurações termina depois da sessão.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(play).not.toHaveBeenCalled();
+  });
+
+  it("autoplay ligado toca o termo quando a frente aparece, e de novo no próximo cartão", async () => {
+    serveSettings({ autoplay_term: true, autoplay_sentence: false });
+    serveSession(session(AUDIO_CARD));
+    captureGrade(() => HttpResponse.json({ review_id: REVIEW_ID, session: session(AUDIO_NEXT) }));
+    const playSpy = vi.spyOn(audioPlayer, "play");
+    const { user } = await renderSession();
+
+    await vi.waitFor(() => {
+      expect(playSpy).toHaveBeenCalledWith("/api/v1/audio/term", expect.anything());
+    });
+    await user.keyboard(" ");
+    expect(playSpy).toHaveBeenCalledOnce();
+
+    await user.keyboard("3");
+    await findTerm("bank");
+
+    await vi.waitFor(() => {
+      expect(playSpy).toHaveBeenLastCalledWith("/api/v1/audio/t2", expect.anything());
+    });
+  });
+
+  it("autoplay bloqueado pelo navegador não mostra mensagem", async () => {
+    play.mockRejectedValue(new DOMException("blocked", "NotAllowedError"));
+    serveSettings({ autoplay_term: true, autoplay_sentence: true });
+    serveSession(session(AUDIO_CARD));
+    await renderSession();
+
+    await vi.waitFor(() => {
+      expect(play).toHaveBeenCalled();
+    });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(screen.queryByText("Não foi possível tocar o áudio.")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Toque para ver o verso/ })).toBeInTheDocument();
+  });
+
+  it("trocar de cartão interrompe o áudio", async () => {
+    serveSession(session(AUDIO_CARD));
+    captureGrade(gradedOk);
+    const { user } = await renderSession();
+    const stop = vi.spyOn(audioPlayer, "stop");
+
+    await user.keyboard(" ");
+    await user.click(screen.getByRole("button", { name: "Ouvir: give up" }));
+    expect(audioPlayer.getNowPlaying()?.url).toBe("/api/v1/audio/term");
+
+    await user.keyboard("3");
+    await findTerm("bank");
+
+    expect(stop).toHaveBeenCalled();
+    expect(audioPlayer.getNowPlaying()).toBeNull();
   });
 });
