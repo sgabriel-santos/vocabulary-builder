@@ -373,10 +373,58 @@ export interface paths {
         patch: operations["review-update_card"];
         trace?: never;
     };
+    "/api/v1/audio/{clip_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Audio */
+        get: operations["audio-get_audio"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/audio/{clip_id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retry */
+        post: operations["audio-retry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AudioRefOut */
+        AudioRefOut: {
+            status: components["schemas"]["AudioUiStatus"];
+            /**
+             * Clip Id
+             * @description Nulo enquanto o texto não entrou na fila
+             */
+            clip_id: string | null;
+        };
+        /**
+         * AudioUiStatus
+         * @enum {string}
+         */
+        AudioUiStatus: "ready" | "generating" | "failed";
         /** BackSense */
         BackSense: {
             /** Index */
@@ -395,7 +443,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "term_required" | "term_no_alnum" | "too_long" | "invalid_url" | "invalid_timestamp" | "notes_overflow" | "batch_too_large" | "no_valid_lines" | "term_not_found" | "occurrence_not_found" | "term_conflict" | "field_required" | "invalid_sense" | "no_enrichment" | "term_processing" | "daily_limit_reached" | "merge_stale" | "no_merge_proposal" | "sentence_required" | "sentence_not_found" | "sentence_not_editable" | "invalid_cefr" | "invalid_cost_limit" | "invalid_retention" | "invalid_new_per_day" | "invalid_reviews_per_day" | "invalid_mastered_threshold" | "invalid_leech_threshold" | "card_not_found" | "card_stale" | "review_not_found" | "undo_unavailable";
+            code: "term_required" | "term_no_alnum" | "too_long" | "invalid_url" | "invalid_timestamp" | "notes_overflow" | "batch_too_large" | "no_valid_lines" | "term_not_found" | "occurrence_not_found" | "term_conflict" | "field_required" | "invalid_sense" | "no_enrichment" | "term_processing" | "daily_limit_reached" | "merge_stale" | "no_merge_proposal" | "sentence_required" | "sentence_not_found" | "sentence_not_editable" | "invalid_cefr" | "invalid_cost_limit" | "invalid_retention" | "invalid_new_per_day" | "invalid_reviews_per_day" | "invalid_mastered_threshold" | "invalid_leech_threshold" | "card_not_found" | "card_stale" | "review_not_found" | "undo_unavailable" | "audio_not_found" | "audio_not_failed";
             /** Field */
             field?: string | null;
             /** Max */
@@ -585,7 +633,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "term_required" | "term_no_alnum" | "too_long" | "invalid_url" | "invalid_timestamp" | "notes_overflow" | "batch_too_large" | "no_valid_lines" | "term_not_found" | "occurrence_not_found" | "term_conflict" | "field_required" | "invalid_sense" | "no_enrichment" | "term_processing" | "daily_limit_reached" | "merge_stale" | "no_merge_proposal" | "sentence_required" | "sentence_not_found" | "sentence_not_editable" | "invalid_cefr" | "invalid_cost_limit" | "invalid_retention" | "invalid_new_per_day" | "invalid_reviews_per_day" | "invalid_mastered_threshold" | "invalid_leech_threshold" | "card_not_found" | "card_stale" | "review_not_found" | "undo_unavailable";
+            code: "term_required" | "term_no_alnum" | "too_long" | "invalid_url" | "invalid_timestamp" | "notes_overflow" | "batch_too_large" | "no_valid_lines" | "term_not_found" | "occurrence_not_found" | "term_conflict" | "field_required" | "invalid_sense" | "no_enrichment" | "term_processing" | "daily_limit_reached" | "merge_stale" | "no_merge_proposal" | "sentence_required" | "sentence_not_found" | "sentence_not_editable" | "invalid_cefr" | "invalid_cost_limit" | "invalid_retention" | "invalid_new_per_day" | "invalid_reviews_per_day" | "invalid_mastered_threshold" | "invalid_leech_threshold" | "card_not_found" | "card_stale" | "review_not_found" | "undo_unavailable" | "audio_not_found" | "audio_not_failed";
             /** Field */
             field?: string | null;
             /** Max */
@@ -744,6 +792,8 @@ export interface components {
              * @description Posição do sentido em `payload.senses`, a partir de 0
              */
             sense_index: number | null;
+            /** @description Só no detalhe do termo; nulo sem enriquecimento ou sem frase */
+            context_audio: components["schemas"]["AudioRefOut"] | null;
         };
         /**
          * OccurrenceUpdateRequest
@@ -858,6 +908,8 @@ export interface components {
             /** Translation Pt */
             translation_pt: string | null;
             origin: components["schemas"]["SentenceOrigin"];
+            /** @description Só no detalhe do termo; nulo sem enriquecimento */
+            audio: components["schemas"]["AudioRefOut"] | null;
         };
         /** SessionSummarySchema */
         SessionSummarySchema: {
@@ -955,6 +1007,8 @@ export interface components {
             text_confirmed: boolean;
             /** @description Nulo quando o termo não tem cartão */
             review: components["schemas"]["CardReviewResponse"] | null;
+            /** @description Nulo quando o termo não tem enriquecimento */
+            audio: components["schemas"]["AudioRefOut"] | null;
         };
         /** TermListItemResponse */
         TermListItemResponse: {
@@ -2290,6 +2344,109 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "audio-get_audio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clip_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Arquivo MP3 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "audio/mpeg": unknown;
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "audio-retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clip_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AudioRefOut"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -1,3 +1,4 @@
+import dataclasses
 import uuid
 from datetime import datetime
 
@@ -5,11 +6,13 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.db.models import Card, ExampleSentence, Occurrence, Term, TermEnrichment
+from app.application.audio.lookup import AudioRef, audio_refs
 from app.application.review.cards import card_review_view
 from app.application.review.settings import get_review_settings
 from app.application.terms.dto import (
     EnrichmentView,
     MergeProposalView,
+    OccurrenceView,
     SentenceView,
     TermDetail,
 )
@@ -32,8 +35,14 @@ async def _merge_proposal(db: AsyncSession, term: Term) -> MergeProposalView | N
     return MergeProposalView(id=row.id, text=row.text, target_edited=bool(row.edited_by_user))
 
 
+def _with_context_audio(view: OccurrenceView, refs: dict[str, AudioRef]) -> OccurrenceView:
+    if view.context_sentence is None:
+        return view
+    return dataclasses.replace(view, context_audio=refs.get(view.context_sentence))
+
+
 async def get_term(
-    db: AsyncSession, *, user_id: uuid.UUID, term_id: uuid.UUID, now: datetime
+    db: AsyncSession, *, user_id: uuid.UUID, term_id: uuid.UUID, now: datetime, voice: str
 ) -> TermDetail:
     term = await get_owned_term(db, user_id, term_id)
     card = await db.scalar(select(Card).where(Card.term_id == term.id))
@@ -44,7 +53,7 @@ async def get_term(
     )
     enrichment = await db.scalar(select(TermEnrichment).where(TermEnrichment.term_id == term.id))
     # Frases da IA na ordem gerada; as próprias depois, por data de criação.
-    sentences = await db.scalars(
+    sentence_rows = await db.scalars(
         select(ExampleSentence)
         .where(ExampleSentence.term_id == term.id)
         .order_by(
@@ -54,12 +63,32 @@ async def get_term(
             ExampleSentence.id,
         )
     )
+    occurrence_views = [occurrence_view(o) for o in occurrences]
+    sentence_views = [
+        SentenceView(id=s.id, text=s.text, translation_pt=s.translation_pt, origin=s.origin)
+        for s in sentence_rows
+    ]
+    term_audio: AudioRef | None = None
+    if enrichment is not None:
+        refs = await audio_refs(
+            db,
+            user_id=user_id,
+            voice=voice,
+            texts=[
+                term.text,
+                *(o.context_sentence for o in occurrence_views if o.context_sentence),
+                *(s.text for s in sentence_views),
+            ],
+        )
+        term_audio = refs.get(term.text)
+        occurrence_views = [_with_context_audio(o, refs) for o in occurrence_views]
+        sentence_views = [dataclasses.replace(s, audio=refs.get(s.text)) for s in sentence_views]
     return TermDetail(
         id=term.id,
         text=term.text,
         notes=term.notes,
         created_at=term.created_at,
-        occurrences=[occurrence_view(o) for o in occurrences],
+        occurrences=occurrence_views,
         status=term.status,
         enrichment=EnrichmentView(
             payload=enrichment.payload,
@@ -68,10 +97,7 @@ async def get_term(
         )
         if enrichment is not None
         else None,
-        sentences=[
-            SentenceView(id=s.id, text=s.text, translation_pt=s.translation_pt, origin=s.origin)
-            for s in sentences
-        ],
+        sentences=sentence_views,
         merge_proposal=await _merge_proposal(db, term),
         new_context_pending=term.new_context_pending,
         spelling_corrected_from=term.spelling_corrected_from,
@@ -79,4 +105,5 @@ async def get_term(
         review=None
         if card is None
         else card_review_view(card, await get_review_settings(db, user_id), now),
+        audio=term_audio,
     )

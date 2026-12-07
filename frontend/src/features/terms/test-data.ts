@@ -18,6 +18,7 @@ export function occurrence(n: number, overrides: Partial<Occurrence> = {}): Occu
     source_timestamp_seconds: null,
     captured_at: "2026-03-05T12:30:00Z",
     sense_index: null,
+    context_audio: null,
     ...overrides,
   };
 }
@@ -37,6 +38,7 @@ export function termDetail(overrides: Partial<TermDetail> = {}): TermDetail {
     spelling_corrected_from: null,
     text_confirmed: false,
     review: null,
+    audio: null,
     ...overrides,
   };
 }
@@ -87,6 +89,7 @@ export function sentence(n: number, overrides: Partial<Sentence> = {}): Sentence
     text: `Sentence ${String(n)}.`,
     translation_pt: `Frase ${String(n)}.`,
     origin: "ai_generated",
+    audio: null,
     ...overrides,
   };
 }

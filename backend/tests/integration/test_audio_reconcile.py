@@ -243,6 +243,7 @@ async def test_merge_keeps_moved_texts_and_drops_the_absorbed_ones(
         absorbed_id=absorbed.id,
         target_id=target.id,
         target_text=target.text,
+        voice=VOICE,
     )
     await _reconcile(db_session)
 

@@ -5,7 +5,7 @@ from typing import Any
 
 from fastapi import APIRouter, Response, status
 
-from app.api.deps import ClockDep, CurrentUser, DbSession
+from app.api.deps import AudioConfigDep, ClockDep, CurrentUser, DbSession
 from app.api.v1.schemas.enrichment import (
     EnrichmentPatchRequest,
     MergeRequest,
@@ -46,6 +46,7 @@ async def edit(
     user: CurrentUser,
     db: DbSession,
     clock: ClockDep,
+    audio_config: AudioConfigDep,
 ) -> TermDetailResponse:
     patch = EnrichmentPatch(
         senses=tuple(SensePatch(s.index, s.definition_en, s.translation_pt) for s in body.senses),
@@ -53,7 +54,14 @@ async def edit(
         term_type=body.term_type,
         register=body.register_,
     )
-    term = await edit_enrichment(db, user_id=user.id, term_id=term_id, patch=patch, now=clock.now())
+    term = await edit_enrichment(
+        db,
+        user_id=user.id,
+        term_id=term_id,
+        patch=patch,
+        now=clock.now(),
+        voice=audio_config.voice,
+    )
     return _detail(term)
 
 
@@ -130,9 +138,16 @@ async def reprocess_all_failed(
     responses=_UNAUTHORIZED | _NOT_FOUND | _CONFLICT,
 )
 async def reprocess(
-    term_id: uuid.UUID, user: CurrentUser, db: DbSession, clock: ClockDep
+    term_id: uuid.UUID,
+    user: CurrentUser,
+    db: DbSession,
+    clock: ClockDep,
+    audio_config: AudioConfigDep,
 ) -> TermDetailResponse:
-    return _detail(await reprocess_term(db, clock, user_id=user.id, term_id=term_id))
+    term = await reprocess_term(
+        db, clock, user_id=user.id, term_id=term_id, voice=audio_config.voice
+    )
+    return _detail(term)
 
 
 @router.post(
@@ -141,7 +156,12 @@ async def reprocess(
     responses=_UNAUTHORIZED | _NOT_FOUND | _CONFLICT | _VALIDATION_ERROR,
 )
 async def merge(
-    term_id: uuid.UUID, body: MergeRequest, user: CurrentUser, db: DbSession, clock: ClockDep
+    term_id: uuid.UUID,
+    body: MergeRequest,
+    user: CurrentUser,
+    db: DbSession,
+    clock: ClockDep,
+    audio_config: AudioConfigDep,
 ) -> TermDetailResponse:
     survivor = await merge_terms(
         db,
@@ -150,6 +170,7 @@ async def merge(
         absorbed_id=term_id,
         target_id=body.target_id,
         target_text=body.target_text,
+        voice=audio_config.voice,
     )
     return _detail(survivor)
 
@@ -160,6 +181,13 @@ async def merge(
     responses=_UNAUTHORIZED | _NOT_FOUND | _CONFLICT,
 )
 async def dismiss(
-    term_id: uuid.UUID, user: CurrentUser, db: DbSession, clock: ClockDep
+    term_id: uuid.UUID,
+    user: CurrentUser,
+    db: DbSession,
+    clock: ClockDep,
+    audio_config: AudioConfigDep,
 ) -> TermDetailResponse:
-    return _detail(await dismiss_merge(db, user_id=user.id, term_id=term_id, now=clock.now()))
+    term = await dismiss_merge(
+        db, user_id=user.id, term_id=term_id, now=clock.now(), voice=audio_config.voice
+    )
+    return _detail(term)

@@ -59,6 +59,7 @@ async def update_term(
     term_id: uuid.UUID,
     term_raw: str | Unset | None = UNSET,
     notes_raw: str | Unset | None = UNSET,
+    voice: str,
 ) -> TermDetail:
     term = await get_owned_term(db, user_id, term_id, for_update=True)
     normalized: str | None = None
@@ -87,4 +88,4 @@ async def update_term(
             if other is not None:
                 raise TermConflict(TermRef(other.id, other.text)) from exc
         raise
-    return await get_term(db, user_id=user_id, term_id=term_id, now=clock.now())
+    return await get_term(db, user_id=user_id, term_id=term_id, now=clock.now(), voice=voice)
