@@ -99,7 +99,7 @@ Ao final da E5, o **critério de pronto do MVP** (seção 14) é atingido.
 
 ## E3 — Revisão com repetição espaçada
 
-**Status:** em PR (implementação concluída; falta a validação em produção, T-018 do [blueprint](spaced-repetition/blueprint-spaced-repetition.md)). Decisões no [ADR 0016](adr/0016-review-scheduling-and-session.md).
+**Status:** em produção (PR #20); falta concluir a validação, T-018 do [blueprint](spaced-repetition/blueprint-spaced-repetition.md). Decisões no [ADR 0016](adr/0016-review-scheduling-and-session.md).
 
 **Objetivo:** fechar o ciclo principal e criar o hábito diário de revisão.
 
@@ -121,7 +121,7 @@ Ao final da E5, o **critério de pronto do MVP** (seção 14) é atingido.
 
 ## E4 — Áudio dos termos e das frases
 
-**Status:** implementada ([FRD](term-audio/frd-term-audio.md), [blueprint](term-audio/blueprint-term-audio.md)); falta a validação em produção (T-018).
+**Status:** ✅ concluída em 2026-12-08 (PRs #24 e #25; validada em produção, blueprint T-018: backlog de 1.601 textos com áudio e custo zero dentro da franquia). [FRD](term-audio/frd-term-audio.md), [blueprint](term-audio/blueprint-term-audio.md).
 
 **Objetivo:** ouvir como o termo e as frases soam, com voz natural, no detalhe do termo e na revisão.
 
