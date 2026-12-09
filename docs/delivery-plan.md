@@ -99,7 +99,7 @@ Ao final da E5, o **critério de pronto do MVP** (seção 14) é atingido.
 
 ## E3 — Revisão com repetição espaçada
 
-**Status:** em produção (PR #20); falta concluir a validação, T-018 do [blueprint](spaced-repetition/blueprint-spaced-repetition.md). Decisões no [ADR 0016](adr/0016-review-scheduling-and-session.md).
+**Status:** ✅ concluída em 2026-12-08 (PRs #20 e #21; validada em produção, T-018 do [blueprint](spaced-repetition/blueprint-spaced-repetition.md): 402 termos com cartão, backlog reprocessado com as frases ligadas aos sentidos, previsão do dia seguinte conferida em 3 dias de uso, nota abaixo de 100 ms no servidor). Decisões no [ADR 0016](adr/0016-review-scheduling-and-session.md).
 
 **Objetivo:** fechar o ciclo principal e criar o hábito diário de revisão.
 
