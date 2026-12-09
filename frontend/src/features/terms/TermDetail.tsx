@@ -22,7 +22,7 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import { extractApiError, GENERIC_ERROR_MESSAGE, messageFor } from "./error-messages";
 import { OccurrenceItem } from "./OccurrenceItem";
 import { TermEditForm } from "./TermEditForm";
-import { useDeleteTerm } from "./useTermMutations";
+import { useDeleteTerm, useRefreshTerm } from "./useTermMutations";
 
 type Detail = components["schemas"]["TermDetailResponse"];
 
@@ -72,6 +72,7 @@ export function TermDetail({ termId }: { termId: string }) {
   const [editingEnrichment, setEditingEnrichment] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const remove = useDeleteTerm(termId);
+  const refresh = useRefreshTerm(termId);
 
   if (query.isPending) {
     return <p className="text-muted-foreground">Carregando…</p>;
@@ -133,7 +134,7 @@ export function TermDetail({ termId }: { termId: string }) {
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-semibold break-words">{term.text}</h1>
             <AudioButton audio={term.audio} label={term.text} variant="term" />
-            <RetryAudioButton termId={termId} audio={term.audio} />
+            <RetryAudioButton audio={term.audio} onRefresh={refresh} />
             <StatusBadges status={term.status} mergePending={term.merge_proposal !== null} />
           </div>
           {term.notes && <p className="break-words whitespace-pre-wrap">{term.notes}</p>}

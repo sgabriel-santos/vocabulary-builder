@@ -15,6 +15,7 @@ describe("AppShell", () => {
       "href",
       "/capture",
     );
+    expect(screen.getByRole("link", { name: "Praticar" })).toHaveAttribute("href", "/practice");
     expect(screen.getByRole("link", { name: "Termos" })).toHaveAttribute("href", "/terms");
     expect(screen.getByRole("link", { name: "Importar" })).toHaveAttribute("href", "/import");
     expect(screen.getByRole("link", { name: "Configurações" })).toHaveAttribute(
