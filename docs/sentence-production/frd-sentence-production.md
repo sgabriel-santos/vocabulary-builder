@@ -2,6 +2,7 @@
 
 > Entrega **E5** do [plano de entregas](../delivery-plan.md#e5--frases-com-termos-sorteados). Funcionalidade: **F-20** (frases com termos sorteados), primeira etapa. Fluxo completo: este FRD é seguido de `feature-blueprint`.
 > Depende da E1 ([FRD da captura](../term-capture/frd-term-capture.md)), da E2 ([FRD do enriquecimento](../term-enrichment/frd-term-enrichment.md)), da E3 ([FRD da revisão](../spaced-repetition/frd-spaced-repetition.md)) e da E4 ([FRD do áudio](../term-audio/frd-term-audio.md)); referências como "RN-014 da E2" apontam para esses documentos.
+> **Versão 1.1 (2026-12-09):** questões técnicas da §11 resolvidas no [blueprint](blueprint-sentence-production.md) (§1.2, §1.3): gravação no formato de cada navegador, guardada como veio (MP4/AAC no Safari, WebM/Opus no Chrome); áudio da versão sugerida sintetizado na mesma requisição da avaliação, com o worker como reserva (RN-011); no máximo 2 chamadas por envio, cada uma com 15 s de tempo limite (RN-010); quantidade de termos lembrada no aparelho (`localStorage`, RF-002). §9: o comportamento do microfone na PWA do iOS foi confirmado. Decisões nas atualizações dos ADRs [0014](../adr/0014-postgres-queue-and-worker-service.md), [0015](../adr/0015-llm-provider-gemini.md), [0017](../adr/0017-tts-google-cloud-chirp3.md) e [0018](../adr/0018-audio-storage-vps-volume.md).
 
 ## 1. Visão Geral
 
@@ -220,7 +221,7 @@ Sair da tela em "Sorteada" descarta o sorteio. Sair em "Avaliando" não cancela 
 - **E3 em produção**: o estado de domínio (RN-013 da E3) e a suspensão definem os termos elegíveis.
 - **E2 em produção**: provedor de IA, registro de chamadas e limite diário de custo (RN-014 e RN-016 da E2); os sentidos do enriquecimento vigente alimentam "Ver significados".
 - **E4 em produção**: voz, armazenamento, trava mensal e regras de áudio reaproveitados para a versão sugerida (RN-011) e para servir as gravações.
-- **Microfone na PWA do iOS**: o Safari permite gravar na PWA instalada. Pode pedir a permissão do microfone de novo a cada abertura do app; isso é aceito como incômodo, não como bloqueio. O blueprint confirma o comportamento e o formato de áudio gravado em cada navegador.
+- **Microfone na PWA do iOS**: o Safari permite gravar na PWA instalada. **Confirmado no blueprint (§1.3):** o iOS pede a permissão do microfone de novo a cada abertura do app instalado ([WebKit 215884](https://bugs.webkit.org/show_bug.cgi?id=215884)) e o microfone para quando o app vai para segundo plano; aceito como incômodo, não como bloqueio. O Safari grava MP4/AAC; uma gravação WebM feita no Chrome toca no iPhone a partir do iOS 17.4.
 - **Espaço em disco**: estimativa de ~10 gravações/dia de ~150 KB, ~500 MB/ano no volume de áudio do servidor, sem limpeza automática.
 - **Custo**: uma avaliação custa uma fração de centavo com o modelo atual; o áudio da versão sugerida (~100 caracteres) fica dentro da franquia mensal do TTS.
 
@@ -240,4 +241,4 @@ Sair da tela em "Sorteada" descarta o sorteio. Sair em "Avaliando" não cancela 
 
 ## 11. Questões em Aberto
 
-Nenhuma questão de produto ficou aberta. Ficam para o blueprint, como decisões técnicas: o formato de áudio da gravação por navegador; como garantir o áudio da versão sugerida em poucos segundos (RN-011); a política de retentativa da avaliação síncrona (RN-010); e onde a preferência de quantidade de termos é guardada (RF-002).
+Nenhuma questão de produto ficou aberta. As decisões técnicas abaixo foram **resolvidas no blueprint** (versão 1.1, nota no topo): o formato de áudio da gravação por navegador; como garantir o áudio da versão sugerida em poucos segundos (RN-011); a política de retentativa da avaliação síncrona (RN-010); e onde a preferência de quantidade de termos é guardada (RF-002).

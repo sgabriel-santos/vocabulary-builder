@@ -24,3 +24,13 @@ O blueprint da E2 previa comparar 2 ou 3 provedores com cerca de 20 termos reais
 - O schema enviado ao Gemini é uma versão simplificada do schema Pydantic (sem `$ref` e sem `null`); a validação completa continua no domínio, com uma retentativa que devolve o erro à IA.
 - Os testes automatizados nunca chamam o Gemini: o processamento usa `FakeLLMProvider` e o adapter é testado com o cliente do SDK simulado.
 - Dependência de um único provedor: indisponibilidade ou mudança de preço afeta o enriquecimento. Os termos esperam na fila e falhas transitórias são retentadas, então a captura não é afetada.
+
+## Atualização (E5, 2026-12-09)
+
+A avaliação das frases da prática (F-20) usa o mesmo provedor e o mesmo modelo, chamada pela `api` na requisição (ADR 0014):
+
+- **Operações** `evaluate_sentence` e `evaluate_sentence_repair` em `provider_call_logs`, com `term_id` nulo e um `processing_id` por envio. O custo entra no **mesmo limite diário** do enriquecimento, sem limite próprio, e fica fora do custo médio por termo.
+- **Mesmo `LLM_MODEL`, temperatura e preços**, com raciocínio próprio (`PRACTICE_LLM_THINKING_LEVEL`, padrão `minimal`), para ajustar a qualidade da avaliação sem mexer no enriquecimento.
+- **No máximo 2 chamadas por envio**, cada uma com 15 s de tempo limite (`PRACTICE_LLM_TIMEOUT_SECONDS`): falha transitória → uma retentativa depois de 1 s; resposta inválida → uma chamada de correção com o erro (como o reparo da E2); erro de configuração ou tentativas esgotadas → "Não foi possível avaliar agora". Espera máxima de ~31 s.
+- **Prompt versionado** (`evaluate_sentence.v1`), com o texto do usuário delimitado como dado; a resposta é validada contra o schema do domínio (mesmo helper de schema simplificado do enriquecimento).
+- A chave passa a ser montada também na `api`, que é a parte exposta; continua em `/run/secrets`, nunca em logs nem respostas. Custo medido de ~US$ 0,001 a 0,002 por envio.

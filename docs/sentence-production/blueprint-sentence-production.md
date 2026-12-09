@@ -848,6 +848,7 @@ A E5 vai num único PR (`feat/F-20-sentence-production`). Cada sessão roda numa
 - **Critério de aceite**: `docker compose -f deploy/compose.prod.yaml config` válido (com `IMAGE_TAG` fictício); nenhuma porta nova publicada.
 - **Testes**: verificação manual descrita.
 - **Complexidade**: Baixa.
+- **Ajuste na implementação (sessão 8)**: a regeração dos MP3 da seção 9.4 do runbook deixou de usar `docker volume rm` (apagaria as gravações) e passou a apagar tudo menos `recordings/`; as receitas que recriam o `worker` depois de mudar o `.env` ou o segredo passaram a recriar também a `api`. A seção 10 ganhou uma tabela de problemas comuns. O `.env.example` já tinha as variáveis da §2.6 (sessão 2); só os títulos das seções do Gemini e do TTS passaram a citar a `api`.
 
 #### T-014 — Documentação
 
@@ -865,6 +866,7 @@ A E5 vai num único PR (`feat/F-20-sentence-production`). Cada sessão roda numa
 - **Critério de aceite**: documentação coerente com o código; links válidos.
 - **Testes**: —
 - **Complexidade**: Média.
+- **Ajuste na implementação (sessão 8)**: o ADR 0014 registra também uma limitação vista no código: se só a `api` cair no meio de uma síntese, o clip fica `generating` até a próxima partida do worker (o `reset_interrupted_audio` só roda nela); aceita, com `dc restart worker` no runbook. O overview ganhou também as rotas da prática na §13 e a nota da §8.1 sobre a API chamar os provedores. O `delivery-plan.md` só muda depois da T-015.
 
 #### T-015 — Deploy e validação em produção (operacional, com o usuário)
 

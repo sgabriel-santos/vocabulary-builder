@@ -35,3 +35,12 @@ O FRD pedia amostras reais de 2 ou 3 serviços para o usuário ouvir e escolher,
 - Um segredo a mais no worker. Sem ele (ou com credencial inválida), só a fila de áudio pausa, por 10 min a cada erro de configuração; o enriquecimento segue.
 - Trocar a voz descarta os áudios da voz antiga e regera tudo (~176 caracteres por termo). Manter os antigos durante a troca está em [`ideas.md`, I-06](../ideas.md#i-06--troca-da-voz-do-áudio).
 - Os testes automatizados nunca chamam o serviço: `FakeTTSProvider` nos casos de uso e `httpx.MockTransport` com credencial simulada no adapter.
+
+## Atualização (E5, 2026-12-09)
+
+A versão sugerida da prática de frases (F-20) precisa tocar logo depois da avaliação, sem esperar o backlog do worker. Por isso a `api` também sintetiza:
+
+- **Na mesma requisição do envio**, uma única tentativa com tempo limite de 8 s (`PRACTICE_TTS_TIMEOUT_SECONDS`), com a mesma voz, o mesmo custo real em `provider_call_logs`, a mesma trava mensal e o mesmo limite diário. A espera do usuário cresce ~1 s; no caso comum, a resposta já traz o áudio pronto, sem polling.
+- **Fallback no worker:** se a síntese falhar ou a trava e o limite impedirem, o clip fica `pending` na fila de áudio (ADR 0014) e a tela consulta até ficar pronto; "Gerar áudio de novo" continua valendo.
+- A credencial é montada também na `api`. Sem ela, a prática funciona e o áudio da versão sugerida fica com o worker.
+- Textos iguais compartilham o áudio: uma frase sugerida igual a uma frase de exemplo usa o mesmo clip.
