@@ -7,13 +7,26 @@ import pytest
 from sqlalchemy import delete, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.adapters.db.models import AudioClip, ExampleSentence, Occurrence, Term, User
+from app.adapters.db.models import (
+    AudioClip,
+    ExampleSentence,
+    Occurrence,
+    PracticeRound,
+    Term,
+    User,
+)
 from app.application.audio.reconcile import reconcile_audio
 from app.application.enrichment.merge import merge_terms
 from app.domain.audio import AudioStatus, storage_key
 from app.domain.enrichment import SentenceOrigin
 from app.domain.terms import TermStatus
-from tests.factories import make_audio_clip, make_enrichment, make_term
+from tests.factories import (
+    make_audio_clip,
+    make_enrichment,
+    make_practice_attempt,
+    make_practice_round,
+    make_term,
+)
 from tests.fakes.clock import FakeClock
 
 VOICE = "en-US-Chirp3-HD-Achird"
@@ -324,3 +337,50 @@ async def test_clip_status_changes_do_not_affect_reconciliation(db_session: Asyn
     assert await _reconcile(db_session) == []
     clip = (await _clips(db_session))[(user.id, "give up")]
     assert (clip.status, clip.attempts) == ("failed", 3)
+
+
+# --- Versão sugerida da prática (RN-011 e RF-017 da E5) ---
+
+
+async def test_practice_suggestion_is_kept_while_the_attempt_exists(
+    db_session: AsyncSession,
+) -> None:
+    user = await _user(db_session)
+    term = await make_term(db_session, user, "give up")  # sem enriquecimento: sem áudio próprio
+    practice_round = await make_practice_round(db_session, user, [term])
+    await make_practice_attempt(db_session, practice_round, suggested_text="  I gave up.  ")
+    ready = await make_audio_clip(db_session, user, "I gave up.", status=AudioStatus.READY)
+
+    assert await _reconcile(db_session) == []
+
+    assert await _texts(db_session, user) == {"I gave up."}
+    assert (await _clips(db_session))[(user.id, "I gave up.")].id == ready.id
+
+
+async def test_deleting_the_round_removes_the_suggestion_clip_and_file(
+    db_session: AsyncSession,
+) -> None:
+    user = await _user(db_session)
+    term = await make_term(db_session, user, "give up")
+    practice_round = await make_practice_round(db_session, user, [term])
+    await make_practice_attempt(db_session, practice_round, suggested_text="I gave up.")
+    clip = await make_audio_clip(db_session, user, "I gave up.", status=AudioStatus.READY)
+
+    await db_session.execute(delete(PracticeRound).where(PracticeRound.id == practice_round.id))
+
+    assert await _reconcile(db_session) == [storage_key(user.id, clip.id)]
+    assert await _clips(db_session) == {}
+
+
+async def test_suggestion_equal_to_an_example_sentence_shares_one_clip(
+    db_session: AsyncSession,
+) -> None:
+    user = await _user(db_session)
+    term = await _enriched(db_session, user, "give up")
+    await _sentence(db_session, term, "Never give up.")
+    practice_round = await make_practice_round(db_session, user, [term])
+    await make_practice_attempt(db_session, practice_round, suggested_text="Never give up.")
+
+    await _reconcile(db_session)
+
+    assert await _texts(db_session, user) == {"give up", "Never give up."}

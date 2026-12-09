@@ -20,6 +20,7 @@ from app.core.container import (
     get_password_hasher,
     get_practice_config,
     get_practice_llm_provider,
+    get_practice_tts_provider,
     get_random,
     get_scheduler,
     get_session_factory,
@@ -32,6 +33,7 @@ from app.ports.clock import Clock
 from app.ports.llm import LLMProvider
 from app.ports.password_hasher import PasswordHasher
 from app.ports.scheduler import Scheduler
+from app.ports.tts import TTSProvider
 
 DbSession = Annotated[AsyncSession, Depends(get_db_session)]
 SettingsDep = Annotated[Settings, Depends(get_settings_dep)]
@@ -55,6 +57,10 @@ def practice_llm_provider(settings: SettingsDep) -> LLMProvider:
     return get_practice_llm_provider(settings)
 
 
+def practice_tts_provider(settings: SettingsDep) -> TTSProvider:
+    return get_practice_tts_provider(settings)
+
+
 def practice_config(settings: SettingsDep) -> PracticeConfig:
     return get_practice_config(settings)
 
@@ -62,6 +68,7 @@ def practice_config(settings: SettingsDep) -> PracticeConfig:
 AudioConfigDep = Annotated[AudioConfig, Depends(audio_config)]
 AudioStorageDep = Annotated[AudioStorage, Depends(audio_storage)]
 PracticeLLMDep = Annotated[LLMProvider, Depends(practice_llm_provider)]
+PracticeTTSDep = Annotated[TTSProvider, Depends(practice_tts_provider)]
 PracticeConfigDep = Annotated[PracticeConfig, Depends(practice_config)]
 
 _UNSAFE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})

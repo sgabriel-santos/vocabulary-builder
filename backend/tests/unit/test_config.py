@@ -5,6 +5,7 @@ import pytest
 
 from app.adapters.llm.gemini import GeminiProvider
 from app.adapters.storage.filesystem import FilesystemAudioStorage
+from app.adapters.tts.google_cloud import GoogleCloudTTS
 from app.application.practice.config import PracticeConfig
 from app.core.config import Settings
 from app.core.container import (
@@ -13,6 +14,7 @@ from app.core.container import (
     get_llm_provider,
     get_practice_config,
     get_practice_llm_provider,
+    get_practice_tts_provider,
     get_tts_provider,
 )
 from app.domain.audio import AudioConfig
@@ -170,3 +172,18 @@ def test_practice_dependencies_are_built_from_settings() -> None:
     assert provider._thinking_level == "low"
     # Um provedor por processo: o cliente HTTP é reaproveitado entre as requisições.
     assert get_practice_llm_provider(settings) is provider
+
+
+def test_practice_tts_provider_uses_the_short_timeout_and_is_cached() -> None:
+    settings = Settings(
+        _secrets_dir=None,
+        tts_voice="en-US-Chirp3-HD-Achird",
+        practice_tts_timeout_seconds=8,
+    )
+
+    provider = get_practice_tts_provider(settings)
+
+    assert isinstance(provider, GoogleCloudTTS)
+    assert provider.voice == "en-US-Chirp3-HD-Achird"
+    assert provider._http.timeout.read == 8
+    assert get_practice_tts_provider(settings) is provider

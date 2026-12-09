@@ -427,10 +427,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/practice/attempts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Attempt
+         * @description Avalia o texto; o 1º envio cria a rodada (RN-007), os seguintes usam `round_id`.
+         */
+        post: operations["practice-create_attempt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AttemptOut */
+        AttemptOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Text */
+            text: string;
+            evaluation: components["schemas"]["EvaluationOut"];
+            suggested_audio: components["schemas"]["AudioRefOut"];
+            recording: components["schemas"]["RecordingOut"] | null;
+        };
         /** AudioRefOut */
         AudioRefOut: {
             status: components["schemas"]["AudioUiStatus"];
@@ -463,7 +501,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "term_required" | "term_no_alnum" | "too_long" | "invalid_url" | "invalid_timestamp" | "notes_overflow" | "batch_too_large" | "no_valid_lines" | "term_not_found" | "occurrence_not_found" | "term_conflict" | "field_required" | "invalid_sense" | "no_enrichment" | "term_processing" | "daily_limit_reached" | "merge_stale" | "no_merge_proposal" | "sentence_required" | "sentence_not_found" | "sentence_not_editable" | "invalid_cefr" | "invalid_cost_limit" | "invalid_retention" | "invalid_new_per_day" | "invalid_reviews_per_day" | "invalid_mastered_threshold" | "invalid_leech_threshold" | "card_not_found" | "card_stale" | "review_not_found" | "undo_unavailable" | "audio_not_found" | "audio_not_failed";
+            code: "term_required" | "term_no_alnum" | "too_long" | "invalid_url" | "invalid_timestamp" | "notes_overflow" | "batch_too_large" | "no_valid_lines" | "term_not_found" | "occurrence_not_found" | "term_conflict" | "field_required" | "invalid_sense" | "no_enrichment" | "term_processing" | "daily_limit_reached" | "merge_stale" | "no_merge_proposal" | "sentence_required" | "sentence_not_found" | "sentence_not_editable" | "invalid_cefr" | "invalid_cost_limit" | "invalid_retention" | "invalid_new_per_day" | "invalid_reviews_per_day" | "invalid_mastered_threshold" | "invalid_leech_threshold" | "card_not_found" | "card_stale" | "review_not_found" | "undo_unavailable" | "audio_not_found" | "audio_not_failed" | "text_required" | "practice_request_invalid" | "practice_round_not_found" | "practice_attempt_not_found" | "recording_not_found" | "practice_terms_unavailable" | "evaluation_unavailable" | "recording_too_large" | "recording_unsupported";
             /** Field */
             field?: string | null;
             /** Max */
@@ -605,6 +643,15 @@ export interface components {
             /** Explanation Pt */
             explanation_pt: string;
         };
+        /** CorrectionOut */
+        CorrectionOut: {
+            /** Original */
+            original: string;
+            /** Corrected */
+            corrected: string;
+            /** Explanation Pt */
+            explanation_pt: string;
+        };
         /** DrawOut */
         DrawOut: {
             /** Terms */
@@ -680,7 +727,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "term_required" | "term_no_alnum" | "too_long" | "invalid_url" | "invalid_timestamp" | "notes_overflow" | "batch_too_large" | "no_valid_lines" | "term_not_found" | "occurrence_not_found" | "term_conflict" | "field_required" | "invalid_sense" | "no_enrichment" | "term_processing" | "daily_limit_reached" | "merge_stale" | "no_merge_proposal" | "sentence_required" | "sentence_not_found" | "sentence_not_editable" | "invalid_cefr" | "invalid_cost_limit" | "invalid_retention" | "invalid_new_per_day" | "invalid_reviews_per_day" | "invalid_mastered_threshold" | "invalid_leech_threshold" | "card_not_found" | "card_stale" | "review_not_found" | "undo_unavailable" | "audio_not_found" | "audio_not_failed";
+            code: "term_required" | "term_no_alnum" | "too_long" | "invalid_url" | "invalid_timestamp" | "notes_overflow" | "batch_too_large" | "no_valid_lines" | "term_not_found" | "occurrence_not_found" | "term_conflict" | "field_required" | "invalid_sense" | "no_enrichment" | "term_processing" | "daily_limit_reached" | "merge_stale" | "no_merge_proposal" | "sentence_required" | "sentence_not_found" | "sentence_not_editable" | "invalid_cefr" | "invalid_cost_limit" | "invalid_retention" | "invalid_new_per_day" | "invalid_reviews_per_day" | "invalid_mastered_threshold" | "invalid_leech_threshold" | "card_not_found" | "card_stale" | "review_not_found" | "undo_unavailable" | "audio_not_found" | "audio_not_failed" | "text_required" | "practice_request_invalid" | "practice_round_not_found" | "practice_attempt_not_found" | "recording_not_found" | "practice_terms_unavailable" | "evaluation_unavailable" | "recording_too_large" | "recording_unsupported";
             /** Field */
             field?: string | null;
             /** Max */
@@ -690,10 +737,24 @@ export interface components {
             spent?: string | null;
             /** Limit */
             limit?: string | null;
+            /** Term Ids */
+            term_ids?: string[] | null;
         };
         /** ErrorResponse */
         ErrorResponse: {
             detail: components["schemas"]["ErrorInfo"];
+        };
+        /** EvaluationOut */
+        EvaluationOut: {
+            /** Terms */
+            terms: components["schemas"]["TermAssessmentOut"][];
+            /** Corrections */
+            corrections: components["schemas"]["CorrectionOut"][];
+            /** Suggested Text */
+            suggested_text: string;
+            naturalness: components["schemas"]["Naturalness"];
+            /** Comment Pt */
+            comment_pt: string;
         };
         /**
          * Frequency
@@ -814,6 +875,11 @@ export interface components {
             /** Target Text */
             target_text: string;
         };
+        /**
+         * Naturalness
+         * @enum {string}
+         */
+        Naturalness: "natural" | "awkward" | "forced";
         /** OccurrenceResponse */
         OccurrenceResponse: {
             /**
@@ -859,6 +925,21 @@ export interface components {
          * @enum {string}
          */
         Rating: "again" | "hard" | "good" | "easy";
+        /** RecordingOut */
+        RecordingOut: {
+            /**
+             * Recording Id
+             * Format: uuid
+             */
+            recording_id: string;
+            /** Mime Type */
+            mime_type: string;
+            /**
+             * Recorded At
+             * Format: date-time
+             */
+            recorded_at: string;
+        };
         /**
          * Register
          * @enum {string}
@@ -1053,6 +1134,39 @@ export interface components {
              */
             autoplay_sentence?: boolean | null;
         };
+        /** SubmitOut */
+        SubmitOut: {
+            /**
+             * Round Id
+             * Format: uuid
+             */
+            round_id: string;
+            attempt: components["schemas"]["AttemptOut"];
+        };
+        /** SubmitRequest */
+        SubmitRequest: {
+            /** Round Id */
+            round_id?: string | null;
+            /** Term Ids */
+            term_ids?: string[] | null;
+            /** Text */
+            text: string;
+        };
+        /** TermAssessmentOut */
+        TermAssessmentOut: {
+            /** Term */
+            term: number;
+            /**
+             * Term Text
+             * @description Texto do termo na rodada (não vem da IA)
+             */
+            term_text: string;
+            verdict: components["schemas"]["TermVerdict"];
+            /** Sense Used */
+            sense_used: string | null;
+            /** Explanation Pt */
+            explanation_pt: string | null;
+        };
         /** TermDetailResponse */
         TermDetailResponse: {
             /**
@@ -1166,6 +1280,11 @@ export interface components {
             /** Notes */
             notes?: string | null;
         };
+        /**
+         * TermVerdict
+         * @enum {string}
+         */
+        TermVerdict: "good" | "awkward" | "wrong";
         /** UndoRequest */
         UndoRequest: {
             /**
@@ -2578,6 +2697,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "practice-create_attempt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmitOut"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };

@@ -7,12 +7,17 @@ from app.domain.practice import RecordingUnsupported
 __all__ = [
     "EvaluationUnavailable",
     "PracticeAttemptNotFound",
+    "PracticeRequestInvalid",
     "PracticeRoundNotFound",
     "PracticeTermsUnavailable",
     "RecordingNotFound",
     "RecordingTooLarge",
     "RecordingUnsupported",
 ]
+
+
+class PracticeRequestInvalid(Exception):
+    """Envio sem exatamente um entre `round_id` e `term_ids`, ou termos fora de 1..4 distintos."""
 
 
 class PracticeRoundNotFound(Exception):

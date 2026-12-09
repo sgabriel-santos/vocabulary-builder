@@ -137,10 +137,10 @@ async def run_synthesis(
         try:
             result = await tts.synthesize(claimed.text)
         except TTSTransientError as error:
-            await _log_call(db, claimed, tts, clock, error)
+            await log_tts_call(db, claimed, tts, clock, error)
             attempts += 1
             if attempts >= MAX_AUDIO_ATTEMPTS:
-                await _update_current(
+                await update_current(
                     db,
                     claimed,
                     status=AudioStatus.FAILED,
@@ -151,13 +151,13 @@ async def run_synthesis(
                 await db.commit()
                 logger.warning("audio_failed", clip_id=str(claimed.clip_id), error_code=error.code)
                 return SynthesisOutcome.FAILED
-            await _update_current(db, claimed, attempts=attempts)
+            await update_current(db, claimed, attempts=attempts)
             await db.commit()
             await asyncio.sleep(config.retry_base_seconds * 2 ** (attempts - 1))
             continue
         except TTSConfigError as error:
-            await _log_call(db, claimed, tts, clock, error)
-            await _update_current(
+            await log_tts_call(db, claimed, tts, clock, error)
+            await update_current(
                 db,
                 claimed,
                 status=AudioStatus.PENDING,
@@ -172,10 +172,10 @@ async def run_synthesis(
                 error_message=error.message,
             )
             return SynthesisOutcome.CONFIG_ERROR
-        return await _store(db, claimed, tts, storage, clock, config, result)
+        return await store_result(db, claimed, tts, storage, clock, config, result)
 
 
-async def _store(
+async def store_result(
     db: AsyncSession,
     claimed: ClaimedAudio,
     tts: TTSProvider,
@@ -189,11 +189,11 @@ async def _store(
     cost = tts_cost(
         result.characters, month_before, config.free_chars_per_month, config.usd_per_mchar
     )
-    await _log_call(db, claimed, tts, clock, result, cost=cost)
+    await log_tts_call(db, claimed, tts, clock, result, cost=cost)
 
     key = storage_key(claimed.user_id, claimed.clip_id)
     await storage.save(key, result.audio)
-    updated = await _update_current(
+    updated = await update_current(
         db,
         claimed,
         status=AudioStatus.READY,
@@ -219,7 +219,7 @@ async def _store(
     return SynthesisOutcome.READY
 
 
-async def _update_current(db: AsyncSession, claimed: ClaimedAudio, **values: Any) -> bool:
+async def update_current(db: AsyncSession, claimed: ClaimedAudio, **values: Any) -> bool:
     """Atualiza o clip só se ele ainda for deste processamento."""
     result = await db.execute(
         update(AudioClip)
@@ -230,7 +230,7 @@ async def _update_current(db: AsyncSession, claimed: ClaimedAudio, **values: Any
     return result.first() is not None
 
 
-async def _log_call(
+async def log_tts_call(
     db: AsyncSession,
     claimed: ClaimedAudio,
     tts: TTSProvider,
@@ -289,7 +289,7 @@ async def process_next_audio(
             await db.rollback()
     # Sessão nova: a anterior pode ter ficado inutilizável pelo erro.
     async with session_factory() as db:
-        await _update_current(
+        await update_current(
             db,
             claimed,
             status=AudioStatus.PENDING,

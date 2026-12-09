@@ -17,6 +17,16 @@ from app.application.enrichment.errors import (
     SentenceNotFound,
     TermProcessing,
 )
+from app.application.practice.errors import (
+    EvaluationUnavailable,
+    PracticeAttemptNotFound,
+    PracticeRequestInvalid,
+    PracticeRoundNotFound,
+    PracticeTermsUnavailable,
+    RecordingNotFound,
+    RecordingTooLarge,
+    RecordingUnsupported,
+)
 from app.application.review.errors import (
     CardNotFound,
     CardStale,
@@ -25,6 +35,7 @@ from app.application.review.errors import (
 )
 from app.application.terms.errors import OccurrenceNotFound, TermConflict, TermNotFound
 from app.domain.enrichment import EnrichmentInputError
+from app.domain.practice import PracticeInputError
 from app.domain.review import ReviewInputError
 from app.domain.terms import TermValidationError
 
@@ -35,7 +46,7 @@ def _error(status_code: int, info: ErrorInfo) -> JSONResponse:
 
 
 async def _validation(_: Request, exc: Exception) -> JSONResponse:
-    err = cast(TermValidationError | EnrichmentInputError, exc)
+    err = cast(TermValidationError | EnrichmentInputError | PracticeInputError, exc)
     info = ErrorInfo.model_validate({"code": err.code.value, "field": err.field, "max": err.max})
     return _error(status.HTTP_422_UNPROCESSABLE_CONTENT, info)
 
@@ -66,6 +77,17 @@ async def _daily_limit(_: Request, exc: Exception) -> JSONResponse:
     return _error(status.HTTP_409_CONFLICT, info)
 
 
+async def _practice_terms_unavailable(_: Request, exc: Exception) -> JSONResponse:
+    term_ids = cast(PracticeTermsUnavailable, exc).term_ids
+    info = ErrorInfo(code="practice_terms_unavailable", term_ids=term_ids)
+    return _error(status.HTTP_409_CONFLICT, info)
+
+
+async def _recording_too_large(_: Request, exc: Exception) -> JSONResponse:
+    info = ErrorInfo(code="recording_too_large", max=cast(RecordingTooLarge, exc).max_bytes)
+    return _error(status.HTTP_413_CONTENT_TOO_LARGE, info)
+
+
 _SIMPLE_ERRORS = {
     NoEnrichment: (status.HTTP_409_CONFLICT, "no_enrichment"),
     TermProcessing: (status.HTTP_409_CONFLICT, "term_processing"),
@@ -79,6 +101,12 @@ _SIMPLE_ERRORS = {
     UndoUnavailable: (status.HTTP_409_CONFLICT, "undo_unavailable"),
     AudioNotFound: (status.HTTP_404_NOT_FOUND, "audio_not_found"),
     AudioNotFailed: (status.HTTP_409_CONFLICT, "audio_not_failed"),
+    PracticeRequestInvalid: (status.HTTP_422_UNPROCESSABLE_CONTENT, "practice_request_invalid"),
+    PracticeRoundNotFound: (status.HTTP_404_NOT_FOUND, "practice_round_not_found"),
+    PracticeAttemptNotFound: (status.HTTP_404_NOT_FOUND, "practice_attempt_not_found"),
+    RecordingNotFound: (status.HTTP_404_NOT_FOUND, "recording_not_found"),
+    EvaluationUnavailable: (status.HTTP_503_SERVICE_UNAVAILABLE, "evaluation_unavailable"),
+    RecordingUnsupported: (status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "recording_unsupported"),
 }
 
 
@@ -94,6 +122,9 @@ def _simple_handler(
 def register_term_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(TermValidationError, _validation)
     app.add_exception_handler(EnrichmentInputError, _validation)
+    app.add_exception_handler(PracticeInputError, _validation)
+    app.add_exception_handler(PracticeTermsUnavailable, _practice_terms_unavailable)
+    app.add_exception_handler(RecordingTooLarge, _recording_too_large)
     app.add_exception_handler(ReviewInputError, _review_validation)
     app.add_exception_handler(TermNotFound, _term_not_found)
     app.add_exception_handler(OccurrenceNotFound, _occurrence_not_found)

@@ -6,6 +6,7 @@ Os testes trocam providers com `app.dependency_overrides`.
 import random
 from collections.abc import AsyncIterator
 from functools import lru_cache
+from pathlib import Path
 
 from fastapi import Request
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -133,4 +134,26 @@ def get_tts_provider(settings: Settings) -> TTSProvider:
         voice=settings.tts_voice,
         language_code=settings.tts_language_code,
         timeout_seconds=settings.tts_timeout_seconds,
+    )
+
+
+def get_practice_tts_provider(settings: Settings) -> TTSProvider:
+    return _practice_tts(
+        settings.gcp_tts_credentials_file,
+        settings.tts_voice,
+        settings.tts_language_code,
+        settings.practice_tts_timeout_seconds,
+    )
+
+
+@lru_cache
+def _practice_tts(
+    credentials_file: Path | None, voice: str, language_code: str, timeout_seconds: float
+) -> GoogleCloudTTS:
+    # Um cliente por processo na API, com o tempo limite curto da síntese na requisição.
+    return GoogleCloudTTS(
+        credentials_file=credentials_file,
+        voice=voice,
+        language_code=language_code,
+        timeout_seconds=timeout_seconds,
     )

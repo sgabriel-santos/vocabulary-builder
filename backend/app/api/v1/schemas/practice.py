@@ -1,8 +1,14 @@
 import uuid
+from datetime import datetime
 
 from pydantic import BaseModel, Field
 
-from app.domain.practice import TERM_COUNT_MAX, TERM_COUNT_MIN
+from app.api.v1.schemas.audio import AudioRefOut
+from app.domain.practice import TERM_COUNT_MAX, TERM_COUNT_MIN, Naturalness, TermVerdict
+
+# Limites só de segurança: os de negócio ficam em domain/practice.py.
+_TEXT_SAFETY_MAX = 2_000
+_TERM_IDS_SAFETY_MAX = 50
 
 
 class DrawRequest(BaseModel):
@@ -26,3 +32,52 @@ class DrawOut(BaseModel):
     terms: list[DrawnTermOut]
     # Elegíveis no total (inclusive os excluídos do pedido): a tela decide "Trocar" e os avisos.
     eligible_count: int
+
+
+class SubmitRequest(BaseModel):
+    round_id: uuid.UUID | None = None
+    # Sem limite de quantidade aqui: fora de 1..4 distintos vira `practice_request_invalid`.
+    term_ids: list[uuid.UUID] | None = Field(default=None, max_length=_TERM_IDS_SAFETY_MAX)
+    text: str = Field(max_length=_TEXT_SAFETY_MAX)
+
+
+class TermAssessmentOut(BaseModel):
+    term: int
+    term_text: str = Field(description="Texto do termo na rodada (não vem da IA)")
+    verdict: TermVerdict
+    sense_used: str | None
+    explanation_pt: str | None
+
+
+class CorrectionOut(BaseModel):
+    original: str
+    corrected: str
+    explanation_pt: str
+
+
+class EvaluationOut(BaseModel):
+    terms: list[TermAssessmentOut]
+    corrections: list[CorrectionOut]
+    suggested_text: str
+    naturalness: Naturalness
+    comment_pt: str
+
+
+class RecordingOut(BaseModel):
+    recording_id: uuid.UUID
+    mime_type: str
+    recorded_at: datetime
+
+
+class AttemptOut(BaseModel):
+    id: uuid.UUID
+    created_at: datetime
+    text: str
+    evaluation: EvaluationOut
+    suggested_audio: AudioRefOut
+    recording: RecordingOut | None
+
+
+class SubmitOut(BaseModel):
+    round_id: uuid.UUID
+    attempt: AttemptOut

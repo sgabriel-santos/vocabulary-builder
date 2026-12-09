@@ -6,6 +6,7 @@ from decimal import Decimal
 from typing import Any
 
 import pytest
+import structlog
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from structlog.testing import capture_logs
@@ -163,7 +164,12 @@ async def test_daily_limit_of_one_user_does_not_hold_another(db_session: AsyncSe
     assert (await _claim(db_session)).clip_id == free.id
 
 
-async def test_free_tier_lock_holds_audio_until_next_month(db_session: AsyncSession) -> None:
+async def test_free_tier_lock_holds_audio_until_next_month(
+    db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Logger novo: o do módulo pode já estar em cache (structlog) por um teste anterior,
+    # e aí o `capture_logs` não o enxergaria.
+    monkeypatch.setattr(process, "logger", structlog.get_logger(process.__name__))
     user = await _user(db_session)
     await make_tts_log(db_session, user, 600_000, datetime(2026, 12, 1, 3, tzinfo=UTC))
     await make_tts_log(db_session, user, 300_000, NOW - timedelta(hours=1))
