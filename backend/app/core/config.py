@@ -72,8 +72,19 @@ class Settings(BaseSettings):
     gcp_tts_credentials_file: Path | None = None
     audio_storage_dir: Path = Path(".data/audio")
 
+    # Prática de frases (E5): avaliação e áudio da versão sugerida na própria API.
+    practice_llm_timeout_seconds: float = 15
+    practice_llm_thinking_level: Literal["minimal", "low", "medium", "high"] | None = "minimal"
+    practice_retry_delay_seconds: float = 1
+    practice_tts_timeout_seconds: float = 8
+    practice_recording_max_bytes: int = 2_000_000
+
     @field_validator(
-        "gemini_api_key", "llm_thinking_level", "gcp_tts_credentials_file", mode="before"
+        "gemini_api_key",
+        "llm_thinking_level",
+        "gcp_tts_credentials_file",
+        "practice_llm_thinking_level",
+        mode="before",
     )
     @classmethod
     def _empty_as_none(cls, value: object) -> object:

@@ -407,6 +407,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/practice/draws": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Draw
+         * @description Sorteio inicial, "Sortear de novo" e "Trocar"; nada é gravado (RN-007).
+         */
+        post: operations["practice-create_draw"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -584,6 +604,32 @@ export interface components {
             term: string;
             /** Explanation Pt */
             explanation_pt: string;
+        };
+        /** DrawOut */
+        DrawOut: {
+            /** Terms */
+            terms: components["schemas"]["DrawnTermOut"][];
+            /** Eligible Count */
+            eligible_count: number;
+        };
+        /** DrawRequest */
+        DrawRequest: {
+            /** Count */
+            count: number;
+            /** Exclude Term Ids */
+            exclude_term_ids?: string[];
+        };
+        /** DrawnTermOut */
+        DrawnTermOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Text */
+            text: string;
+            /** Senses */
+            senses: components["schemas"]["SenseOut"][];
         };
         /**
          * EnrichmentPatchRequest
@@ -868,6 +914,15 @@ export interface components {
             /** Translation Pt */
             translation_pt: string | null;
             audio: components["schemas"]["AudioRefOut"];
+        };
+        /** SenseOut */
+        SenseOut: {
+            /** Part Of Speech */
+            part_of_speech: string;
+            /** Definition En */
+            definition_en: string;
+            /** Translation Pt */
+            translation_pt: string;
         };
         /** SensePatchRequest */
         SensePatchRequest: {
@@ -2475,6 +2530,46 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "practice-create_draw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DrawRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrawOut"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
