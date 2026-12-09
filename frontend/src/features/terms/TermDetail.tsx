@@ -21,6 +21,7 @@ import { ReviewBlock } from "@/features/review/ReviewBlock";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { extractApiError, GENERIC_ERROR_MESSAGE, messageFor } from "./error-messages";
 import { OccurrenceItem } from "./OccurrenceItem";
+import { TermPracticeSection } from "./TermPracticeSection";
 import { TermEditForm } from "./TermEditForm";
 import { useDeleteTerm, useRefreshTerm } from "./useTermMutations";
 
@@ -197,6 +198,8 @@ export function TermDetail({ termId }: { termId: string }) {
       {term.enrichment && (
         <SentenceList termId={termId} sentences={term.sentences} occurrences={term.occurrences} />
       )}
+
+      <TermPracticeSection rounds={term.practice_rounds} />
 
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">Ocorrências</h2>

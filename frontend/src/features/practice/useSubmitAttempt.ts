@@ -8,6 +8,8 @@ export const DAILY_LIMIT_MESSAGE = "Limite diário de IA atingido. A prática vo
 export const EVALUATION_FAILED_MESSAGE = "Não foi possível avaliar agora. Tente de novo.";
 
 export const ROUNDS_KEY = ["get", "/api/v1/practice/rounds"] as const;
+/** Prefixo do detalhe de todos os termos (seção "Frases que você escreveu"). */
+export const TERM_DETAILS_KEY = ["get", "/api/v1/terms/{term_id}"] as const;
 
 export interface SubmitFailure {
   /** Mensagem geral; `undefined` quando o erro é mostrado nos próprios termos. */
@@ -36,6 +38,10 @@ export function submitFailure(error: unknown): SubmitFailure {
 export function useSubmitAttempt() {
   const queryClient = useQueryClient();
   return $api.useMutation("post", "/api/v1/practice/attempts", {
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ROUNDS_KEY }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ROUNDS_KEY }),
+        queryClient.invalidateQueries({ queryKey: TERM_DETAILS_KEY }),
+      ]),
   });
 }

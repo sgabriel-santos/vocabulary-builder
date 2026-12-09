@@ -92,3 +92,18 @@ export function roundDetail(attempts: Attempt[], roundId = ROUND_ID): RoundDetai
     attempts,
   };
 }
+
+type RoundSummary = components["schemas"]["RoundSummaryOut"];
+
+/** Rodada `n` do histórico (id determinístico). */
+export function roundSummary(n: number, overrides: Partial<RoundSummary> = {}): RoundSummary {
+  const suffix = String(n).padStart(2, "0");
+  return {
+    id: `bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbb${suffix}`,
+    created_at: "2026-12-09T12:00:00Z",
+    terms: [1, 2].map((t) => ({ position: t, term_id: termId(t), text: `term ${String(t)}` })),
+    last_attempt: { text: `sentence ${String(n)}`, naturalness: "natural" },
+    attempt_count: 1,
+    ...overrides,
+  };
+}

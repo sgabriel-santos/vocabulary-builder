@@ -1,10 +1,8 @@
-import { Mic, Square, Volume2 } from "lucide-react";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { toast } from "sonner";
+import { Mic, Square } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 
 import type { components } from "@/api/schema";
 import { Button } from "@/components/ui/button";
-import { AUDIO_PLAY_ERROR_MESSAGE } from "@/features/audio/AudioButton";
 import { audioPlayer } from "@/features/audio/audio-player";
 
 import {
@@ -14,7 +12,7 @@ import {
   startRecording,
   type RecordingControl,
 } from "./recorder";
-import { recordingUrl } from "./recording-url";
+import { RecordingPlayButton } from "./RecordingPlayButton";
 import { useUploadRecording } from "./useUploadRecording";
 
 type Recording = components["schemas"]["RecordingOut"];
@@ -49,7 +47,6 @@ export function Recorder({ attemptId, recording: initialRecording }: RecorderPro
   const control = useRef<RecordingControl | null>(null);
   const mounted = useRef(true);
   const upload = useUploadRecording();
-  const nowPlaying = useSyncExternalStore(audioPlayer.subscribe, audioPlayer.getNowPlaying);
 
   useEffect(() => {
     mounted.current = true;
@@ -61,8 +58,6 @@ export function Recorder({ attemptId, recording: initialRecording }: RecorderPro
   }, []);
 
   const supported = recordingSupport() === "supported";
-  const url = recording === null ? undefined : recordingUrl(recording.recording_id);
-  const playing = url !== undefined && nowPlaying?.url === url;
 
   function handleRecorded(blob: Blob) {
     control.current = null;
@@ -117,15 +112,6 @@ export function Recorder({ attemptId, recording: initialRecording }: RecorderPro
     }
   }
 
-  function handlePlay() {
-    if (url === undefined) return;
-    void audioPlayer.play(url, {
-      onError: () => {
-        toast.error(AUDIO_PLAY_ERROR_MESSAGE);
-      },
-    });
-  }
-
   let controls;
   if (!supported) {
     controls = (
@@ -159,19 +145,7 @@ export function Recorder({ attemptId, recording: initialRecording }: RecorderPro
   } else {
     controls = (
       <>
-        {recording !== null && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            data-playing={playing || undefined}
-            className="data-playing:text-primary"
-            onClick={handlePlay}
-          >
-            <Volume2 aria-hidden="true" />
-            Ouvir gravação
-          </Button>
-        )}
+        {recording !== null && <RecordingPlayButton recordingId={recording.recording_id} />}
         <Button
           type="button"
           variant="outline"
