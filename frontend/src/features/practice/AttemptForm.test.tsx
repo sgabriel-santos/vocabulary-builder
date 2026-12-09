@@ -8,10 +8,12 @@ function Harness({
   onSubmit,
   pending = false,
   error,
+  retryable,
 }: {
   onSubmit: () => void;
   pending?: boolean;
   error?: string;
+  retryable?: boolean;
 }) {
   const [text, setText] = useState("");
   return (
@@ -21,6 +23,7 @@ function Harness({
       onSubmit={onSubmit}
       pending={pending}
       error={error}
+      retryable={retryable}
     />
   );
 }
@@ -93,5 +96,30 @@ describe("AttemptForm", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Não foi possível avaliar agora. Tente de novo.",
     );
+  });
+
+  it("sem `retryable`, o erro não oferece 'Tentar de novo'", () => {
+    render(
+      <Harness onSubmit={vi.fn()} error="Limite diário de IA atingido. A prática volta amanhã." />,
+    );
+
+    expect(screen.queryByRole("button", { name: "Tentar de novo" })).not.toBeInTheDocument();
+  });
+
+  it("com `retryable`, 'Tentar de novo' reenvia o texto digitado", async () => {
+    const onSubmit = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <Harness
+        onSubmit={onSubmit}
+        error="Não foi possível avaliar agora. Tente de novo."
+        retryable
+      />,
+    );
+    await user.type(screen.getByLabelText("Sua frase"), "I gave up");
+
+    await user.click(screen.getByRole("button", { name: "Tentar de novo" }));
+
+    expect(onSubmit).toHaveBeenCalledTimes(1);
   });
 });

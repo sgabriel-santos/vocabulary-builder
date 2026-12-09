@@ -126,10 +126,12 @@ async def delete_round(
     )
     if owned is None:
         raise PracticeRoundNotFound
-    # FOR UPDATE: um upload em curso termina antes e a chave da gravação nova entra na lista.
+    # FOR UPDATE em todas as tentativas: um upload em curso termina antes e a chave da gravação
+    # nova entra na lista. Filtrar `recording_id IS NOT NULL` no SQL pularia, sem esperar, a
+    # tentativa cujo primeiro upload ainda não commitou (o filtro vê a versão anterior).
     recordings = await db.execute(
         select(PracticeAttempt.recording_id, PracticeAttempt.recording_mime_type)
-        .where(PracticeAttempt.round_id == round_id, PracticeAttempt.recording_id.is_not(None))
+        .where(PracticeAttempt.round_id == round_id)
         .with_for_update()
     )
     keys = [recording_key(user_id, rid, mime) for rid, mime in recordings if rid and mime]

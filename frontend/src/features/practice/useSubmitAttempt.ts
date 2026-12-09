@@ -16,6 +16,8 @@ export interface SubmitFailure {
   message: string | undefined;
   /** Termos que deixaram de ser elegíveis (409 `practice_terms_unavailable`). */
   unavailableTermIds: string[];
+  /** Falha da IA ou da rede: a tela oferece "Tentar de novo" (RF-010). */
+  retryable: boolean;
 }
 
 /** Erros do envio (§2.7); em todos o texto digitado continua no campo (RF-010). */
@@ -23,14 +25,14 @@ export function submitFailure(error: unknown): SubmitFailure {
   const info = extractApiError(error);
   switch (info?.code) {
     case "practice_terms_unavailable":
-      return { message: undefined, unavailableTermIds: info.term_ids ?? [] };
+      return { message: undefined, unavailableTermIds: info.term_ids ?? [], retryable: false };
     case "daily_limit_reached":
-      return { message: DAILY_LIMIT_MESSAGE, unavailableTermIds: [] };
+      return { message: DAILY_LIMIT_MESSAGE, unavailableTermIds: [], retryable: false };
     case "text_required":
     case "too_long":
-      return { message: TEXT_LENGTH_MESSAGE, unavailableTermIds: [] };
+      return { message: TEXT_LENGTH_MESSAGE, unavailableTermIds: [], retryable: false };
     default:
-      return { message: EVALUATION_FAILED_MESSAGE, unavailableTermIds: [] };
+      return { message: EVALUATION_FAILED_MESSAGE, unavailableTermIds: [], retryable: true };
   }
 }
 

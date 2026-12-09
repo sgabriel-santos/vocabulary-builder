@@ -205,8 +205,13 @@ async def store_result(
     )
     await db.commit()
     if not updated:
-        # Texto deixou de ser desejado durante a chamada (reconciliação removeu o clip).
-        await storage.delete(key)
+        # Só apaga o arquivo se o clip sumiu (reconciliação). Se ele existe com outro
+        # `processing_id`, outra reserva grava a mesma chave (worker reiniciado durante a
+        # síntese da API).
+        still_exists = await db.scalar(select(AudioClip.id).where(AudioClip.id == claimed.clip_id))
+        await db.commit()
+        if still_exists is None:
+            await storage.delete(key)
         logger.info("audio_result_discarded", clip_id=str(claimed.clip_id))
         return SynthesisOutcome.DISCARDED
     logger.info(

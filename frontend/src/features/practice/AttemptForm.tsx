@@ -14,10 +14,19 @@ interface AttemptFormProps {
   pending: boolean;
   /** Erro do último envio; o texto continua no campo (RF-010). */
   error: string | undefined;
+  /** Falha da IA ou da rede: mostra "Tentar de novo", que reenvia o mesmo texto. */
+  retryable?: boolean;
 }
 
 /** Campo da frase (RF-007), conferido antes do envio. */
-export function AttemptForm({ text, onTextChange, onSubmit, pending, error }: AttemptFormProps) {
+export function AttemptForm({
+  text,
+  onTextChange,
+  onSubmit,
+  pending,
+  error,
+  retryable = false,
+}: AttemptFormProps) {
   const valid = isValidAttemptText(text);
   // Campo ainda vazio não é erro: o botão só fica desativado.
   const lengthError = text !== "" && !valid ? TEXT_LENGTH_MESSAGE : undefined;
@@ -57,9 +66,20 @@ export function AttemptForm({ text, onTextChange, onSubmit, pending, error }: At
         </span>
       </div>
       {error && (
-        <p role="alert" className="text-destructive text-sm">
-          {error}
-        </p>
+        <div role="alert" className="flex flex-wrap items-center gap-2">
+          <p className="text-destructive text-sm">{error}</p>
+          {retryable && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={!valid || pending}
+              onClick={onSubmit}
+            >
+              Tentar de novo
+            </Button>
+          )}
+        </div>
       )}
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" disabled={!valid || pending}>

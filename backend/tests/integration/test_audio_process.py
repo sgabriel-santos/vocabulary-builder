@@ -366,6 +366,32 @@ async def test_clip_reclaimed_by_another_processing_is_not_overwritten(
     assert (await _reload(db_session, clip.id)).status == AudioStatus.GENERATING
 
 
+async def test_discard_keeps_the_file_written_by_the_other_processing(
+    db_session: AsyncSession, clock: FakeClock
+) -> None:
+    # Worker reiniciado durante a síntese da API: as duas reservas gravam a mesma chave.
+    user = await _user(db_session)
+    clip = await _clip(db_session, user, "give up")
+    claimed = await _claim(db_session)
+    key = storage_key(user.id, clip.id)
+    storage = InMemoryAudioStorage()
+    await storage.save(key, b"from-the-other-processing")
+    await db_session.execute(
+        update(AudioClip)
+        .where(AudioClip.id == clip.id)
+        .values(status=AudioStatus.READY, processing_id=None)
+    )
+    await db_session.commit()
+
+    outcome = await run_synthesis(
+        db_session, claimed, FakeTTSProvider(voice=VOICE), storage, clock, CONFIG
+    )
+
+    assert outcome == SynthesisOutcome.DISCARDED
+    assert key in storage.files
+    assert (await _reload(db_session, clip.id)).status == AudioStatus.READY
+
+
 async def test_reset_returns_interrupted_clips_to_their_queue_position(
     db_session: AsyncSession,
 ) -> None:

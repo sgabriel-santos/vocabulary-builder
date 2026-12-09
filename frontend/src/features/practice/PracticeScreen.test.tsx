@@ -323,6 +323,8 @@ describe("PracticeScreen", () => {
         "Limite diário de IA atingido. A prática volta amanhã.",
       );
       expect(screen.getByLabelText("Sua frase")).toHaveValue(TEXT);
+      // Tentar de novo não adianta até amanhã.
+      expect(screen.queryByRole("button", { name: "Tentar de novo" })).not.toBeInTheDocument();
     });
 
     it("IA indisponível (503) mostra a falha, mantém o texto e permite tentar de novo", async () => {
@@ -341,7 +343,7 @@ describe("PracticeScreen", () => {
       );
       expect(screen.getByLabelText("Sua frase")).toHaveValue(TEXT);
 
-      await user.click(screen.getByRole("button", { name: "Enviar" }));
+      await user.click(screen.getByRole("button", { name: "Tentar de novo" }));
 
       expect(await screen.findByRole("heading", { name: "Por termo" })).toBeInTheDocument();
       expect(submits[1]).toEqual({ term_ids: [termId(1), termId(2), termId(3)], text: TEXT });
@@ -364,6 +366,7 @@ describe("PracticeScreen", () => {
         "Não foi possível avaliar agora. Tente de novo.",
       );
       expect(screen.getByLabelText("Sua frase")).toHaveValue(TEXT);
+      expect(screen.getByRole("button", { name: "Tentar de novo" })).toBeEnabled();
     });
 
     it("falha num reenvio mantém a avaliação anterior", async () => {

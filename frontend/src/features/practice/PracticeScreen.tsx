@@ -11,7 +11,7 @@ import { EvaluationView } from "./EvaluationView";
 import { Recorder } from "./Recorder";
 import { loadTermCount, saveTermCount, TERM_COUNTS, type TermCount } from "./term-count";
 import { usePracticeDraw } from "./usePracticeDraw";
-import { submitFailure, useSubmitAttempt } from "./useSubmitAttempt";
+import { type SubmitFailure, submitFailure, useSubmitAttempt } from "./useSubmitAttempt";
 import { useSuggestedAudioPolling } from "./useSuggestedAudioPolling";
 
 type DrawnTerm = components["schemas"]["DrawnTermOut"];
@@ -93,7 +93,7 @@ export function PracticeScreen() {
   const [count, setCount] = useState<TermCount>(loadTermCount);
   const [state, setState] = useState<PracticeState>({ phase: "loading" });
   const [text, setText] = useState("");
-  const [submitError, setSubmitError] = useState<string | undefined>();
+  const [submitError, setSubmitError] = useState<Pick<SubmitFailure, "message" | "retryable">>();
   const draw = usePracticeDraw();
   const swap = usePracticeDraw();
   const submit = useSubmitAttempt();
@@ -192,7 +192,7 @@ export function PracticeScreen() {
         },
         onError: (error) => {
           const failure = submitFailure(error);
-          setSubmitError(failure.message);
+          setSubmitError(failure);
           if (failure.unavailableTermIds.length > 0) {
             setState((current) =>
               current.phase === "drawn"
@@ -256,7 +256,8 @@ export function PracticeScreen() {
           onTextChange={setText}
           onSubmit={handleSubmit}
           pending={submit.isPending}
-          error={submitError}
+          error={submitError?.message}
+          retryable={submitError?.retryable ?? false}
         />
         {state.phase === "evaluated" && (
           <EvaluatedAttempt
