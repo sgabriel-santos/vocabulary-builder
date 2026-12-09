@@ -1,16 +1,18 @@
-import { act, screen } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 
 import type { components } from "@/api/schema";
 import { AUDIO_POLL_MAX_MS, POLL_INTERVAL_MS } from "@/features/enrichment/polling";
 import { http } from "@/test/handlers";
+import { installRecording, uninstallRecording } from "@/test/media-recorder";
 import { renderWithRouter } from "@/test/render";
 import { server } from "@/test/server";
 
 import { PracticeScreen } from "./PracticeScreen";
 import {
   attempt,
+  ATTEMPT_ID,
   drawnTerm,
   drawResult,
   readyAudio,
@@ -418,6 +420,58 @@ describe("PracticeScreen", () => {
       expect(window.localStorage.getItem("vocab.practice.termCount")).toBe("4");
       expect(draws).toHaveLength(1);
       expect(screen.getByRole("heading", { name: "Por termo" })).toBeInTheDocument();
+    });
+  });
+
+  describe("gravação", () => {
+    afterEach(() => {
+      uninstallRecording();
+    });
+
+    it("a tentativa exibida tem 'Gravar'; a gravação vai para ela e a próxima começa sem", async () => {
+      installRecording();
+      serveDraws(THREE);
+      const second = attempt({ id: "66666666-6666-4666-8666-666666666666" });
+      serveSubmit(submitResult(), { round_id: ROUND_ID, attempt: second });
+      const uploaded: string[] = [];
+      server.use(
+        http.put("/api/v1/practice/attempts/{attempt_id}/recording", ({ params, response }) => {
+          uploaded.push(params.attempt_id);
+          return response(200).json({
+            recording_id: "77777777-7777-4777-8777-777777777777",
+            mime_type: "audio/webm",
+            recorded_at: "2026-12-09T12:01:00Z",
+          });
+        }),
+      );
+      const { user } = await renderScreen();
+      await screen.findByText("term 1");
+      await typeAndSubmit(user);
+
+      const group = await screen.findByRole("group", { name: "Sua gravação" });
+      await user.click(within(group).getByRole("button", { name: "Gravar" }));
+      await user.click(await within(group).findByRole("button", { name: "Parar" }));
+      expect(await within(group).findByRole("button", { name: "Regravar" })).toBeInTheDocument();
+      expect(uploaded).toEqual([ATTEMPT_ID]);
+
+      await typeAndSubmit(user, "I gave up because I was grumpy");
+
+      await waitFor(() => {
+        expect(
+          within(screen.getByRole("group", { name: "Sua gravação" })).getByRole("button", {
+            name: "Gravar",
+          }),
+        ).toBeInTheDocument();
+      });
+      expect(screen.queryByRole("button", { name: "Ouvir gravação" })).not.toBeInTheDocument();
+    });
+
+    it("antes do envio não há gravador", async () => {
+      serveDraws(THREE);
+      await renderScreen();
+      await screen.findByText("term 1");
+
+      expect(screen.queryByRole("group", { name: "Sua gravação" })).not.toBeInTheDocument();
     });
   });
 

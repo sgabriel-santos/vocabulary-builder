@@ -8,6 +8,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { AttemptForm } from "./AttemptForm";
 import { DrawnTerms } from "./DrawnTerms";
 import { EvaluationView } from "./EvaluationView";
+import { Recorder } from "./Recorder";
 import { loadTermCount, saveTermCount, TERM_COUNTS, type TermCount } from "./term-count";
 import { usePracticeDraw } from "./usePracticeDraw";
 import { submitFailure, useSubmitAttempt } from "./useSubmitAttempt";
@@ -81,6 +82,7 @@ function EvaluatedAttempt({ roundId, attempt }: { roundId: string; attempt: Atte
         evaluation={attempt.evaluation}
         suggestedAudio={suggested.audio}
         onAudioRefresh={suggested.refresh}
+        recordingSlot={<Recorder attemptId={attempt.id} recording={attempt.recording} />}
       />
     </section>
   );
