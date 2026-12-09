@@ -3,10 +3,13 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from alembic import command
+from alembic.autogenerate import compare_metadata
+from alembic.runtime.migration import MigrationContext
 from sqlalchemy import create_engine, delete, func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.adapters.db.base import Base
 from app.adapters.db.models import User, UserSession
 from tests.conftest import alembic_config
 
@@ -165,3 +168,66 @@ def test_migration_0005_downgrade_drops_speech_logs_and_restores_check(postgres_
         with engine.begin() as conn:
             conn.execute(text("DELETE FROM users WHERE id = :u"), {"u": user_id})
         engine.dispose()
+
+
+def test_migration_0006_downgrade_drops_evaluation_logs_and_practice_tables(
+    postgres_url: str,
+) -> None:
+    cfg = alembic_config(postgres_url)
+    engine = create_engine(postgres_url)
+    user_id = uuid.uuid4()
+    insert_log = text(
+        "INSERT INTO provider_call_logs (id, user_id, processing_id, provider, model, operation,"
+        " latency_ms, estimated_cost_usd, success)"
+        " VALUES (:id, :u, :p, 'x', 'x', :op, 1, 0, true)"
+    )
+    try:
+        with engine.begin() as conn:
+            conn.execute(
+                text("INSERT INTO users (id, email, password_hash) VALUES (:id, :e, 'x')"),
+                {"id": user_id, "e": "evaluation@example.com"},
+            )
+            for operation in ("synthesize_speech", "evaluate_sentence", "evaluate_sentence_repair"):
+                conn.execute(
+                    insert_log,
+                    {"id": uuid.uuid4(), "u": user_id, "p": uuid.uuid4(), "op": operation},
+                )
+            conn.execute(
+                text("INSERT INTO practice_rounds (id, user_id, created_at) VALUES (:id, :u, :c)"),
+                {"id": uuid.uuid4(), "u": user_id, "c": datetime.now(UTC)},
+            )
+
+        command.downgrade(cfg, "0005")
+
+        with engine.connect() as conn:
+            operations = conn.scalars(
+                text("SELECT operation FROM provider_call_logs WHERE user_id = :u"),
+                {"u": user_id},
+            ).all()
+            tables = conn.scalars(
+                text("SELECT tablename FROM pg_tables WHERE tablename LIKE 'practice_%'")
+            ).all()
+        assert operations == ["synthesize_speech"]
+        assert tables == []
+        evaluation_log = {"id": uuid.uuid4(), "u": user_id, "p": uuid.uuid4()}
+        with (
+            pytest.raises(IntegrityError, match="ck_provider_call_logs_operation"),
+            engine.begin() as conn,
+        ):
+            conn.execute(insert_log, evaluation_log | {"op": "evaluate_sentence"})
+    finally:
+        command.upgrade(cfg, "head")
+        with engine.begin() as conn:
+            conn.execute(text("DELETE FROM users WHERE id = :u"), {"u": user_id})
+        engine.dispose()
+
+
+def test_models_match_migrations(postgres_url: str) -> None:
+    engine = create_engine(postgres_url)
+    try:
+        with engine.connect() as conn:
+            diff = compare_metadata(MigrationContext.configure(conn), Base.metadata)
+    finally:
+        engine.dispose()
+
+    assert diff == []

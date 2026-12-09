@@ -15,6 +15,7 @@ from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
+from app.domain.llm_schema import format_validation_errors, simplify_json_schema
 from app.domain.terms import TERM_MAX, TermStatus, TermType, display_text, normalize_term
 
 PART_OF_SPEECH_MAX = 30
@@ -78,6 +79,8 @@ class ProviderOperation(StrEnum):
     ENRICH_TERM = "enrich_term"
     ENRICH_TERM_REPAIR = "enrich_term_repair"
     SYNTHESIZE_SPEECH = "synthesize_speech"
+    EVALUATE_SENTENCE = "evaluate_sentence"
+    EVALUATE_SENTENCE_REPAIR = "evaluate_sentence_repair"
 
 
 class ProcessingOutcome(StrEnum):
@@ -310,42 +313,8 @@ _NOT_IN_PAYLOAD = {"recognized", "is_spelling_correction", "occurrence_senses", 
 
 
 def enrichment_json_schema() -> dict[str, Any]:
-    """Schema enviado ao provedor, numa forma simples: sem `$ref` e sem `null`.
-
-    Campos opcionais são omitidos em vez de nulos. Provedores aceitam só um subconjunto
-    de JSON Schema e recusam schemas complexos; a validação completa é a do Pydantic.
-    """
-    schema = EnrichmentResult.model_json_schema(by_alias=True)
-    simplified: dict[str, Any] = _simplify_schema(schema, schema.get("$defs", {}))
-    return simplified
-
-
-_NULL_SCHEMA = {"type": "null"}
-_DROPPED_KEYWORDS = {"$defs", "title", "default"}
-
-
-def _simplify_schema(node: Any, defs: dict[str, Any]) -> Any:
-    if isinstance(node, list):
-        return [_simplify_schema(item, defs) for item in node]
-    if not isinstance(node, dict):
-        return node
-    if "$ref" in node:
-        return _simplify_schema(defs[node["$ref"].rsplit("/", 1)[-1]], defs)
-    out: dict[str, Any] = {}
-    for key, value in node.items():
-        if key in _DROPPED_KEYWORDS:
-            continue
-        if key == "properties":
-            out[key] = {name: _simplify_schema(prop, defs) for name, prop in value.items()}
-        else:
-            out[key] = _simplify_schema(value, defs)
-    any_of = out.pop("anyOf", None)
-    if any_of is not None:
-        branches = [b for b in any_of if b != _NULL_SCHEMA]
-        if len(branches) == 1:
-            return {**branches[0], **out}
-        out["anyOf"] = branches
-    return out
+    """Schema enviado ao provedor (forma simples de `simplify_json_schema`)."""
+    return simplify_json_schema(EnrichmentResult.model_json_schema(by_alias=True))
 
 
 def to_payload(result: EnrichmentResult) -> dict[str, Any]:
@@ -370,19 +339,11 @@ def validate_result(raw_json: str, request: EnrichmentRequest) -> EnrichmentResu
     try:
         result = EnrichmentResult.model_validate_json(raw_json)
     except ValidationError as e:
-        raise EnrichmentValidationError(_format_pydantic_errors(e)) from e
+        raise EnrichmentValidationError(format_validation_errors(e)) from e
     problems = _cross_check(result, request)
     if problems:
         raise EnrichmentValidationError("; ".join(problems))
     return result
-
-
-def _format_pydantic_errors(error: ValidationError) -> str:
-    parts = []
-    for err in error.errors(include_url=False):
-        loc = ".".join(str(p) for p in err["loc"]) or "response"
-        parts.append(f"{loc}: {err['msg']}")
-    return "; ".join(parts)
 
 
 def _cross_check(result: EnrichmentResult, request: EnrichmentRequest) -> list[str]:
