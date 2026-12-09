@@ -11,6 +11,7 @@ from app.api.v1.schemas.enrichment import (
     MergeProposalResponse,
     SentenceResponse,
 )
+from app.api.v1.schemas.practice import TermPracticeOut
 from app.api.v1.schemas.review import CardReviewResponse, TermReviewBadge
 from app.domain.terms import TermStatus, TermType
 
@@ -188,6 +189,9 @@ class TermDetailResponse(BaseModel):
     text_confirmed: bool
     review: CardReviewResponse | None = Field(description="Nulo quando o termo não tem cartão")
     audio: AudioRefOut | None = Field(description="Nulo quando o termo não tem enriquecimento")
+    practice_rounds: list[TermPracticeOut] = Field(
+        description="Rodadas da prática com o termo, da mais recente (até 20)"
+    )
 
 
 class TermUpdateRequest(BaseModel):

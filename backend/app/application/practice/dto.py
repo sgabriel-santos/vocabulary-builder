@@ -85,6 +85,43 @@ class SubmitResult:
     attempt: AttemptView
 
 
+@dataclass(frozen=True)
+class LastAttemptView:
+    text: str
+    naturalness: Naturalness
+
+
+@dataclass(frozen=True)
+class RoundSummaryView:
+    id: uuid.UUID
+    created_at: datetime
+    terms: list[RoundTermView]
+    last_attempt: LastAttemptView
+    attempt_count: int
+
+
+@dataclass(frozen=True)
+class RoundPage:
+    items: list[RoundSummaryView]
+    total: int
+
+
+@dataclass(frozen=True)
+class RoundDetailView:
+    id: uuid.UUID
+    created_at: datetime
+    terms: list[RoundTermView]
+    attempts: list[AttemptView]
+
+
+@dataclass(frozen=True)
+class TermPracticeView:
+    round_id: uuid.UUID
+    created_at: datetime
+    last_text: str
+    verdict: TermVerdict
+
+
 def evaluation_view(payload: Mapping[str, Any], terms: Sequence[RoundTermView]) -> EvaluationView:
     """Avaliação gravada (JSON da §2.5) com o texto de cada termo vindo da rodada, não da IA."""
     evaluation = SentenceEvaluation.model_validate(payload)

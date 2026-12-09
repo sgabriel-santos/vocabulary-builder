@@ -44,6 +44,7 @@ export function termDetail(overrides: Partial<TermDetail> = {}): TermDetail {
     text_confirmed: false,
     review: null,
     audio: null,
+    practice_rounds: [],
     ...overrides,
   };
 }

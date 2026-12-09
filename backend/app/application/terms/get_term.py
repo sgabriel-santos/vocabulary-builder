@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.db.models import Card, ExampleSentence, Occurrence, Term, TermEnrichment
 from app.application.audio.lookup import AudioRef, audio_refs
+from app.application.practice.history import term_practice_rounds
 from app.application.review.cards import card_review_view
 from app.application.review.settings import get_review_settings
 from app.application.terms.dto import (
@@ -106,4 +107,5 @@ async def get_term(
         if card is None
         else card_review_view(card, await get_review_settings(db, user_id), now),
         audio=term_audio,
+        practice_rounds=await term_practice_rounds(db, user_id=user_id, term_id=term.id),
     )

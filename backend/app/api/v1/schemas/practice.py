@@ -81,3 +81,41 @@ class AttemptOut(BaseModel):
 class SubmitOut(BaseModel):
     round_id: uuid.UUID
     attempt: AttemptOut
+
+
+class RoundTermOut(BaseModel):
+    position: int
+    term_id: uuid.UUID | None = Field(description="Nulo quando o termo foi excluído (RN-014)")
+    text: str = Field(description="Texto do termo no sorteio")
+
+
+class LastAttemptOut(BaseModel):
+    text: str
+    naturalness: Naturalness
+
+
+class RoundSummaryOut(BaseModel):
+    id: uuid.UUID
+    created_at: datetime
+    terms: list[RoundTermOut]
+    last_attempt: LastAttemptOut
+    attempt_count: int
+
+
+class RoundPageOut(BaseModel):
+    items: list[RoundSummaryOut]
+    total: int
+
+
+class RoundDetailOut(BaseModel):
+    id: uuid.UUID
+    created_at: datetime
+    terms: list[RoundTermOut]
+    attempts: list[AttemptOut] = Field(description="Em ordem de envio")
+
+
+class TermPracticeOut(BaseModel):
+    round_id: uuid.UUID
+    created_at: datetime
+    last_text: str
+    verdict: TermVerdict = Field(description="Veredito do termo na última tentativa da rodada")
