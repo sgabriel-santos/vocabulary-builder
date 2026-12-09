@@ -3,7 +3,7 @@
 > **Propósito deste documento:** servir como fonte única de contexto de alto nível para agentes de IA (e humanos) que vão participar do desenvolvimento. Ele descreve o problema, os objetivos, o escopo funcional, as decisões técnicas já tomadas, o modelo de domínio proposto, o roadmap e as questões em aberto.
 >
 > **Status:** ideia inicial / pré-desenvolvimento.
-> **Versão do documento:** 1.5 — registra a E4 como implementada: F-11 com Google Cloud TTS ([ADR 0017](adr/0017-tts-google-cloud-chirp3.md)), áudios no volume da VPS em vez de object storage (§7.2, §8.1, [ADR 0018](adr/0018-audio-storage-vps-volume.md)), `AudioClip` e configurações de autoplay (§9.2), q3 (storage do áudio) e q7 resolvidas (§15). Versão 1.4 registra a E3 como implementada: `Card`, `ReviewLog` e campos de revisão (§9.2), limiares de domínio (§10.3), montagem da sessão (§10.5), rotas de revisão (§13) e q10 resolvida em parte (§15); decisão no [ADR 0016](adr/0016-review-scheduling-and-session.md). Versão 1.3 registra que é um projeto pessoal, não acadêmico (§3). Versão 1.2 resolve q2 (autenticação) e q3 (hospedagem), consolida a stack escolhida no scaffolding (ver [`scaffolding-specification.md`](scaffolding-specification.md) e [`adr/`](adr/README.md)). Versão 1.1 adicionou F-16 (gerador de palavras frequentes), F-17 (estúdio de vídeo), F-18 (diário) e F-19 (modelo do aprendiz).
+> **Versão do documento:** 1.6 — adiciona F-20 (frases com termos sorteados, §5 e §14), planejada como E5 antes da descoberta de palavras, e a múltipla escolha aos tipos de exercício da F-08. Versão 1.5 registra a E4 como implementada: F-11 com Google Cloud TTS ([ADR 0017](adr/0017-tts-google-cloud-chirp3.md)), áudios no volume da VPS em vez de object storage (§7.2, §8.1, [ADR 0018](adr/0018-audio-storage-vps-volume.md)), `AudioClip` e configurações de autoplay (§9.2), q3 (storage do áudio) e q7 resolvidas (§15). Versão 1.4 registra a E3 como implementada: `Card`, `ReviewLog` e campos de revisão (§9.2), limiares de domínio (§10.3), montagem da sessão (§10.5), rotas de revisão (§13) e q10 resolvida em parte (§15); decisão no [ADR 0016](adr/0016-review-scheduling-and-session.md). Versão 1.3 registra que é um projeto pessoal, não acadêmico (§3). Versão 1.2 resolve q2 (autenticação) e q3 (hospedagem), consolida a stack escolhida no scaffolding (ver [`scaffolding-specification.md`](scaffolding-specification.md) e [`adr/`](adr/README.md)). Versão 1.1 adicionou F-16 (gerador de palavras frequentes), F-17 (estúdio de vídeo), F-18 (diário) e F-19 (modelo do aprendiz).
 > **Nome do projeto:** provisório ("Vocabulary Builder"). Pode ser alterado.
 > **Idioma do código:** inglês (nomes de variáveis, classes, tabelas, endpoints, commits). **Idioma da documentação e da interface:** português (pt-BR), com o conteúdo de estudo em inglês.
 
@@ -189,6 +189,8 @@ Exercícios de **significado**, em ordem de dificuldade:
 2. **Escuta:** ouve a frase (TTS) sem texto e tenta entender; revela e se autoavalia.
 3. **Lacuna (cloze):** completa uma frase nova (gerada sob demanda) com o termo correto. Correção automática, com tolerância a variações de flexão quando apropriado.
 4. **Produção escrita:** escreve uma frase própria usando o termo; a IA avalia correção gramatical, uso adequado do termo e naturalidade, e devolve feedback em pt-BR.
+
+Tipo adicional, **múltipla escolha** (incluído em 2026-12-08; posição na escada a definir com q9): vê o termo e escolhe o significado entre opções, em português ou em inglês conforme a dificuldade; nota automática, com peso menor que lembrar sem ajuda. Os distratores precisam ser plausíveis, mas claramente errados.
 
 Regra de progressão (proposta inicial, ajustável): o tipo de exercício apresentado depende da estabilidade do cartão. Cartões novos começam em reconhecimento; à medida que a estabilidade cresce, passam a receber exercícios de níveis mais altos.
 
@@ -389,6 +391,17 @@ Consumidores:
 | F-12 | Exibir evolução do vocabulário e do nível. |
 
 Regra: toda alteração no modelo do aprendiz é registrada como `KnowledgeEvent` (log imutável), permitindo auditoria e recálculo.
+
+### F-20 — Frases com termos sorteados
+
+Prática de **produção**: saber o significado de um termo não garante saber usá-lo.
+
+- O app sorteia **N termos** do usuário cujos cartões já começaram a ser revisados.
+- O usuário escreve **uma frase** usando esses termos.
+- A IA avalia a frase: gramática, uso de cada termo no sentido certo e naturalidade; sugere melhorias e uma versão reescrita, com feedback em pt-BR (mesma regra de não sobrecarregar do F-18).
+- **Primeira etapa (E5):** além de escrever, o usuário pode gravar a frase e ouvir a própria voz para tentar melhorar a pronúncia, sem avaliação automática do áudio.
+- **Segunda etapa (Fase 2, §14):** avaliação da gravação (transcrição e pronúncia) e frase só falada, sem escrita; reaproveita F-09/F-10 e depende de q15.
+- Generaliza a produção escrita do F-08 (item 4) para vários termos, como prática separada da sessão de revisão.
 
 ## 6. Requisitos não funcionais
 
@@ -1043,7 +1056,7 @@ Limiares configuráveis e a calibrar com uso real.
 
 ## 14. Roadmap por fases
 
-> As Fases 0 e 1 estão detalhadas em entregas incrementais (E0–E5) em [`docs/delivery-plan.md`](delivery-plan.md). Decisão: o deploy em produção acontece desde a E0 (não mais apenas na Fase 5).
+> As Fases 0 e 1 estão detalhadas em entregas incrementais (E0–E6) em [`docs/delivery-plan.md`](delivery-plan.md). Decisão: o deploy em produção acontece desde a E0 (não mais apenas na Fase 5).
 >
 > Ideias que ainda não fazem parte do escopo nem do roadmap ficam em [`docs/ideas.md`](ideas.md).
 
@@ -1064,6 +1077,7 @@ Limiares configuráveis e a calibrar com uso real.
 - F-11 TTS para termo e frases.
 - F-13 lista e detalhe de termos.
 - F-14 exportação JSON.
+- F-20 frases com termos sorteados (escrita, gravação e reprodução da própria voz; avaliação do áudio na Fase 2).
 - F-16 gerador de palavras frequentes (lotes com "já sei / adicionar / pular"; teste de nivelamento fica para a Fase 3).
 - F-19 versão inicial do modelo do aprendiz (palavras conhecidas e faixa de frequência).
 
@@ -1072,6 +1086,7 @@ Limiares configuráveis e a calibrar com uso real.
 ### Fase 2 — Pronúncia
 - F-09 avaliação de pronúncia (palavra e frase) com cartão de **pronúncia** no FSRS.
 - F-10 gravação, playback, comparação lado a lado, velocidade reduzida, histórico.
+- F-20, segunda etapa: avaliação da frase gravada (transcrição e pronúncia) e frase só falada, reaproveitando F-09 e F-10.
 - Feedback didático em pt-BR.
 - F-18 diário em **texto**, com avaliação, correções e métricas objetivas.
 

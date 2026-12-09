@@ -128,7 +128,7 @@ vocabulary-builder/
 │       └── .gitkeep                 # Pasta dos arquivos de segredo NO VPS (conteúdo nunca versionado)
 ├── docs/
 │   ├── project-overview.md          # Visão, escopo, domínio, roadmap
-│   ├── delivery-plan.md             # Entregas E0–E5
+│   ├── delivery-plan.md             # Entregas E0–E6
 │   ├── scaffolding-specification.md # Este documento
 │   └── adr/                         # Architecture Decision Records (NNNN-titulo.md)
 │

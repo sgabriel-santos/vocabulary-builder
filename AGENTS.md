@@ -13,7 +13,7 @@ Leia antes de começar:
 | Documento | Conteúdo |
 |---|---|
 | [`docs/project-overview.md`](docs/project-overview.md) | Visão, escopo (`F-xx`), domínio, arquitetura, roadmap, questões em aberto |
-| [`docs/delivery-plan.md`](docs/delivery-plan.md) | Entregas E0–E5 (fatias verticais, cada uma termina em deploy) |
+| [`docs/delivery-plan.md`](docs/delivery-plan.md) | Entregas E0–E6 (fatias verticais, cada uma termina em deploy) |
 | [`docs/scaffolding-specification.md`](docs/scaffolding-specification.md) | Especificação completa do scaffolding: estrutura, stack, convenções, testes, Docker, CI/CD, comandos |
 | [`docs/adr/`](docs/adr/README.md) | Decisões arquiteturais (ADRs) |
 | [`docs/ideas.md`](docs/ideas.md) | Ideias em incubação (`I-xx`), fora do escopo: não implementar |

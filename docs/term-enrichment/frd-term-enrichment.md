@@ -296,7 +296,7 @@ Ao voltar para `pending`, um termo `ready` mantém o enriquecimento anterior vis
 - TTS e áudio do termo e das frases (F-11, E4).
 - Imagens e mnemônicas (F-04, Fase 3). Os campos `is_imageable`, `image_prompt` e `mnemonic_pt` do rascunho do overview §11.2 não fazem parte do enriquecimento desta entrega.
 - Cartões, revisão e FSRS (E3); cloze e frases geradas sob demanda (E4).
-- Modelo do aprendiz e nível estimado automaticamente (E5); o nível é autodeclarado.
+- Modelo do aprendiz e nível estimado automaticamente (E6); o nível é autodeclarado.
 - Botão para regenerar só as frases, sem reprocessar o resto.
 - Edição de colocações, sinônimos, antônimos, confusões, formas flexionadas, CEFR e frequência; adição, remoção ou reordenação de sentidos.
 - Histórico de versões do enriquecimento e restauração de versão anterior.

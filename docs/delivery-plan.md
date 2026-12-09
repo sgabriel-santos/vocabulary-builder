@@ -22,9 +22,10 @@
 | E2 | Termos explicados automaticamente | Fila, worker, LLM | q4, q5 |
 | E3 | Hábito diário de revisão | FSRS | q10 |
 | E4 | Ouvir termos e frases | Volume de áudio na VPS, TTS | provedor TTS, storage (resolvidas no blueprint; q7 resolvida) |
-| E5 | Ponto de partida sem lista própria | Listas de frequência | q14, q8 |
+| E5 | Usar os termos em frases próprias | Gravação de áudio do usuário | N, critério do sorteio (no FRD) |
+| E6 | Ponto de partida sem lista própria | Listas de frequência | q14, q8 |
 
-Ao final da E5, o **critério de pronto do MVP** (seção 14) é atingido.
+Ao final da E6, o **critério de pronto do MVP** (seção 14) é atingido.
 
 ---
 
@@ -89,7 +90,7 @@ Ao final da E5, o **critério de pronto do MVP** (seção 14) é atingido.
 - Modelo: `TermEnrichment`, `ExampleSentence`, `Job` (se a fila não rastrear jobs), `ProviderCallLog`.
 - Limite diário de chamadas de IA.
 
-**Fora do escopo:** TTS, imagens, ajuste ao nível via modelo do aprendiz (nível fixo em configurações até a E5).
+**Fora do escopo:** TTS, imagens, ajuste ao nível via modelo do aprendiz (nível fixo em configurações até a E6).
 
 **Decisões necessárias:** q4 (fila), q5 (provedor/modelo de LLM).
 
@@ -142,16 +143,42 @@ Ao final da E5, o **critério de pronto do MVP** (seção 14) é atingido.
 
 ---
 
-## Em espera — Lacuna e progressão de exercício
+## E5 — Frases com termos sorteados
 
-Retirada da E4 original. Volta à discussão depois da E4, com o uso real dos cartões (faz diferença quando houver cartões estáveis).
+**Objetivo:** passar do vocabulário que o usuário reconhece para o que ele consegue usar, produzindo frases próprias com os termos que está estudando.
 
-- F-08: **cloze** com frase gerada sob demanda, correção automática tolerante a flexões e nota automática (seção 10.4 do overview).
-- Regra de progressão de exercício por estabilidade do cartão (q9).
+**Escopo:**
+- F-20: o app sorteia N termos do usuário cujos cartões já começaram a ser revisados; o usuário escreve uma frase com eles; a IA avalia gramática e uso de cada termo no sentido certo, sugere melhorias e devolve uma versão mais natural, com feedback em pt-BR.
+- Gravação da frase pelo usuário (além da escrita) e reprodução da própria voz, para ele ouvir e tentar melhorar a pronúncia; sem avaliação automática do áudio.
+- Histórico das frases escritas, das gravações e das avaliações.
+
+**Fora do escopo:** avaliação da gravação (transcrição e pronúncia) e frase só falada, sem escrita: segunda etapa da F-20, prevista na Fase 2 do roadmap, junto com F-09 e F-10 (depende de q15), influência no agendamento FSRS (prática separada, a reavaliar com o uso).
+
+**Decisões necessárias (no brainstorming do FRD):** valor de N; critério do sorteio (estados de domínio que entram, peso para problemáticos); o que fazer com termos que não combinam (trocar um termo, aceitar duas frases curtas, a IA escolher o grupo); formato e limites do feedback; gravação: comparar com o áudio (TTS) da versão sugerida pela IA, guardar todas as tentativas ou só a última, e se entra no backup (o volume de áudio hoje fica fora, por guardar só arquivos regeráveis, [ADR 0018](adr/0018-audio-storage-vps-volume.md)); suporte a microfone na PWA do iOS.
+
+**Pronto quando:** o usuário escreve frases com termos sorteados no celular e recebe, sem espera longa, uma avaliação que aponta se cada termo foi bem usado e como melhorar a frase.
+
+> **Mudança de 2026-12-08:** entrega nova, inserida antes da descoberta de palavras (agora E6) e antes da repaginação de layout. Ordem combinada: E5 → lacuna, múltipla escolha e progressão (em espera) → repaginação → E6. Motivo: o usuário já usa o app todo dia e quer praticar o uso dos termos, não só o significado; isso entrega mais valor agora do que o layout novo. A tela será feita com os componentes atuais.
 
 ---
 
-## E5 — Descoberta de palavras e modelo do aprendiz
+## Em espera — Lacuna, múltipla escolha e progressão de exercício
+
+Retirada da E4 original. Volta à discussão depois da E5, com o uso real dos cartões (faz diferença quando houver cartões estáveis).
+
+- F-08: **cloze** (lacuna) com frase gerada sob demanda, correção automática tolerante a flexões e nota automática (seção 10.4 do overview).
+- F-08: **múltipla escolha** (incluída em 2026-12-08): o termo e algumas opções de significado, em português ou em inglês conforme a dificuldade escolhida. A decidir: origem dos distratores (significados de outros termos do usuário ou gerados pela IA), que precisam ser plausíveis, mas claramente errados, sem sinônimos de algum sentido do termo; e o peso do acerto no FSRS, já que escolher entre opções é mais fácil que lembrar sem ajuda.
+- Regra de progressão de exercício por estabilidade do cartão (q9), com a posição da múltipla escolha na escada (reconhecimento, múltipla escolha, lacuna, produção).
+
+---
+
+## Depois — Repaginação de layout e identidade visual
+
+Fora das entregas numeradas. Vem depois da E5 e do bloco em espera acima; o usuário pratica com esses exercícios enquanto a repaginação é feita. Só depois de concluída vem a E6.
+
+---
+
+## E6 — Descoberta de palavras e modelo do aprendiz
 
 **Objetivo:** resolver o cold start e criar a representação única do que o usuário sabe.
 
@@ -183,5 +210,5 @@ As Fases 2 a 5 do overview (pronúncia, diário, imagens, estúdio de vídeo, co
 ## Fluxo de trabalho por entrega
 
 - **E0:** `scaffolding-brainstorm` → `scaffolding-blueprint` → `scaffolding-development` → `scaffolding-review`.
-- **Entregas com regra de negócio relevante** (E2, E3, E5 e as fases seguintes): fluxo completo `feature-spec-brainstorm` → `feature-blueprint` → `feature-development` → `feature-review`.
+- **Entregas com regra de negócio relevante** (E2, E3, E5, E6 e as fases seguintes): fluxo completo `feature-spec-brainstorm` → `feature-blueprint` → `feature-development` → `feature-review`.
 - **Entregas simples, de CRUD** (ex.: E1): **trilha leve**, com um FRD curto (escopo, regras, critérios de aceite) e implementação direta, sem blueprint nem relatórios intermediários. O `feature-review` é opcional. Em caso de dúvida sobre qual trilha usar, perguntar ao usuário.
