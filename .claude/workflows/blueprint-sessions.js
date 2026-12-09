@@ -132,7 +132,7 @@ for (const n of sessions) {
   const commit = await agent(
     `Finalize a sessão ${n} (tarefas ${impl.tasks.join(', ')}) do blueprint \`${blueprint}\` com um commit, seguindo a seção "Execução autônoma de sessões" do CLAUDE.md.\n\n` +
       `1. Confirme que a branch atual é \`feat/*\`; se não for, devolva "blocked".\n` +
-      `2. Rode \`just lint\`, \`just typecheck\` e \`just test\` (Docker precisa estar ativo). Se a sessão mexeu em rotas ou schemas, rode \`just gen-client\` e confirme que nada mudou depois. Qualquer falha: devolva "blocked" com a saída relevante; não corrija nada aqui.\n` +
+      `2. Rode \`just lint\`, \`just typecheck\` e \`just test\` (Docker precisa estar ativo). Rode \`just test\` **uma vez só**, com a saída inteira redirecionada para um arquivo no seu diretório de rascunho (fora do repositório), e leia o resumo e as falhas desse arquivo (\`tail\`, \`grep\`); não rode a suíte de novo só para ver a saída. Se a sessão mexeu em rotas ou schemas, rode \`just gen-client\` e confirme que nada mudou depois. Qualquer falha: devolva "blocked" com a saída relevante; não corrija nada aqui.\n` +
       `3. Faça \`git add\` só dos arquivos da sessão (arquivos que o implementador alterou: ${impl.files.join(', ') || 'veja git status'}; mais o blueprint, se ganhou nota de desvio). Nunca inclua CLAUDE.md, AGENTS.md nem nada em .claude/.\n` +
       `4. Mensagem em inglês, Conventional Commits, no estilo dos commits anteriores da branch (\`git log\`), com o código F-xx; corpo em tópicos com o que mudou e os desvios: ${impl.deviations.join('; ') || 'nenhum'}. Sem Co-Authored-By nem menção à IA.\n` +
       `5. Devolva o hash curto e a mensagem completa.`,
