@@ -145,6 +145,8 @@ Ao final da E6, o **critério de pronto do MVP** (seção 14) é atingido.
 
 ## E5 — Frases com termos sorteados
 
+**Status:** ✅ concluída em 2026-12-10 (PR #29; validada em produção, blueprint T-015: sorteio, avaliação, áudio da versão sugerida, gravação, histórico e exclusão conferidos na web e na PWA do iPhone). [FRD](sentence-production/frd-sentence-production.md), [blueprint](sentence-production/blueprint-sentence-production.md).
+
 **Objetivo:** passar do vocabulário que o usuário reconhece para o que ele consegue usar, produzindo frases próprias com os termos que está estudando.
 
 **Escopo:**
