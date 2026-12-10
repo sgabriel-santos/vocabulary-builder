@@ -422,3 +422,35 @@ def test_classify_batch() -> None:
         (4, LineStatus.INVALID, False),
         (5, LineStatus.EXISTING, False),
     ]
+
+
+JAMO_SA = "사"
+SYLLABLE_SA = "사"
+
+
+def test_nfc_composes_hangul_jamo() -> None:
+    from app.domain.terms import nfc
+
+    assert nfc(JAMO_SA) == SYLLABLE_SA
+    assert nfc("café") == "café"
+
+
+def test_jamo_and_syllable_give_the_same_normalized_term() -> None:
+    assert normalize_term(JAMO_SA) == normalize_term(SYLLABLE_SA) == SYLLABLE_SA
+    assert validate_term_text(JAMO_SA) == validate_term_text(SYLLABLE_SA)
+
+
+def test_decomposed_accents_are_normalized() -> None:
+    assert normalize_term("café") == "café"
+
+
+def test_optional_text_is_nfc() -> None:
+    assert validate_optional_text(JAMO_SA, "notes", 10) == SYLLABLE_SA
+
+
+def test_user_sentence_and_attempt_text_are_nfc() -> None:
+    from app.domain.enrichment import validate_user_sentence
+    from app.domain.practice import validate_attempt_text
+
+    assert validate_user_sentence(JAMO_SA, None).text == SYLLABLE_SA
+    assert validate_attempt_text(JAMO_SA) == SYLLABLE_SA

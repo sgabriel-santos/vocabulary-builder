@@ -16,7 +16,7 @@ from zoneinfo import ZoneInfo
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from app.domain.llm_schema import format_validation_errors, simplify_json_schema
-from app.domain.terms import TERM_MAX, TermStatus, TermType, display_text, normalize_term
+from app.domain.terms import TERM_MAX, TermStatus, TermType, display_text, nfc, normalize_term
 
 PART_OF_SPEECH_MAX = 30
 DEFINITION_MAX = 300
@@ -211,7 +211,7 @@ class ValidatedSentence:
 
 
 def validate_user_sentence(text: str, translation_pt: str | None) -> ValidatedSentence:
-    cleaned = text.strip()
+    cleaned = nfc(text).strip()
     if not cleaned:
         raise EnrichmentInputError(EnrichmentErrorCode.SENTENCE_REQUIRED, "text", SENTENCE_MAX)
     if len(cleaned) > SENTENCE_MAX:
