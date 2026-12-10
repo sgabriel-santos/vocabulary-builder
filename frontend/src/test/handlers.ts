@@ -64,4 +64,11 @@ export const handlers = [
   http.post("/api/v1/audio/{clip_id}/retry", ({ params, response }) =>
     response(200).json({ status: "generating", clip_id: params.clip_id }),
   ),
+  // Sem termos elegíveis: a prática mostra o estado vazio.
+  http.post("/api/v1/practice/draws", ({ response }) =>
+    response(200).json({ terms: [], eligible_count: 0 }),
+  ),
+  http.get("/api/v1/practice/rounds", ({ response }) =>
+    response(200).json({ items: [], total: 0 }),
+  ),
 ];

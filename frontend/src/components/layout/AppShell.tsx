@@ -33,6 +33,14 @@ export function AppShell({ children }: { children: ReactNode }) {
             {reviewTotal === undefined ? "Revisar" : `Revisar · ${String(reviewTotal)}`}
           </Link>
           <Link
+            to="/practice"
+            className={navLinkClass}
+            activeProps={{ className: "text-foreground font-medium" }}
+            activeOptions={{ includeSearch: false }}
+          >
+            Praticar
+          </Link>
+          <Link
             to="/terms"
             className={navLinkClass}
             activeProps={{ className: "text-foreground font-medium" }}

@@ -4,7 +4,6 @@ import type { components } from "@/api/schema";
 import { Button } from "@/components/ui/button";
 import { formatUsd } from "@/features/enrichment/format";
 import { errorMessage, extractApiError } from "@/features/terms/error-messages";
-import { useRefreshTerm } from "@/features/terms/useTermMutations";
 
 import { useRetryAudio } from "./useRetryAudio";
 
@@ -22,10 +21,15 @@ function retryErrorMessage(error: unknown): string {
   return errorMessage(error);
 }
 
+interface RetryAudioButtonProps {
+  audio: AudioRef | null;
+  /** Recarrega a tela que mostra o áudio (detalhe do termo, rodada da prática). */
+  onRefresh: () => Promise<unknown>;
+}
+
 /** "Gerar áudio de novo" junto do botão de um áudio que falhou de vez (RF-004). */
-export function RetryAudioButton({ termId, audio }: { termId: string; audio: AudioRef | null }) {
-  const retry = useRetryAudio(termId);
-  const refresh = useRefreshTerm(termId);
+export function RetryAudioButton({ audio, onRefresh }: RetryAudioButtonProps) {
+  const retry = useRetryAudio(onRefresh);
 
   if (audio?.status !== "failed" || audio.clip_id === null) return null;
   const clipId = audio.clip_id;
@@ -43,7 +47,7 @@ export function RetryAudioButton({ termId, audio }: { termId: string; audio: Aud
             onError: (error) => {
               toast.error(retryErrorMessage(error));
               const code = extractApiError(error)?.code;
-              if (code !== undefined && STALE_CODES.has(code)) void refresh();
+              if (code !== undefined && STALE_CODES.has(code)) void onRefresh();
             },
           },
         );

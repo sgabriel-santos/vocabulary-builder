@@ -4,6 +4,7 @@ from datetime import datetime
 from typing import Any
 
 from app.application.audio.lookup import AudioRef
+from app.application.practice.dto import TermPracticeView
 from app.application.review.dto import CardBadgeView, CardReviewView
 from app.domain.terms import ClassifiedLine
 
@@ -115,3 +116,5 @@ class TermDetail:
     review: CardReviewView | None
     # `None` sem enriquecimento (RF-006).
     audio: AudioRef | None
+    # Rodadas em que o termo foi sorteado, da mais recente (F-20, RF-016).
+    practice_rounds: list[TermPracticeView]

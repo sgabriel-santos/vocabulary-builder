@@ -655,4 +655,48 @@ describe("TermDetail", () => {
       });
     });
   });
+  describe("frases da prática (RF-016)", () => {
+    const ROUND = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbb01";
+
+    it("lista as rodadas com texto, marca do termo e link para a rodada", async () => {
+      serveDetail({
+        practice_rounds: [
+          {
+            round_id: ROUND,
+            created_at: "2026-12-09T12:00:00Z",
+            last_text: "I gave up on the project.",
+            verdict: "good",
+          },
+          {
+            round_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbb02",
+            created_at: "2026-12-08T12:00:00Z",
+            last_text: "I give up yesterday.",
+            verdict: "wrong",
+          },
+        ],
+      });
+      const { router } = await renderWithRouter(<TermDetail termId={TERM_ID} />, { path: PATH });
+      const user = userEvent.setup();
+
+      const heading = await screen.findByRole("heading", { name: "Frases que você escreveu" });
+      const section = heading.closest("section") ?? document.body;
+      const [first, second, ...rest] = within(section).getAllByRole("link");
+      if (first === undefined || second === undefined) throw new Error("faltam rodadas");
+      expect(rest).toHaveLength(0);
+      expect(first).toHaveTextContent("I gave up on the project.");
+      expect(within(first).getByRole("img", { name: "Bem usado" })).toBeInTheDocument();
+      expect(within(second).getByRole("img", { name: "Errado ou ausente" })).toBeInTheDocument();
+
+      await user.click(first);
+      expect(router.state.location.pathname).toBe(`/practice/rounds/${ROUND}`);
+    });
+
+    it("sem rodadas, a seção não aparece", async () => {
+      serveDetail({ practice_rounds: [] });
+      await renderWithRouter(<TermDetail termId={TERM_ID} />, { path: PATH });
+
+      await screen.findByRole("heading", { name: "Ocorrências" });
+      expect(screen.queryByText("Frases que você escreveu")).not.toBeInTheDocument();
+    });
+  });
 });

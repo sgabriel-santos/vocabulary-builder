@@ -4,6 +4,7 @@ from app.adapters.db.models.audio_clip import AudioClip
 from app.adapters.db.models.card import Card
 from app.adapters.db.models.example_sentence import ExampleSentence
 from app.adapters.db.models.occurrence import Occurrence
+from app.adapters.db.models.practice import PracticeAttempt, PracticeRound, PracticeRoundTerm
 from app.adapters.db.models.provider_call_log import ProviderCallLog
 from app.adapters.db.models.review_log import ReviewLog
 from app.adapters.db.models.session import UserSession
@@ -17,6 +18,9 @@ __all__ = [
     "Card",
     "ExampleSentence",
     "Occurrence",
+    "PracticeAttempt",
+    "PracticeRound",
+    "PracticeRoundTerm",
     "ProviderCallLog",
     "ReviewLog",
     "Term",

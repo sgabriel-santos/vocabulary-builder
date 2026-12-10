@@ -3,7 +3,7 @@
 > **Propósito deste documento:** servir como fonte única de contexto de alto nível para agentes de IA (e humanos) que vão participar do desenvolvimento. Ele descreve o problema, os objetivos, o escopo funcional, as decisões técnicas já tomadas, o modelo de domínio proposto, o roadmap e as questões em aberto.
 >
 > **Status:** ideia inicial / pré-desenvolvimento.
-> **Versão do documento:** 1.6 — adiciona F-20 (frases com termos sorteados, §5 e §14), planejada como E5 antes da descoberta de palavras, e a múltipla escolha aos tipos de exercício da F-08. Versão 1.5 registra a E4 como implementada: F-11 com Google Cloud TTS ([ADR 0017](adr/0017-tts-google-cloud-chirp3.md)), áudios no volume da VPS em vez de object storage (§7.2, §8.1, [ADR 0018](adr/0018-audio-storage-vps-volume.md)), `AudioClip` e configurações de autoplay (§9.2), q3 (storage do áudio) e q7 resolvidas (§15). Versão 1.4 registra a E3 como implementada: `Card`, `ReviewLog` e campos de revisão (§9.2), limiares de domínio (§10.3), montagem da sessão (§10.5), rotas de revisão (§13) e q10 resolvida em parte (§15); decisão no [ADR 0016](adr/0016-review-scheduling-and-session.md). Versão 1.3 registra que é um projeto pessoal, não acadêmico (§3). Versão 1.2 resolve q2 (autenticação) e q3 (hospedagem), consolida a stack escolhida no scaffolding (ver [`scaffolding-specification.md`](scaffolding-specification.md) e [`adr/`](adr/README.md)). Versão 1.1 adicionou F-16 (gerador de palavras frequentes), F-17 (estúdio de vídeo), F-18 (diário) e F-19 (modelo do aprendiz).
+> **Versão do documento:** 1.7 — registra a E5 como implementada: F-20 primeira etapa (§5), `PracticeRound`, `PracticeRoundTerm` e `PracticeAttempt` (§9), avaliação de frases (§11.3), gravação verificada por navegador (§12.1), rotas da prática (§13) e q11 resolvida em parte (§15); a API passa a chamar o LLM e o TTS na requisição da prática (§8.1, atualizações dos ADRs [0014](adr/0014-postgres-queue-and-worker-service.md), [0015](adr/0015-llm-provider-gemini.md), [0017](adr/0017-tts-google-cloud-chirp3.md) e [0018](adr/0018-audio-storage-vps-volume.md)). Versão 1.6 adiciona F-20 (frases com termos sorteados, §5 e §14), planejada como E5 antes da descoberta de palavras, e a múltipla escolha aos tipos de exercício da F-08. Versão 1.5 registra a E4 como implementada: F-11 com Google Cloud TTS ([ADR 0017](adr/0017-tts-google-cloud-chirp3.md)), áudios no volume da VPS em vez de object storage (§7.2, §8.1, [ADR 0018](adr/0018-audio-storage-vps-volume.md)), `AudioClip` e configurações de autoplay (§9.2), q3 (storage do áudio) e q7 resolvidas (§15). Versão 1.4 registra a E3 como implementada: `Card`, `ReviewLog` e campos de revisão (§9.2), limiares de domínio (§10.3), montagem da sessão (§10.5), rotas de revisão (§13) e q10 resolvida em parte (§15); decisão no [ADR 0016](adr/0016-review-scheduling-and-session.md). Versão 1.3 registra que é um projeto pessoal, não acadêmico (§3). Versão 1.2 resolve q2 (autenticação) e q3 (hospedagem), consolida a stack escolhida no scaffolding (ver [`scaffolding-specification.md`](scaffolding-specification.md) e [`adr/`](adr/README.md)). Versão 1.1 adicionou F-16 (gerador de palavras frequentes), F-17 (estúdio de vídeo), F-18 (diário) e F-19 (modelo do aprendiz).
 > **Nome do projeto:** provisório ("Vocabulary Builder"). Pode ser alterado.
 > **Idioma do código:** inglês (nomes de variáveis, classes, tabelas, endpoints, commits). **Idioma da documentação e da interface:** português (pt-BR), com o conteúdo de estudo em inglês.
 
@@ -402,6 +402,7 @@ Prática de **produção**: saber o significado de um termo não garante saber u
 - **Primeira etapa (E5):** além de escrever, o usuário pode gravar a frase e ouvir a própria voz para tentar melhorar a pronúncia, sem avaliação automática do áudio.
 - **Segunda etapa (Fase 2, §14):** avaliação da gravação (transcrição e pronúncia) e frase só falada, sem escrita; reaproveita F-09/F-10 e depende de q15.
 - Generaliza a produção escrita do F-08 (item 4) para vários termos, como prática separada da sessão de revisão.
+- **Implementado na E5** ([FRD](sentence-production/frd-sentence-production.md)): tela "Praticar" que sorteia 2 a 4 termos (padrão 3, lembrado no aparelho) entre os cartões não suspensos já revisados, com peso 3 para `leech`, 2 para `learning`/`review` e 1 para `mastered`, deixando de fora os termos das 3 últimas rodadas enquanto houver alternativas; trocar um termo e sortear de novo antes do primeiro envio. A IA avalia na hora, com o usuário esperando: ✅/⚠️/❌ por termo, até 3 correções, versão sugerida (com áudio da voz da E4, também a 0,75×), naturalidade (natural, compreensível mas estranho, forçado) e comentário em pt-BR. Reenviar cria nova tentativa na mesma rodada; gravação da própria leitura (até 30 s, a última por tentativa); histórico das rodadas e seção "Frases que você escreveu" no detalhe do termo. Custo no limite diário da E2; nenhum efeito no FSRS.
 
 ## 6. Requisitos não funcionais
 
@@ -474,6 +475,7 @@ Prática de **produção**: saber o significado de um termo não garante saber u
 - Object storage compatível com S3 para imagens, áudios TTS e gravações do usuário.
 - Em desenvolvimento local: MinIO via Docker, ou sistema de arquivos local atrás da mesma interface.
 - **Decidido na E4** ([ADR 0018](adr/0018-audio-storage-vps-volume.md)): os áudios do TTS ficam no disco da VPS (volume Docker), atrás do port `AudioStorage`, servidos pela API com a sessão do dono. O MinIO foi descartado (repositório arquivado em 2026-04). Object storage (Cloudflare R2, com URLs assinadas) volta a ser avaliado quando houver arquivos grandes (vídeos e áudios longos, F-17) ou API e worker em máquinas diferentes.
+- **E5:** as gravações da prática (F-20) ficam no mesmo volume, em `recordings/`, gravadas pela API; não são regeráveis e ficam fora do backup por decisão ([ADR 0018](adr/0018-audio-storage-vps-volume.md)).
 
 **Provedores externos (candidatos, intercambiáveis)**
 
@@ -518,6 +520,7 @@ flowchart LR
 
 - A **API** atende o frontend: CRUD de termos, sessões de revisão, envio de respostas, upload de gravações.
 - O **worker** processa tarefas lentas: enriquecimento, geração de frases, imagens, TTS, ingestão e transcrição de vídeos, extração de termos, avaliação de diário e reavaliações em lote.
+- **Na E5**, a avaliação de frases da prática (F-20) e o áudio da versão sugerida rodam **na API, na própria requisição**, porque o usuário espera a resposta na tela; o worker fica como reserva do áudio ([ADR 0014](adr/0014-postgres-queue-and-worker-service.md)).
 - **Avaliação de pronúncia** pode ser síncrona (o usuário espera o feedback logo após gravar, tipicamente alguns segundos) ou assíncrona com polling. Começar síncrona e medir.
 
 ### 8.2 Organização do backend
@@ -694,6 +697,10 @@ erDiagram
     JOURNAL_ENTRY ||--o{ JOURNAL_EVALUATION : "evaluated by"
     USER ||--o{ ERROR_PATTERN : has
     ERROR_PATTERN ||--o{ CARD : generates
+    USER ||--o{ PRACTICE_ROUND : practices
+    PRACTICE_ROUND ||--o{ PRACTICE_ROUND_TERM : draws
+    TERM |o--o{ PRACTICE_ROUND_TERM : "drawn as"
+    PRACTICE_ROUND ||--o{ PRACTICE_ATTEMPT : has
 ```
 
 ### 9.2 Entidades
@@ -745,6 +752,7 @@ erDiagram
 - `storage_key`, `mime_type`, `size_bytes`, `duration_ms` (áudio)
 - `metadata` (JSON: prompt da imagem, voz do TTS etc.)
 - **E4:** o áudio do TTS virou a entidade própria **AudioClip** (tabela `audio_clips`), que é também o item da fila de áudio ([ADR 0014](adr/0014-postgres-queue-and-worker-service.md)): `user_id`, `voice`, `text` (exato, sem espaço nas pontas) e `text_hash` (sha256), únicos por (`user_id`, `voice`, `text_hash`): textos iguais compartilham o áudio, e mudar o texto pede outro; `status` (`pending`, `generating`, `ready`, `failed`), `attempts` (até 3), `processing_id`, `queued_at`, `ready_at`, `size_bytes`, `mime_type`, `last_error_code`. Sem `term_id`: um áudio pode servir a vários termos. O arquivo fica em `{user_id}/{id}.mp3` (chave derivada, não gravada). `MediaAsset` fica para imagens e gravações.
+- **E5:** as gravações da prática também não usam `MediaAsset`: ficam em colunas de `PracticeAttempt` (uma por tentativa).
 
 **Card** — unidade de revisão (uma por habilidade por termo, ou uma por padrão de erro).
 - `term_id` (opcional) **ou** `error_pattern_id` (opcional); exatamente um dos dois deve estar preenchido
@@ -776,6 +784,17 @@ erDiagram
 - `overall_score`
 - `feedback_pt` (texto do LLM)
 - `provider`
+
+**PracticeRound** (F-20, **implementado na E5**) — uma rodada de prática, criada só quando a primeira tentativa é avaliada com sucesso.
+- `user_id`, `created_at`. Os termos da rodada não mudam depois do primeiro envio.
+
+**PracticeRoundTerm** — os termos sorteados da rodada (1 a 4).
+- `round_id`, `position` (1 a 4, ordem de exibição e número no prompt), `term_id` (nulo se o termo for excluído ou absorvido numa fusão), `term_text` (texto do termo no sorteio, mantido se o termo for editado). Único por (`round_id`, `term_id`).
+
+**PracticeAttempt** — cada envio avaliado da rodada.
+- `round_id`, `text` (até 400 caracteres), `evaluation` (JSON da avaliação, §11.3), `naturalness` (cópia para a lista), `suggested_text` (base do áudio, achado pelo texto em `AudioClip`), `prompt_version`, `created_at`.
+- Gravação atual, todas nulas ou todas preenchidas: `recording_id` (único; regravar troca o id), `recording_mime_type` (`audio/mp4`, `audio/webm`, `audio/ogg`), `recording_size_bytes`, `recorded_at`. Arquivo em `recordings/{user_id}/{recording_id}.{ext}` (chave derivada).
+- Excluir a rodada apaga tentativas e gravações; o áudio da versão sugerida sai pela reconciliação da E4. As chamadas de avaliação entram em `provider_call_logs` com `operation` `evaluate_sentence` ou `evaluate_sentence_repair` e `term_id` nulo.
 
 **Tag** — tags livres do usuário (N:N com Term).
 
@@ -946,6 +965,7 @@ Implementado na E2 (`domain/enrichment.py`, [FRD](term-enrichment/frd-term-enric
 
 - **Geração de frases para cloze sob demanda:** recebe termo + significado-alvo + nível; retorna frase com marcação da lacuna e respostas aceitas.
 - **Avaliação de frase escrita (F-08.4):** recebe termo, significado-alvo e frase do usuário; retorna `{ uses_term_correctly, grammar_issues[], naturalness_score, corrected_sentence, feedback_pt }`.
+- **Avaliação de frase com vários termos (F-20, implementada na E5):** prompt `evaluate_sentence.v1`; recebe o nível CEFR, os termos numerados com os sentidos do enriquecimento (referência, não restrição) e o texto do aprendiz entre delimitadores, tratado como dado. Retorna `{ terms[{term, verdict: good|awkward|wrong, sense_used, explanation_pt}], corrections[≤3]{original, corrected, explanation_pt}, suggested_text, naturalness: natural|awkward|forced, comment_pt }`, validado no domínio (`explanation_pt` obrigatório quando o veredito não é `good`; correções vazias se o texto estiver certo). Síncrona na API, no máximo 2 chamadas por envio ([ADR 0015](adr/0015-llm-provider-gemini.md)). Pode servir de base para a F-08.4 (um termo só).
 - **Feedback de pronúncia (F-09):** recebe as notas técnicas da API de pronúncia; retorna explicação didática em pt-BR com no máximo 2–3 pontos prioritários e dicas articulatórias.
 - **Reforço de leech:** gera explicação alternativa, nova mnemônica e novas frases.
 - **Ressegmentação de transcrição (F-17.1):** recebe palavras com timestamps; retorna limites de frases.
@@ -962,6 +982,7 @@ Implementado na E2 (`domain/enrichment.py`, [FRD](term-enrichment/frd-term-enric
 - Acesso ao microfone exige contexto seguro (HTTPS ou localhost).
 - Limitar duração máxima da gravação (ex.: 15 s para frases).
 - Reprodução local imediata via `Blob URL`, sem depender do servidor (F-10).
+- **Verificado na E5** (F-20; [blueprint](sentence-production/blueprint-sentence-production.md), §1.3): o cliente escolhe o primeiro tipo suportado entre `audio/mp4`, `audio/webm;codecs=opus` e `audio/webm`, a 64 kbps, com limite de 30 s; o Safari do iOS grava MP4/AAC (WebM/Opus só a partir do iOS 18.4) e o Chrome grava WebM/Opus. O arquivo é guardado como veio, sem conversão; WebM gravado no desktop toca no iPhone a partir do iOS 17.4. Na PWA instalada do iOS, a permissão do microfone é pedida a cada abertura do app e o microfone para quando o app vai para segundo plano. Na E5, a gravação é ouvida pelo servidor (URL da gravação salva), não por `Blob URL`.
 
 ### 12.2 Processamento no servidor
 
@@ -1047,6 +1068,15 @@ Limiares configuráveis e a calibrar com uso real.
 - `POST /journal/re-evaluations` — reavaliação em lote (retorna custo estimado; exige confirmação).
 - `GET /error-patterns`, `PATCH /error-patterns/{id}` — confirmar ou descartar padrão.
 
+**Prática de frases (F-20, E5)**
+- `POST /practice/draws` — sorteia termos (`count`, `exclude_term_ids`); nada é gravado.
+- `POST /practice/attempts` — avalia a frase na requisição; o primeiro envio cria a rodada (`term_ids`), os seguintes usam `round_id`. Devolve a avaliação e o áudio da versão sugerida.
+- `GET /practice/rounds`, `GET /practice/rounds/{id}`, `DELETE /practice/rounds/{id}` — histórico, detalhe e exclusão (com as gravações).
+- `PUT /practice/attempts/{id}/recording` (corpo binário cru) e `GET /practice/recordings/{id}` — gravação da tentativa.
+- `GET /terms/{id}` ganhou `practice_rounds` (seção "Frases que você escreveu").
+
+**Telas do frontend (E5):** `/practice` = Praticar, `/practice/history` = histórico, `/practice/rounds/:id` = detalhe da rodada.
+
 **Outros**
 - `GET /stats` — dados do painel.
 - `GET/PATCH /settings`
@@ -1126,7 +1156,7 @@ Limiares configuráveis e a calibrar com uso real.
 8. **Nível do usuário:** autodeclarado nas configurações, ou estimado a partir dos termos e do desempenho?
 9. **Regra exata de progressão** entre tipos de exercício (limiares de estabilidade).
 10. ~~**Limiares** de `mastered`, `leech`~~ e de mapeamento de notas de pronúncia → rating. **Resolvida em parte (E3):** `mastered` = estabilidade ≥ 60 dias e `leech` = 5 lapsos, ambos configuráveis (§10.3). O mapeamento de pronúncia → rating segue aberto (Fase 2, §12.4).
-11. **Retenção de gravações:** quantas manter por termo e por quanto tempo.
+11. **Retenção de gravações:** quantas manter por termo e por quanto tempo. **Resolvida em parte (E5):** na prática de frases, uma gravação por tentativa (regravar substitui), sem limpeza automática e fora do backup ([ADR 0018](adr/0018-audio-storage-vps-volume.md)). Gravações de pronúncia (F-09/F-10) e do diário reavaliam quando chegarem.
 12. **Offline:** necessário revisar sem internet? (Impacta fortemente a arquitetura; por padrão, **não** no escopo.)
 13. **Transcrição de vídeos do YouTube:** (a) apenas player oficial + transcrição colada manualmente; (b) biblioteca de terceiros para extrair transcrições; (c) download do áudio + transcrição própria. As opções (b) e (c) operam fora dos termos de uso do YouTube; a decisão é do usuário, e a implementação fica isolada no adapter `VideoTranscriptSource`.
 14. **Listas de frequência:** quais usar e confirmação das respectivas licenças.

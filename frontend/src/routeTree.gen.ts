@@ -16,8 +16,11 @@ import { Route as AuthenticatedCaptureRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedImportRouteImport } from './routes/_authenticated/import'
 import { Route as AuthenticatedReviewRouteImport } from './routes/_authenticated/review'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
+import { Route as AuthenticatedPracticeIndexRouteImport } from './routes/_authenticated/practice/index'
+import { Route as AuthenticatedPracticeHistoryRouteImport } from './routes/_authenticated/practice/history'
 import { Route as AuthenticatedTermsIndexRouteImport } from './routes/_authenticated/terms/index'
 import { Route as AuthenticatedTermsTermIdRouteImport } from './routes/_authenticated/terms/$termId'
+import { Route as AuthenticatedPracticeRoundsRoundIdRouteImport } from './routes/_authenticated/practice/rounds/$roundId'
 
 const AuthenticatedRoute = AuthenticatedRouteImport.update({
   id: '/_authenticated',
@@ -53,6 +56,18 @@ const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const AuthenticatedPracticeIndexRoute =
+  AuthenticatedPracticeIndexRouteImport.update({
+    id: '/practice/',
+    path: '/practice/',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedPracticeHistoryRoute =
+  AuthenticatedPracticeHistoryRouteImport.update({
+    id: '/practice/history',
+    path: '/practice/history',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedTermsIndexRoute = AuthenticatedTermsIndexRouteImport.update({
   id: '/terms/',
   path: '/terms/',
@@ -64,6 +79,12 @@ const AuthenticatedTermsTermIdRoute =
     path: '/terms/$termId',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedPracticeRoundsRoundIdRoute =
+  AuthenticatedPracticeRoundsRoundIdRouteImport.update({
+    id: '/practice/rounds/$roundId',
+    path: '/practice/rounds/$roundId',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
@@ -72,8 +93,11 @@ export interface FileRoutesByFullPath {
   '/import': typeof AuthenticatedImportRoute
   '/review': typeof AuthenticatedReviewRoute
   '/settings': typeof AuthenticatedSettingsRoute
+  '/practice/history': typeof AuthenticatedPracticeHistoryRoute
   '/terms/$termId': typeof AuthenticatedTermsTermIdRoute
+  '/practice/': typeof AuthenticatedPracticeIndexRoute
   '/terms/': typeof AuthenticatedTermsIndexRoute
+  '/practice/rounds/$roundId': typeof AuthenticatedPracticeRoundsRoundIdRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
@@ -82,8 +106,11 @@ export interface FileRoutesByTo {
   '/review': typeof AuthenticatedReviewRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/': typeof AuthenticatedIndexRoute
+  '/practice/history': typeof AuthenticatedPracticeHistoryRoute
   '/terms/$termId': typeof AuthenticatedTermsTermIdRoute
+  '/practice': typeof AuthenticatedPracticeIndexRoute
   '/terms': typeof AuthenticatedTermsIndexRoute
+  '/practice/rounds/$roundId': typeof AuthenticatedPracticeRoundsRoundIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -94,8 +121,11 @@ export interface FileRoutesById {
   '/_authenticated/review': typeof AuthenticatedReviewRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
+  '/_authenticated/practice/history': typeof AuthenticatedPracticeHistoryRoute
   '/_authenticated/terms/$termId': typeof AuthenticatedTermsTermIdRoute
+  '/_authenticated/practice/': typeof AuthenticatedPracticeIndexRoute
   '/_authenticated/terms/': typeof AuthenticatedTermsIndexRoute
+  '/_authenticated/practice/rounds/$roundId': typeof AuthenticatedPracticeRoundsRoundIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -106,8 +136,11 @@ export interface FileRouteTypes {
     | '/import'
     | '/review'
     | '/settings'
+    | '/practice/history'
     | '/terms/$termId'
+    | '/practice/'
     | '/terms/'
+    | '/practice/rounds/$roundId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/login'
@@ -116,8 +149,11 @@ export interface FileRouteTypes {
     | '/review'
     | '/settings'
     | '/'
+    | '/practice/history'
     | '/terms/$termId'
+    | '/practice'
     | '/terms'
+    | '/practice/rounds/$roundId'
   id:
     | '__root__'
     | '/_authenticated'
@@ -127,8 +163,11 @@ export interface FileRouteTypes {
     | '/_authenticated/review'
     | '/_authenticated/settings'
     | '/_authenticated/'
+    | '/_authenticated/practice/history'
     | '/_authenticated/terms/$termId'
+    | '/_authenticated/practice/'
     | '/_authenticated/terms/'
+    | '/_authenticated/practice/rounds/$roundId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -187,6 +226,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSettingsRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/practice/': {
+      id: '/_authenticated/practice/'
+      path: '/practice'
+      fullPath: '/practice/'
+      preLoaderRoute: typeof AuthenticatedPracticeIndexRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/practice/history': {
+      id: '/_authenticated/practice/history'
+      path: '/practice/history'
+      fullPath: '/practice/history'
+      preLoaderRoute: typeof AuthenticatedPracticeHistoryRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/terms/': {
       id: '/_authenticated/terms/'
       path: '/terms'
@@ -201,6 +254,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTermsTermIdRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/practice/rounds/$roundId': {
+      id: '/_authenticated/practice/rounds/$roundId'
+      path: '/practice/rounds/$roundId'
+      fullPath: '/practice/rounds/$roundId'
+      preLoaderRoute: typeof AuthenticatedPracticeRoundsRoundIdRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
   }
 }
 
@@ -210,8 +270,11 @@ interface AuthenticatedRouteChildren {
   AuthenticatedReviewRoute: typeof AuthenticatedReviewRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
+  AuthenticatedPracticeHistoryRoute: typeof AuthenticatedPracticeHistoryRoute
   AuthenticatedTermsTermIdRoute: typeof AuthenticatedTermsTermIdRoute
+  AuthenticatedPracticeIndexRoute: typeof AuthenticatedPracticeIndexRoute
   AuthenticatedTermsIndexRoute: typeof AuthenticatedTermsIndexRoute
+  AuthenticatedPracticeRoundsRoundIdRoute: typeof AuthenticatedPracticeRoundsRoundIdRoute
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
@@ -220,8 +283,12 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedReviewRoute: AuthenticatedReviewRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
+  AuthenticatedPracticeHistoryRoute: AuthenticatedPracticeHistoryRoute,
   AuthenticatedTermsTermIdRoute: AuthenticatedTermsTermIdRoute,
+  AuthenticatedPracticeIndexRoute: AuthenticatedPracticeIndexRoute,
   AuthenticatedTermsIndexRoute: AuthenticatedTermsIndexRoute,
+  AuthenticatedPracticeRoundsRoundIdRoute:
+    AuthenticatedPracticeRoundsRoundIdRoute,
 }
 
 const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(

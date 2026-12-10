@@ -3,12 +3,18 @@ from pathlib import Path
 
 import pytest
 
+from app.adapters.llm.gemini import GeminiProvider
 from app.adapters.storage.filesystem import FilesystemAudioStorage
+from app.adapters.tts.google_cloud import GoogleCloudTTS
+from app.application.practice.config import PracticeConfig
 from app.core.config import Settings
 from app.core.container import (
     get_audio_config,
     get_audio_storage,
     get_llm_provider,
+    get_practice_config,
+    get_practice_llm_provider,
+    get_practice_tts_provider,
     get_tts_provider,
 )
 from app.domain.audio import AudioConfig
@@ -29,6 +35,11 @@ _PROVIDER_ENV = (
     "TTS_CONFIG_ERROR_PAUSE_SECONDS",
     "GCP_TTS_CREDENTIALS_FILE",
     "AUDIO_STORAGE_DIR",
+    "PRACTICE_LLM_TIMEOUT_SECONDS",
+    "PRACTICE_LLM_THINKING_LEVEL",
+    "PRACTICE_RETRY_DELAY_SECONDS",
+    "PRACTICE_TTS_TIMEOUT_SECONDS",
+    "PRACTICE_RECORDING_MAX_BYTES",
 )
 
 
@@ -58,7 +69,13 @@ def test_gemini_key_is_read_from_secrets_dir(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    "name", ["GEMINI_API_KEY", "LLM_THINKING_LEVEL", "GCP_TTS_CREDENTIALS_FILE"]
+    "name",
+    [
+        "GEMINI_API_KEY",
+        "LLM_THINKING_LEVEL",
+        "GCP_TTS_CREDENTIALS_FILE",
+        "PRACTICE_LLM_THINKING_LEVEL",
+    ],
 )
 def test_empty_values_mean_unset(monkeypatch: pytest.MonkeyPatch, name: str) -> None:
     monkeypatch.setenv(name, "")
@@ -122,3 +139,51 @@ def test_audio_dependencies_are_built_from_settings(tmp_path: Path) -> None:
     assert isinstance(get_audio_storage(settings), FilesystemAudioStorage)
     provider = get_tts_provider(settings)
     assert (provider.provider, provider.voice) == ("google_cloud_tts", "en-US-Chirp3-HD-Charon")
+
+
+def test_practice_defaults() -> None:
+    settings = Settings(_secrets_dir=None)
+
+    assert settings.practice_llm_timeout_seconds == 15
+    assert settings.practice_llm_thinking_level == "minimal"
+    assert settings.practice_retry_delay_seconds == 1
+    assert settings.practice_tts_timeout_seconds == 8
+    assert settings.practice_recording_max_bytes == 2_000_000
+
+
+def test_practice_dependencies_are_built_from_settings() -> None:
+    settings = Settings(
+        _secrets_dir=None,
+        llm_model="gemini-3.1-flash-lite",
+        llm_input_usd_per_mtok=Decimal("0.10"),
+        practice_retry_delay_seconds=0.5,
+        practice_llm_thinking_level="low",
+    )
+
+    assert get_practice_config(settings) == PracticeConfig(
+        input_usd_per_mtok=Decimal("0.10"),
+        output_usd_per_mtok=Decimal("2.50"),
+        retry_delay_seconds=0.5,
+        recording_max_bytes=2_000_000,
+    )
+    provider = get_practice_llm_provider(settings)
+    assert isinstance(provider, GeminiProvider)
+    assert (provider.provider, provider.model) == ("gemini", "gemini-3.1-flash-lite")
+    assert provider._thinking_level == "low"
+    # Um provedor por processo: o cliente HTTP é reaproveitado entre as requisições.
+    assert get_practice_llm_provider(settings) is provider
+
+
+def test_practice_tts_provider_uses_the_short_timeout_and_is_cached() -> None:
+    settings = Settings(
+        _secrets_dir=None,
+        tts_voice="en-US-Chirp3-HD-Achird",
+        practice_tts_timeout_seconds=8,
+    )
+
+    provider = get_practice_tts_provider(settings)
+
+    assert isinstance(provider, GoogleCloudTTS)
+    assert provider.voice == "en-US-Chirp3-HD-Achird"
+    assert provider._http.timeout.read == 8
+    assert get_practice_tts_provider(settings) is provider

@@ -11,7 +11,13 @@ from app.adapters.db.models import ExampleSentence, Occurrence, Term, User
 from app.application.terms import update_term as update_term_module
 from app.domain.enrichment import SentenceOrigin
 from app.domain.terms import NOTES_MAX, TERM_MAX, TermStatus
-from tests.factories import make_enrichment, make_term
+from tests.factories import (
+    evaluation_payload,
+    make_enrichment,
+    make_practice_attempt,
+    make_practice_round,
+    make_term,
+)
 
 TERMS = "/api/v1/terms"
 T0 = datetime(2026, 1, 1, 12, tzinfo=UTC)
@@ -460,3 +466,103 @@ async def test_merge_proposal_disappears_when_target_is_deleted(
     body = (await auth_client.get(_url(term.id))).json()
 
     assert body["merge_proposal"] is None
+
+
+# --- rodadas da prática (F-20, RF-016) ---
+
+
+def _evaluation_with(verdicts: list[str]) -> dict[str, Any]:
+    evaluation = evaluation_payload(len(verdicts))
+    for assessment, verdict in zip(evaluation["terms"], verdicts, strict=True):
+        assessment["verdict"] = verdict
+        if verdict != "good":
+            assessment["explanation_pt"] = "Explicação."
+    return evaluation
+
+
+async def test_detail_without_practice_has_no_rounds(
+    auth_client: AsyncClient, db_session: AsyncSession, user: User
+) -> None:
+    term = await make_term(db_session, user, "give up")
+
+    body = (await auth_client.get(_url(term.id))).json()
+
+    assert body["practice_rounds"] == []
+
+
+async def test_detail_lists_practice_rounds_with_last_attempt_verdict(
+    auth_client: AsyncClient, db_session: AsyncSession, user: User
+) -> None:
+    term = await make_term(db_session, user, "give up")
+    other = await make_term(db_session, user, "grumpy")
+    older = await make_practice_round(db_session, user, [term], created_at=T0)
+    await make_practice_attempt(
+        db_session, older, text="Old", evaluation=_evaluation_with(["wrong"])
+    )
+    newer = await make_practice_round(
+        db_session, user, [other, term], created_at=T0 + timedelta(days=1)
+    )
+    await make_practice_attempt(
+        db_session,
+        newer,
+        text="First try",
+        created_at=T0 + timedelta(days=1),
+        evaluation=_evaluation_with(["good", "wrong"]),
+    )
+    await make_practice_attempt(
+        db_session,
+        newer,
+        text="Second try",
+        created_at=T0 + timedelta(days=1, minutes=2),
+        evaluation=_evaluation_with(["wrong", "awkward"]),
+    )
+    unrelated = await make_practice_round(db_session, user, [other], created_at=T0)
+    await make_practice_attempt(db_session, unrelated)
+
+    body = (await auth_client.get(_url(term.id))).json()
+
+    assert body["practice_rounds"] == [
+        {
+            "round_id": str(newer.id),
+            "created_at": "2026-01-02T12:00:00Z",
+            "last_text": "Second try",
+            "verdict": "awkward",
+        },
+        {
+            "round_id": str(older.id),
+            "created_at": "2026-01-01T12:00:00Z",
+            "last_text": "Old",
+            "verdict": "wrong",
+        },
+    ]
+
+
+async def test_detail_lists_at_most_20_practice_rounds(
+    auth_client: AsyncClient, db_session: AsyncSession, user: User
+) -> None:
+    term = await make_term(db_session, user, "give up")
+    rounds = []
+    for n in range(21):
+        practice_round = await make_practice_round(
+            db_session, user, [term], created_at=T0 + timedelta(hours=n)
+        )
+        await make_practice_attempt(db_session, practice_round)
+        rounds.append(practice_round)
+
+    body = (await auth_client.get(_url(term.id))).json()
+
+    assert [r["round_id"] for r in body["practice_rounds"]] == [
+        str(r.id) for r in reversed(rounds[1:])
+    ]
+
+
+async def test_detail_ignores_practice_rounds_of_other_users(
+    auth_client: AsyncClient, db_session: AsyncSession, user: User, other_user: User
+) -> None:
+    term = await make_term(db_session, user, "give up")
+    foreign = await make_practice_round(db_session, other_user, [term])
+    await make_practice_attempt(db_session, foreign)
+
+    body = (await auth_client.get(_url(term.id))).json()
+
+    assert body["practice_rounds"] == []

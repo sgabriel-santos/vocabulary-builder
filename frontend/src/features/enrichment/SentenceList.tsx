@@ -8,6 +8,7 @@ import { RetryAudioButton } from "@/features/audio/RetryAudioButton";
 import { SentenceAudio } from "@/features/audio/SentenceAudio";
 import { ConfirmDialog } from "@/features/terms/ConfirmDialog";
 import { errorMessage } from "@/features/terms/error-messages";
+import { useRefreshTerm } from "@/features/terms/useTermMutations";
 
 import { Reveal } from "./Reveal";
 import { SentenceForm } from "./SentenceForm";
@@ -21,6 +22,7 @@ function SentenceItem({ termId, sentence }: { termId: string; sentence: Sentence
   const [confirming, setConfirming] = useState(false);
   const edit = useEditSentence(termId);
   const remove = useDeleteSentence(termId);
+  const refresh = useRefreshTerm(termId);
   const path = { term_id: termId, sentence_id: sentence.id };
   const own = sentence.origin === "user_written";
 
@@ -79,7 +81,7 @@ function SentenceItem({ termId, sentence }: { termId: string; sentence: Sentence
       {sentence.translation_pt && <Reveal>{sentence.translation_pt}</Reveal>}
       <div className="-ml-2 flex flex-wrap items-center gap-1">
         <SentenceAudio audio={sentence.audio} label={sentence.text} />
-        <RetryAudioButton termId={termId} audio={sentence.audio} />
+        <RetryAudioButton audio={sentence.audio} onRefresh={refresh} />
         {own && (
           <Button
             size="xs"
@@ -166,6 +168,7 @@ interface SentenceListProps {
 /** Frases da IA, próprias e de contexto juntas (RF-008); as de contexto continuam na ocorrência. */
 export function SentenceList({ termId, sentences, occurrences }: SentenceListProps) {
   const contexts = occurrences.filter((occurrence) => occurrence.context_sentence);
+  const refresh = useRefreshTerm(termId);
 
   return (
     <section className="space-y-3">
@@ -191,7 +194,7 @@ export function SentenceList({ termId, sentences, occurrences }: SentenceListPro
                     audio={occurrence.context_audio}
                     label={occurrence.context_sentence ?? ""}
                   />
-                  <RetryAudioButton termId={termId} audio={occurrence.context_audio} />
+                  <RetryAudioButton audio={occurrence.context_audio} onRefresh={refresh} />
                 </div>
               )}
             </li>

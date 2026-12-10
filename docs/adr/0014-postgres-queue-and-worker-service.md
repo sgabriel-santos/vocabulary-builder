@@ -38,3 +38,17 @@ O áudio (F-11, ADR 0017) seguiu o mesmo padrão, com uma diferença: o item da 
 - **Reconciliação em vez de gatilhos:** com a fila de enriquecimento vazia, no máximo a cada `WORKER_POLL_SECONDS`, o worker compara o conjunto desejado (textos com áudio dos termos com enriquecimento vigente) com os clips existentes, numa transação: insere os que faltam e apaga os sem uso (e depois os arquivos). Isso cobre geração inicial, texto novo ou alterado, backlog, limpeza, fusão, reprocessamento e troca de voz, sem tocar nos casos de uso das E1 a E3. É idempotente.
 - **Laço único no worker** (`workers/loop.py`): enriquecimento → reconciliação → um áudio. O enriquecimento é tentado antes de cada áudio, então uma captura espera no máximo uma síntese (~1 s). Erros de configuração do TTS pausam só a fila de áudio.
 - Continua sem tabela genérica de jobs: o critério do último item das Consequências se manteve.
+
+## Atualização (E5, 2026-12-09)
+
+A prática de frases (F-20) tem o usuário esperando na tela pela avaliação ("poucos segundos"), e o worker é sequencial e fica atrás do backlog. Por isso, parte do trabalho com provedores passou para a `api`, sem mudar o padrão da fila:
+
+- **A avaliação da frase é síncrona na API**, não é item de fila. Roda numa tarefa com sessão própria, aguardada com `asyncio.shield`: se o cliente sair da tela, a avaliação termina e é gravada. A `api` passa a receber o segredo do Gemini (ADR 0015). Nada é gravado antes da avaliação, então uma falha não deixa rastro além do registro das chamadas.
+- **O áudio da versão sugerida é sintetizado na mesma requisição**, depois de gravar a tentativa, com a mesma guarda da fila de áudio: o clip é inserido em `audio_clips` e reservado com `FOR UPDATE SKIP LOCKED` e `processing_id`; o resultado só é gravado se o `processing_id` bater. Se a síntese falhar, ou se a trava mensal ou o limite diário impedirem, o clip fica `pending` e o **worker o gera na vez dele** (fallback). A `api` passa a receber a credencial do TTS (ADR 0017).
+- **A reconciliação inclui as versões sugeridas** (`practice_attempts.suggested_text`) no conjunto desejado: o clip criado pela `api` não é apagado, e a exclusão da rodada leva à limpeza do áudio sem código novo.
+
+Limitações aceitas:
+
+- **Deploy durante uma avaliação** a perde: nada é salvo, como numa falha; o usuário envia de novo.
+- **Reinício do worker durante uma síntese da `api`:** o `reset_interrupted_audio` da partida devolve para `pending` também o clip que a `api` está sintetizando, e o worker pode sintetizá-lo de novo (custo de um áudio a mais, zero dentro da franquia). É raro. Para não perder o arquivo, o descarte do resultado só apaga o arquivo quando o clip não existe mais; se ele existe com outro `processing_id`, a outra reserva grava a mesma chave.
+- **Queda só da `api` durante uma síntese:** o clip fica `generating` até a próxima partida do worker, que é quem devolve clips interrompidos para a fila. Num deploy os dois reiniciam; numa queda isolada da `api`, `dc restart worker` resolve (runbook, seção 10.4).

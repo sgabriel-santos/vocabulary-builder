@@ -3,8 +3,10 @@
 Os testes trocam providers com `app.dependency_overrides`.
 """
 
+import random
 from collections.abc import AsyncIterator
 from functools import lru_cache
+from pathlib import Path
 
 from fastapi import Request
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -15,6 +17,8 @@ from app.adapters.scheduling.fsrs_scheduler import FsrsScheduler
 from app.adapters.security.argon2_hasher import Argon2PasswordHasher
 from app.adapters.storage.filesystem import FilesystemAudioStorage
 from app.adapters.tts.google_cloud import GoogleCloudTTS
+from app.application.practice.config import PracticeConfig
+from app.application.session import SessionFactory
 from app.core.config import Settings
 from app.domain.audio import AudioConfig
 from app.ports.audio_storage import AudioStorage
@@ -35,8 +39,18 @@ async def get_db_session(request: Request) -> AsyncIterator[AsyncSession]:
         yield session
 
 
+def get_session_factory(request: Request) -> SessionFactory:
+    """Sessões próprias, fora da sessão da requisição (avaliação protegida da prática)."""
+    factory: SessionFactory = request.app.state.sessionmaker
+    return factory
+
+
 def get_clock() -> Clock:
     return SystemClock()
+
+
+def get_random() -> random.Random:
+    return random.Random()  # noqa: S311 - sorteio de termos, sem uso criptográfico
 
 
 @lru_cache
@@ -61,6 +75,44 @@ def get_llm_provider(settings: Settings) -> LLMProvider:
     )
 
 
+def get_practice_llm_provider(settings: Settings) -> LLMProvider:
+    api_key = settings.gemini_api_key.get_secret_value() if settings.gemini_api_key else None
+    return _practice_gemini(
+        api_key,
+        settings.llm_model,
+        settings.practice_llm_timeout_seconds,
+        settings.llm_temperature,
+        settings.practice_llm_thinking_level,
+    )
+
+
+@lru_cache
+def _practice_gemini(
+    api_key: str | None,
+    model: str,
+    timeout_seconds: float,
+    temperature: float,
+    thinking_level: str | None,
+) -> GeminiProvider:
+    # Um cliente por processo na API (o `Settings` não é hashable, por isso os argumentos soltos).
+    return GeminiProvider(
+        api_key=api_key,
+        model=model,
+        timeout_seconds=timeout_seconds,
+        temperature=temperature,
+        thinking_level=thinking_level,
+    )
+
+
+def get_practice_config(settings: Settings) -> PracticeConfig:
+    return PracticeConfig(
+        input_usd_per_mtok=settings.llm_input_usd_per_mtok,
+        output_usd_per_mtok=settings.llm_output_usd_per_mtok,
+        retry_delay_seconds=settings.practice_retry_delay_seconds,
+        recording_max_bytes=settings.practice_recording_max_bytes,
+    )
+
+
 def get_audio_config(settings: Settings) -> AudioConfig:
     return AudioConfig(
         voice=settings.tts_voice,
@@ -82,4 +134,26 @@ def get_tts_provider(settings: Settings) -> TTSProvider:
         voice=settings.tts_voice,
         language_code=settings.tts_language_code,
         timeout_seconds=settings.tts_timeout_seconds,
+    )
+
+
+def get_practice_tts_provider(settings: Settings) -> TTSProvider:
+    return _practice_tts(
+        settings.gcp_tts_credentials_file,
+        settings.tts_voice,
+        settings.tts_language_code,
+        settings.practice_tts_timeout_seconds,
+    )
+
+
+@lru_cache
+def _practice_tts(
+    credentials_file: Path | None, voice: str, language_code: str, timeout_seconds: float
+) -> GoogleCloudTTS:
+    # Um cliente por processo na API, com o tempo limite curto da síntese na requisição.
+    return GoogleCloudTTS(
+        credentials_file=credentials_file,
+        voice=voice,
+        language_code=language_code,
+        timeout_seconds=timeout_seconds,
     )

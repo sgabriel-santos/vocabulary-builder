@@ -46,10 +46,11 @@ services:
     image: ghcr.io/sgabriel-santos/vocab-api:${IMAGE_TAG:?defina IMAGE_TAG (SHA do commit)}
     restart: unless-stopped
     env_file: ../.env
-    secrets: [postgres_password]
+    # Gemini e TTS: avaliação da prática e áudio da versão sugerida na própria requisição
+    secrets: [postgres_password, gemini_api_key, gcp_tts_credentials]
     volumes:
-      # A api só serve os áudios; quem grava é o worker
-      - audio_data:/data/audio:ro
+      # Com escrita: gravações do usuário e áudio da versão sugerida
+      - audio_data:/data/audio
     depends_on:
       db: { condition: service_healthy }
       migrate: { condition: service_completed_successfully }
@@ -105,5 +106,5 @@ secrets:
 
 volumes:
   db_data:
-  # Fora do backup: os áudios são regerados (deploy/README.md, seção 9)
+  # Fora do backup: os MP3 são regerados; as gravações em recordings/ não, perda aceita (deploy/README.md, seções 9.4 e 10)
   audio_data:

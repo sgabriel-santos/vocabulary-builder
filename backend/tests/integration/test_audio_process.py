@@ -6,6 +6,7 @@ from decimal import Decimal
 from typing import Any
 
 import pytest
+import structlog
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from structlog.testing import capture_logs
@@ -163,7 +164,12 @@ async def test_daily_limit_of_one_user_does_not_hold_another(db_session: AsyncSe
     assert (await _claim(db_session)).clip_id == free.id
 
 
-async def test_free_tier_lock_holds_audio_until_next_month(db_session: AsyncSession) -> None:
+async def test_free_tier_lock_holds_audio_until_next_month(
+    db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Logger novo: o do módulo pode já estar em cache (structlog) por um teste anterior,
+    # e aí o `capture_logs` não o enxergaria.
+    monkeypatch.setattr(process, "logger", structlog.get_logger(process.__name__))
     user = await _user(db_session)
     await make_tts_log(db_session, user, 600_000, datetime(2026, 12, 1, 3, tzinfo=UTC))
     await make_tts_log(db_session, user, 300_000, NOW - timedelta(hours=1))
@@ -358,6 +364,32 @@ async def test_clip_reclaimed_by_another_processing_is_not_overwritten(
 
     assert outcome == SynthesisOutcome.DISCARDED
     assert (await _reload(db_session, clip.id)).status == AudioStatus.GENERATING
+
+
+async def test_discard_keeps_the_file_written_by_the_other_processing(
+    db_session: AsyncSession, clock: FakeClock
+) -> None:
+    # Worker reiniciado durante a síntese da API: as duas reservas gravam a mesma chave.
+    user = await _user(db_session)
+    clip = await _clip(db_session, user, "give up")
+    claimed = await _claim(db_session)
+    key = storage_key(user.id, clip.id)
+    storage = InMemoryAudioStorage()
+    await storage.save(key, b"from-the-other-processing")
+    await db_session.execute(
+        update(AudioClip)
+        .where(AudioClip.id == clip.id)
+        .values(status=AudioStatus.READY, processing_id=None)
+    )
+    await db_session.commit()
+
+    outcome = await run_synthesis(
+        db_session, claimed, FakeTTSProvider(voice=VOICE), storage, clock, CONFIG
+    )
+
+    assert outcome == SynthesisOutcome.DISCARDED
+    assert key in storage.files
+    assert (await _reload(db_session, clip.id)).status == AudioStatus.READY
 
 
 async def test_reset_returns_interrupted_clips_to_their_queue_position(

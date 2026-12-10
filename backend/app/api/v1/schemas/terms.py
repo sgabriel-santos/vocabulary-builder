@@ -11,6 +11,7 @@ from app.api.v1.schemas.enrichment import (
     MergeProposalResponse,
     SentenceResponse,
 )
+from app.api.v1.schemas.practice import TermPracticeOut
 from app.api.v1.schemas.review import CardReviewResponse, TermReviewBadge
 from app.domain.terms import TermStatus, TermType
 
@@ -53,6 +54,15 @@ ErrorCode = Literal[
     "undo_unavailable",
     "audio_not_found",
     "audio_not_failed",
+    "text_required",
+    "practice_request_invalid",
+    "practice_round_not_found",
+    "practice_attempt_not_found",
+    "recording_not_found",
+    "practice_terms_unavailable",
+    "evaluation_unavailable",
+    "recording_too_large",
+    "recording_unsupported",
 ]
 
 
@@ -69,6 +79,8 @@ class ErrorInfo(BaseModel):
     # `daily_limit_reached`: gasto de hoje e limite, em US$.
     spent: Decimal | None = None
     limit: Decimal | None = None
+    # `practice_terms_unavailable`: termos que deixaram de ser elegíveis.
+    term_ids: list[uuid.UUID] | None = None
 
 
 class ErrorResponse(BaseModel):
@@ -177,6 +189,9 @@ class TermDetailResponse(BaseModel):
     text_confirmed: bool
     review: CardReviewResponse | None = Field(description="Nulo quando o termo não tem cartão")
     audio: AudioRefOut | None = Field(description="Nulo quando o termo não tem enriquecimento")
+    practice_rounds: list[TermPracticeOut] = Field(
+        description="Rodadas da prática com o termo, da mais recente (até 20)"
+    )
 
 
 class TermUpdateRequest(BaseModel):

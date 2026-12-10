@@ -12,7 +12,15 @@ from sqlalchemy import delete, select, union
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.adapters.db.models import AudioClip, ExampleSentence, Occurrence, Term, TermEnrichment
+from app.adapters.db.models import (
+    AudioClip,
+    ExampleSentence,
+    Occurrence,
+    PracticeAttempt,
+    PracticeRound,
+    Term,
+    TermEnrichment,
+)
 from app.domain.audio import AudioStatus, normalize_audio_text, storage_key, text_hash
 
 logger = structlog.get_logger(__name__)
@@ -78,7 +86,8 @@ async def reconcile_audio(db: AsyncSession, voice: str, now: datetime) -> list[s
 
 
 async def _desired_texts(db: AsyncSession) -> dict[ClipIdentity, str]:
-    """Textos com áudio (RN-001): termo, frases e contextos de termos com enriquecimento vigente."""
+    """Textos com áudio (RN-001): termo, frases e contextos de termos com enriquecimento vigente,
+    mais a versão sugerida de cada tentativa da prática (RN-011 da E5)."""
     enriched = (
         select(Term.id, Term.user_id, Term.text)
         .join(TermEnrichment, TermEnrichment.term_id == Term.id)
@@ -93,6 +102,9 @@ async def _desired_texts(db: AsyncSession) -> dict[ClipIdentity, str]:
             select(enriched.c.user_id, Occurrence.context_sentence)
             .join(enriched, enriched.c.id == Occurrence.term_id)
             .where(Occurrence.context_sentence.is_not(None)),
+            select(PracticeRound.user_id, PracticeAttempt.suggested_text).join(
+                PracticeRound, PracticeRound.id == PracticeAttempt.round_id
+            ),
         )
     )
     desired: dict[ClipIdentity, str] = {}

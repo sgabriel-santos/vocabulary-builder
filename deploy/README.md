@@ -13,9 +13,11 @@ Projeto compose `vocab`:                               ▼
                      ├── /api/*  → api:8000
                      └── /*      → SPA (fallback index.html)
                     api ──▶ db (postgres:18, volume vocab_db_data)
+                     └── prática (E5): avaliação ──▶ Gemini, versão sugerida ──▶ Cloud TTS, na própria requisição
                     migrate (one-off: alembic upgrade head, antes da api e do worker)
                     worker (enriquecimento por IA e áudio: fila no db ──▶ Gemini e Cloud TTS; sem porta)
-                     └── grava os áudios no volume vocab_audio_data, que a api lê e serve
+                     └── grava os áudios no volume vocab_audio_data, que a api serve;
+                         a api grava ali as gravações do usuário e o áudio da versão sugerida
 ```
 
 | Item | Valor |
@@ -45,8 +47,8 @@ Projeto compose `vocab`:                               ▼
     ├── README.md
     └── secrets/                     # chmod 700, dono deploy; criado à mão, nunca sobrescrito pelo deploy
         ├── postgres_password        # chmod 444 (ver "Segredos")
-        ├── gemini_api_key           # chmod 444, só o worker recebe (seção 7)
-        └── gcp_tts_credentials      # chmod 444, JSON da service account do TTS, só o worker recebe (seção 9)
+        ├── gemini_api_key           # chmod 444, worker e api (seções 7 e 10)
+        └── gcp_tts_credentials      # chmod 444, JSON da service account do TTS, worker e api (seções 9 e 10)
 ```
 
 Fora de `/opt/vocab`: `~deploy/.config/rclone/rclone.conf` (credencial do R2, `chmod 600`) e as units em `/etc/systemd/system/vocab-backup.{service,timer}`.
@@ -228,7 +230,7 @@ Depois, faça o rollback normal para a tag anterior.
 | Volume | Conteúdo | Perder significa |
 |---|---|---|
 | `vocab_db_data` | Banco de dados | Restaurar o último backup diário (seção 6.5); perda de até 24 h de dados |
-| `vocab_audio_data` | Áudios dos termos e frases (MP3) | Regerar (seção 9.4); fica fora do backup de propósito |
+| `vocab_audio_data` | Áudios dos termos e frases (MP3) e, em `recordings/`, as gravações da prática (E5) | MP3: regerar (seção 9.4). Gravações: **perdidas**, não há como regerar (seção 10). O volume fica fora do backup de propósito |
 
 Os certificados ficam com o Caddy do host (`/var/lib/caddy/`), fora deste projeto.
 
@@ -413,7 +415,7 @@ Se o volume foi perdido (`vocab_db_data` vazio), suba só o banco (`dc up -d db`
 
 ## 7. Gemini (enriquecimento por IA)
 
-O serviço `worker` consome a fila de termos (colunas em `terms`, [ADR 0014](../docs/adr/0014-postgres-queue-and-worker-service.md)) e chama a API do Gemini ([ADR 0015](../docs/adr/0015-llm-provider-gemini.md)). Só ele recebe a chave; a `api` não fala com o provedor.
+O serviço `worker` consome a fila de termos (colunas em `terms`, [ADR 0014](../docs/adr/0014-postgres-queue-and-worker-service.md)) e chama a API do Gemini ([ADR 0015](../docs/adr/0015-llm-provider-gemini.md)). Desde a E5, a `api` também recebe a chave: a avaliação das frases da prática é feita na requisição (seção 10).
 
 ### 7.1 Conta e chave (uma vez)
 
@@ -451,7 +453,7 @@ ENRICHMENT_RETRY_BASE_SECONDS=2
 Os preços em `LLM_*_USD_PER_MTOK` alimentam o custo gravado em `provider_call_logs` e o limite diário; mantenha-os iguais à tabela de preços do modelo em `LLM_MODEL` (saída inclui os tokens de raciocínio). Depois de editar o `.env`:
 
 ```bash
-dc up -d worker    # recria o container com o novo .env
+dc up -d worker api    # recria os containers com o novo .env (a api avalia as frases da prática)
 ```
 
 ### 7.4 Pausar e conferir
@@ -485,7 +487,7 @@ dc exec db psql -U vocab vocab -c "select count(*) from terms t join term_enrich
 
 ## 9. Áudio (E4)
 
-O `worker` gera o áudio dos termos e das frases com o Google Cloud Text-to-Speech, voz `en-US-Chirp3-HD-Achird` ([ADR 0017](../docs/adr/0017-tts-google-cloud-chirp3.md)), e grava os MP3 no volume `vocab_audio_data`. A `api` monta o volume só para leitura e serve cada arquivo em `GET /api/v1/audio/{id}`, com a sessão do dono ([ADR 0018](../docs/adr/0018-audio-storage-vps-volume.md)). A fila é a tabela `audio_clips`: com a fila de enriquecimento vazia, no máximo a cada `WORKER_POLL_SECONDS`, o worker compara os textos com áudio com os clips existentes, enfileira os que faltam e apaga os sem uso. O enriquecimento sempre vem antes do áudio.
+O `worker` gera o áudio dos termos e das frases com o Google Cloud Text-to-Speech, voz `en-US-Chirp3-HD-Achird` ([ADR 0017](../docs/adr/0017-tts-google-cloud-chirp3.md)), e grava os MP3 no volume `vocab_audio_data`. A `api` serve cada arquivo em `GET /api/v1/audio/{id}`, com a sessão do dono ([ADR 0018](../docs/adr/0018-audio-storage-vps-volume.md)). A fila é a tabela `audio_clips`: com a fila de enriquecimento vazia, no máximo a cada `WORKER_POLL_SECONDS`, o worker compara os textos com áudio com os clips existentes, enfileira os que faltam e apaga os sem uso. O enriquecimento sempre vem antes do áudio.
 
 ### 9.1 Credencial (uma vez)
 
@@ -524,16 +526,16 @@ TTS_FREE_CHARS_PER_MONTH=900000
 TTS_STOP_AT_FREE_TIER=true
 ```
 
-Os demais `TTS_*` têm padrão no código (`.env.example`). Sem o `AUDIO_STORAGE_DIR`, o worker gravaria os áudios dentro do container, fora do volume, e a `api` não os acharia.
+Os demais `TTS_*` têm padrão no código (`.env.example`). Sem o `AUDIO_STORAGE_DIR`, worker e `api` gravariam os arquivos dentro do container, fora do volume, e a `api` não acharia os áudios do worker.
 
-Depois de mudar o segredo ou o `.env` com o app no ar: `dc up -d --force-recreate worker` (e `api`, se mudou o `.env`). Confira com `dc logs --tail=20 worker | grep -E "audio_generated|gcp_tts|error"`: o esperado são linhas `audio_generated` com custo zero.
+Depois de mudar o segredo ou o `.env` com o app no ar: `dc up -d --force-recreate worker api` (a `api` também sintetiza, seção 10). Confira com `dc logs --tail=20 worker | grep -E "audio_generated|gcp_tts|error"`: o esperado são linhas `audio_generated` com custo zero.
 
 Com problema na credencial, o worker sobe e o enriquecimento segue; só a fila de áudio pausa (10 min por vez), sem gastar tentativas:
 
 | Log do worker | Causa | Correção |
 |---|---|---|
 | `gcp_tts_credentials_missing` na partida, `credentials_missing` nas chamadas | `GCP_TTS_CREDENTIALS_FILE` ausente ou vazio no `.env` | Acrescentar as variáveis acima e recriar `worker` e `api` |
-| `credentials_invalid` (`Expecting value: line 1 column 1`) | O arquivo do segredo não é o JSON da service account | Copiar de novo com `scp` e recriar o `worker` |
+| `credentials_invalid` (`Expecting value: line 1 column 1`) | O arquivo do segredo não é o JSON da service account | Copiar de novo com `scp` e recriar `worker` e `api` |
 | `http_403`/`http_401` em `provider_call_logs` | API Cloud Text-to-Speech desativada no projeto ou chave revogada | Ativar a API ou gerar uma chave nova (seção 9.1) |
 
 ### 9.3 Custo e acompanhamento
@@ -555,14 +557,18 @@ Confira a cobrança no console do Google (Faturamento → Relatórios, SKU `F977
 
 ### 9.4 Volume perdido ou corrompido
 
-O volume `vocab_audio_data` fica fora do backup: todo áudio pode ser regerado a partir dos textos, dentro da franquia. Um arquivo ausente pedido pelo app responde 404 e o clip volta sozinho para a fila. Para regerar tudo de uma vez:
+O volume `vocab_audio_data` fica fora do backup. Os MP3 podem ser regerados a partir dos textos, dentro da franquia; as gravações da prática, em `recordings/`, **não** (seção 10). Um MP3 ausente pedido pelo app responde 404 e o clip volta sozinho para a fila; uma gravação ausente só responde 404.
+
+Para regerar todos os MP3 **sem apagar as gravações** (não use `docker volume rm`, que levaria as gravações junto):
 
 ```bash
 dc stop worker api
-docker volume rm vocab_audio_data
+dc run --rm --no-deps api sh -c 'find /data/audio -mindepth 1 -maxdepth 1 ! -name recordings -exec rm -rf {} +'
 dc exec db psql -U vocab vocab -c "delete from audio_clips"   # a reconciliação recria todos
 dc up -d
 ```
+
+Volume perdido de vez (VPS nova, disco corrompido): `dc exec db psql -U vocab vocab -c "delete from audio_clips"` e `dc up -d` regeram os MP3; as gravações se perdem, e as tentativas continuam apontando para elas (o botão de ouvir responde 404; regravar resolve).
 
 Até o worker terminar, os botões ficam em "Áudio sendo gerado". Se o volume de texto passar da trava do mês, o restante fica para o mês seguinte.
 
@@ -572,5 +578,56 @@ Até o worker terminar, os botões ficam em "Áudio sendo gerado". Se o volume d
 
 ### 9.6 Pausar
 
-- **Só o áudio:** `TTS_STOP_AT_FREE_TIER=true` com `TTS_FREE_CHARS_PER_MONTH=0` no `.env` e `dc up -d worker`.
+- **Só o áudio:** `TTS_STOP_AT_FREE_TIER=true` com `TTS_FREE_CHARS_PER_MONTH=0` no `.env` e `dc up -d worker api`.
 - **Áudio e enriquecimento:** limite diário zero na tela de configurações, ou `dc stop worker`.
+
+## 10. Prática (E5)
+
+A tela "Praticar" sorteia termos, o usuário escreve uma frase e a `api` a avalia **na própria requisição**, com o usuário esperando ([FRD](../docs/sentence-production/frd-sentence-production.md), [blueprint](../docs/sentence-production/blueprint-sentence-production.md)). Na mesma requisição, a `api` sintetiza o áudio da versão sugerida; se não conseguir, o clip fica na fila e o worker o gera ([ADR 0014](../docs/adr/0014-postgres-queue-and-worker-service.md), [0017](../docs/adr/0017-tts-google-cloud-chirp3.md)). O usuário pode gravar a própria leitura; a `api` guarda o arquivo no volume `vocab_audio_data` ([ADR 0018](../docs/adr/0018-audio-storage-vps-volume.md)).
+
+### 10.1 Segredos e variáveis
+
+Nada novo para criar: a `api` passa a montar os segredos que já existem (`gemini_api_key`, `gcp_tts_credentials`) e o volume com escrita, pelo `compose.prod.yaml`. O `.env` é o mesmo do worker; confira que tem as variáveis das seções 7.2 e 9.2 (em especial `GCP_TTS_CREDENTIALS_FILE` e `AUDIO_STORAGE_DIR=/data/audio`).
+
+As variáveis da prática têm padrão no código; acrescente ao `.env` só para mudar algum valor (e recrie a `api`):
+
+```dotenv
+PRACTICE_LLM_TIMEOUT_SECONDS=15      # por chamada; no máximo 2 chamadas por envio
+PRACTICE_LLM_THINKING_LEVEL=minimal  # low se a avaliação inventar correções
+PRACTICE_RETRY_DELAY_SECONDS=1
+PRACTICE_TTS_TIMEOUT_SECONDS=8
+PRACTICE_RECORDING_MAX_BYTES=2000000
+```
+
+### 10.2 Gravações
+
+- Ficam em `/data/audio/recordings/{user_id}/{recording_id}.{m4a|webm|ogg}`, no formato em que o navegador gravou (MP4/AAC no iPhone, WebM/Opus no Chrome), até 30 s (~240 KB).
+- Uma por tentativa: regravar apaga a anterior; excluir a rodada apaga as gravações dela.
+- **Fora do backup por decisão (RN-013):** perder o volume perde as gravações. Para incluí-las no futuro, basta o `backup.sh` copiar o diretório `recordings/` (ADR 0018).
+- Sem limpeza automática; a estimativa é de ~500 MB/ano.
+
+```bash
+# Tentativas com gravação e espaço ocupado
+dc exec db psql -U vocab vocab -c "select count(*) from practice_attempts where recording_id is not null"
+dc exec api du -sh /data/audio/recordings
+```
+
+### 10.3 Custo e acompanhamento
+
+Cada envio faz uma ou duas chamadas ao Gemini (`evaluate_sentence` e, se a resposta vier inválida, `evaluate_sentence_repair`), cerca de US$ 0,001 a 0,002, no mesmo limite diário do enriquecimento: praticar muito pode atrasar o enriquecimento do dia. O áudio da versão sugerida entra como `synthesize_speech`, dentro da franquia.
+
+```bash
+# Avaliações por dia: chamadas, falhas e custo
+dc exec db psql -U vocab vocab -c "select date(created_at), count(*), count(*) filter (where not success), sum(estimated_cost_usd) from provider_call_logs where operation like 'evaluate_sentence%' group by 1 order by 1 desc limit 7"
+# Latência e desfecho das avaliações e do áudio sugerido (sem texto do usuário nos logs)
+dc logs --tail=200 api | grep -E "practice_evaluated|practice_evaluation_failed|practice_suggestion_audio"
+```
+
+### 10.4 Problemas comuns
+
+| Sintoma | Causa | Correção |
+|---|---|---|
+| Toda frase responde "Não foi possível avaliar agora" e `provider_call_logs` mostra `missing_api_key` em `evaluate_sentence` | A `api` não recebeu a chave do Gemini (segredo ausente ou `GEMINI_API_KEY` no `.env`, seção 7.2) | Corrigir o segredo ou o `.env` e `dc up -d --force-recreate api` |
+| A versão sugerida demora a ficar pronta em todo envio ("Áudio sendo gerado") | A síntese na `api` falha e o worker assume na vez dele | Ver `dc logs api \| grep practice_suggestion_audio` e a tabela da seção 9.2 |
+| Versão sugerida "Áudio sendo gerado" por muito tempo, com o clip em `generating` | A `api` caiu no meio de uma síntese; só a partida do worker devolve o clip para a fila | `dc restart worker` |
+| "Não foi possível salvar a gravação" | Volume sem escrita para a `api` ou disco cheio | `dc exec api touch /data/audio/.w && dc exec api rm /data/audio/.w`; `df -h` |

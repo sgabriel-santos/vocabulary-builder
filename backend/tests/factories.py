@@ -1,7 +1,7 @@
 """Montagem de cenários via ORM, sem passar pelos casos de uso."""
 
 import uuid
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Sequence
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -13,6 +13,9 @@ from app.adapters.db.models import (
     AudioClip,
     Card,
     Occurrence,
+    PracticeAttempt,
+    PracticeRound,
+    PracticeRoundTerm,
     ProviderCallLog,
     ReviewLog,
     Term,
@@ -23,6 +26,7 @@ from app.adapters.db.models import (
 from app.application.session import SessionFactory
 from app.domain.audio import AudioStatus, normalize_audio_text, text_hash
 from app.domain.enrichment import EnrichmentResult, ProviderOperation, to_payload
+from app.domain.practice import SentenceEvaluation
 from app.domain.review import ExerciseType, Rating, RatingSource
 from app.domain.terms import TermOrigin, display_text, normalize_term
 from tests.fakes.llm import enrichment_response
@@ -241,3 +245,72 @@ async def make_tts_log(
         )
     )
     await db.flush()
+
+
+async def make_practice_round(
+    db: AsyncSession,
+    user: User,
+    terms: Sequence[Term],
+    *,
+    created_at: datetime = DEFAULT_CREATED_AT,
+) -> PracticeRound:
+    """Rodada com os termos na ordem dada (posições 1..n), com o texto atual de cada um."""
+    practice_round = PracticeRound(user_id=user.id, created_at=created_at)
+    db.add(practice_round)
+    await db.flush()
+    db.add_all(
+        PracticeRoundTerm(
+            round_id=practice_round.id, position=position, term_id=term.id, term_text=term.text
+        )
+        for position, term in enumerate(terms, start=1)
+    )
+    await db.flush()
+    return practice_round
+
+
+def evaluation_payload(
+    term_count: int = 1,
+    *,
+    suggested_text: str = "I gave up because I was grumpy.",
+    naturalness: str = "natural",
+) -> dict[str, Any]:
+    """Avaliação válida (todos os termos bem usados, sem correções), como seria gravada."""
+    evaluation = SentenceEvaluation.model_validate(
+        {
+            "terms": [
+                {"term": n, "verdict": "good", "sense_used": "sense"}
+                for n in range(1, term_count + 1)
+            ],
+            "corrections": [],
+            "suggested_text": suggested_text,
+            "naturalness": naturalness,
+            "comment_pt": "Muito bom.",
+        }
+    )
+    return evaluation.model_dump(mode="json")
+
+
+async def make_practice_attempt(
+    db: AsyncSession,
+    practice_round: PracticeRound,
+    *,
+    text: str = "I gived up because I was grumpy",
+    term_count: int = 1,
+    created_at: datetime = DEFAULT_CREATED_AT,
+    **overrides: Any,
+) -> PracticeAttempt:
+    """Tentativa avaliada; `overrides` ajusta qualquer coluna (gravação, naturalidade...)."""
+    evaluation = evaluation_payload(term_count)
+    fields: dict[str, Any] = {
+        "round_id": practice_round.id,
+        "text": text,
+        "evaluation": evaluation,
+        "naturalness": evaluation["naturalness"],
+        "suggested_text": evaluation["suggested_text"],
+        "prompt_version": "evaluate_sentence.v1",
+        "created_at": created_at,
+    }
+    attempt = PracticeAttempt(**(fields | overrides))
+    db.add(attempt)
+    await db.flush()
+    return attempt

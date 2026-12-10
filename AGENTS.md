@@ -38,7 +38,7 @@ Versões exatas ficam nos lockfiles (`backend/uv.lock`, `frontend/pnpm-lock.yaml
 | Entidades e regras de negócio puras | `backend/app/domain/` |
 | Casos de uso | `backend/app/application/` |
 | Interfaces (Protocol) de provedores, infraestrutura (`Clock`, `PasswordHasher`) e repositórios de agregados com regra | `backend/app/ports/` |
-| Implementações (banco, segurança, provedores externos) | `backend/app/adapters/` (`db/models/`, `security/`, `llm/`, `tts/`, `storage/` (arquivos de áudio), ...; `db/repositories/` quando houver agregado com regra) |
+| Implementações (banco, segurança, provedores externos) | `backend/app/adapters/` (`db/models/`, `security/`, `llm/`, `tts/`, `storage/` (áudios e gravações), ...; `db/repositories/` quando houver agregado com regra) |
 | Config, logging, middlewares, composition root (DI) | `backend/app/core/` |
 | CLI administrativa | `backend/app/cli/` |
 | Workers em segundo plano (`python -m app.workers`) | `backend/app/workers/` |
@@ -120,10 +120,10 @@ just --list                # todas as receitas
 | Deploy automático na `main` com smoke test; rollback manual | `main` = produção; sem o custo de expand/contract obrigatório | [0011](docs/adr/0011-ci-cd-auto-deploy-with-rollback.md) |
 | PR + squash merge; `main` protegida | `main` sempre verde; PR como ponto de revisão | [0012](docs/adr/0012-branching-pr-squash-merge.md) |
 | TLS no Caddy do host (borda compartilhada da VPS); `web` só HTTP em `127.0.0.1:9001` | A VPS hospeda outras aplicações; o Caddy do host já ocupa 80/443 | [0013](docs/adr/0013-shared-edge-caddy-on-host.md) |
-| Fila no Postgres (o termo é o item, `SKIP LOCKED`) + serviço `worker` sequencial | Sem Redis nem tabela de jobs; captura não espera a IA | [0014](docs/adr/0014-postgres-queue-and-worker-service.md) |
-| Gemini pago por uso, atrás do port `LLMProvider`; modelo e preços em variáveis de ambiente | Modelo mais barato com saída estruturada; troca de provedor sem mexer no processamento | [0015](docs/adr/0015-llm-provider-gemini.md) |
+| Fila no Postgres (o termo é o item, `SKIP LOCKED`) + serviço `worker` sequencial; avaliação da prática síncrona na API | Sem Redis nem tabela de jobs; captura não espera a IA; na prática o usuário espera a avaliação | [0014](docs/adr/0014-postgres-queue-and-worker-service.md) |
+| Gemini pago por uso, atrás do port `LLMProvider` (worker e API); modelo e preços em variáveis de ambiente | Modelo mais barato com saída estruturada; troca de provedor sem mexer no processamento | [0015](docs/adr/0015-llm-provider-gemini.md) |
 | FSRS atrás do port `Scheduler` com fuzz por semente; sessão recalculada a cada resposta; domínio derivado na leitura | Prévia do botão igual ao intervalo gravado; sem estado de sessão no servidor; mudar limiar reclassifica na hora | [0016](docs/adr/0016-review-scheduling-and-session.md) |
-| Google Cloud TTS (Chirp 3 HD, voz fixa) atrás do port `TTSProvider`; geração automática no worker; custo real com trava mensal da franquia | Voz natural aprovada pelo usuário com custo zero na franquia de 1M caracteres/mês | [0017](docs/adr/0017-tts-google-cloud-chirp3.md) |
-| Áudios no volume da VPS (port `AudioStorage`), servidos pela API com a sessão; fora do backup | Arquivos pequenos e regeráveis; MinIO arquivado; R2 só quando houver arquivos grandes | [0018](docs/adr/0018-audio-storage-vps-volume.md) |
+| Google Cloud TTS (Chirp 3 HD, voz fixa) atrás do port `TTSProvider`; geração automática no worker (versão sugerida da prática na própria requisição da API); custo real com trava mensal da franquia | Voz natural aprovada pelo usuário com custo zero na franquia de 1M caracteres/mês | [0017](docs/adr/0017-tts-google-cloud-chirp3.md) |
+| Áudios e gravações do usuário no volume da VPS (port `AudioStorage`), servidos pela API com a sessão; fora do backup (gravações não regeráveis, perda aceita) | Arquivos pequenos; MinIO arquivado; R2 só quando houver arquivos grandes | [0018](docs/adr/0018-audio-storage-vps-volume.md) |
 
 Se uma dessas decisões parecer inadequada para uma tarefa, **pare e consulte o usuário** em vez de contorná-la.

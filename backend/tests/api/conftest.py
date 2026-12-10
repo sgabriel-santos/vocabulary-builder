@@ -8,8 +8,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.db.models import User
 from app.core.config import Settings
-from app.core.container import get_clock, get_db_session, get_password_hasher
+from app.core.container import (
+    get_clock,
+    get_db_session,
+    get_password_hasher,
+    get_session_factory,
+)
 from app.main import create_app
+from tests.factories import single_session_factory
 from tests.fakes.clock import FakeClock
 from tests.fakes.password_hasher import FakePasswordHasher
 
@@ -26,6 +32,8 @@ def app(test_settings: Settings, db_session: AsyncSession, fake_clock: FakeClock
         yield db_session
 
     app.dependency_overrides[get_db_session] = _db_session
+    # Sessões próprias dos casos de uso (envio da prática) também na transação do teste.
+    app.dependency_overrides[get_session_factory] = lambda: single_session_factory(db_session)
     app.dependency_overrides[get_password_hasher] = FakePasswordHasher
     app.dependency_overrides[get_clock] = lambda: fake_clock
     return app
