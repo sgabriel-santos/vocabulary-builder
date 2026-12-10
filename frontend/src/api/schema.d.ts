@@ -302,6 +302,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/languages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read */
+        get: operations["languages-read"];
+        put?: never;
+        /** Add */
+        post: operations["languages-add"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/languages/active": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Switch */
+        put: operations["languages-switch"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/review/session": {
         parameters: {
             query?: never;
@@ -526,6 +561,16 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AddLanguageRequest */
+        AddLanguageRequest: {
+            /** Language */
+            language: string;
+            /**
+             * Cefr Level
+             * @default A1
+             */
+            cefr_level: string;
+        };
         /** AttemptOut */
         AttemptOut: {
             /**
@@ -558,6 +603,12 @@ export interface components {
          * @enum {string}
          */
         AudioUiStatus: "ready" | "generating" | "failed";
+        /** AvailableLanguageOut */
+        AvailableLanguageOut: {
+            language: components["schemas"]["Language"];
+            /** Name */
+            name: string;
+        };
         /** BackSense */
         BackSense: {
             /** Index */
@@ -576,7 +627,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "term_required" | "term_no_alnum" | "too_long" | "invalid_url" | "invalid_timestamp" | "notes_overflow" | "batch_too_large" | "no_valid_lines" | "term_not_found" | "occurrence_not_found" | "term_conflict" | "field_required" | "invalid_sense" | "no_enrichment" | "term_processing" | "daily_limit_reached" | "merge_stale" | "no_merge_proposal" | "sentence_required" | "sentence_not_found" | "sentence_not_editable" | "invalid_cefr" | "invalid_cost_limit" | "invalid_retention" | "invalid_new_per_day" | "invalid_reviews_per_day" | "invalid_mastered_threshold" | "invalid_leech_threshold" | "card_not_found" | "card_stale" | "review_not_found" | "undo_unavailable" | "audio_not_found" | "audio_not_failed" | "text_required" | "practice_request_invalid" | "practice_round_not_found" | "practice_attempt_not_found" | "recording_not_found" | "practice_terms_unavailable" | "evaluation_unavailable" | "recording_too_large" | "recording_unsupported" | "invalid_language" | "language_not_studied";
+            code: "term_required" | "term_no_alnum" | "too_long" | "invalid_url" | "invalid_timestamp" | "notes_overflow" | "batch_too_large" | "no_valid_lines" | "term_not_found" | "occurrence_not_found" | "term_conflict" | "field_required" | "invalid_sense" | "no_enrichment" | "term_processing" | "daily_limit_reached" | "merge_stale" | "no_merge_proposal" | "sentence_required" | "sentence_not_found" | "sentence_not_editable" | "invalid_cefr" | "invalid_cost_limit" | "invalid_retention" | "invalid_new_per_day" | "invalid_reviews_per_day" | "invalid_mastered_threshold" | "invalid_leech_threshold" | "card_not_found" | "card_stale" | "review_not_found" | "undo_unavailable" | "audio_not_found" | "audio_not_failed" | "text_required" | "practice_request_invalid" | "practice_round_not_found" | "practice_attempt_not_found" | "recording_not_found" | "practice_terms_unavailable" | "evaluation_unavailable" | "recording_too_large" | "recording_unsupported" | "invalid_language" | "language_not_studied" | "language_already_studied";
             /** Field */
             field?: string | null;
             /** Max */
@@ -805,7 +856,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "term_required" | "term_no_alnum" | "too_long" | "invalid_url" | "invalid_timestamp" | "notes_overflow" | "batch_too_large" | "no_valid_lines" | "term_not_found" | "occurrence_not_found" | "term_conflict" | "field_required" | "invalid_sense" | "no_enrichment" | "term_processing" | "daily_limit_reached" | "merge_stale" | "no_merge_proposal" | "sentence_required" | "sentence_not_found" | "sentence_not_editable" | "invalid_cefr" | "invalid_cost_limit" | "invalid_retention" | "invalid_new_per_day" | "invalid_reviews_per_day" | "invalid_mastered_threshold" | "invalid_leech_threshold" | "card_not_found" | "card_stale" | "review_not_found" | "undo_unavailable" | "audio_not_found" | "audio_not_failed" | "text_required" | "practice_request_invalid" | "practice_round_not_found" | "practice_attempt_not_found" | "recording_not_found" | "practice_terms_unavailable" | "evaluation_unavailable" | "recording_too_large" | "recording_unsupported" | "invalid_language" | "language_not_studied";
+            code: "term_required" | "term_no_alnum" | "too_long" | "invalid_url" | "invalid_timestamp" | "notes_overflow" | "batch_too_large" | "no_valid_lines" | "term_not_found" | "occurrence_not_found" | "term_conflict" | "field_required" | "invalid_sense" | "no_enrichment" | "term_processing" | "daily_limit_reached" | "merge_stale" | "no_merge_proposal" | "sentence_required" | "sentence_not_found" | "sentence_not_editable" | "invalid_cefr" | "invalid_cost_limit" | "invalid_retention" | "invalid_new_per_day" | "invalid_reviews_per_day" | "invalid_mastered_threshold" | "invalid_leech_threshold" | "card_not_found" | "card_stale" | "review_not_found" | "undo_unavailable" | "audio_not_found" | "audio_not_failed" | "text_required" | "practice_request_invalid" | "practice_round_not_found" | "practice_attempt_not_found" | "recording_not_found" | "practice_terms_unavailable" | "evaluation_unavailable" | "recording_too_large" | "recording_unsupported" | "invalid_language" | "language_not_studied" | "language_already_studied";
             /** Field */
             field?: string | null;
             /** Max */
@@ -930,6 +981,14 @@ export interface components {
             new_cards_per_day: number;
             /** Reviews Per Day */
             reviews_per_day: number;
+        };
+        /** LanguagesOut */
+        LanguagesOut: {
+            active: components["schemas"]["Language"];
+            /** Studying */
+            studying: components["schemas"]["StudyingLanguageOut"][];
+            /** Available */
+            available: components["schemas"]["AvailableLanguageOut"][];
         };
         /** LastAttemptOut */
         LastAttemptOut: {
@@ -1296,6 +1355,14 @@ export interface components {
              */
             autoplay_sentence?: boolean | null;
         };
+        /** StudyingLanguageOut */
+        StudyingLanguageOut: {
+            language: components["schemas"]["Language"];
+            /** Name */
+            name: string;
+            /** Due Count */
+            due_count: number;
+        };
         /** SubmitOut */
         SubmitOut: {
             /**
@@ -1313,6 +1380,11 @@ export interface components {
             term_ids?: string[] | null;
             /** Text */
             text: string;
+        };
+        /** SwitchLanguageRequest */
+        SwitchLanguageRequest: {
+            /** Language */
+            language: string;
         };
         /** TermAssessmentOut */
         TermAssessmentOut: {
@@ -2514,6 +2586,122 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SettingsResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "languages-read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LanguagesOut"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "languages-add": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddLanguageRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LanguagesOut"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "languages-switch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SwitchLanguageRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LanguagesOut"];
                 };
             };
             /** @description Not authenticated */

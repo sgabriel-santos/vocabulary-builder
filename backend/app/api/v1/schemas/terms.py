@@ -66,6 +66,7 @@ ErrorCode = Literal[
     "recording_unsupported",
     "invalid_language",
     "language_not_studied",
+    "language_already_studied",
 ]
 
 

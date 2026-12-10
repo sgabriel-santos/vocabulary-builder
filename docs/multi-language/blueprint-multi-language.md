@@ -685,6 +685,7 @@ A F-21 vai num único PR (`feat/F-21-multi-language`). Cada sessão roda numa co
 - **Critério de aceite**: RF-001 (dados), RF-002, RF-003 (servidor), RN-004, RN-005, RN-011; critério 4 (servidor: troca vale em outra sessão do mesmo usuário).
 - **Testes**: API — 401; `GET` de usuário novo: `active: en`, `studying: [en]`, `available: [ko]`; `POST ko` (cefr ausente → `A1`; `B2` → `B2`) → 201, ativo `ko`, `available: []`; `POST ko` de novo → 409; `POST xx` → 422 `invalid_language`; `POST` com cefr inválido → 422; `PUT /active en` → ativo `en`; `PUT /active` com idioma fora do perfil → 422; troca feita num cliente aparece no `GET` de outro cliente com outra sessão do mesmo usuário; `due_count` igual ao `summary.total` da sessão de cada idioma (vencidos + novos dentro do limite); idioma sem cartões → 0.
 - **Complexidade**: Média.
+- **Ajuste na implementação**: `overview.py` reutiliza `_candidates` e `day_counters` de `review/session.py` (importados com `_`); `POST /languages` valida o nível com `validate_language_settings` usando as faixas padrão da RN-004; `language_already_studied` entrou no `ErrorCode` e em `_SIMPLE_ERRORS`; handler MSW padrão de `GET /languages` em `handlers.ts`. Testes em `tests/api/test_languages_api.py`.
 
 ### 7.5 Fase D — Enriquecimento, exibição e áudio por idioma
 

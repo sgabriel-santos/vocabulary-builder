@@ -17,7 +17,7 @@ from app.application.enrichment.errors import (
     SentenceNotFound,
     TermProcessing,
 )
-from app.application.languages.errors import LanguageNotStudied
+from app.application.languages.errors import LanguageAlreadyStudied, LanguageNotStudied
 from app.application.practice.errors import (
     EvaluationUnavailable,
     PracticeAttemptNotFound,
@@ -114,6 +114,7 @@ _SIMPLE_ERRORS = {
     PracticeAttemptNotFound: (status.HTTP_404_NOT_FOUND, "practice_attempt_not_found"),
     RecordingNotFound: (status.HTTP_404_NOT_FOUND, "recording_not_found"),
     EvaluationUnavailable: (status.HTTP_503_SERVICE_UNAVAILABLE, "evaluation_unavailable"),
+    LanguageAlreadyStudied: (status.HTTP_409_CONFLICT, "language_already_studied"),
     LanguageNotStudied: (status.HTTP_422_UNPROCESSABLE_CONTENT, "language_not_studied"),
     RecordingUnsupported: (status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "recording_unsupported"),
 }

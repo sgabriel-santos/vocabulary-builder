@@ -62,6 +62,13 @@ export const handlers = [
   ),
   // A revisão consulta as configurações (autoplay) e aquece os áudios prontos.
   http.get("/api/v1/settings", ({ response }) => response(200).json(defaultSettings())),
+  http.get("/api/v1/languages", ({ response }) =>
+    response(200).json({
+      active: "en",
+      studying: [{ language: "en", name: "Inglês", due_count: 0 }],
+      available: [{ language: "ko", name: "Coreano" }],
+    }),
+  ),
   http.get("/api/v1/audio/{clip_id}", ({ response }) =>
     response.untyped(new HttpResponse(new Uint8Array([0xff, 0xfb]), { status: 200 })),
   ),
