@@ -11,6 +11,7 @@ from app.application.review.cards import card_mastery, card_strength, mastery_sq
 from app.application.review.dto import CardBadgeView
 from app.application.review.settings import get_global_review_settings
 from app.application.terms.dto import TermListItem, TermPage
+from app.domain.languages import Language
 from app.domain.review import CardSkill, Mastery, ReviewSettings
 from app.domain.terms import TermStatus, unify_quotes
 
@@ -58,6 +59,7 @@ async def list_terms(
     db: AsyncSession,
     *,
     user_id: uuid.UUID,
+    language: Language,
     q: str | None,
     sort: TermSort,
     limit: int,
@@ -94,7 +96,7 @@ async def list_terms(
         .outerjoin(occ_stats, occ_stats.c.term_id == Term.id)
         .outerjoin(TermEnrichment, TermEnrichment.term_id == Term.id)
         .outerjoin(Card, (Card.term_id == Term.id) & (Card.skill == CardSkill.MEANING))
-        .where(Term.user_id == user_id)
+        .where(Term.user_id == user_id, Term.language == language)
     )
     if (status_filter := _STATUS_FILTERS[status]) is not None:
         base = base.where(status_filter)
@@ -140,7 +142,11 @@ async def list_terms(
         for row in rows
     ]
     failed_count = await db.scalar(
-        select(func.count()).where(Term.user_id == user_id, Term.status == TermStatus.FAILED)
+        select(func.count()).where(
+            Term.user_id == user_id,
+            Term.language == language,
+            Term.status == TermStatus.FAILED,
+        )
     )
     budget = await budget_status(db, user_id, now)
     return TermPage(

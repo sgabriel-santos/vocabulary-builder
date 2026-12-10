@@ -269,6 +269,20 @@ async def test_collision_proposes_merge_and_keeps_text(
     )
 
 
+async def test_collision_ignores_term_of_other_language(
+    db_session: AsyncSession, fake_clock: FakeClock
+) -> None:
+    user = await _user(db_session)
+    await make_term(db_session, user, "give up", language=Language.KO)
+    term = await _pending(db_session, user, "gave up")
+
+    await _process(db_session, FakeLLMProvider([enrichment_result("give up")]), fake_clock)
+
+    stored = await _reload(db_session, term.id)
+    assert stored is not None
+    assert (stored.text, stored.merge_target_id) == ("give up", None)
+
+
 async def test_collision_detected_only_on_flush_becomes_a_proposal(
     db_session: AsyncSession, fake_clock: FakeClock, monkeypatch: pytest.MonkeyPatch
 ) -> None:

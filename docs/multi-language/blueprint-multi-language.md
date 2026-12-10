@@ -655,6 +655,7 @@ A F-21 vai num único PR (`feat/F-21-multi-language`). Cada sessão roda numa co
 - **Critério de aceite**: RF-005 (termos), RF-006, RN-001, RN-002; edge cases "mesmo texto em dois idiomas", "captura logo depois de trocar".
 - **Testes**: API — com o coreano ativo, `POST /terms` grava `ko` e devolve `language: "ko"`; `ok` capturado em `en` e em `ko` → dois termos; capturar de novo no mesmo idioma → ocorrência nova no existente; lote: prévia acusa "já existe" só no idioma ativo, gravação no idioma ativo; `GET /terms` mostra só o idioma ativo (busca e filtros também); detalhe de termo de outro idioma (do próprio usuário) funciona e traz `language`; `PATCH /terms/{id}` com texto de um termo do outro idioma não colide; fusão com alvo de outro idioma → 409 `no_merge_proposal`; `reprocess-failed` não reenfileira falhas do outro idioma. Integração — `apply_result` não propõe fusão com termo de outro idioma.
 - **Complexidade**: Alta.
+- **Ajuste na implementação**: `get_term` devolve `language` lido do termo (qualquer idioma do usuário); `update_term` lê `term.language` antes do commit (o rollback expira o objeto); a fusão com alvo de outro idioma levanta `NoMergeProposal` antes da checagem de `MergeStale`; testes novos em `tests/api/test_terms_language.py` e `test_collision_ignores_term_of_other_language`. `get_session` e demais leituras de revisão/prática seguem para as T-007/T-008.
 
 #### T-007 — Revisão por idioma
 

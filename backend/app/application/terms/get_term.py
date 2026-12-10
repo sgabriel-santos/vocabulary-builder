@@ -19,6 +19,7 @@ from app.application.terms.dto import (
 )
 from app.application.terms.ownership import get_owned_term, occurrence_view
 from app.domain.enrichment import SentenceOrigin
+from app.domain.languages import Language
 
 
 async def _merge_proposal(db: AsyncSession, term: Term) -> MergeProposalView | None:
@@ -86,6 +87,7 @@ async def get_term(
         sentence_views = [dataclasses.replace(s, audio=refs.get(s.text)) for s in sentence_views]
     return TermDetail(
         id=term.id,
+        language=Language(term.language),
         text=term.text,
         notes=term.notes,
         created_at=term.created_at,

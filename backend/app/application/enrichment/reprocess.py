@@ -14,6 +14,7 @@ from app.application.terms.dto import TermDetail
 from app.application.terms.get_term import get_term
 from app.application.terms.ownership import get_owned_term
 from app.domain.enrichment import TriggerReason
+from app.domain.languages import Language
 from app.domain.terms import TermStatus
 from app.ports.clock import Clock
 
@@ -39,12 +40,18 @@ async def reprocess_term(
     return await get_term(db, user_id=user_id, term_id=term_id, now=now, voice=voice)
 
 
-async def reprocess_failed(db: AsyncSession, clock: Clock, *, user_id: uuid.UUID) -> int:
+async def reprocess_failed(
+    db: AsyncSession, clock: Clock, *, user_id: uuid.UUID, language: Language
+) -> int:
     now = clock.now()
     await _ensure_budget(db, user_id, now)
     result = await db.execute(
         update(Term)
-        .where(Term.user_id == user_id, Term.status == TermStatus.FAILED)
+        .where(
+            Term.user_id == user_id,
+            Term.language == language,
+            Term.status == TermStatus.FAILED,
+        )
         .values(status=TermStatus.PENDING, queued_at=now)
         .returning(Term.id)
     )

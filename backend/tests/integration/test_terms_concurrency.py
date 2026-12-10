@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
 from app.adapters.db.models import Occurrence, Term, User
 from app.application.terms.capture import capture_term
+from app.domain.languages import Language
 from app.domain.terms import validate_capture
 from tests.fakes.clock import FakeClock
 
@@ -35,7 +36,13 @@ async def test_concurrent_capture_creates_single_term(
 
     async def _capture() -> bool:
         async with sessionmaker() as db:
-            result = await capture_term(db, fake_clock, user_id=committed_user.id, capture=capture)
+            result = await capture_term(
+                db,
+                fake_clock,
+                user_id=committed_user.id,
+                language=Language.EN,
+                capture=capture,
+            )
             return result.created
 
     results = await asyncio.gather(_capture(), _capture())
@@ -56,7 +63,11 @@ async def test_concurrent_capture_appends_both_notes(
     sessionmaker = async_sessionmaker(engine, expire_on_commit=False)
     async with sessionmaker() as db:
         await capture_term(
-            db, fake_clock, user_id=committed_user.id, capture=validate_capture("give up")
+            db,
+            fake_clock,
+            user_id=committed_user.id,
+            language=Language.EN,
+            capture=validate_capture("give up"),
         )
 
     async def _capture(notes: str) -> None:
@@ -65,6 +76,7 @@ async def test_concurrent_capture_appends_both_notes(
                 db,
                 fake_clock,
                 user_id=committed_user.id,
+                language=Language.EN,
                 capture=validate_capture("give up", notes=notes),
             )
 

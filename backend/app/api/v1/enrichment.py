@@ -5,7 +5,7 @@ from typing import Any
 
 from fastapi import APIRouter, Response, status
 
-from app.api.deps import AudioConfigDep, ClockDep, CurrentUser, DbSession
+from app.api.deps import ActiveLanguageDep, AudioConfigDep, ClockDep, CurrentUser, DbSession
 from app.api.v1.schemas.enrichment import (
     EnrichmentPatchRequest,
     MergeRequest,
@@ -126,9 +126,9 @@ async def remove_sentence(
     responses=_UNAUTHORIZED | _CONFLICT,
 )
 async def reprocess_all_failed(
-    user: CurrentUser, db: DbSession, clock: ClockDep
+    user: CurrentUser, db: DbSession, clock: ClockDep, language: ActiveLanguageDep
 ) -> ReprocessFailedResponse:
-    requeued = await reprocess_failed(db, clock, user_id=user.id)
+    requeued = await reprocess_failed(db, clock, user_id=user.id, language=language)
     return ReprocessFailedResponse(requeued=requeued)
 
 

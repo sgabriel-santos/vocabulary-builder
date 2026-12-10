@@ -33,11 +33,14 @@ UNSET = Unset.UNSET
 
 
 async def _find_by_normalized(
-    db: AsyncSession, user_id: uuid.UUID, normalized: str, exclude_id: uuid.UUID
+    db: AsyncSession, user_id: uuid.UUID, language: str, normalized: str, exclude_id: uuid.UUID
 ) -> Term | None:
     return await db.scalar(
         select(Term).where(
-            Term.user_id == user_id, Term.normalized_text == normalized, Term.id != exclude_id
+            Term.user_id == user_id,
+            Term.language == language,
+            Term.normalized_text == normalized,
+            Term.id != exclude_id,
         )
     )
 
@@ -62,12 +65,13 @@ async def update_term(
     voice: str,
 ) -> TermDetail:
     term = await get_owned_term(db, user_id, term_id, for_update=True)
+    language = term.language  # lido antes: o rollback expira o objeto
     normalized: str | None = None
     if term_raw is not UNSET:
         _, display, normalized = validate_term_text(term_raw)
         text_changed = normalized != term.normalized_text
         if text_changed:
-            other = await _find_by_normalized(db, user_id, normalized, term.id)
+            other = await _find_by_normalized(db, user_id, term.language, normalized, term.id)
             if other is not None:
                 raise TermConflict(TermRef(other.id, other.text))
         if text_changed:
@@ -84,7 +88,7 @@ async def update_term(
         # Corrida: outro termo com o mesmo normalizado foi criado depois da checagem acima.
         await db.rollback()
         if normalized is not None and _UNIQUE_NORMALIZED in str(exc.orig):
-            other = await _find_by_normalized(db, user_id, normalized, term_id)
+            other = await _find_by_normalized(db, user_id, language, normalized, term_id)
             if other is not None:
                 raise TermConflict(TermRef(other.id, other.text)) from exc
         raise

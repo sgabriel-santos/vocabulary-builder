@@ -317,6 +317,7 @@ async def _find_colliding(db: AsyncSession, term: Term, normalized: str) -> uuid
     collision: uuid.UUID | None = await db.scalar(
         select(Term.id).where(
             Term.user_id == term.user_id,
+            Term.language == term.language,
             Term.normalized_text == normalized,
             Term.id != term.id,
         )

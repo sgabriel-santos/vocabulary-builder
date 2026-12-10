@@ -606,6 +606,7 @@ export interface components {
             totals: components["schemas"]["BulkTotals"];
             /** Source Url */
             source_url: string | null;
+            language: components["schemas"]["Language"];
         };
         /** BulkRequest */
         BulkRequest: {
@@ -622,6 +623,7 @@ export interface components {
             occurrences_added: number;
             /** Lines Ignored */
             lines_ignored: number;
+            language: components["schemas"]["Language"];
         };
         /** BulkTotals */
         BulkTotals: {
@@ -655,6 +657,7 @@ export interface components {
              * Format: uuid
              */
             occurrence_id: string;
+            language: components["schemas"]["Language"];
         };
         /** CardBack */
         CardBack: {
@@ -1333,6 +1336,7 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            language: components["schemas"]["Language"];
             /** Text */
             text: string;
             /** Notes */

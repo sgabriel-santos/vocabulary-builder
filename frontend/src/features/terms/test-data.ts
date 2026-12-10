@@ -31,6 +31,7 @@ export function occurrence(n: number, overrides: Partial<Occurrence> = {}): Occu
 export function termDetail(overrides: Partial<TermDetail> = {}): TermDetail {
   return {
     id: TERM_ID,
+    language: "en",
     text: "give up",
     notes: null,
     created_at: "2026-03-01T12:00:00Z",

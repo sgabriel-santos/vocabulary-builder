@@ -53,12 +53,14 @@ const PREVIEW: Preview = {
   ],
   totals: { new: 1, existing: 2, invalid: 1 },
   source_url: null,
+  language: "en",
 };
 
 const ONLY_INVALID: Preview = {
   lines: [INVALID_LINE],
   totals: { new: 0, existing: 0, invalid: 1 },
   source_url: null,
+  language: "en",
 };
 
 function servePreview(preview: Preview) {
@@ -127,7 +129,12 @@ describe("BulkImport", () => {
     server.use(
       http.post("/api/v1/terms/bulk", async ({ request, response }) => {
         confirmBody = await request.json();
-        return response(200).json({ terms_created: 1, occurrences_added: 2, lines_ignored: 1 });
+        return response(200).json({
+          terms_created: 1,
+          occurrences_added: 2,
+          lines_ignored: 1,
+          language: "en",
+        });
       }),
     );
     await renderWithRouter(<BulkImport />);
@@ -151,7 +158,12 @@ describe("BulkImport", () => {
     server.use(
       http.post("/api/v1/terms/bulk", async ({ request, response }) => {
         confirmBody = await request.json();
-        return response(200).json({ terms_created: 1, occurrences_added: 2, lines_ignored: 1 });
+        return response(200).json({
+          terms_created: 1,
+          occurrences_added: 2,
+          lines_ignored: 1,
+          language: "en",
+        });
       }),
     );
     await renderWithRouter(<BulkImport />);

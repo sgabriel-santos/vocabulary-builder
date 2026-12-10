@@ -13,6 +13,7 @@ from app.api.v1.schemas.enrichment import (
 )
 from app.api.v1.schemas.practice import TermPracticeOut
 from app.api.v1.schemas.review import CardReviewResponse, TermReviewBadge
+from app.domain.languages import Language
 from app.domain.terms import TermStatus, TermType
 
 # Limites só de segurança: as regras de negócio (e seus limites) ficam em domain/terms.py.
@@ -101,6 +102,7 @@ class CaptureResponse(BaseModel):
     created: bool
     term: TermRef
     occurrence_id: uuid.UUID
+    language: Language
 
 
 class BulkRequest(BaseModel):
@@ -133,12 +135,14 @@ class BulkPreviewResponse(BaseModel):
     lines: list[BulkLineResponse]
     totals: BulkTotals
     source_url: str | None
+    language: Language
 
 
 class BulkSummaryResponse(BaseModel):
     terms_created: int
     occurrences_added: int
     lines_ignored: int
+    language: Language
 
 
 class TermListItemResponse(BaseModel):
@@ -178,6 +182,7 @@ class OccurrenceResponse(BaseModel):
 
 class TermDetailResponse(BaseModel):
     id: uuid.UUID
+    language: Language
     text: str
     notes: str | None
     created_at: datetime

@@ -45,6 +45,8 @@ async def merge_terms(
         raise NoMergeProposal
     target = terms.get(target_id)
     # O cliente envia o que exibiu; qualquer diferença significa que a proposta mudou.
+    if target is not None and target.language != absorbed.language:
+        raise NoMergeProposal
     if absorbed.merge_target_id != target_id or target is None or target.text != target_text:
         raise MergeStale
 
