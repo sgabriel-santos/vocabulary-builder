@@ -1,12 +1,12 @@
 export const meta = {
   name: 'blueprint-sessions',
   description: 'Implementa sessões de um blueprint em sequência: implementar, revisar, corrigir, verificar e commitar, parando na primeira escalada',
-  whenToUse: 'Rodar sessões do blueprint de forma autônoma. Uso: /blueprint-sessions docs/<feature>/blueprint-<feature>.md 5 6 [--fix-medium]. args também aceita { blueprint, sessions: [5, 6], fixMedium: true }',
+  whenToUse: 'Rodar sessões do blueprint de forma autônoma. Uso: /blueprint-sessions docs/<feature>/blueprint-<feature>.md 5 6 [--fix-medium] [--opus]. args também aceita { blueprint, sessions: [5, 6], fixMedium: true, opus: true }',
   phases: [
-    { title: 'Implementar', detail: 'um agente novo por sessão, skill feature-development em modo autônomo' },
-    { title: 'Revisar', detail: 'agente independente compara o diff com blueprint e FRD' },
-    { title: 'Corrigir', detail: 'quando a revisão aponta crítico ou alto (e médio, com --fix-medium)' },
-    { title: 'Commitar', detail: 'barreiras de qualidade e commit da sessão' },
+    { title: 'Implementar', detail: 'um agente novo por sessão, skill feature-development em modo autônomo (Sonnet; Opus com --opus)', model: 'sonnet' },
+    { title: 'Revisar', detail: 'agente independente compara o diff com blueprint e FRD; a revisão de novo só confere os achados corrigidos', model: 'opus' },
+    { title: 'Corrigir', detail: 'quando a revisão aponta crítico ou alto (e médio, com --fix-medium)', model: 'sonnet' },
+    { title: 'Commitar', detail: 'barreiras de qualidade e commit da sessão', model: 'haiku' },
   ],
 }
 
@@ -54,23 +54,36 @@ const COMMIT = {
   required: ['status', 'reason', 'hash', 'message'],
 }
 
-// Aceita o texto do comando ("docs/.../blueprint-x.md 6 7 --fix-medium") ou o objeto { blueprint, sessions, fixMedium }
-let blueprint, sessions, fixMedium
+// Aceita o texto do comando ("docs/.../blueprint-x.md 6 7 --fix-medium --opus") ou o objeto { blueprint, sessions, fixMedium, opus }
+let blueprint, sessions, fixMedium, opus
 if (typeof args === 'string') {
   const parts = args.trim().split(/[\s,]+/)
   blueprint = parts.find((p) => p.endsWith('.md'))
   sessions = parts.filter((p) => /^\d+$/.test(p)).map(Number)
   fixMedium = parts.includes('--fix-medium')
+  opus = parts.includes('--opus')
 } else {
   blueprint = args && args.blueprint
   sessions = (args && args.sessions) || []
   fixMedium = Boolean(args && args.fixMedium)
+  opus = Boolean(args && args.opus)
 }
 if (!blueprint || !sessions.length) {
-  throw new Error('Uso: /blueprint-sessions docs/<feature>/blueprint-<feature>.md 6 7 [--fix-medium]')
+  throw new Error('Uso: /blueprint-sessions docs/<feature>/blueprint-<feature>.md 6 7 [--fix-medium] [--opus]')
 }
 const FIX = fixMedium ? ['critical', 'high', 'medium'] : ['critical', 'high']
-log(`Sessões ${sessions.join(', ')}; corrige achados: ${FIX.join(', ')}`)
+// Na E5, toda em Opus, o implementador custou ~73% da execução (ver README); o Sonnet segue bem um blueprint detalhado
+const IMPL_MODEL = opus ? 'opus' : 'sonnet'
+log(`Sessões ${sessions.join(', ')}; implementador: ${IMPL_MODEL}; corrige achados: ${FIX.join(', ')}`)
+
+// Cada agente recomeçava a ler o blueprint em pedaços às cegas; este roteiro limita a leitura ao necessário
+const readingGuide = (n) =>
+  `Leitura econômica (cada passo reenvia todo o contexto, então cada arquivo lido pesa em todos os passos seguintes):\n` +
+  `- Do blueprint, leia só a linha da sessão ${n} na tabela "Sessões de desenvolvimento" e as seções que ela lista em "Leitura inicial", além das tarefas da sessão. ` +
+  `Localize os cabeçalhos com \`grep -n '^#' ${blueprint}\` e leia cada seção uma vez só, com \`sed -n\` nos limites exatos. Não leia o blueprint inteiro.\n` +
+  `- Do FRD, leia só os RF/RN/edge cases citados nas tarefas (\`grep -n\`).\n` +
+  `- Não releia arquivo que já está no contexto. Não leia docs/project-overview.md nem docs/scaffolding-specification.md inteiros (só uma seção, se uma tarefa a citar).\n` +
+  `- Saída de comandos enxuta: \`pytest -q\`, \`| tail\` nas suítes, saída longa redirecionada para arquivo no diretório de rascunho e lida com \`grep\`/\`tail\`.`
 
 const serious = (r) => (r ? r.findings.filter((f) => FIX.includes(f.severity)) : [])
 const fmt = (fs) => fs.map((f) => `- [${f.severity}] ${f.file}: ${f.description}`).join('\n')
@@ -92,8 +105,9 @@ for (const n of sessions) {
       `- Rode \`just lint\`, \`just typecheck\` e os testes relevantes até ficarem verdes; rode \`just gen-client\` se mudar rotas ou schemas.\n` +
       `- Conferências manuais do encerramento da sessão que exigem o usuário (navegador, celular, ouvir áudio): não tente simular, liste em manual_checks.\n` +
       `- Não faça commit e não altere CLAUDE.md, AGENTS.md, .claude/ nem a memória.\n` +
-      `- Em qualquer condição de parada do CLAUDE.md, devolva status "blocked" com o motivo, sem contornar.`,
-    { label: `implementar:sessão-${n}`, phase: 'Implementar', schema: IMPL },
+      `- Em qualquer condição de parada do CLAUDE.md, devolva status "blocked" com o motivo, sem contornar.\n\n` +
+      readingGuide(n),
+    { label: `implementar:sessão-${n}`, phase: 'Implementar', schema: IMPL, model: IMPL_MODEL },
   )
   if (!impl || impl.status !== 'ok') {
     return { stopped_at: n, stage: 'implementar', reason: impl ? impl.reason : 'agente falhou', impl, done }
@@ -103,18 +117,20 @@ for (const n of sessions) {
     `Revise, como revisor independente, a implementação **não commitada** da sessão ${n} (tarefas ${impl.tasks.join(', ')}) do blueprint \`${blueprint}\`, usando os critérios da skill feature-review (conformidade com blueprint e FRD, boas práticas, testes, segurança).\n\n` +
     `- O escopo é o diff atual (\`git status\` e \`git diff\`, incluindo arquivos novos) contra os critérios de aceite dessas tarefas; não revise sessões futuras.\n` +
     `- Não altere arquivos e não grave o relatório em docs/: devolva só os findings.\n` +
-    `- critical/high: bug, requisito ou regra do FRD não atendido, teste que não prova o critério de aceite, falha de segurança. medium/low: o resto.`
+    `- critical/high: bug, requisito ou regra do FRD não atendido, teste que não prova o critério de aceite, falha de segurança. medium/low: o resto.\n` +
+    `- Do blueprint, leia só as tarefas ${impl.tasks.join(', ')} e as seções que elas citam (\`grep -n '^#'\` para achar os limites); do FRD, só os RF/RN citados. Leia o diff por partes (\`git diff --stat\` primeiro) e não releia o que já está no contexto.`
 
   phase('Revisar')
-  let review = await agent(reviewPrompt, { label: `revisar:sessão-${n}`, phase: 'Revisar', schema: REVIEW })
+  let review = await agent(reviewPrompt, { label: `revisar:sessão-${n}`, phase: 'Revisar', schema: REVIEW, model: 'opus' })
 
   if (serious(review).length) {
     phase('Corrigir')
     const fix = await agent(
       `A revisão independente da sessão ${n} do blueprint \`${blueprint}\` apontou problemas a corrigir no código ainda não commitado:\n\n${fmt(serious(review))}\n\n` +
         `Corrija cada um em modo autônomo (mesmas regras do CLAUDE.md), com teste que prove a correção, e rode \`just lint\`, \`just typecheck\` e os testes relevantes. ` +
-        `Se um finding estiver errado, não o "corrija": explique em summary. Se a correção exigir decisão do usuário, devolva "blocked". Não faça commit.`,
-      { label: `corrigir:sessão-${n}`, phase: 'Corrigir', schema: IMPL },
+        `Se um finding estiver errado, não o "corrija": explique em summary. Se a correção exigir decisão do usuário, devolva "blocked". Não faça commit. ` +
+        `Leia só os arquivos e trechos que os findings apontam; consulte o blueprint e o FRD apenas no ponto necessário (\`grep -n\`).`,
+      { label: `corrigir:sessão-${n}`, phase: 'Corrigir', schema: IMPL, model: 'sonnet' },
     )
     if (!fix || fix.status !== 'ok') {
       return { stopped_at: n, stage: 'corrigir', reason: fix ? fix.reason : 'agente falhou', findings: review.findings, done }
@@ -122,10 +138,19 @@ for (const n of sessions) {
     impl.files = [...new Set([...impl.files, ...fix.files])]
     impl.deviations.push(...fix.deviations)
 
-    review = await agent(reviewPrompt, { label: `revisar-de-novo:sessão-${n}`, phase: 'Revisar', schema: REVIEW })
-    if (serious(review).length) {
-      return { stopped_at: n, stage: 'revisar', reason: 'problemas persistem após a correção', findings: review.findings, done }
+    const minorBefore = review.findings.filter((f) => !FIX.includes(f.severity))
+    const recheck = await agent(
+      `Confira se cada problema abaixo, apontado pela revisão da sessão ${n} do blueprint \`${blueprint}\`, foi resolvido no código ainda não commitado ` +
+        `(\`git diff\` dos arquivos citados; o corretor explicou assim: ${fix.summary}).\n\n${fmt(serious(review))}\n\n` +
+        `- Devolva em findings só o que continua sem solução ou um problema crítico/alto que a própria correção introduziu (mesma severidade). Lista vazia se tudo foi resolvido.\n` +
+        `- Se o corretor argumentou que um finding estava errado, julgue o argumento: aceito, o finding sai; rejeitado, ele continua.\n` +
+        `- Não revise o resto da sessão, não altere arquivos.`,
+      { label: `revisar-de-novo:sessão-${n}`, phase: 'Revisar', schema: REVIEW, model: 'sonnet' },
+    )
+    if (!recheck || serious(recheck).length) {
+      return { stopped_at: n, stage: 'revisar', reason: 'problemas persistem após a correção', findings: recheck ? recheck.findings : review.findings, done }
     }
+    review = { findings: minorBefore }
   }
 
   phase('Commitar')
@@ -135,15 +160,16 @@ for (const n of sessions) {
       `2. Rode \`just lint\`, \`just typecheck\` e \`just test\` (Docker precisa estar ativo). Rode \`just test\` **uma vez só**, com a saída inteira redirecionada para um arquivo no seu diretório de rascunho (fora do repositório), e leia o resumo e as falhas desse arquivo (\`tail\`, \`grep\`); não rode a suíte de novo só para ver a saída. Se a sessão mexeu em rotas ou schemas, rode \`just gen-client\` e confirme que nada mudou depois. Qualquer falha: devolva "blocked" com a saída relevante; não corrija nada aqui.\n` +
       `3. Faça \`git add\` só dos arquivos da sessão (arquivos que o implementador alterou: ${impl.files.join(', ') || 'veja git status'}; mais o blueprint, se ganhou nota de desvio). Nunca inclua CLAUDE.md, AGENTS.md nem nada em .claude/.\n` +
       `4. Mensagem em inglês, Conventional Commits, no estilo dos commits anteriores da branch (\`git log\`), com o código F-xx; corpo em tópicos com o que mudou e os desvios: ${impl.deviations.join('; ') || 'nenhum'}. Sem Co-Authored-By nem menção à IA.\n` +
-      `5. Devolva o hash curto e a mensagem completa.`,
-    { label: `commitar:sessão-${n}`, phase: 'Commitar', schema: COMMIT },
+      `5. Devolva o hash curto e a mensagem completa.\n\n` +
+      `Não leia o blueprint, o FRD nem o código: o resumo da sessão basta para a mensagem (${impl.summary}).`,
+    { label: `commitar:sessão-${n}`, phase: 'Commitar', schema: COMMIT, model: 'haiku', effort: 'low' },
   )
   if (!commit || commit.status !== 'committed') {
     return { stopped_at: n, stage: 'commitar', reason: commit ? commit.reason : 'agente falhou', done }
   }
 
   const minor = review.findings.filter((f) => !FIX.includes(f.severity))
-  done.push({ session: n, hash: commit.hash, message: commit.message, summary: impl.summary, deviations: impl.deviations, manual_checks: impl.manual_checks, minor_findings: minor })
+  done.push({ session: n, impl_model: IMPL_MODEL, hash: commit.hash, message: commit.message, summary: impl.summary, deviations: impl.deviations, manual_checks: impl.manual_checks, minor_findings: minor })
   log(`Sessão ${n} commitada (${commit.hash})`)
 }
 
