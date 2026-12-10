@@ -150,6 +150,16 @@ def test_korean_term_without_hangul() -> None:
     assert not validate_result('{"recognized": false}', req, Language.KO).recognized
 
 
+def test_korean_translation_offered_as_correction_asks_for_no_canonical_form() -> None:
+    req = EnrichmentRequest(term_text="apple", occurrence_numbers=())
+    invalid(
+        '{"recognized": false, "canonical_form": "사과"}',
+        req,
+        Language.KO,
+        "without canonical_form",
+    )
+
+
 def test_korean_invalid_speech_level() -> None:
     invalid(ko(speech_level="rude"), KO_REQ, Language.KO, "speech_level")
 

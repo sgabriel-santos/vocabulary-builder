@@ -87,7 +87,16 @@ async def test_language_checks_reject_unknown_code(db_session: AsyncSession) -> 
         await db_session.flush()
 
 
-async def test_term_and_round_language_checks(db_session: AsyncSession) -> None:
+async def test_term_language_check(db_session: AsyncSession) -> None:
+    user = await _user(db_session)
+    db_session.add(
+        Term(user_id=user.id, language="xx", text="a", normalized_text="a", origin="manual")
+    )
+    with pytest.raises(IntegrityError, match="ck_terms_language"):
+        await db_session.flush()
+
+
+async def test_round_language_check(db_session: AsyncSession) -> None:
     user = await _user(db_session)
     db_session.add(PracticeRound(user_id=user.id, language="xx", created_at=NOW))
     with pytest.raises(IntegrityError, match="ck_practice_rounds_language"):

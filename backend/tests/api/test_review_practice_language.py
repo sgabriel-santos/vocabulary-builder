@@ -110,6 +110,27 @@ async def test_grade_returns_session_of_the_cards_language(
     assert session["card"]["term"]["id"] in {str(english.id), str(other_english.id)}
 
 
+async def test_undo_returns_session_of_the_cards_language(
+    auth_client: AsyncClient, db_session: AsyncSession, fake_clock: FakeClock, user: User
+) -> None:
+    english = await _term(db_session, user, "give up")
+    for i in range(2):
+        await _term(db_session, user, f"사과{i}", Language.KO)
+    await _go_korean(db_session, fake_clock, user)
+    card = await _card(db_session, english)
+    graded = await auth_client.post(
+        f"/api/v1/cards/{card.id}/reviews",
+        json={"rating": "good", "duration_ms": 1000, "version": card.version},
+    )
+
+    response = await auth_client.post(f"/api/v1/reviews/{graded.json()['review_id']}/undo", json={})
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["card"]["card_id"] == str(card.id)
+    assert body["summary"]["total"] == 1
+
+
 @pytest.fixture
 def llm(app: FastAPI) -> FakeLLMProvider:
     llm = FakeLLMProvider()
@@ -164,7 +185,7 @@ async def test_round_language_history_and_level(
     user: User,
     llm: FakeLLMProvider,
 ) -> None:
-    english = await _term(db_session, user, "give up", **_REVIEWED)
+    await _term(db_session, user, "give up", **_REVIEWED)
     korean = await _term(db_session, user, "사과", Language.KO, **_REVIEWED)
     await _go_korean(db_session, fake_clock, user)
     evaluation = {
@@ -181,7 +202,7 @@ async def test_round_language_history_and_level(
     )
 
     assert created.status_code == 201, created.text
-    assert "B1" in llm.calls[0].user
+    assert "Learner level (CEFR): B1" in llm.calls[0].user
     rounds = list(await db_session.scalars(select(PracticeRound)))
     assert [r.language for r in rounds] == ["ko"]
     assert [r["id"] for r in (await auth_client.get(ROUNDS)).json()["items"]] == [
@@ -191,4 +212,43 @@ async def test_round_language_history_and_level(
     assert (await auth_client.get(ROUNDS)).json()["items"] == []
     detail = await auth_client.get(f"{ROUNDS}/{created.json()['round_id']}")
     assert detail.status_code == 200
-    assert english.language == "en"
+
+
+async def test_resubmit_after_switch_uses_the_rounds_language(
+    auth_client: AsyncClient,
+    db_session: AsyncSession,
+    fake_clock: FakeClock,
+    user: User,
+    llm: FakeLLMProvider,
+) -> None:
+    await _term(db_session, user, "give up", **_REVIEWED)
+    korean = await _term(db_session, user, "사과", Language.KO, **_REVIEWED)
+    await db_session.execute(
+        update(UserLanguage)
+        .where(UserLanguage.user_id == user.id, UserLanguage.language == "en")
+        .values(cefr_level="C1")
+    )
+    await _go_korean(db_session, fake_clock, user)
+    evaluation = {
+        "terms": [{"term": 1, "verdict": "good", "sense_used": "maçã"}],
+        "corrections": [],
+        "suggested_text": "사과를 먹어요.",
+        "naturalness": "natural",
+        "comment_pt": "Ótimo.",
+    }
+    for _ in range(2):
+        llm.add(fake_result(json.dumps(evaluation)))
+    first = await auth_client.post(
+        ATTEMPTS, json={"term_ids": [str(korean.id)], "text": "사과를 먹어요."}
+    )
+    await switch_language(db_session, fake_clock, user.id, Language.EN)
+
+    second = await auth_client.post(
+        ATTEMPTS, json={"round_id": first.json()["round_id"], "text": "사과가 좋아요."}
+    )
+
+    assert second.status_code == 201, second.text
+    assert second.json()["round_id"] == first.json()["round_id"]
+    assert "Learner level (CEFR): B1" in llm.calls[1].user
+    rounds = list(await db_session.scalars(select(PracticeRound)))
+    assert [r.language for r in rounds] == ["ko"]

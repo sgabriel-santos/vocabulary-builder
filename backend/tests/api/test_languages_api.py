@@ -4,16 +4,24 @@ from datetime import timedelta
 from typing import Any
 
 from httpx import AsyncClient
+from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.adapters.db.models import User
+from app.adapters.db.models import User, UserLanguage
 from app.domain.languages import Language
+from app.domain.review import Phase
 from tests.api.conftest import API_ORIGIN, USER_EMAIL, USER_PASSWORD
 from tests.factories import make_card, make_enrichment, make_term
 from tests.fakes.clock import FakeClock
 
 LANGUAGES = "/api/v1/languages"
 SESSION = "/api/v1/review/session"
+_DUE_REVIEW: dict[str, Any] = {
+    "phase": Phase.REVIEW,
+    "stability": 5.0,
+    "difficulty": 5.0,
+    "reps": 3,
+}
 
 
 async def test_requires_login(client: AsyncClient) -> None:
@@ -112,20 +120,28 @@ async def test_due_count_matches_session_total_per_language(
     auth_client: AsyncClient, db_session: AsyncSession, fake_clock: FakeClock, user: User
 ) -> None:
     await auth_client.post(LANGUAGES, json={"language": "ko"})
-    for text, language in (
-        ("give up", Language.EN),
-        ("look up", Language.EN),
-        ("사과", Language.KO),
-    ):
+    # Limites diferentes por idioma: o contador tem de usar os do próprio idioma (RN-011).
+    for language, limits in (("en", {"reviews_per_day": 10}), ("ko", {"new_cards_per_day": 1})):
+        await db_session.execute(
+            update(UserLanguage)
+            .where(UserLanguage.user_id == user.id, UserLanguage.language == language)
+            .values(**limits)
+        )
+    cards: list[tuple[str, Language, dict[str, Any]]] = [
+        *((f"word {i}", Language.EN, {}) for i in range(2)),
+        *((f"due {i}", Language.EN, _DUE_REVIEW) for i in range(11)),
+        *((f"사과{i}", Language.KO, {}) for i in range(3)),
+    ]
+    for text, language, state in cards:
         term = await make_term(db_session, user, text, language=language)
         await make_enrichment(db_session, term)
-        await make_card(db_session, term)
+        await make_card(db_session, term, **state)
     fake_clock.advance(timedelta(minutes=1))
 
     studying = {
         s["language"]: s["due_count"] for s in (await auth_client.get(LANGUAGES)).json()["studying"]
     }
-    assert studying == {"en": 2, "ko": 1}
+    assert studying == {"en": 10, "ko": 1}
     assert (await auth_client.get(SESSION)).json()["summary"]["total"] == studying["ko"]
     await auth_client.put(f"{LANGUAGES}/active", json={"language": "en"})
     assert (await auth_client.get(SESSION)).json()["summary"]["total"] == studying["en"]

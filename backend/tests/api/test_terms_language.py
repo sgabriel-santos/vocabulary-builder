@@ -85,6 +85,22 @@ async def test_list_shows_only_active_language_and_detail_works_for_any(
     assert (detail.status_code, detail.json()["language"]) == (200, "en")
 
 
+async def test_failed_count_and_status_filter_use_active_language(
+    auth_client: AsyncClient, db_session: AsyncSession, fake_clock: FakeClock, user: User
+) -> None:
+    english = await make_term(db_session, user, "give up")
+    korean = await make_term(db_session, user, "안녕", language=Language.KO)
+    english.status = korean.status = TermStatus.FAILED
+    await db_session.flush()
+    await _study_korean(db_session, fake_clock, user)
+
+    listed = (await auth_client.get(TERMS)).json()
+    failed = (await auth_client.get(TERMS, params={"status": "failed"})).json()
+
+    assert listed["failed_count"] == 1
+    assert [i["id"] for i in failed["items"]] == [str(korean.id)]
+
+
 async def test_patch_text_does_not_collide_across_languages(
     auth_client: AsyncClient, db_session: AsyncSession, user: User
 ) -> None:
@@ -94,6 +110,7 @@ async def test_patch_text_does_not_collide_across_languages(
     response = await auth_client.patch(f"{TERMS}/{term.id}", json={"term": "ok"})
 
     assert response.status_code == 200
+    assert (response.json()["text"], response.json()["language"]) == ("ok", "en")
 
 
 async def test_merge_with_target_of_other_language_is_no_merge_proposal(

@@ -184,7 +184,10 @@ def _cross_check(
     result: BaseEnrichment, request: EnrichmentRequest, language: Language
 ) -> list[str]:
     if language == Language.KO and not _HANGUL.search(request.term_text) and result.recognized:
-        return ["the term is not Korean text; reply with recognized false"]
+        return [
+            "the term is not Korean text; reply only with recognized false,"
+            " without canonical_form (do not translate the term)"
+        ]
     if not result.recognized:
         return []
     names = (*_COMMON_REQUIRED, *_LANGUAGE_REQUIRED[language])

@@ -237,7 +237,7 @@ def test_migration_0007_copies_settings_into_english_profile(postgres_url: str) 
     cfg = alembic_config(postgres_url)
     engine = create_engine(postgres_url)
     with_settings, without_settings = uuid.uuid4(), uuid.uuid4()
-    term_id = uuid.uuid4()
+    term_id, round_id = uuid.uuid4(), uuid.uuid4()
     command.downgrade(cfg, "0006")
     try:
         with engine.begin() as conn:
@@ -263,6 +263,12 @@ def test_migration_0007_copies_settings_into_english_profile(postgres_url: str) 
                 ),
                 {"id": term_id, "u": with_settings},
             )
+            conn.execute(
+                text(
+                    "INSERT INTO practice_rounds (id, user_id, created_at) VALUES (:id, :u, now())"
+                ),
+                {"id": round_id, "u": with_settings},
+            )
 
         command.upgrade(cfg, "head")
 
@@ -277,6 +283,9 @@ def test_migration_0007_copies_settings_into_english_profile(postgres_url: str) 
             term_language = conn.scalar(
                 text("SELECT language FROM terms WHERE id = :id"), {"id": term_id}
             )
+            round_language = conn.scalar(
+                text("SELECT language FROM practice_rounds WHERE id = :id"), {"id": round_id}
+            )
         assert sorted(rows, key=lambda r: r[2]) == sorted(
             [
                 (without_settings, "en", "B1", 10, 100, True),
@@ -285,6 +294,7 @@ def test_migration_0007_copies_settings_into_english_profile(postgres_url: str) 
             key=lambda r: r[2],
         )
         assert term_language == "en"
+        assert round_language == "en"
     finally:
         command.upgrade(cfg, "head")
         with engine.begin() as conn:
@@ -295,7 +305,9 @@ def test_migration_0007_copies_settings_into_english_profile(postgres_url: str) 
         engine.dispose()
 
 
-def test_migration_0007_downgrade_drops_non_english_terms(postgres_url: str) -> None:
+def test_migration_0007_downgrade_drops_non_english_data_and_restores_keys(
+    postgres_url: str,
+) -> None:
     cfg = alembic_config(postgres_url)
     engine = create_engine(postgres_url)
     user_id = uuid.uuid4()
@@ -313,14 +325,38 @@ def test_migration_0007_downgrade_drops_non_english_terms(postgres_url: str) -> 
                     ),
                     {"id": uuid.uuid4(), "u": user_id, "l": language},
                 )
+                conn.execute(
+                    text(
+                        "INSERT INTO practice_rounds (id, user_id, language, created_at)"
+                        " VALUES (:id, :u, :l, now())"
+                    ),
+                    {"id": uuid.uuid4(), "u": user_id, "l": language},
+                )
 
         command.downgrade(cfg, "0006")
 
         with engine.connect() as conn:
-            remaining = conn.scalar(
+            terms = conn.scalar(
                 text("SELECT count(*) FROM terms WHERE user_id = :u"), {"u": user_id}
             )
-        assert remaining == 1
+            rounds = conn.scalar(
+                text("SELECT count(*) FROM practice_rounds WHERE user_id = :u"), {"u": user_id}
+            )
+            unique_constraint = conn.scalar(
+                text(
+                    "SELECT pg_get_constraintdef(oid) FROM pg_constraint"
+                    " WHERE conname = 'uq_terms_user_id_normalized_text'"
+                )
+            )
+            round_index = conn.scalar(
+                text(
+                    "SELECT indexdef FROM pg_indexes"
+                    " WHERE indexname = 'ix_practice_rounds_user_id_created_at'"
+                )
+            )
+        assert (terms, rounds) == (1, 1)
+        assert unique_constraint == "UNIQUE (user_id, normalized_text)"
+        assert round_index is not None and "(user_id, created_at)" in round_index
     finally:
         command.upgrade(cfg, "head")
         with engine.begin() as conn:
