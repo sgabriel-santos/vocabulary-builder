@@ -5,7 +5,14 @@ from typing import Any
 
 from fastapi import APIRouter, status
 
-from app.api.deps import AudioConfigDep, ClockDep, CurrentUser, DbSession, SchedulerDep
+from app.api.deps import (
+    ActiveLanguageDep,
+    AudioConfigDep,
+    ClockDep,
+    CurrentUser,
+    DbSession,
+    SchedulerDep,
+)
 from app.api.v1.schemas.review import (
     CardReviewResponse,
     CardUpdateRequest,
@@ -36,11 +43,18 @@ async def read_session(
     clock: ClockDep,
     scheduler: SchedulerDep,
     audio_config: AudioConfigDep,
+    language: ActiveLanguageDep,
     extend: bool = False,
 ) -> ReviewSessionResponse:
     """`extend`: "Continuar revisando", sem o limite de revisões do dia (RF-011)."""
     view = await get_session(
-        db, scheduler, clock.now(), user_id=user.id, voice=audio_config.voice, extend=extend
+        db,
+        scheduler,
+        clock.now(),
+        user_id=user.id,
+        language=language,
+        voice=audio_config.voice,
+        extend=extend,
     )
     return ReviewSessionResponse.model_validate(view, from_attributes=True)
 

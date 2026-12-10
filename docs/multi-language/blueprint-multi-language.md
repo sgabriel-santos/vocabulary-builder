@@ -665,6 +665,7 @@ A F-21 vai num único PR (`feat/F-21-multi-language`). Cada sessão roda numa co
 - **Critério de aceite**: RF-005 (revisão e contadores), RN-003 (limites por idioma), critério 5; edge cases "sessão aberta e troca", "nota vale para o cartão revisado".
 - **Testes**: integração — cartões novos e revisões de `ko` não contam no limite de `en` e vice-versa; `day_counters` por idioma. API — sessão só com cartões do idioma ativo; limite de novos do coreano = 2 mostra 2 novos coreanos mesmo com 10 novos ingleses já feitos hoje; nota num cartão `en` com o coreano ativo grava e devolve a próxima sessão do inglês.
 - **Complexidade**: Média.
+- **Ajuste na implementação**: `grade`/`undo` leem o idioma do termo do cartão com o helper `card_language` (`review/cards.py`); `get_session` recebe `language` por parâmetro; os limites continuam vindo de `get_global_review_settings` na nota (só retenção e limiares), e `get_review_settings(language)` na sessão. Testes novos em `tests/api/test_review_practice_language.py` (cobrem também a T-008).
 
 #### T-008 — Prática por idioma
 
@@ -674,6 +675,7 @@ A F-21 vai num único PR (`feat/F-21-multi-language`). Cada sessão roda numa co
 - **Critério de aceite**: RF-005 (prática), RF-015 (rodada pertence ao idioma); edge case "rodada em andamento e troca".
 - **Testes**: integração — elegíveis e recentes só do idioma; API — sorteio com o coreano ativo só traz termos coreanos; 1º envio com termos de idiomas diferentes → 422; rodada criada com `language = ko`; histórico só do idioma ativo; detalhe de rodada de outro idioma (do próprio usuário) funciona; nível da avaliação é o do idioma (prompt do fake contém o nível do coreano).
 - **Complexidade**: Média.
+- **Ajuste na implementação**: `eligible_candidates`, `recent_term_ids` e `draw` recebem `language` posicional; o 1º envio com idiomas misturados é recusado em `_drawn_terms` (depois da checagem de elegibilidade) com `PracticeRequestInvalid`; `_create_round` grava `language`; `list_rounds` recebe `language`. O detalhe da rodada segue por id, sem filtro de idioma.
 
 #### T-009 — API de idiomas e contador do seletor
 

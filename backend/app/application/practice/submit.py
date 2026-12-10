@@ -130,7 +130,7 @@ async def _submit(deps: SubmitDeps, user_id: uuid.UUID, cmd: SubmitCommand) -> S
     suggested_text = evaluation.suggested_text.strip()
 
     async with deps.session_factory() as db:
-        round_id = cmd.round_id or await _create_round(db, user_id, terms, now)
+        round_id = cmd.round_id or await _create_round(db, user_id, terms, language, now)
         try:
             await db.execute(
                 insert(PracticeAttempt).values(
@@ -213,7 +213,7 @@ async def _round_terms(
 async def _terms_language(
     db: AsyncSession, user_id: uuid.UUID, cmd: SubmitCommand, terms: Sequence[RoundTermView]
 ) -> Language:
-    """Idioma da rodada ou dos termos sorteados; a rodada com idioma entra na T-008."""
+    """Idioma da rodada existente ou, no 1º envio, o dos termos sorteados (todos iguais)."""
     if cmd.round_id is not None:
         code = await db.scalar(
             select(PracticeRound.language).where(PracticeRound.id == cmd.round_id)
@@ -243,6 +243,9 @@ async def _drawn_terms(
     unavailable = [term_id for term_id in term_ids if term_id not in eligible]
     if unavailable:
         raise PracticeTermsUnavailable(unavailable)
+    languages = set(await db.scalars(select(Term.language).where(Term.id.in_(term_ids))))
+    if len(languages) > 1:
+        raise PracticeRequestInvalid
     rows = await db.execute(select(Term.id, Term.text).where(Term.id.in_(term_ids)))
     texts = {term_id: text for term_id, text in rows}
     return [
@@ -252,10 +255,18 @@ async def _drawn_terms(
 
 
 async def _create_round(
-    db: AsyncSession, user_id: uuid.UUID, terms: Sequence[RoundTermView], now: datetime
+    db: AsyncSession,
+    user_id: uuid.UUID,
+    terms: Sequence[RoundTermView],
+    language: Language,
+    now: datetime,
 ) -> uuid.UUID:
     round_id = uuid.uuid7()
-    await db.execute(insert(PracticeRound).values(id=round_id, user_id=user_id, created_at=now))
+    await db.execute(
+        insert(PracticeRound).values(
+            id=round_id, user_id=user_id, language=language.value, created_at=now
+        )
+    )
     for term in terms:
         # Subconsulta: um termo excluído durante a avaliação fica nulo, com o texto (RN-014).
         current_id = (

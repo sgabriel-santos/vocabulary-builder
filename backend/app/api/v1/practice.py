@@ -7,6 +7,7 @@ from fastapi import APIRouter, Query, Request, Response, status
 from fastapi.responses import FileResponse
 
 from app.api.deps import (
+    ActiveLanguageDep,
     AudioConfigDep,
     AudioStorageDep,
     ClockDep,
@@ -72,11 +73,15 @@ _CACHE_CONTROL = "private, max-age=31536000, immutable"
 
 @router.post("/draws", response_model=DrawOut, responses=_UNAUTHORIZED)
 async def create_draw(
-    body: DrawRequest, user: CurrentUser, db: DbSession, rng: RandomDep
+    body: DrawRequest,
+    user: CurrentUser,
+    db: DbSession,
+    rng: RandomDep,
+    language: ActiveLanguageDep,
 ) -> DrawOut:
     """Sorteio inicial, "Sortear de novo" e "Trocar"; nada é gravado (RN-007)."""
     view = await draw(
-        db, user.id, count=body.count, exclude_term_ids=body.exclude_term_ids, rng=rng
+        db, user.id, language, count=body.count, exclude_term_ids=body.exclude_term_ids, rng=rng
     )
     return DrawOut.model_validate(view, from_attributes=True)
 
@@ -112,11 +117,14 @@ async def create_attempt(
 async def list_rounds(
     user: CurrentUser,
     db: DbSession,
+    language: ActiveLanguageDep,
     limit: Annotated[int, Query(ge=1, le=50)] = 20,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> RoundPageOut:
     """Rodadas da mais recente para a mais antiga, com a última tentativa (RF-014)."""
-    page = await history.list_rounds(db, user_id=user.id, limit=limit, offset=offset)
+    page = await history.list_rounds(
+        db, user_id=user.id, language=language, limit=limit, offset=offset
+    )
     return RoundPageOut.model_validate(page, from_attributes=True)
 
 

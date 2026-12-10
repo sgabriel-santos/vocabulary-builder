@@ -11,17 +11,25 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.adapters.db.models import Card, PracticeRound, PracticeRoundTerm, Term, TermEnrichment
 from app.application.practice.dto import DrawnTermView, DrawView, SenseView
 from app.application.review.settings import get_global_review_settings
+from app.domain.languages import Language
 from app.domain.practice import RECENT_ROUNDS, DrawCandidate, draw_terms
 from app.domain.review import Phase, mastery
 
 
-async def eligible_candidates(db: AsyncSession, user_id: uuid.UUID) -> list[DrawCandidate]:
+async def eligible_candidates(
+    db: AsyncSession, user_id: uuid.UUID, language: Language
+) -> list[DrawCandidate]:
     """Termos com cartão não suspenso já revisado; `reps > 0` exclui `new` (RN-001)."""
     settings = await get_global_review_settings(db, user_id)
     rows = await db.execute(
         select(Card.term_id, Card.reps, Card.phase, Card.stability, Card.lapses)
         .join(Term, Term.id == Card.term_id)
-        .where(Term.user_id == user_id, Card.suspended.is_(False), Card.reps > 0)
+        .where(
+            Term.user_id == user_id,
+            Term.language == language,
+            Card.suspended.is_(False),
+            Card.reps > 0,
+        )
         .order_by(Card.term_id)
     )
     return [
@@ -40,11 +48,13 @@ async def eligible_candidates(db: AsyncSession, user_id: uuid.UUID) -> list[Draw
     ]
 
 
-async def recent_term_ids(db: AsyncSession, user_id: uuid.UUID) -> set[uuid.UUID]:
+async def recent_term_ids(
+    db: AsyncSession, user_id: uuid.UUID, language: Language
+) -> set[uuid.UUID]:
     """Termos das últimas rodadas salvas (RN-002); termos excluídos (nulos) ficam de fora."""
     latest = (
         select(PracticeRound.id)
-        .where(PracticeRound.user_id == user_id)
+        .where(PracticeRound.user_id == user_id, PracticeRound.language == language)
         .order_by(PracticeRound.created_at.desc(), PracticeRound.id.desc())
         .limit(RECENT_ROUNDS)
     )
@@ -81,14 +91,15 @@ async def term_senses(
 async def draw(
     db: AsyncSession,
     user_id: uuid.UUID,
+    language: Language,
     *,
     count: int,
     exclude_term_ids: Collection[uuid.UUID],
     rng: random.Random,
 ) -> DrawView:
-    candidates = await eligible_candidates(db, user_id)
+    candidates = await eligible_candidates(db, user_id, language)
     picked = draw_terms(
-        candidates, count, await recent_term_ids(db, user_id), set(exclude_term_ids), rng
+        candidates, count, await recent_term_ids(db, user_id, language), set(exclude_term_ids), rng
     )
     ids = [c.term_id for c in picked]
     rows = await db.execute(select(Term.id, Term.text).where(Term.id.in_(ids)))

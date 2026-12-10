@@ -22,7 +22,6 @@ from app.adapters.db.models import (
     TermEnrichment,
 )
 from app.application.audio.lookup import AudioRef, audio_refs
-from app.application.languages.profile import get_active_language
 from app.application.review.cards import card_mastery, card_state, schedule_seed
 from app.application.review.dto import (
     BackView,
@@ -38,6 +37,7 @@ from app.application.review.dto import (
 from app.application.review.settings import get_review_settings
 from app.domain.audio import AudioUiStatus, ui_status
 from app.domain.enrichment import CefrLevel, Frequency, SentenceOrigin, day_start_utc
+from app.domain.languages import Language
 from app.domain.review import (
     AiSentenceSource,
     CardCandidate,
@@ -64,14 +64,15 @@ async def get_session(
     now: datetime,
     *,
     user_id: uuid.UUID,
+    language: Language,
     voice: str,
     extend: bool = False,
     force_card_id: uuid.UUID | None = None,
 ) -> ReviewSessionView:
     """`force_card_id`: cartão a mostrar no lugar do escolhido (desfazer), se for candidato."""
-    settings = await get_review_settings(db, user_id, await get_active_language(db, user_id))
-    cards = await _candidates(db, user_id)
-    counters = await day_counters(db, user_id, now)
+    settings = await get_review_settings(db, user_id, language)
+    cards = await _candidates(db, user_id, language)
+    counters = await day_counters(db, user_id, now, language)
     plan = plan_session(
         [candidate for _, candidate in cards.values()], counters, settings, now, extend=extend
     )
@@ -101,7 +102,7 @@ async def _upcoming_audio(db: AsyncSession, card: Card, voice: str) -> tuple[Aud
 
 
 async def _candidates(
-    db: AsyncSession, user_id: uuid.UUID
+    db: AsyncSession, user_id: uuid.UUID, language: Language
 ) -> dict[uuid.UUID, tuple[Card, CardCandidate]]:
     """§5.3: não suspenso, termo com enriquecimento vigente e diferente de `unrecognized`."""
     rows = await db.execute(
@@ -116,6 +117,7 @@ async def _candidates(
             Card.user_id == user_id,
             Card.suspended.is_(False),
             Term.status != TermStatus.UNRECOGNIZED,
+            Term.language == language,
         )
     )
     result: dict[uuid.UUID, tuple[Card, CardCandidate]] = {}
@@ -143,9 +145,17 @@ def _enum_or_none[E: (Frequency, CefrLevel)](enum: type[E], value: str | None) -
         return None
 
 
-async def day_counters(db: AsyncSession, user_id: uuid.UUID, now: datetime) -> DayCounters:
+async def day_counters(
+    db: AsyncSession, user_id: uuid.UUID, now: datetime, language: Language
+) -> DayCounters:
     """RN-007: cartão apresentado novo hoje conta só nos novos, inclusive nas notas seguintes."""
-    today = (ReviewLog.user_id == user_id, ReviewLog.reviewed_at >= day_start_utc(now))
+    today = (
+        ReviewLog.user_id == user_id,
+        ReviewLog.reviewed_at >= day_start_utc(now),
+        ReviewLog.card_id.in_(
+            select(Card.id).join(Term, Term.id == Card.term_id).where(Term.language == language)
+        ),
+    )
     new_today = select(ReviewLog.card_id).where(*today, ReviewLog.was_new)
     new_done = await db.scalar(select(func.count()).select_from(new_today.subquery()))
     reviews_done = await db.scalar(

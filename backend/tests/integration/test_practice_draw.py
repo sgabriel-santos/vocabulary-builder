@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.adapters.db.models import Term, User, UserSettings
 from app.application.practice.draw import draw, eligible_candidates, recent_term_ids
 from app.application.practice.dto import SenseView
+from app.domain.languages import Language
 from app.domain.review import Mastery, Phase
 from tests.factories import (
     DEFAULT_CREATED_AT,
@@ -16,6 +17,7 @@ from tests.factories import (
     make_enrichment,
     make_practice_round,
     make_term,
+    make_user_language,
 )
 
 
@@ -58,7 +60,7 @@ async def test_only_started_unsuspended_cards_are_eligible(db_session: AsyncSess
     await _term(db_session, user, "paused", **_reviewed(suspended=True))
     await make_term(db_session, user, "no card")
 
-    candidates = await eligible_candidates(db_session, user.id)
+    candidates = await eligible_candidates(db_session, user.id, Language.EN)
 
     assert {c.term_id: c.mastery for c in candidates} == {
         reviewed.id: Mastery.REVIEW,
@@ -73,7 +75,7 @@ async def test_mastery_uses_the_user_thresholds(db_session: AsyncSession) -> Non
     review = await _term(db_session, user, "review", **_reviewed(stability=25.0))
     mastered = await _term(db_session, user, "mastered", **_reviewed(stability=30.0))
 
-    candidates = await eligible_candidates(db_session, user.id)
+    candidates = await eligible_candidates(db_session, user.id, Language.EN)
 
     assert {c.term_id: c.mastery for c in candidates} == {
         leech.id: Mastery.LEECH,
@@ -87,7 +89,7 @@ async def test_other_users_terms_are_never_candidates(db_session: AsyncSession) 
     other = await _user(db_session, "other-draw@example.com")
     await _term(db_session, other, "give up", **_reviewed())
 
-    assert await eligible_candidates(db_session, user.id) == []
+    assert await eligible_candidates(db_session, user.id, Language.EN) == []
 
 
 async def test_recent_ids_come_from_the_three_latest_rounds(db_session: AsyncSession) -> None:
@@ -107,7 +109,7 @@ async def test_recent_ids_come_from_the_three_latest_rounds(db_session: AsyncSes
     await db_session.delete(deleted)
     await db_session.flush()
 
-    recent = await recent_term_ids(db_session, user.id)
+    recent = await recent_term_ids(db_session, user.id, Language.EN)
 
     assert recent == {terms[1].id, terms[2].id, terms[3].id}
 
@@ -118,7 +120,7 @@ async def test_draw_returns_current_text_and_senses(db_session: AsyncSession) ->
     await make_enrichment(db_session, enriched)
     bare = await _term(db_session, user, "grumpy", **_reviewed())
 
-    view = await draw(db_session, user.id, count=2, exclude_term_ids=[], rng=_rng(1))
+    view = await draw(db_session, user.id, Language.EN, count=2, exclude_term_ids=[], rng=_rng(1))
 
     by_id = {t.id: t for t in view.terms}
     assert set(by_id) == {enriched.id, bare.id}
@@ -136,7 +138,9 @@ async def test_draw_respects_exclusions_and_reports_all_eligible(db_session: Asy
     kept = await _term(db_session, user, "give up", **_reviewed())
     excluded = await _term(db_session, user, "grumpy", **_reviewed())
 
-    view = await draw(db_session, user.id, count=2, exclude_term_ids=[excluded.id], rng=_rng(1))
+    view = await draw(
+        db_session, user.id, Language.EN, count=2, exclude_term_ids=[excluded.id], rng=_rng(1)
+    )
 
     assert [t.id for t in view.terms] == [kept.id]
     assert view.eligible_count == 2
@@ -146,7 +150,7 @@ async def test_draw_with_no_eligible_terms(db_session: AsyncSession) -> None:
     user = await _user(db_session)
     await _term(db_session, user, "brand new")
 
-    view = await draw(db_session, user.id, count=3, exclude_term_ids=[], rng=_rng(1))
+    view = await draw(db_session, user.id, Language.EN, count=3, exclude_term_ids=[], rng=_rng(1))
 
     assert view.terms == []
     assert view.eligible_count == 0
@@ -158,8 +162,25 @@ async def test_recent_terms_only_fill_missing_slots(db_session: AsyncSession) ->
     recent = await _term(db_session, user, "recent", **_reviewed())
     await make_practice_round(db_session, user, [recent])
 
-    one = await draw(db_session, user.id, count=1, exclude_term_ids=[], rng=_rng(3))
-    two = await draw(db_session, user.id, count=2, exclude_term_ids=[], rng=_rng(3))
+    one = await draw(db_session, user.id, Language.EN, count=1, exclude_term_ids=[], rng=_rng(3))
+    two = await draw(db_session, user.id, Language.EN, count=2, exclude_term_ids=[], rng=_rng(3))
 
     assert [t.id for t in one.terms] == [fresh.id]
     assert [t.id for t in two.terms] == [fresh.id, recent.id]
+
+
+async def test_eligible_and_recent_are_scoped_to_the_language(db_session: AsyncSession) -> None:
+    user = await _user(db_session)
+    await make_user_language(db_session, user, Language.KO, active=False)
+    english = await _term(db_session, user, "give up", **_reviewed())
+    korean = await make_term(db_session, user, "사과", language=Language.KO)
+    await make_card(db_session, korean, **_reviewed())
+    await make_practice_round(db_session, user, [korean], language=Language.KO)
+
+    en = await eligible_candidates(db_session, user.id, Language.EN)
+    ko = await eligible_candidates(db_session, user.id, Language.KO)
+
+    assert [c.term_id for c in en] == [english.id]
+    assert [c.term_id for c in ko] == [korean.id]
+    assert await recent_term_ids(db_session, user.id, Language.EN) == set()
+    assert await recent_term_ids(db_session, user.id, Language.KO) == {korean.id}

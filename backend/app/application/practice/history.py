@@ -24,6 +24,7 @@ from app.application.practice.dto import (
 )
 from app.application.practice.errors import PracticeRoundNotFound
 from app.domain.audio import ui_status
+from app.domain.languages import Language
 from app.domain.practice import Naturalness, TermVerdict, recording_key
 from app.ports.audio_storage import AudioStorage
 
@@ -33,15 +34,14 @@ TERM_ROUNDS_MAX = 20
 
 
 async def list_rounds(
-    db: AsyncSession, *, user_id: uuid.UUID, limit: int, offset: int
+    db: AsyncSession, *, user_id: uuid.UUID, language: Language, limit: int, offset: int
 ) -> RoundPage:
-    total = await db.scalar(
-        select(func.count()).select_from(PracticeRound).where(PracticeRound.user_id == user_id)
-    )
+    mine = (PracticeRound.user_id == user_id, PracticeRound.language == language)
+    total = await db.scalar(select(func.count()).select_from(PracticeRound).where(*mine))
     rounds = list(
         await db.execute(
             select(PracticeRound.id, PracticeRound.created_at)
-            .where(PracticeRound.user_id == user_id)
+            .where(*mine)
             .order_by(PracticeRound.created_at.desc(), PracticeRound.id.desc())
             .limit(limit)
             .offset(offset)
