@@ -31,6 +31,7 @@ async def _user(db: AsyncSession, email: str = "enrichment@example.com") -> User
 async def _term(db: AsyncSession, user: User, text: str = "give up", **overrides: Any) -> Term:
     fields: dict[str, Any] = {
         "user_id": user.id,
+        "language": "en",
         "text": text,
         "normalized_text": text,
         "origin": "manual",

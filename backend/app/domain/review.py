@@ -487,12 +487,13 @@ class AiSentenceSource:
     translation_pt: str | None
     sense_index: int | None
     position: int
+    used_form: str | None = None
 
 
 @dataclass(frozen=True)
 class SenseContent:
     part_of_speech: str
-    definition_en: str
+    definition: str
     translation_pt: str
 
 
@@ -504,6 +505,7 @@ class FrontChoice:
     sense_index: int | None
     translation: str | None
     forms: tuple[str, ...]
+    exact: bool = False
 
 
 def select_front(
@@ -539,7 +541,8 @@ def select_front(
                 text=s.text,
                 sense_index=s.sense_index,
                 translation=s.translation_pt,
-                forms=tuple(ai_forms),
+                forms=(s.used_form,) if s.used_form else tuple(ai_forms),
+                exact=bool(s.used_form),
             )
             for s in sorted(ai_sentences, key=lambda s: (s.position, s.id))
         ]
@@ -548,15 +551,22 @@ def select_front(
     return sources[cursor % len(sources)]
 
 
-def find_highlight(sentence: str, forms: Sequence[str]) -> tuple[int, int] | None:
-    """Trecho `[start, end)` da 1ª forma encontrada, da mais longa para a mais curta."""
+def find_highlight(
+    sentence: str, forms: Sequence[str], *, exact: bool = False
+) -> tuple[int, int] | None:
+    """Trecho `[start, end)` da 1ª forma encontrada, da mais longa para a mais curta.
+
+    `exact`: a forma é o trecho literal da frase (`used_form`, já validado como substring);
+    sem fronteira de palavra, pois em coreano a partícula cola no radical.
+    """
     # unify_quotes troca um caractere por outro: os índices continuam valendo na frase original.
     haystack = unify_quotes(sentence)
     unique = {unify_quotes(f.strip()) for f in forms if f.strip()}
     candidates = sorted(unique, key=lambda f: (-len(f), f))
     for form in candidates:
         # Lookarounds em vez de \b: funcionam com formas que começam ou terminam em pontuação.
-        match = re.search(rf"(?<!\w){re.escape(form)}(?!\w)", haystack, re.IGNORECASE)
+        pattern = re.escape(form) if exact else rf"(?<!\w){re.escape(form)}(?!\w)"
+        match = re.search(pattern, haystack, re.IGNORECASE)
         if match:
             return match.start(), match.end()
     return None

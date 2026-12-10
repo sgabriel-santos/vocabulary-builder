@@ -190,7 +190,9 @@ async def load_card_content(db: AsyncSession, card: Card) -> CardContent:
         for o in await db.scalars(select(Occurrence).where(Occurrence.term_id == term.id))
     ]
     ai_sentences = [
-        AiSentenceSource(s.id, s.text, s.translation_pt, s.sense_index, s.position or 0)
+        AiSentenceSource(
+            s.id, s.text, s.translation_pt, s.sense_index, s.position or 0, s.used_form
+        )
         for s in await db.scalars(
             select(ExampleSentence).where(
                 ExampleSentence.term_id == term.id,
@@ -232,7 +234,7 @@ async def build_card_view(
         if choice is None
         else FrontView(
             choice.text,
-            find_highlight(choice.text, choice.forms),
+            find_highlight(choice.text, choice.forms, exact=choice.exact),
             choice.kind,
             audio(choice.text),
         ),
@@ -244,7 +246,7 @@ async def build_card_view(
                 SenseView(
                     index=s.index,
                     part_of_speech=s.content.part_of_speech,
-                    definition_en=s.content.definition_en,
+                    definition=s.content.definition,
                     translation_pt=s.content.translation_pt,
                     example=None
                     if s.example is None
@@ -262,7 +264,7 @@ async def build_card_view(
 
 def _senses(payload: dict[str, Any]) -> Sequence[SenseContent]:
     return [
-        SenseContent(s["part_of_speech"], s["definition_en"], s["translation_pt"])
+        SenseContent(s["part_of_speech"], s["definition"], s["translation_pt"])
         for s in payload.get("senses") or []
     ]
 

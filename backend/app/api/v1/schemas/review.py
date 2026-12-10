@@ -42,7 +42,7 @@ class SenseExample(BaseModel):
 class BackSense(BaseModel):
     index: int
     part_of_speech: str
-    definition_en: str
+    definition: str
     translation_pt: str
     example: SenseExample | None
 

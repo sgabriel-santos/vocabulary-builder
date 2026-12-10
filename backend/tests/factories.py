@@ -26,12 +26,13 @@ from app.adapters.db.models import (
 )
 from app.application.session import SessionFactory
 from app.domain.audio import AudioStatus, normalize_audio_text, text_hash
-from app.domain.enrichment import EnrichmentResult, ProviderOperation, to_payload
+from app.domain.enrichment import ProviderOperation
+from app.domain.enrichment_schema import RESULT_MODELS, to_payload
 from app.domain.languages import Language
 from app.domain.practice import SentenceEvaluation
 from app.domain.review import ExerciseType, Rating, RatingSource
 from app.domain.terms import TermOrigin, display_text, normalize_term
-from tests.fakes.llm import enrichment_response
+from tests.fakes.llm import enrichment_response, korean_enrichment_response
 
 DEFAULT_CREATED_AT = datetime(2025, 12, 1, 12, tzinfo=UTC)
 
@@ -121,8 +122,9 @@ async def make_enrichment(
     **overrides: Any,
 ) -> TermEnrichment:
     """Enriquecimento válido para `term` (o payload que o processamento gravaria)."""
-    response = enrichment_response(canonical or term.text, **overrides)
-    result = EnrichmentResult.model_validate(response)
+    build = korean_enrichment_response if term.language == Language.KO else enrichment_response
+    response = build(canonical or term.text, **overrides)
+    result = RESULT_MODELS[Language(term.language)].model_validate(response)
     enrichment = TermEnrichment(
         term_id=term.id,
         payload=to_payload(result),

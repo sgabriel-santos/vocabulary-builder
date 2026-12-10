@@ -50,7 +50,7 @@ export function EnrichmentView({ payload }: { payload: Payload }) {
               <p className="text-muted-foreground text-xs">
                 Sentido {index + 1} · {sense.part_of_speech}
               </p>
-              <p className="break-words">{sense.definition_en}</p>
+              <p className="break-words">{sense.definition}</p>
               <Reveal>{sense.translation_pt}</Reveal>
             </li>
           ))}

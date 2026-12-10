@@ -30,7 +30,7 @@ def system_prompt() -> str:
 
 
 def _term_line(term: PromptTerm) -> str:
-    senses = "; ".join(f"({s.part_of_speech}) {s.definition_en}" for s in term.senses)
+    senses = "; ".join(f"({s.part_of_speech}) {s.definition}" for s in term.senses)
     return f"{term.position}. {term.text} — senses: {senses or 'none'}"
 
 

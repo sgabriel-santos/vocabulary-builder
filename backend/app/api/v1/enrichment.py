@@ -18,7 +18,7 @@ from app.application.enrichment.edit import edit_enrichment
 from app.application.enrichment.merge import dismiss_merge, merge_terms
 from app.application.enrichment.reprocess import reprocess_failed, reprocess_term
 from app.application.enrichment.sentences import add_sentence, delete_sentence, update_sentence
-from app.domain.enrichment import EnrichmentPatch, SensePatch
+from app.domain.enrichment_schema import EnrichmentPatch, SensePatch
 
 router = APIRouter(prefix="/terms", tags=["enrichment"])
 
@@ -49,8 +49,11 @@ async def edit(
     audio_config: AudioConfigDep,
 ) -> TermDetailResponse:
     patch = EnrichmentPatch(
-        senses=tuple(SensePatch(s.index, s.definition_en, s.translation_pt) for s in body.senses),
-        ipa=body.ipa,
+        senses=tuple(
+            SensePatch(s.index, s.definition, s.definition_pt, s.translation_pt)
+            for s in body.senses
+        ),
+        pronunciation=body.ipa,
         term_type=body.term_type,
         register=body.register_,
     )

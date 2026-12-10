@@ -64,6 +64,7 @@ ErrorCode = Literal[
     "evaluation_unavailable",
     "recording_too_large",
     "recording_unsupported",
+    "invalid_term_type",
     "invalid_language",
     "language_not_studied",
     "language_already_studied",

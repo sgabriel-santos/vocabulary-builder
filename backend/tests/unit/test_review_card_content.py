@@ -42,7 +42,13 @@ def occ(
 
 
 def ai(
-    n: int, text: str, *, position: int, sense: int | None = None, translation: str = "tradução"
+    n: int,
+    text: str,
+    *,
+    position: int,
+    sense: int | None = None,
+    translation: str = "tradução",
+    used_form: str | None = None,
 ) -> AiSentenceSource:
     return AiSentenceSource(
         id=uuid.UUID(int=n),
@@ -50,6 +56,7 @@ def ai(
         translation_pt=translation,
         sense_index=sense,
         position=position,
+        used_form=used_form,
     )
 
 
@@ -145,6 +152,26 @@ def test_regex_characters_in_form_are_literal() -> None:
 @pytest.mark.parametrize("forms", [[], ["", "  "]])
 def test_no_forms(forms: list[str]) -> None:
     assert find_highlight("Anything.", forms) is None
+
+
+def test_used_form_marks_the_form_even_attached_to_a_particle() -> None:
+    sentence = ai(1, "저는 학교에 가요.", position=0, used_form="학교에")
+    choice = select_front(0, [], [sentence], ["학교"])
+    assert choice is not None
+    assert choice.forms == ("학교에",) and choice.exact
+    assert find_highlight(choice.text, choice.forms, exact=choice.exact) == (3, 6)
+
+
+def test_partial_used_form_is_highlighted_when_exact() -> None:
+    assert find_highlight("저는 학교에 가요.", ["학교"]) is None
+    assert find_highlight("저는 학교에 가요.", ["학교"], exact=True) == (3, 5)
+    assert find_highlight("She is running.", ["run"], exact=True) == (7, 10)
+
+
+def test_without_used_form_front_uses_ai_forms() -> None:
+    choice = select_front(0, [], [ai(1, "She gave up.", position=0)], FORMS)
+    assert choice is not None
+    assert choice.forms == FORMS and not choice.exact
 
 
 # --- back_layout (RN-002) ---

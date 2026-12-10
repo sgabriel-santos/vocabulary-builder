@@ -18,7 +18,7 @@ class DrawRequest(BaseModel):
 
 class SenseOut(BaseModel):
     part_of_speech: str
-    definition_en: str
+    definition: str
     translation_pt: str
 
 

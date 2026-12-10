@@ -2,12 +2,13 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 from app.application.enrichment.prompt import (
-    PROMPT_VERSION,
     OccurrenceInput,
     build_prompt,
+    prompt_version,
     repair_instruction,
     system_prompt,
 )
+from app.domain.languages import Language
 
 T0 = datetime(2026, 12, 1, 12, tzinfo=UTC)
 
@@ -22,9 +23,37 @@ def _occurrence(sentence: str | None, minutes: int, text: str = "gave up") -> Oc
 
 
 def test_system_prompt_is_loaded_from_versioned_file() -> None:
-    assert PROMPT_VERSION == "enrich_term.v2"
-    assert "occurrence_senses" in system_prompt()
-    assert 'Each example sentence has "sense"' in system_prompt()
+    assert prompt_version(Language.KO) == "enrich_term.v3.ko"
+    assert "occurrence_senses" in system_prompt(Language.EN)
+    assert 'Each example sentence has "sense"' in system_prompt(Language.EN)
+    assert "{language_name}" not in system_prompt(Language.EN)
+
+
+def test_system_prompt_has_only_the_section_of_the_language() -> None:
+    english, korean = system_prompt(Language.EN), system_prompt(Language.KO)
+
+    assert "## English" in english and "ipa_us" in english
+    assert "## Korean" not in english and "romanization" not in english
+    assert "## Korean" in korean and "romanization" in korean
+    assert "## English" not in korean and "ipa_us" not in korean
+    assert "learning Korean" in korean
+
+
+def test_system_prompt_file_is_read_once_per_language() -> None:
+    system_prompt.cache_clear()
+    system_prompt(Language.KO)
+    system_prompt(Language.KO)
+    system_prompt(Language.EN)
+
+    assert system_prompt.cache_info().misses == 2
+
+
+def test_user_message_names_the_language_before_the_term() -> None:
+    prompt = build_prompt(
+        language=Language.KO, term_text="먹다", occurrences=[], cefr_level="A1", interests=None
+    )
+
+    assert prompt.user.startswith("Language: Korean\nTerm: 먹다")
 
 
 def test_occurrences_with_sentence_are_numbered_in_capture_order() -> None:
@@ -32,7 +61,11 @@ def test_occurrences_with_sentence_are_numbered_in_capture_order() -> None:
     earlier = _occurrence("Never give up!", 5, text="give up")
 
     prompt = build_prompt(
-        term_text="give up", occurrences=[later, earlier], cefr_level="B1", interests=None
+        language=Language.EN,
+        term_text="give up",
+        occurrences=[later, earlier],
+        cefr_level="B1",
+        interests=None,
     )
 
     assert '1. (seen as "give up") Never give up!' in prompt.user
@@ -47,6 +80,7 @@ def test_occurrences_without_sentence_are_left_out() -> None:
     with_sentence = _occurrence("He gave up.", 3)
 
     prompt = build_prompt(
+        language=Language.EN,
         term_text="give up",
         occurrences=[bare, empty, with_sentence],
         cefr_level="B1",
@@ -58,7 +92,9 @@ def test_occurrences_without_sentence_are_left_out() -> None:
 
 
 def test_no_context_sentences() -> None:
-    prompt = build_prompt(term_text="give up", occurrences=[], cefr_level="B1", interests=None)
+    prompt = build_prompt(
+        language=Language.EN, term_text="give up", occurrences=[], cefr_level="B1", interests=None
+    )
 
     assert "Context sentences: none" in prompt.user
     assert prompt.request.occurrence_numbers == ()
@@ -67,16 +103,22 @@ def test_no_context_sentences() -> None:
 
 def test_level_and_interests_are_included() -> None:
     prompt = build_prompt(
-        term_text="give up", occurrences=[], cefr_level="C1", interests="software, cycling"
+        language=Language.EN,
+        term_text="give up",
+        occurrences=[],
+        cefr_level="C1",
+        interests="software, cycling",
     )
 
     assert "Learner level (CEFR): C1" in prompt.user
     assert "Learner interests: software, cycling" in prompt.user
-    assert prompt.system == system_prompt()
+    assert prompt.system == system_prompt(Language.EN)
 
 
 def test_empty_interests_are_omitted() -> None:
-    prompt = build_prompt(term_text="give up", occurrences=[], cefr_level="B1", interests="")
+    prompt = build_prompt(
+        language=Language.EN, term_text="give up", occurrences=[], cefr_level="B1", interests=""
+    )
 
     assert "interests" not in prompt.user
 

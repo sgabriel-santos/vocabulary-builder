@@ -14,7 +14,7 @@ function Sense({ sense, highlighted = false }: { sense: BackSense; highlighted?:
   return (
     <div className={cn("space-y-1", highlighted && "bg-primary/5 rounded-lg border p-4")}>
       <p className="text-muted-foreground text-xs">{sense.part_of_speech}</p>
-      <p className={cn(highlighted && "text-lg font-medium")}>{sense.definition_en}</p>
+      <p className={cn(highlighted && "text-lg font-medium")}>{sense.definition}</p>
       <p className="text-muted-foreground">{sense.translation_pt}</p>
       {sense.example && (
         <div className="flex items-start gap-2 pt-1">

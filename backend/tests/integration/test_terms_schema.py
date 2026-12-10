@@ -22,6 +22,7 @@ async def _user(db: AsyncSession, email: str = "terms@example.com") -> User:
 def _term(user: User, normalized: str = "give up", **overrides: Any) -> Term:
     fields: dict[str, Any] = {
         "user_id": user.id,
+        "language": "en",
         "text": normalized,
         "normalized_text": normalized,
         "origin": "manual",

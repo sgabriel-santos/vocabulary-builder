@@ -14,14 +14,16 @@ const FIELD_LABELS: Record<string, string> = {
   source_url: "URL da fonte",
   source_timestamp: "Timestamp",
   notes: "Notas",
-  definition_en: "Definição",
+  definition: "Definição",
+  definition_pt: "Definição em português",
   translation_pt: "Tradução",
   ipa: "IPA",
+  pronunciation: "IPA",
   interests: "Interesses",
 };
 
 // Campos obrigatórios do enriquecimento: a mensagem cita a faixa inteira (blueprint §2.8.4).
-const RANGED_FIELDS = new Set(["definition_en", "translation_pt"]);
+const RANGED_FIELDS = new Set(["definition", "definition_pt", "translation_pt"]);
 
 function fieldLabel(field: string | null | undefined): string {
   return FIELD_LABELS[field ?? ""] ?? "O campo";

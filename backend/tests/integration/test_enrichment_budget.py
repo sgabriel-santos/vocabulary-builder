@@ -101,7 +101,7 @@ async def test_spent_today_ignores_other_users(db_session: AsyncSession) -> None
 
 async def test_calls_of_deleted_term_still_count(db_session: AsyncSession) -> None:
     user = await _user(db_session)
-    term = Term(user_id=user.id, text="x", normalized_text="x", origin="manual")
+    term = Term(user_id=user.id, language="en", text="x", normalized_text="x", origin="manual")
     db_session.add(term)
     await db_session.flush()
     await _call(db_session, user, "0.04", term_id=term.id)
@@ -252,7 +252,14 @@ async def test_update_settings_only_touches_the_given_language(db_session: Async
 
 async def test_update_settings_does_not_touch_terms(db_session: AsyncSession) -> None:
     user = await _user(db_session)
-    term = Term(user_id=user.id, text="x", normalized_text="x", origin="manual", status="ready")
+    term = Term(
+        user_id=user.id,
+        language="en",
+        text="x",
+        normalized_text="x",
+        origin="manual",
+        status="ready",
+    )
     db_session.add(term)
     await db_session.flush()
 

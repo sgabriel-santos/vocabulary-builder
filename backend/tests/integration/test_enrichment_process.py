@@ -1,6 +1,7 @@
 """Processamento de termos da fila com o `FakeLLMProvider` (RF-002, RN-003, RN-005 a RN-014)."""
 
 import asyncio
+import json
 import uuid
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
@@ -28,7 +29,6 @@ from app.application.enrichment.process import (
     claim_next,
     run_processing,
 )
-from app.application.enrichment.prompt import PROMPT_VERSION
 from app.domain.enrichment import ProcessingOutcome, ProviderOperation, SentenceOrigin
 from app.domain.languages import Language
 from app.domain.review import Phase
@@ -36,7 +36,13 @@ from app.domain.terms import TermStatus
 from app.ports.llm import LLMConfigError, LLMResult, LLMTransientError
 from tests.factories import make_card, make_term, make_user_language
 from tests.fakes.clock import FakeClock
-from tests.fakes.llm import FakeCall, FakeLLMProvider, enrichment_result, fake_result
+from tests.fakes.llm import (
+    FakeCall,
+    FakeLLMProvider,
+    enrichment_result,
+    fake_result,
+    korean_enrichment_response,
+)
 
 CONFIG = ProcessingConfig(Decimal("0.10"), Decimal("0.40"), retry_base_seconds=0)
 QUEUED_AT = datetime(2025, 12, 1, 12, tzinfo=UTC)
@@ -183,7 +189,7 @@ async def test_success_stores_enrichment_and_logs_the_call(
     assert (enrichment.provider, enrichment.model, enrichment.prompt_version) == (
         "fake",
         "fake-model",
-        PROMPT_VERSION,
+        "enrich_term.v3.en",
     )
     assert enrichment.payload["senses"][1]["translation_pt"] == "largar"
     assert "example_sentences" not in enrichment.payload
@@ -467,7 +473,12 @@ async def test_invalid_sentence_sense_gets_a_repair_call(
     term = await _pending(db_session, user, "give up")
     bad = enrichment_result(
         example_sentences=[
-            {"text": f"Sentence {i} with give up.", "translation_pt": "Frase.", "sense": 3}
+            {
+                "text": f"Sentence {i} with give up.",
+                "translation_pt": "Frase.",
+                "sense": 3,
+                "used_form": "give up",
+            }
             for i in range(1, 4)
         ]
     )
@@ -795,3 +806,57 @@ async def test_claim_skips_term_locked_by_another_session(
 
         assert claimed is not None and claimed.term_id == committed_terms[1]
         await holder.rollback()
+
+
+async def test_korean_term_is_processed_with_the_korean_schema(
+    db_session: AsyncSession, fake_clock: FakeClock
+) -> None:
+    user = await _user(db_session)
+    await make_user_language(db_session, user, Language.EN)
+    await make_user_language(db_session, user, Language.KO, cefr_level="A1", active=False)
+    term = await _pending(db_session, user, "먹다", language=Language.KO)
+    llm = FakeLLMProvider([fake_result(json.dumps(korean_enrichment_response()))])
+
+    outcome = await _process(db_session, llm, fake_clock)
+
+    assert outcome == ProcessingOutcome.READY
+    assert "Language: Korean" in llm.calls[0].user
+    assert "## Korean" in llm.calls[0].system
+    enrichment = await _enrichment(db_session, term.id)
+    assert enrichment is not None
+    assert enrichment.prompt_version == "enrich_term.v3.ko"
+    assert enrichment.payload["romanization"] == "meokda"
+    assert enrichment.payload["conjugations"]["present_polite"] == "먹어요"
+    assert "ipa_us" not in enrichment.payload
+    assert [s.used_form for s in await _sentences(db_session, term.id)] == ["먹어요"] * 3
+
+
+async def test_english_answer_for_a_korean_term_is_repaired_and_then_fails(
+    db_session: AsyncSession, fake_clock: FakeClock
+) -> None:
+    user = await _user(db_session)
+    await make_user_language(db_session, user, Language.KO, cefr_level="A1")
+    term = await _pending(db_session, user, "apple", language=Language.KO)
+    llm = FakeLLMProvider([enrichment_result("apple"), enrichment_result("apple")])
+
+    outcome = await _process(db_session, llm, fake_clock)
+
+    assert outcome == ProcessingOutcome.FAILED
+    assert len(llm.calls) == 2
+    stored = await _reload(db_session, term.id)
+    assert stored is not None and stored.status == TermStatus.FAILED
+
+
+async def test_korean_term_unrecognized_when_the_ai_says_so(
+    db_session: AsyncSession, fake_clock: FakeClock
+) -> None:
+    user = await _user(db_session)
+    await make_user_language(db_session, user, Language.KO, cefr_level="A1")
+    term = await _pending(db_session, user, "apple", language=Language.KO)
+    llm = FakeLLMProvider([fake_result('{"recognized": false}')])
+
+    outcome = await _process(db_session, llm, fake_clock)
+
+    assert outcome == ProcessingOutcome.UNRECOGNIZED
+    stored = await _reload(db_session, term.id)
+    assert stored is not None and stored.status == TermStatus.UNRECOGNIZED

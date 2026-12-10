@@ -186,6 +186,26 @@ async def test_ai_sentence_front_without_sense_has_hint(
     )
 
 
+async def test_ai_sentence_front_highlights_used_form(
+    auth_client: AsyncClient, db_session: AsyncSession, user: User
+) -> None:
+    term, _ = await _term(db_session, user, "give up")
+    db_session.add(
+        ExampleSentence(
+            term_id=term.id,
+            text="She is giving up now.",
+            origin=SentenceOrigin.AI_GENERATED,
+            position=0,
+            used_form="giv",
+        )
+    )
+    await db_session.flush()
+
+    shown = (await _session(auth_client))["card"]
+
+    assert shown["front"]["highlight"] == [7, 10]
+
+
 async def test_front_with_only_the_term(
     auth_client: AsyncClient, db_session: AsyncSession, user: User
 ) -> None:
@@ -230,14 +250,14 @@ async def test_edited_definition_shows_on_the_next_read(
         )
         or {}
     )
-    payload["senses"] = [{**payload["senses"][0], "definition_en": "edited"}, payload["senses"][1]]
+    payload["senses"] = [{**payload["senses"][0], "definition": "edited"}, payload["senses"][1]]
     await db_session.execute(
         update(TermEnrichment).where(TermEnrichment.term_id == term.id).values(payload=payload)
     )
 
     shown = (await _session(auth_client))["card"]
 
-    assert shown["back"]["senses"][0]["definition_en"] == "edited"
+    assert shown["back"]["senses"][0]["definition"] == "edited"
 
 
 async def test_extend_brings_reviews_beyond_the_daily_limit(

@@ -11,7 +11,8 @@ from app.application.enrichment.errors import NoEnrichment
 from app.application.terms.dto import TermDetail
 from app.application.terms.get_term import get_term
 from app.application.terms.ownership import get_owned_term
-from app.domain.enrichment import EnrichmentPatch, apply_enrichment_patch
+from app.domain.enrichment_schema import EnrichmentPatch, apply_enrichment_patch
+from app.domain.languages import Language
 
 
 async def edit_enrichment(
@@ -29,7 +30,7 @@ async def edit_enrichment(
     enrichment = await db.scalar(select(TermEnrichment).where(TermEnrichment.term_id == term.id))
     if enrichment is None:
         raise NoEnrichment
-    enrichment.payload = apply_enrichment_patch(enrichment.payload, patch)
+    enrichment.payload = apply_enrichment_patch(enrichment.payload, patch, Language(term.language))
     enrichment.edited_by_user = True
     if patch.term_type is not None:
         term.term_type = patch.term_type

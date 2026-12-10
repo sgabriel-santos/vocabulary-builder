@@ -71,7 +71,7 @@ def senses_from_payload(payload: dict[str, Any] | None) -> list[SenseView]:
     if payload is None:
         return []
     return [
-        SenseView(s["part_of_speech"], s["definition_en"], s["translation_pt"])
+        SenseView(s["part_of_speech"], s["definition"], s["translation_pt"])
         for s in payload.get("senses") or []
     ]
 

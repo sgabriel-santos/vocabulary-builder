@@ -17,7 +17,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.adapters.db.base import Base, UUIDPrimaryKeyMixin, in_list
-from app.domain.languages import DEFAULT_LANGUAGE, LANGUAGE_CODE_MAX, Language
+from app.domain.languages import LANGUAGE_CODE_MAX, Language
 from app.domain.practice import ATTEMPT_TEXT_MAX, TERM_COUNT_MAX, TERM_COUNT_MIN, Naturalness
 from app.domain.terms import TERM_MAX
 
@@ -39,9 +39,7 @@ class PracticeRound(UUIDPrimaryKeyMixin, Base):
     )
 
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
-    language: Mapped[str] = mapped_column(
-        String(LANGUAGE_CODE_MAX), server_default=DEFAULT_LANGUAGE.value
-    )
+    language: Mapped[str] = mapped_column(String(LANGUAGE_CODE_MAX))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 

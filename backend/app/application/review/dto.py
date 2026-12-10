@@ -35,7 +35,7 @@ class ExampleView:
 class SenseView:
     index: int
     part_of_speech: str
-    definition_en: str
+    definition: str
     translation_pt: str
     example: ExampleView | None
 

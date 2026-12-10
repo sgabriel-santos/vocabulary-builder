@@ -381,7 +381,7 @@ async def test_round_of_another_user_is_not_found(
     llm: FakeLLMProvider,
     fake_clock: FakeClock,
 ) -> None:
-    theirs = PracticeRound(user_id=other_user.id, created_at=fake_clock.now())
+    theirs = PracticeRound(user_id=other_user.id, language="en", created_at=fake_clock.now())
     db_session.add(theirs)
     await db_session.flush()
 

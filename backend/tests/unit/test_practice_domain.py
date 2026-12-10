@@ -5,7 +5,8 @@ from typing import Any
 
 import pytest
 
-from app.domain.enrichment import EnrichmentResult, enrichment_json_schema
+from app.domain.enrichment_schema import RESULT_MODELS, enrichment_json_schema
+from app.domain.languages import Language
 from app.domain.llm_schema import simplify_json_schema
 from app.domain.practice import (
     ATTEMPT_TEXT_MAX,
@@ -275,9 +276,9 @@ def test_evaluation_schema_for_provider_is_inlined_and_without_null() -> None:
 
 
 def test_enrichment_schema_still_uses_the_shared_helper() -> None:
-    expected = simplify_json_schema(EnrichmentResult.model_json_schema(by_alias=True))
+    expected = simplify_json_schema(RESULT_MODELS[Language.EN].model_json_schema(by_alias=True))
 
-    assert enrichment_json_schema() == expected
+    assert enrichment_json_schema(Language.EN) == expected
 
 
 # --- Gravação ---

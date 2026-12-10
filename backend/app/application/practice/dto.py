@@ -13,7 +13,7 @@ from app.domain.practice import Naturalness, SentenceEvaluation, TermVerdict
 @dataclass(frozen=True)
 class SenseView:
     part_of_speech: str
-    definition_en: str
+    definition: str
     translation_pt: str
 
 

@@ -42,7 +42,7 @@ interface EnrichmentEditFormProps {
 /** RF-007: só definição/tradução por sentido, IPA, tipo e registro; envia apenas o que mudou. */
 export function EnrichmentEditForm({ termId, payload, onDone }: EnrichmentEditFormProps) {
   const [senses, setSenses] = useState(() =>
-    payload.senses.map(({ definition_en, translation_pt }) => ({ definition_en, translation_pt })),
+    payload.senses.map(({ definition, translation_pt }) => ({ definition, translation_pt })),
   );
   const [ipa, setIpa] = useState(payload.ipa_us);
   const [termType, setTermType] = useState<TermType>(payload.term_type);
@@ -56,8 +56,7 @@ export function EnrichmentEditForm({ termId, payload, onDone }: EnrichmentEditFo
       const original = payload.senses[index];
       if (!original) return;
       const changed: SensePatch = { index };
-      if (sense.definition_en !== original.definition_en)
-        changed.definition_en = sense.definition_en;
+      if (sense.definition !== original.definition) changed.definition = sense.definition;
       if (sense.translation_pt !== original.translation_pt) {
         changed.translation_pt = sense.translation_pt;
       }
@@ -88,7 +87,7 @@ export function EnrichmentEditForm({ termId, payload, onDone }: EnrichmentEditFo
     );
   }
 
-  function updateSense(index: number, field: "definition_en" | "translation_pt", value: string) {
+  function updateSense(index: number, field: "definition" | "translation_pt", value: string) {
     setSenses((current) =>
       current.map((sense, i) => (i === index ? { ...sense, [field]: value } : sense)),
     );
@@ -103,9 +102,9 @@ export function EnrichmentEditForm({ termId, payload, onDone }: EnrichmentEditFo
             {(props) => (
               <Textarea
                 {...props}
-                value={sense.definition_en}
+                value={sense.definition}
                 onChange={(event) => {
-                  updateSense(index, "definition_en", event.target.value);
+                  updateSense(index, "definition", event.target.value);
                 }}
                 maxLength={300}
                 rows={2}

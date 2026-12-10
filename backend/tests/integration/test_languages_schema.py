@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.db.models import PracticeRound, Term, User, UserLanguage
 from app.domain.languages import Language
-from tests.factories import make_practice_round, make_term, make_user_language
+from tests.factories import make_term, make_user_language
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 
@@ -103,16 +103,17 @@ async def test_round_language_check(db_session: AsyncSession) -> None:
         await db_session.flush()
 
 
-async def test_term_and_round_default_to_english(db_session: AsyncSession) -> None:
+async def test_term_and_round_have_no_default_language(db_session: AsyncSession) -> None:
     user = await _user(db_session)
-    term = Term(user_id=user.id, text="a", normalized_text="a", origin="manual")
-    db_session.add(term)
-    await db_session.flush()
-    await db_session.refresh(term)
-    round_ = await make_practice_round(db_session, user, [term])
+    db_session.add(Term(user_id=user.id, text="a", normalized_text="a", origin="manual"))
+    with pytest.raises(IntegrityError, match="language"):
+        await db_session.flush()
+    await db_session.rollback()
 
-    assert term.language == "en"
-    assert round_.language == "en"
+    user = await _user(db_session)
+    db_session.add(PracticeRound(user_id=user.id, created_at=NOW))
+    with pytest.raises(IntegrityError, match="language"):
+        await db_session.flush()
 
 
 async def test_deleting_user_cascades_languages(db_session: AsyncSession) -> None:

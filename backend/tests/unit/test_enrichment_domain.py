@@ -13,28 +13,47 @@ from app.domain.enrichment import (
     ApplyText,
     EnrichmentErrorCode,
     EnrichmentInputError,
-    EnrichmentPatch,
     EnrichmentRequest,
     EnrichmentValidationError,
     KeepText,
     ProposeMerge,
     Register,
-    SensePatch,
     TriggerEffect,
     TriggerReason,
-    ValidatedSentence,
-    apply_enrichment_patch,
     day_start_utc,
     decide_text,
-    enrichment_json_schema,
     estimate_cost,
-    to_payload,
     trigger_effect,
-    validate_result,
     validate_settings,
-    validate_user_sentence,
 )
-from app.domain.terms import TermStatus, TermType
+from app.domain.enrichment_schema import (
+    EnrichmentPatch,
+    to_payload,
+)
+from app.domain.enrichment_schema import (
+    apply_enrichment_patch as _apply_patch,
+)
+from app.domain.enrichment_schema import (
+    enrichment_json_schema as _json_schema,
+)
+from app.domain.enrichment_schema import (
+    validate_result as _validate_result,
+)
+from app.domain.languages import Language
+from app.domain.terms import TermStatus
+
+
+def validate_result(raw: str, request: EnrichmentRequest) -> Any:
+    return _validate_result(raw, request, Language.EN)
+
+
+def apply_enrichment_patch(payload: dict[str, Any], patch: EnrichmentPatch) -> dict[str, Any]:
+    return _apply_patch(payload, patch, Language.EN)
+
+
+def enrichment_json_schema() -> dict[str, Any]:
+    return _json_schema(Language.EN)
+
 
 NO_OCCURRENCES = EnrichmentRequest(term_text="give up", occurrence_numbers=())
 TWO_OCCURRENCES = EnrichmentRequest(term_text="give up", occurrence_numbers=(1, 2))
@@ -43,7 +62,8 @@ TWO_OCCURRENCES = EnrichmentRequest(term_text="give up", occurrence_numbers=(1, 
 def _sense(definition: str = "to stop trying", *, common: bool = True) -> dict[str, Any]:
     return {
         "part_of_speech": "phrasal verb",
-        "definition_en": definition,
+        "definition": definition,
+        "definition_pt": "parar de tentar",
         "translation_pt": "desistir",
         "is_common": common,
     }
@@ -67,12 +87,23 @@ def _response(**overrides: Any) -> dict[str, Any]:
         "antonyms": ["persist"],
         "common_confusions": [{"term": "give in", "explanation_pt": "ceder, não desistir"}],
         "example_sentences": [
-            {"text": "Don't give up now.", "translation_pt": "Não desista agora.", "sense": 1},
-            {"text": "She gave up smoking.", "translation_pt": "Ela parou de fumar.", "sense": 2},
+            {
+                "text": "Don't give up now.",
+                "translation_pt": "Não desista agora.",
+                "sense": 1,
+                "used_form": "give up",
+            },
+            {
+                "text": "She gave up smoking.",
+                "translation_pt": "Ela parou de fumar.",
+                "sense": 2,
+                "used_form": "gave up",
+            },
             {
                 "text": "He never gives it up.",
                 "translation_pt": "Ele nunca larga isso.",
                 "sense": 2,
+                "used_form": "gives it up",
             },
         ],
     }
@@ -147,7 +178,7 @@ def test_missing_content_when_recognized_lists_every_field() -> None:
 def test_too_long_definition_is_rejected() -> None:
     message = _invalid(senses=[_sense("x" * 301)])
 
-    assert "senses.0.definition_en" in message
+    assert "senses.0.definition" in message
 
 
 def test_strings_are_stripped_before_length_checks() -> None:
@@ -209,7 +240,10 @@ def test_uncommon_sense_used_by_occurrence_is_accepted_beyond_five() -> None:
 
 def test_common_senses_must_come_first() -> None:
     senses = [_sense("to surrender", common=False), _sense()]
-    occurrence_senses = [{"occurrence": 1, "sense": 1}, {"occurrence": 2, "sense": 2}]
+    occurrence_senses = [
+        {"occurrence": 1, "sense": 1},
+        {"occurrence": 2, "sense": 2},
+    ]
 
     message = _invalid(TWO_OCCURRENCES, senses=senses, occurrence_senses=occurrence_senses)
 
@@ -219,7 +253,10 @@ def test_common_senses_must_come_first() -> None:
 def test_every_occurrence_with_sentence_gets_one_sense() -> None:
     result = _validate(
         TWO_OCCURRENCES,
-        occurrence_senses=[{"occurrence": 1, "sense": 1}, {"occurrence": 2, "sense": 2}],
+        occurrence_senses=[
+            {"occurrence": 1, "sense": 1},
+            {"occurrence": 2, "sense": 2},
+        ],
     )
 
     assert [(e.occurrence, e.sense) for e in result.occurrence_senses] == [(1, 1), (2, 2)]
@@ -260,25 +297,6 @@ def test_occurrence_senses_may_be_omitted_without_occurrences() -> None:
     result = validate_result(json.dumps(raw), NO_OCCURRENCES)
 
     assert result.occurrence_senses is None
-
-
-def test_example_sentence_without_the_term_is_rejected() -> None:
-    sentences = [
-        *_response()["example_sentences"][:2],
-        {"text": "It is raining today.", "translation_pt": "Está chovendo hoje.", "sense": 1},
-    ]
-
-    assert "example_sentences.2: must contain the term" in _invalid(example_sentences=sentences)
-
-
-def test_example_sentence_with_inflected_form_is_accepted() -> None:
-    sentences = [
-        {"text": "They gave it up.", "translation_pt": "Eles largaram.", "sense": 2},
-        {"text": "Giving up is easy.", "translation_pt": "Desistir é fácil.", "sense": 1},
-        {"text": "I won’t give it up.", "translation_pt": "Não vou largar.", "sense": 2},  # noqa: RUF001
-    ]
-
-    _validate(example_sentences=sentences, inflections=["gave up", "giving up"])
 
 
 def _with_sense(sense: Any) -> list[dict[str, Any]]:
@@ -343,7 +361,12 @@ def test_json_schema_for_provider_is_inlined_and_without_null() -> None:
     assert properties["frequency"]["enum"][0] == "very_common"
     sentences = properties["example_sentences"]
     assert (sentences["type"], sentences["minItems"], sentences["maxItems"]) == ("array", 3, 5)
-    assert sorted(sentences["items"]["required"]) == ["sense", "text", "translation_pt"]
+    assert sorted(sentences["items"]["required"]) == [
+        "sense",
+        "text",
+        "translation_pt",
+        "used_form",
+    ]
     assert sentences["items"]["properties"]["sense"] == {
         "type": "integer",
         "minimum": 1,
@@ -352,7 +375,8 @@ def test_json_schema_for_provider_is_inlined_and_without_null() -> None:
     sense = properties["senses"]["items"]
     assert sense["type"] == "object"
     assert sorted(sense["required"]) == [
-        "definition_en",
+        "definition",
+        "definition_pt",
         "is_common",
         "part_of_speech",
         "translation_pt",
@@ -553,77 +577,4 @@ def test_interests_at_limit_are_accepted() -> None:
     assert _settings(interests="x" * INTERESTS_MAX).interests == "x" * INTERESTS_MAX
 
 
-# --- edição do enriquecimento e frases próprias (RF-007, RF-008) ---
-
-
-def _payload() -> dict[str, Any]:
-    return to_payload(_validate())
-
-
-def test_patch_updates_only_given_fields_and_keeps_original() -> None:
-    original = _payload()
-
-    updated = apply_enrichment_patch(
-        original,
-        EnrichmentPatch(
-            senses=(SensePatch(1, translation_pt="  largar "),),
-            ipa="",
-            term_type=TermType.IDIOM,
-            register=Register.SLANG,
-        ),
-    )
-
-    assert updated["senses"][1]["translation_pt"] == "largar"
-    assert updated["senses"][1]["definition_en"] == original["senses"][1]["definition_en"]
-    assert (updated["ipa_us"], updated["term_type"], updated["register"]) == ("", "idiom", "slang")
-    assert original["senses"][1]["translation_pt"] == "desistir"
-
-
-@pytest.mark.parametrize(
-    ("patch", "code", "field", "max_length"),
-    [
-        (EnrichmentPatch(senses=(SensePatch(2),)), "invalid_sense", "senses", None),
-        (EnrichmentPatch(senses=(SensePatch(-1),)), "invalid_sense", "senses", None),
-        (
-            EnrichmentPatch(senses=(SensePatch(0, definition_en=" "),)),
-            "field_required",
-            "definition_en",
-            300,
-        ),
-        (
-            EnrichmentPatch(senses=(SensePatch(0, translation_pt="x" * 201),)),
-            "too_long",
-            "translation_pt",
-            200,
-        ),
-        (EnrichmentPatch(ipa="x" * 201), "too_long", "ipa", 200),
-    ],
-)
-def test_patch_validation(
-    patch: EnrichmentPatch, code: str, field: str, max_length: int | None
-) -> None:
-    with pytest.raises(EnrichmentInputError) as exc:
-        apply_enrichment_patch(_payload(), patch)
-
-    assert (exc.value.code, exc.value.field, exc.value.max) == (code, field, max_length)
-
-
-def test_user_sentence_is_stripped_and_empty_translation_is_null() -> None:
-    assert validate_user_sentence("  I gave up. ", "  ") == ValidatedSentence("I gave up.", None)
-
-
-@pytest.mark.parametrize(
-    ("text", "translation", "code", "field"),
-    [
-        (" ", None, "sentence_required", "text"),
-        ("x" * 301, None, "too_long", "text"),
-        ("ok", "x" * 301, "too_long", "translation_pt"),
-    ],
-)
-def test_user_sentence_validation(
-    text: str, translation: str | None, code: str, field: str
-) -> None:
-    with pytest.raises(EnrichmentInputError) as exc:
-        validate_user_sentence(text, translation)
-
-    assert (exc.value.code, exc.value.field) == (code, field)
+# --- frases próprias (RF-008) ---

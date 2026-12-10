@@ -13,7 +13,8 @@ _SENSES_PATCH_MAX = 50
 
 class SenseResponse(BaseModel):
     part_of_speech: str
-    definition_en: str
+    definition: str
+    definition_pt: str | None = None
     translation_pt: str
     is_common: bool
 
@@ -66,7 +67,8 @@ class MergeProposalResponse(BaseModel):
 
 class SensePatchRequest(BaseModel):
     index: int = Field(ge=0, description="Posição do sentido em `payload.senses`, a partir de 0")
-    definition_en: str | None = Field(default=None, max_length=_TEXT_FIELD_MAX)
+    definition: str | None = Field(default=None, max_length=_TEXT_FIELD_MAX)
+    definition_pt: str | None = Field(default=None, max_length=_TEXT_FIELD_MAX)
     translation_pt: str | None = Field(default=None, max_length=_TEXT_FIELD_MAX)
 
 
