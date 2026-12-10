@@ -231,3 +231,98 @@ def test_models_match_migrations(postgres_url: str) -> None:
         engine.dispose()
 
     assert diff == []
+
+
+def test_migration_0007_copies_settings_into_english_profile(postgres_url: str) -> None:
+    cfg = alembic_config(postgres_url)
+    engine = create_engine(postgres_url)
+    with_settings, without_settings = uuid.uuid4(), uuid.uuid4()
+    term_id = uuid.uuid4()
+    command.downgrade(cfg, "0006")
+    try:
+        with engine.begin() as conn:
+            for user_id, email in (
+                (with_settings, "s7@example.com"),
+                (without_settings, "n7@example.com"),
+            ):
+                conn.execute(
+                    text("INSERT INTO users (id, email, password_hash) VALUES (:id, :e, 'x')"),
+                    {"id": user_id, "e": email},
+                )
+            conn.execute(
+                text(
+                    "INSERT INTO user_settings (user_id, cefr_level, new_cards_per_day,"
+                    " reviews_per_day) VALUES (:u, 'C1', 20, 200)"
+                ),
+                {"u": with_settings},
+            )
+            conn.execute(
+                text(
+                    "INSERT INTO terms (id, user_id, text, normalized_text, origin)"
+                    " VALUES (:id, :u, 'a', 'a', 'manual')"
+                ),
+                {"id": term_id, "u": with_settings},
+            )
+
+        command.upgrade(cfg, "head")
+
+        with engine.connect() as conn:
+            rows = conn.execute(
+                text(
+                    "SELECT user_id, language, cefr_level, new_cards_per_day, reviews_per_day,"
+                    " active FROM user_languages WHERE user_id IN (:a, :b)"
+                ),
+                {"a": with_settings, "b": without_settings},
+            ).all()
+            term_language = conn.scalar(
+                text("SELECT language FROM terms WHERE id = :id"), {"id": term_id}
+            )
+        assert sorted(rows, key=lambda r: r[2]) == sorted(
+            [
+                (without_settings, "en", "B1", 10, 100, True),
+                (with_settings, "en", "C1", 20, 200, True),
+            ],
+            key=lambda r: r[2],
+        )
+        assert term_language == "en"
+    finally:
+        command.upgrade(cfg, "head")
+        with engine.begin() as conn:
+            conn.execute(
+                text("DELETE FROM users WHERE id IN (:a, :b)"),
+                {"a": with_settings, "b": without_settings},
+            )
+        engine.dispose()
+
+
+def test_migration_0007_downgrade_drops_non_english_terms(postgres_url: str) -> None:
+    cfg = alembic_config(postgres_url)
+    engine = create_engine(postgres_url)
+    user_id = uuid.uuid4()
+    try:
+        with engine.begin() as conn:
+            conn.execute(
+                text("INSERT INTO users (id, email, password_hash) VALUES (:id, :e, 'x')"),
+                {"id": user_id, "e": "d7@example.com"},
+            )
+            for language in ("en", "ko"):
+                conn.execute(
+                    text(
+                        "INSERT INTO terms (id, user_id, language, text, normalized_text, origin)"
+                        " VALUES (:id, :u, :l, 'a', 'a', 'manual')"
+                    ),
+                    {"id": uuid.uuid4(), "u": user_id, "l": language},
+                )
+
+        command.downgrade(cfg, "0006")
+
+        with engine.connect() as conn:
+            remaining = conn.scalar(
+                text("SELECT count(*) FROM terms WHERE user_id = :u"), {"u": user_id}
+            )
+        assert remaining == 1
+    finally:
+        command.upgrade(cfg, "head")
+        with engine.begin() as conn:
+            conn.execute(text("DELETE FROM users WHERE id = :u"), {"u": user_id})
+        engine.dispose()

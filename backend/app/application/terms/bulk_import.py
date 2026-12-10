@@ -9,6 +9,7 @@ from app.adapters.db.models import Occurrence, Term
 from app.application.enrichment.triggers import request_processing
 from app.application.terms.dto import BulkPreview, BulkSummary
 from app.domain.enrichment import TriggerReason
+from app.domain.languages import DEFAULT_LANGUAGE
 from app.domain.terms import (
     LineStatus,
     TermErrorCode,
@@ -82,6 +83,7 @@ async def confirm_bulk_import(
                     {
                         "id": uuid.uuid7(),
                         "user_id": user_id,
+                        "language": DEFAULT_LANGUAGE,
                         "text": display,
                         "normalized_text": normalized,
                         "status": TermStatus.PENDING,
@@ -93,7 +95,7 @@ async def confirm_bulk_import(
                     for normalized, display in firsts.items()
                 ]
             )
-            .on_conflict_do_nothing(index_elements=["user_id", "normalized_text"])
+            .on_conflict_do_nothing(index_elements=["user_id", "language", "normalized_text"])
             .returning(Term.id)
         )
         created_ids = set(created.all())

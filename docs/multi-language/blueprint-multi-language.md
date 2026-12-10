@@ -624,6 +624,7 @@ A F-21 vai num único PR (`feat/F-21-multi-language`). Cada sessão roda numa co
 - **Critério de aceite**: RF-016 (dados existentes em inglês, configurações copiadas), RN-001/RN-002 no banco, RN-005; `alembic upgrade head`, `downgrade -1` e autogenerate sem diferença.
 - **Testes**: integração — migração com dados: usuário com `user_settings` (C1, 20, 200) → linha `en` ativa com esses valores; usuário sem linha → `B1`, 10, 100; termos e rodadas existentes com `language = 'en'`; o mesmo `normalized_text` em `en` e `ko` do mesmo usuário aceito, repetido no mesmo idioma recusado; segundo `active = true` do mesmo usuário recusado; ativos de usuários diferentes aceitos; CHECK de `language` e de `cefr_level`; excluir o usuário apaga `user_languages`; downgrade apaga termos `ko` e restaura a unicidade antiga; `create_user` cria `en` ativo com `A1`, 10, 100.
 - **Complexidade**: Média.
+- **Ajuste na implementação**: `create_user` passou a receber o `Clock` e chama `ensure_default_language`; `seed-dev` garante o perfil também de usuário já existente. Em `capture.py`/`bulk_import.py` só o insert recebe `language=DEFAULT_LANGUAGE` (os selects pós-conflito seguem sem filtro de idioma até a T-006). `ActiveLanguageDep` ficou em `api/deps.py`, resolvido por `get_active_language`. Em `profile.py`, erros não chamam `rollback` (a sessão da requisição é descartada).
 
 #### T-004 — Perfil de idiomas na aplicação
 

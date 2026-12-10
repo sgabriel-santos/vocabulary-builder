@@ -66,7 +66,7 @@ from app.ports.llm import (
 logger = structlog.get_logger(__name__)
 
 MAX_TRANSIENT_ATTEMPTS = 3
-_UNIQUE_NORMALIZED = "uq_terms_user_id_normalized_text"
+_UNIQUE_NORMALIZED = "uq_terms_user_id_language_normalized_text"
 
 
 @dataclass(frozen=True)

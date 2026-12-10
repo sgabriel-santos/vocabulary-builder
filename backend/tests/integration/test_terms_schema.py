@@ -45,7 +45,7 @@ async def test_normalized_text_is_unique_per_user(db_session: AsyncSession) -> N
     await db_session.flush()
     db_session.add(_term(user, text="give up!"))
 
-    with pytest.raises(IntegrityError, match="uq_terms_user_id_normalized_text"):
+    with pytest.raises(IntegrityError, match="uq_terms_user_id_language_normalized_text"):
         await db_session.flush()
 
 

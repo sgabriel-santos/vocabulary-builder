@@ -20,7 +20,7 @@ from app.domain.terms import (
 )
 from app.ports.clock import Clock
 
-_UNIQUE_NORMALIZED = "uq_terms_user_id_normalized_text"
+_UNIQUE_NORMALIZED = "uq_terms_user_id_language_normalized_text"
 
 
 class Unset(enum.Enum):

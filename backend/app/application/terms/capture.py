@@ -8,6 +8,7 @@ from app.adapters.db.models import Occurrence, Term
 from app.application.enrichment.triggers import request_processing
 from app.application.terms.dto import CaptureResult, TermRef
 from app.domain.enrichment import TriggerReason
+from app.domain.languages import DEFAULT_LANGUAGE
 from app.domain.terms import (
     TermOrigin,
     TermStatus,
@@ -29,6 +30,7 @@ async def capture_term(
         .values(
             id=uuid.uuid7(),
             user_id=user_id,
+            language=DEFAULT_LANGUAGE,
             text=capture.display_text,
             normalized_text=capture.normalized_text,
             notes=capture.notes,
@@ -38,7 +40,7 @@ async def capture_term(
             updated_at=now,
             queued_at=now,
         )
-        .on_conflict_do_nothing(index_elements=["user_id", "normalized_text"])
+        .on_conflict_do_nothing(index_elements=["user_id", "language", "normalized_text"])
         .returning(Term.id)
     )
     if inserted_id is not None:
