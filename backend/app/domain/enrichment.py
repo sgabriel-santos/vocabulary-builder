@@ -99,6 +99,7 @@ class EnrichmentErrorCode(StrEnum):
     FIELD_REQUIRED = "field_required"
     INVALID_SENSE = "invalid_sense"
     SENTENCE_REQUIRED = "sentence_required"
+    INVALID_TERM_TYPE = "invalid_term_type"
 
 
 # Não pode ser frozen: o Python atribui __traceback__ à exceção.
@@ -362,7 +363,7 @@ def _cross_check(result: EnrichmentResult, request: EnrichmentRequest) -> list[s
     problems: list[str] = []
     if not any(c.isalnum() for c in normalize_term(canonical)):
         problems.append("canonical_form must contain letters or digits")
-    problems += _check_senses(senses)
+    problems += _check_senses([s.is_common for s in senses])
     occurrence_problems, used_senses = _check_occurrence_senses(
         result.occurrence_senses or [], len(senses), request
     )
@@ -377,16 +378,16 @@ def _cross_check(result: EnrichmentResult, request: EnrichmentRequest) -> list[s
     return problems
 
 
-def _check_senses(senses: list[Sense]) -> list[str]:
+def _check_senses(common_flags: list[bool]) -> list[str]:
     problems = []
-    common = sum(s.is_common for s in senses)
+    common = sum(common_flags)
     if not COMMON_SENSES_MIN <= common <= COMMON_SENSES_MAX:
         problems.append(
             f"senses must have {COMMON_SENSES_MIN} to {COMMON_SENSES_MAX} senses with "
             f"is_common=true (got {common})"
         )
-    first_uncommon = next((i for i, s in enumerate(senses) if not s.is_common), len(senses))
-    if any(s.is_common for s in senses[first_uncommon:]):
+    first_uncommon = next((i for i, c in enumerate(common_flags) if not c), len(common_flags))
+    if any(common_flags[first_uncommon:]):
         problems.append("senses with is_common=true must come before the other senses")
     return problems
 

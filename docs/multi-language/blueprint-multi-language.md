@@ -602,6 +602,7 @@ A F-21 vai num único PR (`feat/F-21-multi-language`). Cada sessão roda numa co
 - **Critério de aceite**: RN-006, RN-007, RN-004 (padrões), RN-013 (registro com `en` e `ko`).
 - **Testes**: unitários — `displayed_definition`: A1/A2 com as duas → pt; B1–C2 → idioma; pt ausente em A1 → idioma; idioma ausente em C1 → pt; nenhuma → `""`; `nfc`: `"사"` → `"사"`; `normalize_term` e `validate_term_text` de jamo e de sílaba pronta dão o mesmo normalizado; acentos decompostos (`"café"`) → `"café"`; frase própria e texto da prática normalizados; `validate_language_settings`: padrões, `cefr` inválido → `invalid_cefr`, limites fora da faixa com os códigos atuais; `parse_language("ko")`, `parse_language("xx")` → `invalid_language`; `LANGUAGES` cobre todo `Language`.
 - **Complexidade**: Média.
+- **Ajuste na implementação**: `validate_language_settings` reaproveita `EnrichmentInputError` (`invalid_cefr`) e `ReviewInputError` (faixas) para manter os códigos existentes; `LanguageInputError` só carrega `invalid_language`.
 
 #### T-002 — Schema do enriquecimento por idioma
 
@@ -611,6 +612,7 @@ A F-21 vai num único PR (`feat/F-21-multi-language`). Cada sessão roda numa co
 - **Critério de aceite**: §2.4 e §2.5; RN-008, RN-009 (forma de dicionário via `conjugations.dictionary`), RF-013 (sem Hangul), RF-012.
 - **Testes**: unitários — inglês válido (com `definition_pt` e `used_form`); `used_form` que não aparece → erro; `used_form` com aspas tipográficas e maiúscula inicial aparece → ok; sem `ipa_us` → obrigatório; coreano válido com conjugações (verbo) e sem (substantivo); verbo sem conjugações → erro; substantivo com conjugações → erro; `dictionary` ≠ forma canônica → erro; `phrasal_verb` → erro; termo `"apple"` no coreano reconhecido → erro; `"apple"` com `recognized: false` → ok; `speech_level` inválido → erro; campo do inglês num coreano (`ipa_us`) → erro (`extra="forbid"`); `enrichment_json_schema` dos dois idiomas sem `$ref`; `to_payload` do coreano com `romanization`, `conjugations`, `speech_level` e sem `recognized`/`example_sentences`; `apply_enrichment_patch`: `definition_pt` em sentido antigo (sem a chave) cria a chave; `pronunciation` grava `ipa_us` no inglês e `romanization` no coreano; 201 caracteres → `too_long`; `definition` vazia → `field_required`; `phrasal_verb` no coreano → `invalid_term_type`; índice inválido → `invalid_sense`.
 - **Complexidade**: Alta.
+- **Ajuste na implementação**: `_check_senses` de `domain/enrichment.py` passou a receber a lista de `is_common` (sem mudar o comportamento) para ser compartilhada; `_check_occurrence_senses` e `_required_text` são importadas de lá. `EnrichmentErrorCode.INVALID_TERM_TYPE` adicionado.
 
 ### 7.3 Fase B — Persistência e perfil
 
