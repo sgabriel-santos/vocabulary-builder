@@ -236,8 +236,6 @@ _CENTS = Decimal("0.01")
 def validate_review_settings(
     *,
     desired_retention: Decimal,
-    new_cards_per_day: int,
-    reviews_per_day: int,
     mastered_stability_days: int,
     leech_lapses: int,
 ) -> ReviewSettings:
@@ -252,10 +250,6 @@ def validate_review_settings(
         raise ReviewInputError(ReviewErrorCode.INVALID_RETENTION, "desired_retention")
 
     ranges = (
-        (new_cards_per_day, NEW_PER_DAY_MIN, NEW_PER_DAY_MAX,
-         ReviewErrorCode.INVALID_NEW_PER_DAY, "new_cards_per_day"),
-        (reviews_per_day, REVIEWS_PER_DAY_MIN, REVIEWS_PER_DAY_MAX,
-         ReviewErrorCode.INVALID_REVIEWS_PER_DAY, "reviews_per_day"),
         (mastered_stability_days, MASTERED_DAYS_MIN, MASTERED_DAYS_MAX,
          ReviewErrorCode.INVALID_MASTERED_THRESHOLD, "mastered_stability_days"),
         (leech_lapses, LEECH_LAPSES_MIN, LEECH_LAPSES_MAX,
@@ -267,8 +261,6 @@ def validate_review_settings(
 
     return ReviewSettings(
         desired_retention=desired_retention.quantize(_CENTS),
-        new_cards_per_day=new_cards_per_day,
-        reviews_per_day=reviews_per_day,
         mastered_stability_days=mastered_stability_days,
         leech_lapses=leech_lapses,
     )

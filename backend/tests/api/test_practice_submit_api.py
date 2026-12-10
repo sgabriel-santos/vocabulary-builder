@@ -192,7 +192,7 @@ async def test_first_submit_creates_the_round_and_the_attempt(
     [call] = llm.calls
     assert "1. give up — senses: (verb) to stop trying; (verb) to stop a habit" in call.user
     assert "2. grumpy — senses: none" in call.user
-    assert "Learner level (CEFR): B1" in call.user
+    assert "Learner level (CEFR): A1" in call.user
     assert "I gived up, I was grumpy" in call.user
 
 

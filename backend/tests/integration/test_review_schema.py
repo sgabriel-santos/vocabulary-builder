@@ -122,18 +122,11 @@ async def test_review_settings_defaults(db_session: AsyncSession) -> None:
     await db_session.refresh(settings)
 
     assert settings.desired_retention == Decimal("0.90")
-    assert (
-        settings.new_cards_per_day,
-        settings.reviews_per_day,
-        settings.mastered_stability_days,
-        settings.leech_lapses,
-    ) == (10, 100, 60, 5)
+    assert (settings.mastered_stability_days, settings.leech_lapses) == (60, 5)
 
 
 RANGES = {
     "desired_retention": ((Decimal("0.80"), Decimal("0.97")), (Decimal("0.79"), Decimal("0.98"))),
-    "new_cards_per_day": ((0, 50), (-1, 51)),
-    "reviews_per_day": ((10, 500), (9, 501)),
     "mastered_stability_days": ((14, 365), (13, 366)),
     "leech_lapses": ((2, 20), (1, 21)),
 }
@@ -261,8 +254,8 @@ def test_migration_0004_backfills_cards_for_terms_that_reached_ready(postgres_ur
             }
             settings = conn.execute(
                 text(
-                    "SELECT desired_retention, new_cards_per_day, reviews_per_day,"
-                    " mastered_stability_days, leech_lapses FROM user_settings WHERE user_id = :u"
+                    "SELECT desired_retention, mastered_stability_days, leech_lapses"
+                    " FROM user_settings WHERE user_id = :u"
                 ),
                 {"u": user_id},
             ).one()
@@ -280,7 +273,7 @@ def test_migration_0004_backfills_cards_for_terms_that_reached_ready(postgres_ur
         assert card.stability is None
         assert card.term_ready_at == first_ready
         assert cards["ready_no_log"].term_ready_at == created
-        assert tuple(settings) == (Decimal("0.90"), 10, 100, 60, 5)
+        assert tuple(settings) == (Decimal("0.90"), 60, 5)
     finally:
         command.upgrade(cfg, "head")
         with engine.begin() as conn:

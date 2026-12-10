@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.review.cards import card_review_view, load_owned_card
 from app.application.review.dto import CardReviewView
-from app.application.review.settings import get_review_settings
+from app.application.review.settings import get_global_review_settings
 
 
 async def set_suspended(
@@ -20,4 +20,4 @@ async def set_suspended(
         # Invalida a nota de um cartão que estava na tela quando foi suspenso (RN-011).
         card.version += 1
     await db.commit()
-    return card_review_view(card, await get_review_settings(db, user_id), now)
+    return card_review_view(card, await get_global_review_settings(db, user_id), now)

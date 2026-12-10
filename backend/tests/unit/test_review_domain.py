@@ -208,8 +208,6 @@ def test_new_card_has_zero_strength() -> None:
 
 VALID = {
     "desired_retention": Decimal("0.90"),
-    "new_cards_per_day": 10,
-    "reviews_per_day": 100,
     "mastered_stability_days": 60,
     "leech_lapses": 5,
 }
@@ -239,8 +237,6 @@ def test_retention_rejected(value: str) -> None:
 @pytest.mark.parametrize(
     ("field", "code", "accepted", "rejected"),
     [
-        ("new_cards_per_day", ReviewErrorCode.INVALID_NEW_PER_DAY, (0, 50), (-1, 51)),
-        ("reviews_per_day", ReviewErrorCode.INVALID_REVIEWS_PER_DAY, (10, 500), (9, 501)),
         (
             "mastered_stability_days",
             ReviewErrorCode.INVALID_MASTERED_THRESHOLD,

@@ -11,7 +11,6 @@ from app.domain.enrichment import (
     EXAMPLE_SENTENCES_MAX,
     INTERESTS_MAX,
     ApplyText,
-    CefrLevel,
     EnrichmentErrorCode,
     EnrichmentInputError,
     EnrichmentPatch,
@@ -498,7 +497,6 @@ def test_day_start_requires_timezone() -> None:
 
 def _settings(**overrides: Any) -> Any:
     fields: dict[str, Any] = {
-        "cefr_level": "B2",
         "interests": "  software, cycling  ",
         "daily_cost_limit_usd": Decimal("0.5"),
     }
@@ -508,7 +506,6 @@ def _settings(**overrides: Any) -> Any:
 def test_valid_settings_are_normalized() -> None:
     settings = _settings()
 
-    assert settings.cefr_level == CefrLevel.B2
     assert settings.interests == "software, cycling"
     assert settings.daily_cost_limit_usd == Decimal("0.50")
 
@@ -526,8 +523,6 @@ def test_cost_limit_bounds_are_accepted(limit: str) -> None:
 @pytest.mark.parametrize(
     ("overrides", "code", "field", "max_"),
     [
-        ({"cefr_level": "D1"}, EnrichmentErrorCode.INVALID_CEFR, "cefr_level", None),
-        ({"cefr_level": "b1"}, EnrichmentErrorCode.INVALID_CEFR, "cefr_level", None),
         (
             {"interests": "x" * (INTERESTS_MAX + 1)},
             EnrichmentErrorCode.TOO_LONG,

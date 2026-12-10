@@ -34,6 +34,7 @@ from app.application.enrichment.prompt import (
     repair_instruction,
 )
 from app.application.enrichment.settings import get_settings
+from app.application.languages.profile import language_settings
 from app.application.review.cards import ensure_card
 from app.domain.enrichment import (
     DEFAULT_DAILY_COST_LIMIT,
@@ -52,6 +53,7 @@ from app.domain.enrichment import (
     to_payload,
     validate_result,
 )
+from app.domain.languages import Language
 from app.domain.terms import TermStatus, normalize_term
 from app.ports.clock import Clock
 from app.ports.llm import (
@@ -116,13 +118,14 @@ async def claim_next(db: AsyncSession, now: datetime) -> ClaimedTerm | None:
     term.processing_id = processing_id
     occurrences = await db.scalars(select(Occurrence).where(Occurrence.term_id == term.id))
     settings = await get_settings(db, term.user_id)
+    level = await language_settings(db, term.user_id, Language(term.language))
     prompt = build_prompt(
         term_text=term.text,
         occurrences=[
             OccurrenceInput(o.id, o.original_text, o.context_sentence, o.captured_at)
             for o in occurrences
         ],
-        cefr_level=settings.cefr_level.value,
+        cefr_level=level.cefr_level.value,
         interests=settings.interests,
     )
     claimed = ClaimedTerm(term.id, term.user_id, processing_id, prompt)

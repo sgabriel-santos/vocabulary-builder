@@ -22,6 +22,7 @@ from app.adapters.db.models import (
     TermEnrichment,
 )
 from app.application.audio.lookup import AudioRef, audio_refs
+from app.application.languages.profile import get_active_language
 from app.application.review.cards import card_mastery, card_state, schedule_seed
 from app.application.review.dto import (
     BackView,
@@ -68,7 +69,7 @@ async def get_session(
     force_card_id: uuid.UUID | None = None,
 ) -> ReviewSessionView:
     """`force_card_id`: cartão a mostrar no lugar do escolhido (desfazer), se for candidato."""
-    settings = await get_review_settings(db, user_id)
+    settings = await get_review_settings(db, user_id, await get_active_language(db, user_id))
     cards = await _candidates(db, user_id)
     counters = await day_counters(db, user_id, now)
     plan = plan_session(

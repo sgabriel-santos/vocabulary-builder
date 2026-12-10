@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.adapters.db.models import Card, PracticeAttempt, PracticeRound, PracticeRoundTerm, Term
 from app.application.enrichment.budget import budget_status
 from app.application.enrichment.errors import DailyLimitReached
-from app.application.enrichment.settings import get_settings
+from app.application.languages.profile import get_active_language, language_settings
 from app.application.practice.config import PracticeConfig
 from app.application.practice.draw import term_senses
 from app.application.practice.dto import (
@@ -38,6 +38,7 @@ from app.application.practice.prompt import PROMPT_VERSION, PromptTerm, build_ev
 from app.application.practice.suggestion_audio import ensure_suggestion_audio
 from app.application.session import SessionFactory
 from app.domain.audio import AudioConfig
+from app.domain.languages import Language
 from app.domain.practice import TERM_COUNT_MAX, TERM_COUNT_MIN, validate_attempt_text
 from app.ports.audio_storage import AudioStorage
 from app.ports.clock import Clock
@@ -101,7 +102,8 @@ async def _submit(deps: SubmitDeps, user_id: uuid.UUID, cmd: SubmitCommand) -> S
         if budget.reached:
             raise DailyLimitReached(budget.spent, budget.limit)
         senses = await term_senses(db, [t.term_id for t in terms if t.term_id is not None])
-        cefr = (await get_settings(db, user_id)).cefr_level.value
+        language = await _terms_language(db, user_id, cmd, terms)
+        cefr = (await language_settings(db, user_id, language)).cefr_level.value
         # Nenhuma transação fica aberta durante a chamada à IA.
         await db.commit()
 
@@ -206,6 +208,20 @@ async def _round_terms(
         .order_by(PracticeRoundTerm.position)
     )
     return [RoundTermView(position, term_id, text) for position, term_id, text in rows]
+
+
+async def _terms_language(
+    db: AsyncSession, user_id: uuid.UUID, cmd: SubmitCommand, terms: Sequence[RoundTermView]
+) -> Language:
+    """Idioma da rodada ou dos termos sorteados; a rodada com idioma entra na T-008."""
+    if cmd.round_id is not None:
+        code = await db.scalar(
+            select(PracticeRound.language).where(PracticeRound.id == cmd.round_id)
+        )
+    else:
+        term_ids = [t.term_id for t in terms if t.term_id is not None]
+        code = await db.scalar(select(Term.language).where(Term.id.in_(term_ids)).limit(1))
+    return Language(code) if code is not None else await get_active_language(db, user_id)
 
 
 async def _drawn_terms(

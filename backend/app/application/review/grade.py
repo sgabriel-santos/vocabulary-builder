@@ -12,7 +12,7 @@ from app.application.review.cards import apply_state, card_state, load_owned_car
 from app.application.review.dto import ReviewSessionView
 from app.application.review.errors import CardStale
 from app.application.review.session import get_session, load_card_content
-from app.application.review.settings import get_review_settings
+from app.application.review.settings import get_global_review_settings
 from app.domain.review import ExerciseType, Rating, RatingSource, apply_grade
 from app.ports.scheduler import Scheduler
 
@@ -39,7 +39,7 @@ async def grade_card(
     if card.version != version or card.suspended:
         raise CardStale
 
-    settings = await get_review_settings(db, user_id)
+    settings = await get_global_review_settings(db, user_id)
     before = card_state(card)
     front = (await load_card_content(db, card)).choice
     scheduled = scheduler.review(

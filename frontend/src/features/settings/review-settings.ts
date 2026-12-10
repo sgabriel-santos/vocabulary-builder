@@ -35,6 +35,8 @@ interface FieldSpec {
   code: ReviewCode;
   min: number;
   max: number;
+  /** Os limites por dia pertencem ao idioma; o resto, ao usuário. */
+  scope: "global" | "language";
 }
 
 /** Faixas e textos da §2.7 do blueprint; o servidor valida de novo. */
@@ -46,6 +48,7 @@ export const REVIEW_FIELDS: readonly FieldSpec[] = [
     code: "invalid_retention",
     min: 0.8,
     max: 0.97,
+    scope: "global",
   },
   {
     field: "new_cards_per_day",
@@ -54,6 +57,7 @@ export const REVIEW_FIELDS: readonly FieldSpec[] = [
     code: "invalid_new_per_day",
     min: 0,
     max: 50,
+    scope: "language",
   },
   {
     field: "reviews_per_day",
@@ -62,6 +66,7 @@ export const REVIEW_FIELDS: readonly FieldSpec[] = [
     code: "invalid_reviews_per_day",
     min: 10,
     max: 500,
+    scope: "language",
   },
   {
     field: "mastered_stability_days",
@@ -70,6 +75,7 @@ export const REVIEW_FIELDS: readonly FieldSpec[] = [
     code: "invalid_mastered_threshold",
     min: 14,
     max: 365,
+    scope: "global",
   },
   {
     field: "leech_lapses",
@@ -78,6 +84,7 @@ export const REVIEW_FIELDS: readonly FieldSpec[] = [
     code: "invalid_leech_threshold",
     min: 2,
     max: 20,
+    scope: "global",
   },
 ];
 
@@ -103,8 +110,8 @@ export function parseIntegerInRange(input: string, min: number, max: number): nu
 export function reviewInputs(settings: Settings): ReviewInputs {
   return {
     desired_retention: Number(settings.desired_retention).toFixed(2).replace(".", ","),
-    new_cards_per_day: String(settings.new_cards_per_day),
-    reviews_per_day: String(settings.reviews_per_day),
+    new_cards_per_day: String(settings.language.new_cards_per_day),
+    reviews_per_day: String(settings.language.reviews_per_day),
     mastered_stability_days: String(settings.mastered_stability_days),
     leech_lapses: String(settings.leech_lapses),
   };

@@ -26,14 +26,18 @@ export function emptySummary() {
 
 export function defaultSettings() {
   return {
-    cefr_level: "B1" as const,
+    language: {
+      language: "en" as const,
+      name: "Inglês",
+      cefr_level: "B1" as const,
+      new_cards_per_day: 10,
+      reviews_per_day: 100,
+    },
     interests: null,
     daily_cost_limit_usd: "0.50",
     spent_today_usd: "0.0000",
     avg_cost_per_term_usd: null,
     desired_retention: "0.90",
-    new_cards_per_day: 10,
-    reviews_per_day: 100,
     mastered_stability_days: 60,
     leech_lapses: 5,
     autoplay_term: false,

@@ -120,19 +120,11 @@ _CENTS = Decimal("0.01")
 
 @dataclass(frozen=True)
 class ValidatedSettings:
-    cefr_level: CefrLevel
     interests: str | None
     daily_cost_limit_usd: Decimal
 
 
-def validate_settings(
-    *, cefr_level: str, interests: str | None, daily_cost_limit_usd: Decimal
-) -> ValidatedSettings:
-    try:
-        level = CefrLevel(cefr_level)
-    except ValueError:
-        raise EnrichmentInputError(EnrichmentErrorCode.INVALID_CEFR, "cefr_level") from None
-
+def validate_settings(*, interests: str | None, daily_cost_limit_usd: Decimal) -> ValidatedSettings:
     cleaned = (interests or "").strip() or None
     if cleaned is not None and len(cleaned) > INTERESTS_MAX:
         raise EnrichmentInputError(EnrichmentErrorCode.TOO_LONG, "interests", INTERESTS_MAX)
@@ -145,7 +137,7 @@ def validate_settings(
     if not (in_range and whole_cents):
         raise EnrichmentInputError(EnrichmentErrorCode.INVALID_COST_LIMIT, "daily_cost_limit_usd")
 
-    return ValidatedSettings(level, cleaned, daily_cost_limit_usd.quantize(_CENTS))
+    return ValidatedSettings(cleaned, daily_cost_limit_usd.quantize(_CENTS))
 
 
 # --- Edição do enriquecimento e frases próprias (RF-007, RF-008) ---

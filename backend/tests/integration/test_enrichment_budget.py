@@ -14,9 +14,12 @@ from app.application.enrichment.budget import (
     spent_today,
 )
 from app.application.enrichment.settings import get_settings, update_settings
+from app.application.languages.profile import language_settings
 from app.application.review.settings import get_review_settings
 from app.domain.enrichment import CefrLevel, ValidatedSettings
+from app.domain.languages import Language, LanguageSettings
 from app.domain.review import ReviewSettings
+from tests.factories import make_user_language
 
 # 12:00 em Brasília; o dia começou às 03:00 UTC.
 NOW = datetime(2026, 12, 3, 15, tzinfo=UTC)
@@ -187,34 +190,64 @@ async def test_settings_default_without_row(db_session: AsyncSession) -> None:
 
     settings = await get_settings(db_session, user.id)
 
-    assert settings == ValidatedSettings(CefrLevel.B1, None, Decimal("0.50"))
+    assert settings == ValidatedSettings(None, Decimal("0.50"))
 
 
 async def test_update_settings_creates_then_updates(db_session: AsyncSession) -> None:
     user = await _user(db_session)
+    await make_user_language(db_session, user)
 
     await update_settings(
         db_session,
         user.id,
-        ValidatedSettings(CefrLevel.B2, "cycling", Decimal("1.00")),
+        Language.EN,
+        LanguageSettings(CefrLevel.B2, 10, 100),
+        ValidatedSettings("cycling", Decimal("1.00")),
         ReviewSettings(),
         NOW,
     )
     review = ReviewSettings(Decimal("0.85"), 20, 200, 90, 8)
     later = NOW + timedelta(hours=1)
     await update_settings(
-        db_session, user.id, ValidatedSettings(CefrLevel.C1, None, Decimal("0")), review, later
+        db_session,
+        user.id,
+        Language.EN,
+        LanguageSettings(CefrLevel.C1, 20, 200),
+        ValidatedSettings(None, Decimal("0")),
+        review,
+        later,
     )
 
-    settings = await get_settings(db_session, user.id)
-    assert settings == ValidatedSettings(CefrLevel.C1, None, Decimal("0.00"))
-    assert await get_review_settings(db_session, user.id) == review
+    assert await get_settings(db_session, user.id) == ValidatedSettings(None, Decimal("0.00"))
+    assert await get_review_settings(db_session, user.id, Language.EN) == review
+    assert (await language_settings(db_session, user.id, Language.EN)).cefr_level == CefrLevel.C1
     rows = (await db_session.scalars(select(UserSettings))).all()
     assert [r.user_id for r in rows if r.user_id == user.id] == [user.id]
     row = await db_session.scalar(select(UserSettings).where(UserSettings.user_id == user.id))
     assert row is not None
     await db_session.refresh(row)
     assert row.updated_at == later
+
+
+async def test_update_settings_only_touches_the_given_language(db_session: AsyncSession) -> None:
+    user = await _user(db_session)
+    await make_user_language(db_session, user, Language.EN, cefr_level="B2")
+    await make_user_language(db_session, user, Language.KO, cefr_level="A1", active=False)
+
+    await update_settings(
+        db_session,
+        user.id,
+        Language.KO,
+        LanguageSettings(CefrLevel.A2, 2, 30),
+        ValidatedSettings(None, Decimal("0.50")),
+        ReviewSettings(),
+        NOW,
+    )
+
+    en = await language_settings(db_session, user.id, Language.EN)
+    ko = await language_settings(db_session, user.id, Language.KO)
+    assert (en.cefr_level, en.new_cards_per_day) == (CefrLevel.B2, 10)
+    assert (ko.cefr_level, ko.new_cards_per_day, ko.reviews_per_day) == (CefrLevel.A2, 2, 30)
 
 
 async def test_update_settings_does_not_touch_terms(db_session: AsyncSession) -> None:
@@ -226,7 +259,9 @@ async def test_update_settings_does_not_touch_terms(db_session: AsyncSession) ->
     await update_settings(
         db_session,
         user.id,
-        ValidatedSettings(CefrLevel.C2, None, Decimal("0.50")),
+        Language.EN,
+        LanguageSettings(CefrLevel.C2),
+        ValidatedSettings(None, Decimal("0.50")),
         ReviewSettings(),
         NOW,
     )
@@ -241,9 +276,11 @@ async def test_settings_are_per_user(db_session: AsyncSession) -> None:
     await update_settings(
         db_session,
         other.id,
-        ValidatedSettings(CefrLevel.C2, "x", Decimal("5.00")),
+        Language.EN,
+        LanguageSettings(CefrLevel.C2),
+        ValidatedSettings("x", Decimal("5.00")),
         ReviewSettings(),
         NOW,
     )
 
-    assert (await get_settings(db_session, user.id)).cefr_level == CefrLevel.B1
+    assert (await get_settings(db_session, user.id)).interests is None

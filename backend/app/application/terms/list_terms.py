@@ -9,7 +9,7 @@ from app.adapters.db.models import Card, Occurrence, Term, TermEnrichment
 from app.application.enrichment.budget import budget_status
 from app.application.review.cards import card_mastery, card_strength, mastery_sql
 from app.application.review.dto import CardBadgeView
-from app.application.review.settings import get_review_settings
+from app.application.review.settings import get_global_review_settings
 from app.application.terms.dto import TermListItem, TermPage
 from app.domain.review import CardSkill, Mastery, ReviewSettings
 from app.domain.terms import TermStatus, unify_quotes
@@ -66,7 +66,7 @@ async def list_terms(
     mastery: MasteryFilter = "all",
     now: datetime,
 ) -> TermPage:
-    settings = await get_review_settings(db, user_id)
+    settings = await get_global_review_settings(db, user_id)
     occ_stats = (
         select(
             Occurrence.term_id,

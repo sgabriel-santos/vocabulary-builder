@@ -10,14 +10,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.db.models import Card, PracticeRound, PracticeRoundTerm, Term, TermEnrichment
 from app.application.practice.dto import DrawnTermView, DrawView, SenseView
-from app.application.review.settings import get_review_settings
+from app.application.review.settings import get_global_review_settings
 from app.domain.practice import RECENT_ROUNDS, DrawCandidate, draw_terms
 from app.domain.review import Phase, mastery
 
 
 async def eligible_candidates(db: AsyncSession, user_id: uuid.UUID) -> list[DrawCandidate]:
     """Termos com cartão não suspenso já revisado; `reps > 0` exclui `new` (RN-001)."""
-    settings = await get_review_settings(db, user_id)
+    settings = await get_global_review_settings(db, user_id)
     rows = await db.execute(
         select(Card.term_id, Card.reps, Card.phase, Card.stability, Card.lapses)
         .join(Term, Term.id == Card.term_id)

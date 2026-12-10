@@ -67,6 +67,10 @@ export function messageFor(info: ErrorInfo): string {
       return "Informe um valor entre US$ 0,00 e US$ 10,00.";
     case "invalid_cefr":
       return "Escolha um nível entre A1 e C2.";
+    case "language_not_studied":
+      return "Este idioma não está no seu perfil.";
+    case "invalid_language":
+      return "Idioma não suportado.";
     case "invalid_retention":
       return "Informe uma retenção entre 0,80 e 0,97.";
     case "invalid_new_per_day":

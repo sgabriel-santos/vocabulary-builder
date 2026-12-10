@@ -11,14 +11,18 @@ import { SettingsForm } from "./SettingsForm";
 type Settings = components["schemas"]["SettingsResponse"];
 
 const SETTINGS: Settings = {
-  cefr_level: "B1",
+  language: {
+    language: "en",
+    name: "Inglês",
+    cefr_level: "B1",
+    new_cards_per_day: 10,
+    reviews_per_day: 100,
+  },
   interests: "tecnologia",
   daily_cost_limit_usd: "0.50",
   spent_today_usd: "0.0032",
   avg_cost_per_term_usd: "0.0016",
   desired_retention: "0.90",
-  new_cards_per_day: 10,
-  reviews_per_day: 100,
   mastered_stability_days: 60,
   leech_lapses: 5,
   autoplay_term: false,
@@ -32,13 +36,13 @@ function serveSettings(initial: Settings = SETTINGS) {
     http.get("/api/v1/settings", ({ response }) => response(200).json(current)),
     http.put("/api/v1/settings", async ({ request, response }) => {
       const body = (await request.json()) as {
-        cefr_level: Settings["cefr_level"];
+        language: { cefr_level: Settings["language"]["cefr_level"] };
         interests: string | null;
         daily_cost_limit_usd: string;
         desired_retention: string;
       };
       sent.push(body);
-      current = { ...current, ...body };
+      current = { ...current, ...body, language: { ...current.language, ...body.language } };
       return response(200).json(current);
     }),
   );
@@ -50,7 +54,7 @@ describe("SettingsForm", () => {
     serveSettings();
     await renderWithRouter(<SettingsForm />);
 
-    expect(await screen.findByRole("combobox", { name: "Nível de inglês" })).toHaveTextContent(
+    expect(await screen.findByRole("combobox", { name: "Nível em inglês" })).toHaveTextContent(
       "B1",
     );
     expect(screen.getByLabelText("Interesses")).toHaveValue("tecnologia");
@@ -73,7 +77,7 @@ describe("SettingsForm", () => {
     await renderWithRouter(<SettingsForm />);
     const user = userEvent.setup();
 
-    await user.click(await screen.findByRole("combobox", { name: "Nível de inglês" }));
+    await user.click(await screen.findByRole("combobox", { name: "Nível em inglês" }));
     await user.click(await screen.findByRole("option", { name: "C1" }));
     await user.clear(screen.getByLabelText("Interesses"));
     const limit = screen.getByLabelText("Limite diário de IA (US$)");
@@ -84,12 +88,10 @@ describe("SettingsForm", () => {
     expect(await screen.findByText("Configurações salvas.")).toBeInTheDocument();
     expect(sent).toEqual([
       {
-        cefr_level: "C1",
+        language: { language: "en", cefr_level: "C1", new_cards_per_day: 10, reviews_per_day: 100 },
         interests: null,
         daily_cost_limit_usd: "0.75",
         desired_retention: "0.90",
-        new_cards_per_day: 10,
-        reviews_per_day: 100,
         mastered_stability_days: 60,
         leech_lapses: 5,
         autoplay_term: false,
@@ -127,6 +129,32 @@ describe("SettingsForm", () => {
     expect(await screen.findByText("Interesses aceita até 500 caracteres.")).toBeInTheDocument();
   });
 
+  describe("seção do idioma", () => {
+    it("mostra o nome do idioma e o rótulo do nível em minúsculas", async () => {
+      serveSettings({
+        ...SETTINGS,
+        language: { ...SETTINGS.language, language: "ko", name: "Coreano", cefr_level: "A1" },
+      });
+      await renderWithRouter(<SettingsForm />);
+
+      expect(await screen.findByText("Idioma: Coreano")).toBeInTheDocument();
+      expect(screen.getByRole("combobox", { name: "Nível em coreano" })).toHaveTextContent("A1");
+    });
+
+    it("salva enviando o idioma exibido", async () => {
+      const sent = serveSettings({
+        ...SETTINGS,
+        language: { ...SETTINGS.language, language: "ko", name: "Coreano" },
+      });
+      await renderWithRouter(<SettingsForm />);
+
+      await userEvent.setup().click(await screen.findByRole("button", { name: "Salvar" }));
+
+      expect(await screen.findByText("Configurações salvas.")).toBeInTheDocument();
+      expect(sent[0]).toMatchObject({ language: { language: "ko", cefr_level: "B1" } });
+    });
+  });
+
   describe("seção Revisão", () => {
     it("carrega os valores com a retenção em vírgula e as explicações", async () => {
       serveSettings();
@@ -160,8 +188,7 @@ describe("SettingsForm", () => {
       expect(await screen.findByText("Configurações salvas.")).toBeInTheDocument();
       expect(sent[0]).toMatchObject({
         desired_retention: "0.92",
-        new_cards_per_day: 0,
-        reviews_per_day: 100,
+        language: { language: "en", new_cards_per_day: 0, reviews_per_day: 100 },
         mastered_stability_days: 60,
         leech_lapses: 5,
       });

@@ -13,7 +13,7 @@ from app.application.review.errors import CardStale
 from app.application.review.grade import grade_card
 from app.domain.review import Rating
 from app.domain.terms import TermStatus
-from tests.factories import make_card, make_enrichment, make_term
+from tests.factories import make_card, make_enrichment, make_term, make_user_language
 from tests.fakes.clock import FakeClock
 
 
@@ -25,6 +25,7 @@ async def committed_card(engine: AsyncEngine, fake_clock: FakeClock) -> AsyncIte
         user = User(email="review-concurrency@example.com", password_hash="x")
         db.add(user)
         await db.flush()
+        await make_user_language(db, user)
         term = await make_term(db, user, "give up")
         term.status = TermStatus.READY
         await make_enrichment(db, term)

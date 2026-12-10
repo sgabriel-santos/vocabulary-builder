@@ -251,11 +251,14 @@ async def test_extend_brings_reviews_beyond_the_daily_limit(
     await auth_client.put(
         "/api/v1/settings",
         json={
-            "cefr_level": "B1",
+            "language": {
+                "language": "en",
+                "cefr_level": "B1",
+                "new_cards_per_day": 10,
+                "reviews_per_day": 10,
+            },
             "daily_cost_limit_usd": "0.50",
             "desired_retention": "0.90",
-            "new_cards_per_day": 10,
-            "reviews_per_day": 10,
             "mastered_stability_days": 60,
             "leech_lapses": 5,
         },

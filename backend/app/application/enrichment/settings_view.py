@@ -13,21 +13,40 @@ from app.application.enrichment.settings import (
     get_settings,
     update_settings,
 )
-from app.application.review.settings import get_review_settings
+from app.application.languages.errors import LanguageNotStudied
+from app.application.languages.profile import (
+    get_active_language,
+    language_settings,
+    studying_languages,
+)
+from app.application.review.settings import get_global_review_settings
 from app.domain.enrichment import CefrLevel, validate_settings
+from app.domain.languages import (
+    LANGUAGES,
+    Language,
+    parse_language,
+    validate_language_settings,
+)
 from app.domain.review import validate_review_settings
 
 
 @dataclass(frozen=True)
-class SettingsView:
+class LanguageSettingsView:
+    language: Language
+    name: str
     cefr_level: CefrLevel
+    new_cards_per_day: int
+    reviews_per_day: int
+
+
+@dataclass(frozen=True)
+class SettingsView:
+    language: LanguageSettingsView
     interests: str | None
     daily_cost_limit_usd: Decimal
     spent_today_usd: Decimal
     avg_cost_per_term_usd: Decimal | None
     desired_retention: Decimal
-    new_cards_per_day: int
-    reviews_per_day: int
     mastered_stability_days: int
     leech_lapses: int
     autoplay_term: bool
@@ -36,17 +55,23 @@ class SettingsView:
 
 async def get_settings_view(db: AsyncSession, user_id: uuid.UUID, now: datetime) -> SettingsView:
     settings = await get_settings(db, user_id)
-    review = await get_review_settings(db, user_id)
+    review = await get_global_review_settings(db, user_id)
     autoplay = await get_autoplay_settings(db, user_id)
+    active = await get_active_language(db, user_id)
+    values = await language_settings(db, user_id, active)
     return SettingsView(
-        cefr_level=settings.cefr_level,
+        language=LanguageSettingsView(
+            language=active,
+            name=LANGUAGES[active].name_pt,
+            cefr_level=values.cefr_level,
+            new_cards_per_day=values.new_cards_per_day,
+            reviews_per_day=values.reviews_per_day,
+        ),
         interests=settings.interests,
         daily_cost_limit_usd=settings.daily_cost_limit_usd,
         spent_today_usd=await spent_today(db, user_id, now),
         avg_cost_per_term_usd=await avg_cost_per_term(db, user_id, now),
         desired_retention=review.desired_retention,
-        new_cards_per_day=review.new_cards_per_day,
-        reviews_per_day=review.reviews_per_day,
         mastered_stability_days=review.mastered_stability_days,
         leech_lapses=review.leech_lapses,
         autoplay_term=autoplay.term,
@@ -59,30 +84,35 @@ async def save_settings(
     user_id: uuid.UUID,
     now: datetime,
     *,
+    language: str,
     cefr_level: str,
+    new_cards_per_day: int,
+    reviews_per_day: int,
     interests: str | None,
     daily_cost_limit_usd: Decimal,
     desired_retention: Decimal,
-    new_cards_per_day: int,
-    reviews_per_day: int,
     mastered_stability_days: int,
     leech_lapses: int,
     autoplay_term: bool | None = None,
     autoplay_sentence: bool | None = None,
 ) -> SettingsView:
-    validated = validate_settings(
-        cefr_level=cefr_level, interests=interests, daily_cost_limit_usd=daily_cost_limit_usd
+    code = parse_language(language)
+    validated = validate_settings(interests=interests, daily_cost_limit_usd=daily_cost_limit_usd)
+    per_language = validate_language_settings(
+        cefr_level=cefr_level, new_cards_per_day=new_cards_per_day, reviews_per_day=reviews_per_day
     )
     review = validate_review_settings(
         desired_retention=desired_retention,
-        new_cards_per_day=new_cards_per_day,
-        reviews_per_day=reviews_per_day,
         mastered_stability_days=mastered_stability_days,
         leech_lapses=leech_lapses,
     )
+    if code not in await studying_languages(db, user_id):
+        raise LanguageNotStudied(code.value)
     await update_settings(
         db,
         user_id,
+        code,
+        per_language,
         validated,
         review,
         now,

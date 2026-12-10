@@ -30,10 +30,11 @@ from app.application.enrichment.process import (
 )
 from app.application.enrichment.prompt import PROMPT_VERSION
 from app.domain.enrichment import ProcessingOutcome, ProviderOperation, SentenceOrigin
+from app.domain.languages import Language
 from app.domain.review import Phase
 from app.domain.terms import TermStatus
 from app.ports.llm import LLMConfigError, LLMResult, LLMTransientError
-from tests.factories import make_card, make_term
+from tests.factories import make_card, make_term, make_user_language
 from tests.fakes.clock import FakeClock
 from tests.fakes.llm import FakeCall, FakeLLMProvider, enrichment_result, fake_result
 
@@ -606,6 +607,20 @@ async def test_config_error_fails_without_retry(
 async def _set_limit(db: AsyncSession, user: User, limit: str) -> None:
     db.add(UserSettings(user_id=user.id, daily_cost_limit_usd=Decimal(limit)))
     await db.flush()
+
+
+async def test_claim_uses_the_level_of_the_term_language(
+    db_session: AsyncSession, fake_clock: FakeClock
+) -> None:
+    user = await _user(db_session)
+    await make_user_language(db_session, user, Language.EN, cefr_level="C1")
+    await make_user_language(db_session, user, Language.KO, cefr_level="A1", active=False)
+    await _pending(db_session, user, "사과", language=Language.KO)
+
+    claimed = await claim_next(db_session, fake_clock.now())
+
+    assert claimed is not None
+    assert "Learner level (CEFR): A1" in claimed.prompt.user
 
 
 async def test_claim_skips_user_with_daily_limit_reached(

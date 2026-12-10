@@ -4,25 +4,21 @@ import uuid
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.adapters.db.models import UserSettings
-from app.domain.enrichment import (
-    DEFAULT_CEFR_LEVEL,
-    DEFAULT_DAILY_COST_LIMIT,
-    CefrLevel,
-    ValidatedSettings,
-)
+from app.adapters.db.models import UserLanguage, UserSettings
+from app.domain.enrichment import DEFAULT_DAILY_COST_LIMIT, ValidatedSettings
+from app.domain.languages import Language, LanguageSettings
 from app.domain.review import ReviewSettings
 
 
 async def get_settings(db: AsyncSession, user_id: uuid.UUID) -> ValidatedSettings:
     row = await db.scalar(select(UserSettings).where(UserSettings.user_id == user_id))
     if row is None:
-        return ValidatedSettings(DEFAULT_CEFR_LEVEL, None, DEFAULT_DAILY_COST_LIMIT)
-    return ValidatedSettings(CefrLevel(row.cefr_level), row.interests, row.daily_cost_limit_usd)
+        return ValidatedSettings(None, DEFAULT_DAILY_COST_LIMIT)
+    return ValidatedSettings(row.interests, row.daily_cost_limit_usd)
 
 
 @dataclass(frozen=True)
@@ -43,6 +39,8 @@ async def get_autoplay_settings(db: AsyncSession, user_id: uuid.UUID) -> Autopla
 async def update_settings(
     db: AsyncSession,
     user_id: uuid.UUID,
+    language: Language,
+    language_values: LanguageSettings,
     settings: ValidatedSettings,
     review: ReviewSettings,
     now: datetime,
@@ -50,17 +48,16 @@ async def update_settings(
     autoplay_term: bool | None = None,
     autoplay_sentence: bool | None = None,
 ) -> None:
-    """Não reprocessa termos nem altera cartões: valem dali em diante (RN-015 da E2 e da E3).
+    """Globais e linha do idioma na mesma transação (§4.2).
+
+    Não reprocessa termos nem altera cartões: valem dali em diante (RN-015 da E2 e da E3).
 
     Autoplay `None` mantém o valor salvo (ou o padrão, na primeira gravação).
     """
     values: dict[str, object] = {
-        "cefr_level": settings.cefr_level.value,
         "interests": settings.interests,
         "daily_cost_limit_usd": settings.daily_cost_limit_usd,
         "desired_retention": review.desired_retention,
-        "new_cards_per_day": review.new_cards_per_day,
-        "reviews_per_day": review.reviews_per_day,
         "mastered_stability_days": review.mastered_stability_days,
         "leech_lapses": review.leech_lapses,
         # O upsert não dispara o onupdate do modelo.
@@ -70,6 +67,16 @@ async def update_settings(
         values["autoplay_term"] = autoplay_term
     if autoplay_sentence is not None:
         values["autoplay_sentence"] = autoplay_sentence
+    await db.execute(
+        update(UserLanguage)
+        .where(UserLanguage.user_id == user_id, UserLanguage.language == language.value)
+        .values(
+            cefr_level=language_values.cefr_level.value,
+            new_cards_per_day=language_values.new_cards_per_day,
+            reviews_per_day=language_values.reviews_per_day,
+            updated_at=now,
+        )
+    )
     await db.execute(
         pg_insert(UserSettings)
         .values(user_id=user_id, **values)

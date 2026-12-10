@@ -576,7 +576,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "term_required" | "term_no_alnum" | "too_long" | "invalid_url" | "invalid_timestamp" | "notes_overflow" | "batch_too_large" | "no_valid_lines" | "term_not_found" | "occurrence_not_found" | "term_conflict" | "field_required" | "invalid_sense" | "no_enrichment" | "term_processing" | "daily_limit_reached" | "merge_stale" | "no_merge_proposal" | "sentence_required" | "sentence_not_found" | "sentence_not_editable" | "invalid_cefr" | "invalid_cost_limit" | "invalid_retention" | "invalid_new_per_day" | "invalid_reviews_per_day" | "invalid_mastered_threshold" | "invalid_leech_threshold" | "card_not_found" | "card_stale" | "review_not_found" | "undo_unavailable" | "audio_not_found" | "audio_not_failed" | "text_required" | "practice_request_invalid" | "practice_round_not_found" | "practice_attempt_not_found" | "recording_not_found" | "practice_terms_unavailable" | "evaluation_unavailable" | "recording_too_large" | "recording_unsupported";
+            code: "term_required" | "term_no_alnum" | "too_long" | "invalid_url" | "invalid_timestamp" | "notes_overflow" | "batch_too_large" | "no_valid_lines" | "term_not_found" | "occurrence_not_found" | "term_conflict" | "field_required" | "invalid_sense" | "no_enrichment" | "term_processing" | "daily_limit_reached" | "merge_stale" | "no_merge_proposal" | "sentence_required" | "sentence_not_found" | "sentence_not_editable" | "invalid_cefr" | "invalid_cost_limit" | "invalid_retention" | "invalid_new_per_day" | "invalid_reviews_per_day" | "invalid_mastered_threshold" | "invalid_leech_threshold" | "card_not_found" | "card_stale" | "review_not_found" | "undo_unavailable" | "audio_not_found" | "audio_not_failed" | "text_required" | "practice_request_invalid" | "practice_round_not_found" | "practice_attempt_not_found" | "recording_not_found" | "practice_terms_unavailable" | "evaluation_unavailable" | "recording_too_large" | "recording_unsupported" | "invalid_language" | "language_not_studied";
             /** Field */
             field?: string | null;
             /** Max */
@@ -802,7 +802,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "term_required" | "term_no_alnum" | "too_long" | "invalid_url" | "invalid_timestamp" | "notes_overflow" | "batch_too_large" | "no_valid_lines" | "term_not_found" | "occurrence_not_found" | "term_conflict" | "field_required" | "invalid_sense" | "no_enrichment" | "term_processing" | "daily_limit_reached" | "merge_stale" | "no_merge_proposal" | "sentence_required" | "sentence_not_found" | "sentence_not_editable" | "invalid_cefr" | "invalid_cost_limit" | "invalid_retention" | "invalid_new_per_day" | "invalid_reviews_per_day" | "invalid_mastered_threshold" | "invalid_leech_threshold" | "card_not_found" | "card_stale" | "review_not_found" | "undo_unavailable" | "audio_not_found" | "audio_not_failed" | "text_required" | "practice_request_invalid" | "practice_round_not_found" | "practice_attempt_not_found" | "recording_not_found" | "practice_terms_unavailable" | "evaluation_unavailable" | "recording_too_large" | "recording_unsupported";
+            code: "term_required" | "term_no_alnum" | "too_long" | "invalid_url" | "invalid_timestamp" | "notes_overflow" | "batch_too_large" | "no_valid_lines" | "term_not_found" | "occurrence_not_found" | "term_conflict" | "field_required" | "invalid_sense" | "no_enrichment" | "term_processing" | "daily_limit_reached" | "merge_stale" | "no_merge_proposal" | "sentence_required" | "sentence_not_found" | "sentence_not_editable" | "invalid_cefr" | "invalid_cost_limit" | "invalid_retention" | "invalid_new_per_day" | "invalid_reviews_per_day" | "invalid_mastered_threshold" | "invalid_leech_threshold" | "card_not_found" | "card_stale" | "review_not_found" | "undo_unavailable" | "audio_not_found" | "audio_not_failed" | "text_required" | "practice_request_invalid" | "practice_round_not_found" | "practice_attempt_not_found" | "recording_not_found" | "practice_terms_unavailable" | "evaluation_unavailable" | "recording_too_large" | "recording_unsupported" | "invalid_language" | "language_not_studied";
             /** Field */
             field?: string | null;
             /** Max */
@@ -900,6 +900,33 @@ export interface components {
              * @enum {string}
              */
             database: "ok" | "unavailable";
+        };
+        /**
+         * Language
+         * @enum {string}
+         */
+        Language: "en" | "ko";
+        /** LanguageSettingsResponse */
+        LanguageSettingsResponse: {
+            language: components["schemas"]["Language"];
+            /** Name */
+            name: string;
+            cefr_level: components["schemas"]["CefrLevel"];
+            /** New Cards Per Day */
+            new_cards_per_day: number;
+            /** Reviews Per Day */
+            reviews_per_day: number;
+        };
+        /** LanguageSettingsUpdate */
+        LanguageSettingsUpdate: {
+            /** Language */
+            language: string;
+            /** Cefr Level */
+            cefr_level: string;
+            /** New Cards Per Day */
+            new_cards_per_day: number;
+            /** Reviews Per Day */
+            reviews_per_day: number;
         };
         /** LastAttemptOut */
         LastAttemptOut: {
@@ -1222,7 +1249,7 @@ export interface components {
          * @description Valores em US$ como string decimal, sem perda de precisão.
          */
         SettingsResponse: {
-            cefr_level: components["schemas"]["CefrLevel"];
+            language: components["schemas"]["LanguageSettingsResponse"];
             /** Interests */
             interests: string | null;
             /** Daily Cost Limit Usd */
@@ -1233,10 +1260,6 @@ export interface components {
             avg_cost_per_term_usd: string | null;
             /** Desired Retention */
             desired_retention: string;
-            /** New Cards Per Day */
-            new_cards_per_day: number;
-            /** Reviews Per Day */
-            reviews_per_day: number;
             /** Mastered Stability Days */
             mastered_stability_days: number;
             /** Leech Lapses */
@@ -1248,18 +1271,13 @@ export interface components {
         };
         /** SettingsUpdateRequest */
         SettingsUpdateRequest: {
-            /** Cefr Level */
-            cefr_level: string;
+            language: components["schemas"]["LanguageSettingsUpdate"];
             /** Interests */
             interests?: string | null;
             /** Daily Cost Limit Usd */
             daily_cost_limit_usd: number | string;
             /** Desired Retention */
             desired_retention: number | string;
-            /** New Cards Per Day */
-            new_cards_per_day: number;
-            /** Reviews Per Day */
-            reviews_per_day: number;
             /** Mastered Stability Days */
             mastered_stability_days: number;
             /** Leech Lapses */

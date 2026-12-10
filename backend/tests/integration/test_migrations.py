@@ -326,3 +326,60 @@ def test_migration_0007_downgrade_drops_non_english_terms(postgres_url: str) -> 
         with engine.begin() as conn:
             conn.execute(text("DELETE FROM users WHERE id = :u"), {"u": user_id})
         engine.dispose()
+
+
+def test_migration_0008_downgrade_restores_columns_from_english_profile(
+    postgres_url: str,
+) -> None:
+    cfg = alembic_config(postgres_url)
+    engine = create_engine(postgres_url)
+    user_id = uuid.uuid4()
+    try:
+        with engine.begin() as conn:
+            conn.execute(
+                text("INSERT INTO users (id, email, password_hash) VALUES (:id, :e, 'x')"),
+                {"id": user_id, "e": "d8@example.com"},
+            )
+            conn.execute(text("INSERT INTO user_settings (user_id) VALUES (:u)"), {"u": user_id})
+            for language, level, new, reviews, active in (
+                ("en", "C1", 20, 200, True),
+                ("ko", "A2", 3, 30, False),
+            ):
+                conn.execute(
+                    text(
+                        "INSERT INTO user_languages (user_id, language, cefr_level,"
+                        " new_cards_per_day, reviews_per_day, active, created_at, updated_at)"
+                        " VALUES (:u, :l, :c, :n, :r, :a, now(), now())"
+                    ),
+                    {"u": user_id, "l": language, "c": level, "n": new, "r": reviews, "a": active},
+                )
+
+        command.downgrade(cfg, "0007")
+
+        with engine.connect() as conn:
+            restored = conn.execute(
+                text(
+                    "SELECT cefr_level, new_cards_per_day, reviews_per_day"
+                    " FROM user_settings WHERE user_id = :u"
+                ),
+                {"u": user_id},
+            ).one()
+        assert tuple(restored) == ("C1", 20, 200)
+
+        command.upgrade(cfg, "head")
+
+        with engine.connect() as conn:
+            columns = set(
+                conn.scalars(
+                    text(
+                        "SELECT column_name FROM information_schema.columns"
+                        " WHERE table_name = 'user_settings'"
+                    )
+                )
+            )
+        assert not columns & {"cefr_level", "new_cards_per_day", "reviews_per_day"}
+    finally:
+        command.upgrade(cfg, "head")
+        with engine.begin() as conn:
+            conn.execute(text("DELETE FROM users WHERE id = :u"), {"u": user_id})
+        engine.dispose()
