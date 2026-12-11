@@ -24,6 +24,7 @@ from app.application.practice.errors import PracticeRoundNotFound
 from app.application.practice.submit import SubmitCommand, SubmitDeps, submit_attempt
 from app.application.session import SessionFactory
 from app.domain.audio import AudioConfig
+from app.domain.languages import Language
 from app.domain.review import Phase
 from app.ports.llm import LLMResult
 from tests.factories import make_card, make_practice_round, make_term, single_session_factory
@@ -39,7 +40,7 @@ CONFIG = PracticeConfig(
     recording_max_bytes=2_000_000,
 )
 AUDIO_CONFIG = AudioConfig(
-    voice="en-US-Chirp3-HD-Achird",
+    voices={Language.EN: "en-US-Chirp3-HD-Achird", Language.KO: None},
     usd_per_mchar=Decimal("30"),
     free_chars_per_month=900_000,
     stop_at_free_tier=True,
@@ -221,3 +222,21 @@ async def test_concurrent_resubmits_create_two_attempts(
             .where(PracticeAttempt.round_id == practice_round.id)
         )
     assert count == 2
+
+
+async def test_korean_round_evaluates_with_the_korean_system_prompt(
+    db_session: AsyncSession, user: User, fake_clock: FakeClock
+) -> None:
+    term = await make_term(db_session, user, "먹다", language=Language.KO)
+    await make_card(db_session, term, **_REVIEWED)
+    llm = FakeLLMProvider([_valid()])
+    deps = _deps(single_session_factory(db_session), llm, fake_clock)
+    cmd = SubmitCommand(round_id=None, term_ids=[term.id], text="저는 밥을 먹었어요.")
+
+    await submit_attempt(deps, user_id=user.id, cmd=cmd)
+
+    assert "must be written in Hangul" in llm.calls[0].system
+    assert llm.calls[0].user.startswith("Language: Korean\n")
+    stored = await db_session.scalar(select(PracticeAttempt))
+    assert stored is not None
+    assert stored.prompt_version == "evaluate_sentence.v2.ko"

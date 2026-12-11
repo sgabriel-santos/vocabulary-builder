@@ -730,6 +730,8 @@ A F-21 vai num único PR (`feat/F-21-multi-language`). Cada sessão roda numa co
 - **Testes**: unitários — prompt do coreano com a regra do Hangul e sem a do inglês; idioma e nível na mensagem; arquivo lido uma vez por idioma. Integração — envio numa rodada coreana chama o fake com o system prompt do coreano.
 - **Complexidade**: Média.
 
+- **Ajuste na implementação (sessão 11)**: `evaluate.py` não mudou (recebe o prompt pronto). `PROMPT_VERSION` virou `prompt_version(language)`; `system_prompt(language)` concatena `evaluate_sentence_v2.md` (com `{language_name}`) e a seção do idioma. O v1 foi removido; `tests/factories.py` e o teste de envio usam `evaluate_sentence.v2.en`. A regra "texto misto" do base cita o idioma estudado.
+
 #### T-014 — Suíte de isolamento entre usuários
 
 - **O que**: `tests/api/test_isolation.py` (§6.9); corrigir qualquer rota que vaze (não esperado: `ownership.py` e os filtros por `user_id` já existem).
@@ -738,6 +740,8 @@ A F-21 vai num único PR (`feat/F-21-multi-language`). Cada sessão roda numa co
 - **Critério de aceite**: RF-017, critério 8.
 - **Testes**: os da §6.9 (API), incluindo o teste de cobertura das rotas com parâmetro de caminho.
 - **Complexidade**: Média.
+
+- **Ajuste na implementação (sessão 11)**: probes em `PROBES` (dados puros). `POST /terms/{id}/merge` com o termo do outro como absorvido aceita 404 ou 409 (`no_merge_proposal`, como no teste existente); envio da prática com `term_ids` do outro devolve 409 `practice_terms_unavailable`. O instantâneo compara todas as linhas das tabelas de dados antes e depois.
 
 ### 7.7 Fase F — Frontend
 

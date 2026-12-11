@@ -6,9 +6,14 @@ from functools import cache
 from pathlib import Path
 
 from app.application.practice.dto import SenseView
+from app.domain.languages import Language
 
-PROMPT_VERSION = "evaluate_sentence.v1"
-_SYSTEM_PROMPT_FILE = Path(__file__).parent / "prompts" / "evaluate_sentence_v1.md"
+_PROMPTS_DIR = Path(__file__).parent / "prompts"
+_LANGUAGE_NAMES = {Language.EN: "English", Language.KO: "Korean"}
+
+
+def prompt_version(language: Language) -> str:
+    return f"evaluate_sentence.v2.{language.value}"
 
 
 @dataclass(frozen=True)
@@ -25,8 +30,12 @@ class EvaluationPrompt:
 
 
 @cache
-def system_prompt() -> str:
-    return _SYSTEM_PROMPT_FILE.read_text(encoding="utf-8")
+def system_prompt(language: Language) -> str:
+    base = (_PROMPTS_DIR / "evaluate_sentence_v2.md").read_text(encoding="utf-8")
+    section = (_PROMPTS_DIR / f"evaluate_sentence_v2.{language.value}.md").read_text(
+        encoding="utf-8"
+    )
+    return base.replace("{language_name}", _LANGUAGE_NAMES[language]) + section
 
 
 def _term_line(term: PromptTerm) -> str:
@@ -35,9 +44,10 @@ def _term_line(term: PromptTerm) -> str:
 
 
 def build_evaluation_prompt(
-    terms: Sequence[PromptTerm], text: str, cefr_level: str
+    language: Language, terms: Sequence[PromptTerm], text: str, cefr_level: str
 ) -> EvaluationPrompt:
     lines = [
+        f"Language: {_LANGUAGE_NAMES[language]}",
         f"Learner level (CEFR): {cefr_level}",
         "Terms:",
         *(_term_line(t) for t in sorted(terms, key=lambda t: t.position)),
@@ -46,7 +56,7 @@ def build_evaluation_prompt(
         text,
         ">>>",
     ]
-    return EvaluationPrompt(system=system_prompt(), user="\n".join(lines))
+    return EvaluationPrompt(system=system_prompt(language), user="\n".join(lines))
 
 
 def repair_instruction(validation_error: str) -> str:

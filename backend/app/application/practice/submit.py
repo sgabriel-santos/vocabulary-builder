@@ -34,7 +34,7 @@ from app.application.practice.errors import (
     PracticeTermsUnavailable,
 )
 from app.application.practice.evaluate import evaluate_sentence
-from app.application.practice.prompt import PROMPT_VERSION, PromptTerm, build_evaluation_prompt
+from app.application.practice.prompt import PromptTerm, build_evaluation_prompt, prompt_version
 from app.application.practice.suggestion_audio import ensure_suggestion_audio
 from app.application.session import SessionFactory
 from app.domain.audio import AudioConfig
@@ -108,6 +108,7 @@ async def _submit(deps: SubmitDeps, user_id: uuid.UUID, cmd: SubmitCommand) -> S
         await db.commit()
 
     prompt = build_evaluation_prompt(
+        language,
         [
             PromptTerm(t.position, t.text, senses.get(t.term_id, []) if t.term_id else [])
             for t in terms
@@ -140,7 +141,7 @@ async def _submit(deps: SubmitDeps, user_id: uuid.UUID, cmd: SubmitCommand) -> S
                     evaluation=evaluation.model_dump(mode="json"),
                     naturalness=evaluation.naturalness.value,
                     suggested_text=suggested_text,
-                    prompt_version=PROMPT_VERSION,
+                    prompt_version=prompt_version(language),
                     created_at=now,
                 )
             )

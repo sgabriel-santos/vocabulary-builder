@@ -340,7 +340,7 @@ async def make_practice_attempt(
         "evaluation": evaluation,
         "naturalness": evaluation["naturalness"],
         "suggested_text": evaluation["suggested_text"],
-        "prompt_version": "evaluate_sentence.v1",
+        "prompt_version": "evaluate_sentence.v2.en",
         "created_at": created_at,
     }
     attempt = PracticeAttempt(**(fields | overrides))

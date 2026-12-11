@@ -182,7 +182,7 @@ async def test_first_submit_creates_the_round_and_the_attempt(
         "I gived up, I was grumpy",
         "awkward",
         SUGGESTED,
-        "evaluate_sentence.v1",
+        "evaluate_sentence.v2.en",
     )
     assert stored.evaluation["terms"][0]["verdict"] == "awkward"
     practice_round = await db_session.scalar(select(PracticeRound))
