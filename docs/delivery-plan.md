@@ -146,7 +146,7 @@ Ao final da E6, o **critério de pronto do MVP** (seção 14) é atingido.
 
 ## E5 — Frases com termos sorteados
 
-**Status:** ✅ concluída em 2026-12-10 (PR #29; validada em produção, blueprint T-015: sorteio, avaliação, áudio da versão sugerida, gravação, histórico e exclusão conferidos na web e na PWA do iPhone). [FRD](sentence-production/frd-sentence-production.md), [blueprint](sentence-production/blueprint-sentence-production.md).
+**Status:** ✅ concluída em 2026-12-10 (PR #29; validada em produção, blueprint T-015: sorteio, avaliação, áudio da versão sugerida, gravação, histórico e exclusão conferidos na web e na PWA do Android). [FRD](sentence-production/frd-sentence-production.md), [blueprint](sentence-production/blueprint-sentence-production.md).
 
 **Objetivo:** passar do vocabulário que o usuário reconhece para o que ele consegue usar, produzindo frases próprias com os termos que está estudando.
 
@@ -174,12 +174,12 @@ Ao final da E6, o **critério de pronto do MVP** (seção 14) é atingido.
 **Escopo:**
 - F-21: idiomas no perfil, idioma ativo num seletor com bandeira (no servidor, vale em todos os aparelhos), dados separados por idioma (termos, revisão, prática, contadores) e nível e limites diários por idioma.
 - Enriquecimento com base comum e campos específicos (inglês: IPA e flexões; coreano: romanização, conjugações e nível de fala), definição em pt-BR para A1/A2, prompts e voz por idioma.
-- Formulários compatíveis com o teclado coreano do iPhone; suíte de isolamento entre usuários.
+- Formulários compatíveis com o teclado coreano do celular (Android); suíte de isolamento entre usuários.
 - Migração dos dados existentes para o inglês (não compatível com a versão anterior; rollback com `alembic downgrade 0006`, que apaga o coreano).
 
 **Fora do escopo:** remover idioma do perfil, idioma nativo configurável, detecção automática do idioma (I-07), Hanja, TOPIK, romanização como resposta, idiomas além do inglês e do coreano.
 
-**Pronto quando:** a usuária adiciona o coreano, captura, recebe romanização, conjugações e definição em pt-BR, ouve a voz coreana, revisa e pratica em Hangul no iPhone; o usuário existente vê tudo no inglês, sem perda; cada idioma só mostra os próprios dados.
+**Pronto quando:** a usuária adiciona o coreano, captura, recebe romanização, conjugações e definição em pt-BR, ouve a voz coreana, revisa e pratica em Hangul no celular Android; o usuário existente vê tudo no inglês, sem perda; cada idioma só mostra os próprios dados.
 
 > **Mudança de 2026-12-10:** entrega nova, inserida depois da E5 e antes do bloco em espera (lacuna, múltipla escolha e progressão), que passa a ser especificado já considerando vários idiomas.
 

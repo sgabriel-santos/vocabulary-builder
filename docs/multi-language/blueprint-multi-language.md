@@ -23,7 +23,7 @@ O idioma nativo continua fixo em pt-BR. Telas com os componentes atuais, sem pol
 | Voz por idioma | `TTSProvider.synthesize(text, voice)`; o `languageCode` vem do nome da voz (`ko-KR-Chirp3-HD-…` → `ko-KR`). Variáveis **`TTS_VOICE_EN`** (`en-US-Chirp3-HD-Achird`) e **`TTS_VOICE_KO`** (`ko-KR-Chirp3-HD-Achernar`); saem `TTS_VOICE` e `TTS_LANGUAGE_CODE` | Voz coreana escolhida pelo usuário ouvindo amostras das 30 vozes (§1.3). A identidade do áudio já inclui a voz, então a separação por idioma sai sem coluna nova |
 | Voz não configurada | `TTS_VOICE_KO=` vazio: os textos do coreano não são enfileirados e o lookup devolve "falhou" sem clip (sem "Gerar de novo"); a fila do inglês segue | Edge case do FRD ("o restante funciona"). Um nome de voz **inválido** continua como erro de configuração da E4 (pausa a fila de áudio): é erro do operador, registrado no log |
 | Bandeiras | Biblioteca **`country-flag-icons`** (MIT, 1.6.20), import por bandeira (`country-flag-icons/react/3x2/US`, `.../KR`) | Só as duas bandeiras entram no bundle; desenhar a bandeira da Coreia à mão não compensa |
-| Envio com teclado coreano (IME) | Função `preventImeEnter` no `onKeyDown` de todo `<form>`: bloqueia o Enter quando `nativeEvent.isComposing` ou `keyCode === 229`; contadores de caracteres com `normalize("NFC")`; validação final no iPhone (checagem manual) | O Safari dispara `compositionend` antes do Enter que confirma a sílaba (§1.3) |
+| Envio com teclado coreano (IME) | Função `preventImeEnter` no `onKeyDown` de todo `<form>`: bloqueia o Enter quando `nativeEvent.isComposing` ou `keyCode === 229`; contadores de caracteres com `normalize("NFC")`; validação final no celular Android (checagem manual) | O Chrome do Android manda `keyCode` 229 durante a composição, e o Safari dispara `compositionend` antes do Enter que confirma a sílaba (§1.3) |
 | Idioma da rodada da prática | O idioma dos termos enviados (todos do mesmo idioma, senão 422) | Coerente mesmo se o idioma ativo mudar em outro aparelho entre o sorteio e o envio |
 | Ações sobre um item | Nota, desfazer, suspensão, edição e enriquecimento usam o idioma **do item**, não o ativo | Edge case "idioma trocado em outro aparelho" |
 | Listas, captura e contadores | Usam o idioma ativo **no servidor** no momento da requisição (`ActiveLanguageDep`) | RF-003, edge case "captura logo depois de trocar em outro aparelho" |
@@ -38,7 +38,7 @@ O idioma nativo continua fixo em pt-BR. Telas com os componentes atuais, sem pol
 - **Vozes coreanas**: `GET https://texttospeech.googleapis.com/v1/voices?languageCode=ko-KR` lista **30 vozes Chirp 3 HD** (`ko-KR-Chirp3-HD-<nome>`, os mesmos nomes do inglês: Achernar, Achird, Aoede, Charon, Kore…). Amostras das 30 geradas com "먹다. 어제 친구랑 같이 학교 앞에서 떡볶이를 먹었어요. 정말 맛있었어요!" (1.230 caracteres); o usuário escolheu **`ko-KR-Chirp3-HD-Achernar`** (feminina).
 - **Franquia**: a [tabela de preços](https://cloud.google.com/text-to-speech/pricing) cobra o Chirp 3 HD por SKU (1M de caracteres/mês grátis, depois US$ 30/1M), sem distinção de idioma. A trava mensal atual (`month_characters`, soma de `provider_call_logs.input_characters`) já soma todos os idiomas: nada muda.
 - **Requisição**: `POST v1/text:synthesize` com `{"voice": {"languageCode": "ko-KR", "name": "ko-KR-Chirp3-HD-Achernar"}}`; mesmo corpo e resposta do inglês.
-- **IME no Safari**: o [WebKit 165004](https://bugs.webkit.org/show_bug.cgi?id=165004) registra que o Safari envia o Enter que confirma a composição com `isComposing === false`, depois do `compositionend`; o [guia do Chrome](https://developer.chrome.com/docs/modern-web-guidance/guides/forms/ime-safe-enter-submit) recomenda checar `isComposing` **e** `keyCode === 229`. Não há fonte confirmando o comportamento atual do teclado coreano do iOS: por isso a checagem manual no iPhone (critério 7).
+- **IME no Safari**: o [WebKit 165004](https://bugs.webkit.org/show_bug.cgi?id=165004) registra que o Safari envia o Enter que confirma a composição com `isComposing === false`, depois do `compositionend`; o [guia do Chrome](https://developer.chrome.com/docs/modern-web-guidance/guides/forms/ime-safe-enter-submit) recomenda checar `isComposing` **e** `keyCode === 229`. Não há fonte confirmando o comportamento atual dos teclados coreanos no celular: por isso a checagem manual (critério 7). **Correção (2026-12-10):** os usuários usam Android, não iPhone; a checagem é no Chrome e na PWA do Android, com o Gboard ou o teclado Samsung.
 - **Bandeiras**: `country-flag-icons` 1.6.20, MIT, componentes React em `country-flag-icons/react/3x2` (import por bandeira: `import US from 'country-flag-icons/react/3x2/US'`).
 
 ### 1.4 Arquitetura relevante (estado após a E5)
@@ -105,7 +105,7 @@ Convenções: código, nomes, endpoints e commits em inglês; documentação e i
 | RN-012 | Prática avaliada no sistema de escrita do idioma (Hangul); romanizado = não usa os termos + feedback pedindo Hangul |
 | RN-013 | Idioma = código, nome em pt-BR, bandeira, instruções de enriquecimento e de avaliação, voz e campos específicos; incluir um idioma não muda telas além de rótulos e campos específicos |
 
-**Critérios de aceite** (validados na T-020, exceto o 2, na T-018): (1) usuário existente vê tudo no inglês, sem perda; (2) enriquecimento de 5 a 10 palavras coreanas avaliado pela usuária antes de fechar o prompt; (3) a usuária adiciona o coreano, captura, recebe romanização, conjugações e definição em pt-BR, ouve a voz coreana, revisa e pratica em Hangul; (4) trocar no celular reflete no desktop; cada idioma só mostra os próprios dados; (5) limites de um idioma não afetam o outro; (6) `A2` → `B1` troca a definição exibida na hora; (7) todos os campos funcionam com o teclado coreano no iPhone; (8) nenhuma rota devolve ou altera dados de outro usuário; (9) feedback de alguns dias registrado e, no escopo, corrigido.
+**Critérios de aceite** (validados na T-020, exceto o 2, na T-018): (1) usuário existente vê tudo no inglês, sem perda; (2) enriquecimento de 5 a 10 palavras coreanas avaliado pela usuária antes de fechar o prompt; (3) a usuária adiciona o coreano, captura, recebe romanização, conjugações e definição em pt-BR, ouve a voz coreana, revisa e pratica em Hangul; (4) trocar no celular reflete no desktop; cada idioma só mostra os próprios dados; (5) limites de um idioma não afetam o outro; (6) `A2` → `B1` troca a definição exibida na hora; (7) todos os campos funcionam com o teclado coreano no celular Android; (8) nenhuma rota devolve ou altera dados de outro usuário; (9) feedback de alguns dias registrado e, no escopo, corrigido.
 
 ## 2. Modelos de Dados
 
@@ -537,7 +537,7 @@ export function preventImeEnter(event: KeyboardEvent<HTMLFormElement>) {
 }
 ```
 
-Em `<textarea>` o Enter continua inserindo quebra de linha (o `preventDefault` só age durante a composição). O botão "Enviar" lê o estado controlado: ao tocar no botão, o iOS encerra a composição (blur) antes do clique, então a última sílaba está no estado. Contadores: `textLength`.
+Em `<textarea>` o Enter continua inserindo quebra de linha (o `preventDefault` só age durante a composição). O botão "Enviar" lê o estado controlado: ao tocar no botão, o navegador encerra a composição (blur) antes do clique, então a última sílaba está no estado. Contadores: `textLength`.
 
 ## 7. Tarefas de Implementação
 
@@ -586,7 +586,7 @@ A F-21 vai num único PR (`feat/F-21-multi-language`). Cada sessão roda numa co
 - **Sessão 11**: com a chave local, uma frase em Hangul e uma romanizada (feedback pedindo Hangul).
 - **Sessão 12**: no navegador, trocar de idioma, adicionar o coreano, conferir contadores, voltar para a lista a partir do detalhe; trocar em outra aba e recarregar.
 - **Sessão 13**: detalhe e verso em inglês e em coreano; mudar o nível de `A2` para `B1` e ver a definição trocar.
-- **Sessão 14**: no iPhone (PWA, pela rede local com HTTPS ou depois do deploy) e no Chrome/Safari do desktop com teclado coreano: captura, busca, frase própria, edição, prática; Enter durante a composição não envia; a última sílaba entra no envio; contadores certos.
+- **Sessão 14**: no celular Android (PWA, pela rede local com HTTPS ou depois do deploy) e no Chrome do desktop com teclado coreano: captura, busca, frase própria, edição, prática; Enter durante a composição não envia; a última sílaba entra no envio; contadores certos.
 
 **Tarefas operacionais (fora das sessões):**
 - **Antes do merge (T-020)**: no `.env` da VPS, trocar `TTS_VOICE` por `TTS_VOICE_EN` (ou remover, o padrão é o mesmo) e remover `TTS_LANGUAGE_CODE`; `TTS_VOICE_KO` só se quiser outra voz.
@@ -806,7 +806,7 @@ A F-21 vai num único PR (`feat/F-21-multi-language`). Cada sessão roda numa co
 
 #### T-020 — Produção e feedback (operacional, com o usuário)
 
-- **O que**: ajuste do `.env` da VPS (§7.1); merge e deploy; validar os critérios 1 e 3 a 8 em produção (inclusive o 7 no iPhone da usuária); acompanhar alguns dias de uso da usuária do coreano (critério 9); registrar o feedback e corrigir o que couber no escopo num PR curto; marcar a F-21 como concluída no plano de entregas.
+- **O que**: ajuste do `.env` da VPS (§7.1); merge e deploy; validar os critérios 1 e 3 a 8 em produção (inclusive o 7 no celular Android); acompanhar alguns dias de uso da usuária do coreano (critério 9); registrar o feedback e corrigir o que couber no escopo num PR curto; marcar a F-21 como concluída no plano de entregas.
 - **Dependências**: T-019.
 - **Critério de aceite**: critérios 1, 3 a 9.
 
@@ -901,7 +901,7 @@ T-010 ── T-018 ── T-019                                                 
 | Qualidade do enriquecimento em coreano (`gemini-3.5-flash-lite`) | T-018 com a usuária antes do PR; reparo automático pela validação; se a qualidade não bastar, testar `LLM_THINKING_LEVEL` maior só para o coreano (fora do escopo, decidir com o usuário) |
 | `used_form` copiado com diferença mínima (espaço, pontuação) gera reparos e custo | Comparação com NFC, aspas unificadas e `casefold`; acompanhar `enrich_term_repair` em `provider_call_logs` na T-020 |
 | IA traduz termo inglês para coreano em vez de devolver `unrecognized` | Validação "sem Hangul" (§6.2) |
-| Comportamento do teclado coreano do iOS diferente do esperado | Checagem manual da sessão 14 e critério 7 na T-020; o `preventImeEnter` é conservador |
+| Comportamento do teclado coreano do Android (Gboard, Samsung) diferente do esperado | Checagem manual da sessão 14 e critério 7 na T-020; o `preventImeEnter` é conservador |
 | Nome de voz inválido pausa toda a fila de áudio (erro de configuração da E4) | Erro do operador, logado; padrões no código são válidos (§1.3) |
 | Termos antigos não renormalizados em NFC | Inglês praticamente ASCII; a captura nova normaliza; renormalizar exigiria tratar colisões (fora do escopo) |
 | Regra "to " da normalização é do inglês e vale para todos os idiomas | Não afeta Hangul; idioma novo com a palavra "to" no início precisa rever (registrado para o próximo idioma) |
