@@ -2,7 +2,7 @@
 
 > Funcionalidade nova: **F-21** (vários idiomas de estudo). Entra antes do bloco em espera do [plano de entregas](../delivery-plan.md) (lacuna, múltipla escolha e progressão), que passa a ser especificado já considerando vários idiomas. Fluxo completo: este FRD é seguido de `feature-blueprint`.
 > Depende da E1 ([FRD da captura](../term-capture/frd-term-capture.md)), da E2 ([FRD do enriquecimento](../term-enrichment/frd-term-enrichment.md)), da E3 ([FRD da revisão](../spaced-repetition/frd-spaced-repetition.md)), da E4 ([FRD do áudio](../term-audio/frd-term-audio.md)) e da E5 ([FRD das frases](../sentence-production/frd-sentence-production.md)); referências como "RN-014 da E2" apontam para esses documentos.
-> **Versão 1.1 (2026-12-10):** questões da seção 11 resolvidas no [blueprint](blueprint-multi-language.md) (§1.2) e implementação concluída; decisão registrada no [ADR 0019](../adr/0019-study-languages-as-courses.md). Versão 1.0 (2026-12-10).
+> **Versão 1.2 (2026-12-10):** critério 7 no Android, o celular que os usuários usam (não iPhone). **Versão 1.1 (2026-12-10):** questões da seção 11 resolvidas no [blueprint](blueprint-multi-language.md) (§1.2) e implementação concluída; decisão registrada no [ADR 0019](../adr/0019-study-languages-as-courses.md). Versão 1.0 (2026-12-10).
 
 ## 1. Visão Geral
 
@@ -215,7 +215,7 @@ Os estados do termo (E2), do cartão (E3), do áudio (E4) e da rodada (E5) não 
 4. Trocar o idioma no celular reflete no desktop, e cada idioma mostra só os próprios termos, cartões, rodadas e contadores.
 5. Limites de novos cartões e revisões de um idioma não afetam o outro.
 6. Mudar o nível de `A2` para `B1` troca na hora a definição exibida dos termos daquele idioma.
-7. Todos os campos de texto funcionam com o teclado coreano no iPhone (composição de sílabas, envio, contadores).
+7. Todos os campos de texto funcionam com o teclado coreano no celular Android (Gboard ou teclado Samsung, no Chrome e na PWA): composição de sílabas, envio, contadores.
 8. Nenhuma rota devolve ou altera dados de outro usuário (RF-017).
 9. A usuária do coreano usa o app por alguns dias e dá feedback; os pontos levantados são registrados e, quando couberem no escopo, corrigidos antes de encerrar a entrega.
 
@@ -226,4 +226,4 @@ Questões técnicas, resolvidas no blueprint (§1.2):
 - ~~Voz coreana do TTS e confirmação da franquia~~: `ko-KR-Chirp3-HD-Achernar`, escolhida ouvindo amostras; a franquia de 1M de caracteres por mês é da SKU do Chirp 3 HD, compartilhada entre idiomas.
 - ~~Fonte das bandeiras vetoriais~~: biblioteca `country-flag-icons` (MIT), import por bandeira.
 - ~~Campos específicos e migração do IPA e das flexões~~: chaves por idioma no payload JSONB; o IPA e as flexões existentes já são as chaves do inglês e não precisaram de migração.
-- ~~Envio de formulários durante a composição (IME)~~: o Enter é ignorado enquanto `isComposing` ou `keyCode === 229` (Safari); a validação no iPhone fica para a produção (critério 7).
+- ~~Envio de formulários durante a composição (IME)~~: o Enter é ignorado enquanto `isComposing` ou `keyCode === 229` (o Chrome do Android manda 229 durante a composição; o Safari manda o Enter da confirmação com `isComposing` falso); a validação no Android fica para a produção (critério 7).

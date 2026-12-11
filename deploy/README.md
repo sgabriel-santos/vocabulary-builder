@@ -578,9 +578,9 @@ Até o worker terminar, os botões ficam em "Áudio sendo gerado". Se o volume d
 
 ### 9.5 Trocar de voz
 
-`TTS_VOICE_EN` e `TTS_VOICE_KO` (F-21) são configuração do operador (sem opção na interface); o código do idioma vem do nome da voz. Mudar a voz de um idioma e recriar o worker (`dc up -d worker api`) faz a reconciliação apagar os áudios da voz antiga **daquele idioma** e gerar de novo (~176 caracteres por termo, dentro da trava mensal). `TTS_VOICE_KO=` vazio deixa o coreano sem áudio ("falhou", sem "Gerar de novo"); o inglês segue.
+`TTS_VOICE_EN` e `TTS_VOICE_KO` (F-21) são configuração do operador (sem opção na interface); o código do idioma vem do nome da voz. Mudar a voz de um idioma e recriar o worker (`dc up -d worker api`) faz a reconciliação apagar os áudios da voz antiga **daquele idioma** e gerar de novo (~176 caracteres por termo, dentro da trava mensal). `TTS_VOICE_KO=` vazio deixa o coreano sem áudio ("falhou", sem "Gerar de novo"); o inglês segue. Manter os áudios antigos durante a troca é a ideia [I-06](../docs/ideas.md#i-06--troca-da-voz-do-áudio).
 
-**Deploy da F-21:** antes do merge, troque no `/opt/vocab/.env` o `TTS_VOICE` por `TTS_VOICE_EN` (ou apague a linha: o padrão é a mesma voz) e remova `TTS_LANGUAGE_CODE`, que não é mais lida. `TTS_VOICE_KO` só é necessária para outra voz que não a Achernar. Manter os áudios antigos durante a troca é a ideia [I-06](../docs/ideas.md#i-06--troca-da-voz-do-áudio).
+**Deploy da F-21:** antes do merge, troque no `/opt/vocab/.env` o `TTS_VOICE` por `TTS_VOICE_EN` (ou apague a linha: o padrão é a mesma voz) e remova `TTS_LANGUAGE_CODE`, que não é mais lida. `TTS_VOICE_KO` só é necessária para outra voz que não a Achernar.
 
 ### 9.6 Pausar
 
