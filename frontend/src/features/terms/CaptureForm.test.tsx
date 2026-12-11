@@ -10,12 +10,12 @@ import { CaptureForm } from "./CaptureForm";
 
 const TERM_ID = "01900000-0000-7000-8000-000000000001";
 
-function captureResponse(created: boolean) {
+function captureResponse(created: boolean, language: "en" | "ko" = "en") {
   return {
     created,
     term: { id: TERM_ID, text: "give up" },
     occurrence_id: "01900000-0000-7000-8000-000000000002",
-    language: "en" as const,
+    language,
   };
 }
 
@@ -176,5 +176,32 @@ describe("CaptureForm", () => {
     expect(await screen.findByRole("button", { name: "Salvando…" })).toBeDisabled();
     release();
     expect(await screen.findByRole("button", { name: "Salvar" })).toBeEnabled();
+  });
+
+  it("avisa onde salvou quando o idioma da resposta difere do exibido", async () => {
+    server.use(
+      http.post("/api/v1/terms", ({ response }) => response(201).json(captureResponse(true, "ko"))),
+    );
+    await renderWithRouter(<CaptureForm />);
+    const user = userEvent.setup();
+
+    await user.type(screen.getByLabelText("Termo"), "사과");
+    await user.click(screen.getByRole("button", { name: "Salvar" }));
+
+    expect(await screen.findByText("Salvo em Coreano.")).toBeInTheDocument();
+  });
+
+  it("não avisa quando o idioma é o exibido", async () => {
+    server.use(
+      http.post("/api/v1/terms", ({ response }) => response(201).json(captureResponse(true))),
+    );
+    await renderWithRouter(<CaptureForm />);
+    const user = userEvent.setup();
+
+    await user.type(screen.getByLabelText("Termo"), "give up");
+    await user.click(screen.getByRole("button", { name: "Salvar" }));
+
+    expect(await screen.findByText("Termo salvo.")).toBeInTheDocument();
+    expect(screen.queryByText(/Salvo em/)).not.toBeInTheDocument();
   });
 });

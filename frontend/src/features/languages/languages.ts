@@ -1,0 +1,33 @@
+import type { FlagComponent } from "country-flag-icons/react/3x2";
+import KR from "country-flag-icons/react/3x2/KR";
+import US from "country-flag-icons/react/3x2/US";
+
+import type { components } from "@/api/schema";
+
+export type Language = components["schemas"]["Language"];
+export type LanguagesOut = components["schemas"]["LanguagesOut"];
+export type CefrLevel = components["schemas"]["CefrLevel"];
+
+export const CEFR_LEVELS: readonly CefrLevel[] = ["A1", "A2", "B1", "B2", "C1", "C2"];
+
+export const FLAGS: Record<Language, FlagComponent> = {
+  en: US,
+  ko: KR,
+};
+
+/** Nome do idioma como a API o devolve (idiomas em estudo e disponíveis). */
+export function languageName(code: Language, languages: LanguagesOut | undefined): string {
+  const found =
+    languages?.studying.find((item) => item.language === code) ??
+    languages?.available.find((item) => item.language === code);
+  return found?.name ?? code;
+}
+
+/** Aviso da captura quando o termo foi salvo num idioma diferente do exibido (aba desatualizada). */
+export function savedInNotice(
+  savedLanguage: Language,
+  languages: LanguagesOut | undefined,
+): string | null {
+  if (!languages || languages.active === savedLanguage) return null;
+  return `Salvo em ${languageName(savedLanguage, languages)}.`;
+}

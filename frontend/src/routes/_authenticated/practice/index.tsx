@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { PracticeScreen } from "@/features/practice/PracticeScreen";
+import { PracticeRoute } from "@/features/practice/PracticeRoute";
 
 export const Route = createFileRoute("/_authenticated/practice/")({
-  component: PracticeScreen,
+  component: PracticeRoute,
 });
