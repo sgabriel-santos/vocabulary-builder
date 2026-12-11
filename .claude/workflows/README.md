@@ -77,3 +77,8 @@ Na F-21 (sessões 8 a 14, 2026-12-10), o implementador da sessão 10 alterou rou
 - cada sessão começa com a árvore limpa (o implementador para se não estiver);
 - o commit adiciona tudo o que aparece no `git status` (menos CLAUDE.md, AGENTS.md e `.claude/`, que bloqueiam) e confere que nada ficou fora do stage antes das checagens, que assim testam exatamente o que vai no commit;
 - os arquivos commitados fora da lista do implementador aparecem em `unlisted_files` no resultado.
+
+### Outras lições da F-21
+
+- **Migração local:** quando a sessão cria arquivo em `migrations/versions/`, o resultado traz a checagem manual "rodar `just migrate`". Na F-21, a sessão 8 criou a 0009 sem pedir isso, e o detalhe dos termos quebrou no banco local até a migração ser aplicada.
+- **Versão do script:** o Claude Code carrega o workflow quando a sessão começa. Depois de mudar `blueprint-sessions.js`, abra uma sessão nova (ou rode com `scriptPath`) para que a mudança valha na próxima execução.

@@ -174,6 +174,9 @@ for (const n of sessions) {
 
   if (commit.unlisted_files.length) log(`Sessão ${n}: commitados também ${commit.unlisted_files.join(', ')}, fora da lista do implementador`)
   const minor = review.findings.filter((f) => !FIX.includes(f.severity))
+  // Na F-21 a sessão 8 criou migração sem pedir `just migrate`, e o detalhe quebrou no banco local
+  const migrated = [...impl.files, ...commit.unlisted_files].some((f) => f.includes('migrations/versions/'))
+  if (migrated) impl.manual_checks.unshift(`Sessão ${n}: rodar \`just migrate\` no banco local (a sessão criou migração)`)
   done.push({ session: n, impl_model: IMPL_MODEL, hash: commit.hash, unlisted_files: commit.unlisted_files, message: commit.message, summary: impl.summary, deviations: impl.deviations, manual_checks: impl.manual_checks, minor_findings: minor })
   log(`Sessão ${n} commitada (${commit.hash})`)
 }
