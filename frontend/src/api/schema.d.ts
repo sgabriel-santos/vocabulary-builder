@@ -1167,6 +1167,7 @@ export interface components {
             id: string;
             /** Text */
             text: string;
+            language: components["schemas"]["Language"];
             /** Pronunciation */
             pronunciation: string | null;
             speech_level: components["schemas"]["SpeechLevel"] | null;

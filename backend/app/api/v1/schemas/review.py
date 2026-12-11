@@ -4,6 +4,7 @@ from pydantic import BaseModel, Field
 
 from app.api.v1.schemas.audio import AudioRefOut
 from app.domain.enrichment_schema import SpeechLevel
+from app.domain.languages import Language
 from app.domain.review import FrontKind, Mastery, Rating
 
 
@@ -22,6 +23,7 @@ class SessionSummarySchema(BaseModel):
 class ReviewTermRef(BaseModel):
     id: uuid.UUID
     text: str
+    language: Language
     pronunciation: str | None
     speech_level: SpeechLevel | None
     audio: AudioRefOut

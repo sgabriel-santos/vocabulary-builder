@@ -240,6 +240,7 @@ async def build_card_view(
         term=TermRefView(
             term.id,
             term.text,
+            language,
             pronunciation(payload, language),
             payload.get("speech_level") or None,
             audio(term.text),

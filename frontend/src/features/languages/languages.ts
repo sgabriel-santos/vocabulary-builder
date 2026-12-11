@@ -36,12 +36,18 @@ export const CONJUGATION_LABELS: Record<keyof Conjugations, string> = {
   formal: "Formal",
 };
 
+// Usado enquanto /languages não carregou, para não exibir o código ("ko") na tela.
+const FALLBACK_NAMES: Record<Language, string> = {
+  en: "Inglês",
+  ko: "Coreano",
+};
+
 /** Nome do idioma como a API o devolve (idiomas em estudo e disponíveis). */
 export function languageName(code: Language, languages: LanguagesOut | undefined): string {
   const found =
     languages?.studying.find((item) => item.language === code) ??
     languages?.available.find((item) => item.language === code);
-  return found?.name ?? code;
+  return found?.name ?? FALLBACK_NAMES[code];
 }
 
 /** Aviso da captura quando o termo foi salvo num idioma diferente do exibido (aba desatualizada). */

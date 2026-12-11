@@ -129,6 +129,7 @@ async def test_review_card_of_a_korean_term_has_romanization_and_speech_level(
 
     card = (await auth_client.get(SESSION)).json()["card"]
 
+    assert card["term"]["language"] == "ko"
     assert card["term"]["pronunciation"] == "meokda"
     assert card["term"]["speech_level"] == "honorific"
     assert card["front"] is None or "pronunciation" not in card["front"]

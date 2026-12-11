@@ -11,6 +11,7 @@ from app.domain.review import FrontKind, Mastery, SessionSummary
 class TermRefView:
     id: uuid.UUID
     text: str
+    language: str
     pronunciation: str | None
     speech_level: str | None
     audio: AudioRef

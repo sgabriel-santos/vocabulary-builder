@@ -19,6 +19,7 @@ export function reviewCard(overrides: Partial<ReviewCard> = {}): ReviewCard {
     term: {
       id: TERM_ID,
       text: "give up",
+      language: "en",
       pronunciation: "/ɡɪv ʌp/",
       speech_level: null,
       audio: NO_AUDIO,

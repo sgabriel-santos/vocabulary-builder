@@ -22,6 +22,7 @@ const NEXT = reviewCard({
   term: {
     id: "44444444-4444-4444-8444-444444444444",
     text: "bank",
+    language: "en",
     pronunciation: null,
     speech_level: null,
     audio: NO_AUDIO,
@@ -265,6 +266,7 @@ describe("ReviewSession", () => {
       term: {
         id: TERM_ID,
         text: "run out",
+        language: "en",
         pronunciation: null,
         speech_level: null,
         audio: NO_AUDIO,
@@ -422,6 +424,7 @@ describe("ReviewSession — áudio", () => {
     term: {
       id: TERM_ID,
       text: "give up",
+      language: "en",
       pronunciation: "/ɡɪv ʌp/",
       speech_level: null,
       audio: ready("term"),
@@ -453,6 +456,7 @@ describe("ReviewSession — áudio", () => {
     term: {
       id: "44444444-4444-4444-8444-444444444444",
       text: "bank",
+      language: "en",
       pronunciation: null,
       speech_level: null,
       audio: ready("t2"),

@@ -128,6 +128,7 @@ async def test_new_card_with_front_back_and_intervals(
     assert shown["term"] == {
         "id": str(term.id),
         "text": "give up",
+        "language": "en",
         "pronunciation": IPA,
         "speech_level": None,
         "audio": NO_AUDIO,

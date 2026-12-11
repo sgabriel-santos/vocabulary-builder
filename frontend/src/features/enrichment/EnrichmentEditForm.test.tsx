@@ -129,7 +129,7 @@ describe("EnrichmentEditForm", () => {
       senses: [{ ...first, definition: "먹다", definition_pt: "comer" }],
     });
 
-    const definition = await screen.findByLabelText(/^Definição em (coreano|ko)$/);
+    const definition = await screen.findByLabelText("Definição em coreano");
     await user.clear(definition);
     await user.type(definition, "밥을 먹다");
     const definitionPt = screen.getByLabelText("Definição em português");
