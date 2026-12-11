@@ -167,6 +167,7 @@ async def _submit(deps: SubmitDeps, user_id: uuid.UUID, cmd: SubmitCommand) -> S
         deps.clock,
         deps.audio_config,
         user_id=user_id,
+        language=language,
         text=suggested_text,
     )
     return SubmitResult(

@@ -717,6 +717,7 @@ A F-21 vai num único PR (`feat/F-21-multi-language`). Cada sessão roda numa co
 - **Critério de aceite**: RF-014; edge case "voz do coreano não configurada"; franquia única (sem mudança na trava).
 - **Testes**: unitários — adapter envia `languageCode` `ko-KR` para `ko-KR-Chirp3-HD-Achernar` e `en-US` para a voz inglesa; config: padrões, `TTS_VOICE_KO=` → `None`. Integração — reconciliação enfileira termo `ko` com a voz coreana e `en` com a inglesa; mudar a voz do coreano remove só os clips coreanos; voz `ko` `None` → nenhum clip coreano, ingleses normais; `run_synthesis` chama o fake com a voz do clip; `audio_refs` com voz `None` → `failed` sem `clip_id`; versão sugerida de rodada coreana com a voz coreana. API — detalhe de termo coreano com o áudio da voz coreana; cartão idem.
 - **Complexidade**: Alta.
+- **Ajuste na implementação**: os casos de uso que recebiam `voice: str` (`get_term`, `get_session`, `grade_card`, `undo`, `merge`, `edit`, `reprocess`, `update_term`, `get_round`) recebem `audio_config: AudioConfig` e resolvem a voz com `voice_for` pelo idioma do item; os routers só repassam a config. `ensure_suggestion_audio` ganhou o parâmetro `language`. `ClaimedAudio` ganhou `voice` (o worker sintetiza com a voz do clip). Voz `None` na sugestão devolve `failed` sem clip.
 
 ### 7.6 Fase E — Prática por idioma e isolamento
 

@@ -37,15 +37,11 @@ class GoogleCloudTTS:
         self,
         *,
         credentials_file: Path | None,
-        voice: str,
-        language_code: str,
         timeout_seconds: float,
         credentials: AccessTokenSource | None = None,
         http_client: httpx.AsyncClient | None = None,
     ) -> None:
         self._credentials_file = credentials_file
-        self._voice = voice
-        self._language_code = language_code
         self._credentials = credentials
         self._http = http_client or httpx.AsyncClient(timeout=timeout_seconds)
 
@@ -53,16 +49,12 @@ class GoogleCloudTTS:
     def provider(self) -> str:
         return PROVIDER_NAME
 
-    @property
-    def voice(self) -> str:
-        return self._voice
-
-    async def synthesize(self, text: str) -> TTSResult:
+    async def synthesize(self, text: str, voice: str) -> TTSResult:
         start = time.perf_counter()
         token = await self._access_token(start)
         body = {
             "input": {"text": text},
-            "voice": {"languageCode": self._language_code, "name": self._voice},
+            "voice": {"languageCode": _language_code(voice), "name": voice},
             "audioConfig": {"audioEncoding": "MP3"},
         }
         try:
@@ -115,6 +107,11 @@ class GoogleCloudTTS:
             raise TTSConfigError("credentials_invalid", str(e)) from e
         self._credentials = credentials
         return credentials
+
+
+def _language_code(voice: str) -> str:
+    # O código do idioma é o prefixo do nome da voz ("ko-KR-Chirp3-HD-Achernar" -> "ko-KR").
+    return "-".join(voice.split("-")[:2])
 
 
 def _from_status(response: httpx.Response, latency_ms: int) -> TTSTransientError | TTSConfigError:

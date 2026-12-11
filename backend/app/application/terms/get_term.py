@@ -20,6 +20,7 @@ from app.application.terms.dto import (
     TermDetail,
 )
 from app.application.terms.ownership import get_owned_term, occurrence_view
+from app.domain.audio import AudioConfig, voice_for
 from app.domain.enrichment import CefrLevel, SentenceOrigin
 from app.domain.enrichment_schema import pronunciation
 from app.domain.languages import Language, displayed_definition
@@ -56,7 +57,12 @@ def _read_payload(payload: dict[str, Any], language: Language, level: CefrLevel)
 
 
 async def get_term(
-    db: AsyncSession, *, user_id: uuid.UUID, term_id: uuid.UUID, now: datetime, voice: str
+    db: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    term_id: uuid.UUID,
+    now: datetime,
+    audio_config: AudioConfig,
 ) -> TermDetail:
     term = await get_owned_term(db, user_id, term_id)
     card = await db.scalar(select(Card).where(Card.term_id == term.id))
@@ -87,7 +93,7 @@ async def get_term(
         refs = await audio_refs(
             db,
             user_id=user_id,
-            voice=voice,
+            voice=voice_for(audio_config, Language(term.language)),
             texts=[
                 term.text,
                 *(o.context_sentence for o in occurrence_views if o.context_sentence),

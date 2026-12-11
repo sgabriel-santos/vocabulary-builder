@@ -61,8 +61,8 @@ class Settings(BaseSettings):
     worker_heartbeat_path: Path = Path(tempfile.gettempdir()) / "vocab-worker-heartbeat"
 
     # Áudio (TTS). Sem credencial, a fila de áudio fica pausada e o enriquecimento segue.
-    tts_voice: str = "en-US-Chirp3-HD-Achird"
-    tts_language_code: str = "en-US"
+    tts_voice_en: str | None = "en-US-Chirp3-HD-Achird"
+    tts_voice_ko: str | None = "ko-KR-Chirp3-HD-Achernar"
     tts_usd_per_mchar: Decimal = Decimal("30")
     tts_free_chars_per_month: int = 900_000
     tts_stop_at_free_tier: bool = True
@@ -83,6 +83,8 @@ class Settings(BaseSettings):
         "gemini_api_key",
         "llm_thinking_level",
         "gcp_tts_credentials_file",
+        "tts_voice_en",
+        "tts_voice_ko",
         "practice_llm_thinking_level",
         mode="before",
     )

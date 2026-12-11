@@ -55,6 +55,7 @@ class ClaimedAudio:
     user_id: uuid.UUID
     processing_id: uuid.UUID
     text: str
+    voice: str
     attempts: int
 
 
@@ -103,7 +104,9 @@ async def claim_next_audio(
     processing_id = uuid.uuid7()
     clip.status = AudioStatus.GENERATING
     clip.processing_id = processing_id
-    claimed = ClaimedAudio(clip.id, clip.user_id, processing_id, clip.text, clip.attempts)
+    claimed = ClaimedAudio(
+        clip.id, clip.user_id, processing_id, clip.text, clip.voice, clip.attempts
+    )
     await db.commit()
     return claimed
 
@@ -135,7 +138,7 @@ async def run_synthesis(
     attempts = claimed.attempts
     while True:
         try:
-            result = await tts.synthesize(claimed.text)
+            result = await tts.synthesize(claimed.text, claimed.voice)
         except TTSTransientError as error:
             await log_tts_call(db, claimed, tts, clock, error)
             attempts += 1
@@ -258,7 +261,7 @@ async def log_tts_call(
             term_id=None,
             processing_id=claimed.processing_id,
             provider=tts.provider,
-            model=tts.voice,
+            model=claimed.voice,
             operation=ProviderOperation.SYNTHESIZE_SPEECH,
             input_characters=characters,
             latency_ms=outcome.latency_ms,

@@ -32,7 +32,9 @@ from app.domain.audio import (
     normalize_audio_text,
     text_hash,
     ui_status,
+    voice_for,
 )
+from app.domain.languages import Language
 from app.ports.audio_storage import AudioStorage
 from app.ports.clock import Clock
 from app.ports.tts import TTSError, TTSProvider, TTSTransientError
@@ -48,15 +50,19 @@ async def ensure_suggestion_audio(
     config: AudioConfig,
     *,
     user_id: uuid.UUID,
+    language: Language,
     text: str,
 ) -> AudioRef:
     normalized = normalize_audio_text(text)
+    voice = voice_for(config, language)
+    if voice is None:
+        return AudioRef(AudioUiStatus.FAILED, None)
     if normalized is None:
         return AudioRef(AudioUiStatus.GENERATING, None)
     claimed: ClaimedAudio | None = None
     async with session_factory() as db:
         try:
-            claim = await _claim(db, user_id, normalized, clock, config)
+            claim = await _claim(db, user_id, voice, normalized, clock, config)
             if isinstance(claim, AudioRef):
                 _log(claim.clip_id, "not_claimed", claim.status)
                 return claim
@@ -87,7 +93,7 @@ async def ensure_suggestion_audio(
 
 
 async def _claim(
-    db: AsyncSession, user_id: uuid.UUID, text: str, clock: Clock, config: AudioConfig
+    db: AsyncSession, user_id: uuid.UUID, voice: str, text: str, clock: Clock, config: AudioConfig
 ) -> ClaimedAudio | AudioRef:
     """Reserva o clip do texto para esta requisição, ou devolve o estado atual dele."""
     now = clock.now()
@@ -97,7 +103,7 @@ async def _claim(
         .values(
             id=uuid.uuid7(),
             user_id=user_id,
-            voice=config.voice,
+            voice=voice,
             text=text,
             text_hash=hash_,
             status=AudioStatus.PENDING.value,
@@ -110,7 +116,7 @@ async def _claim(
         select(AudioClip)
         .where(
             AudioClip.user_id == user_id,
-            AudioClip.voice == config.voice,
+            AudioClip.voice == voice,
             AudioClip.text_hash == hash_,
         )
         .with_for_update(skip_locked=True)
@@ -119,7 +125,7 @@ async def _claim(
     if clip is None:
         # Travado pelo worker, que está gerando o mesmo texto agora.
         await db.commit()
-        refs = await audio_refs(db, user_id=user_id, voice=config.voice, texts=[text])
+        refs = await audio_refs(db, user_id=user_id, voice=voice, texts=[text])
         await db.commit()
         return refs[text]
     if clip.status != AudioStatus.PENDING:
@@ -134,7 +140,9 @@ async def _claim(
     processing_id = uuid.uuid7()
     clip.status = AudioStatus.GENERATING
     clip.processing_id = processing_id
-    claimed = ClaimedAudio(clip.id, clip.user_id, processing_id, clip.text, clip.attempts)
+    claimed = ClaimedAudio(
+        clip.id, clip.user_id, processing_id, clip.text, clip.voice, clip.attempts
+    )
     await db.commit()
     return claimed
 
@@ -149,7 +157,7 @@ async def _synthesize(
 ) -> AudioRef:
     """Uma única chamada: o usuário está esperando; as retentativas ficam com o worker."""
     try:
-        result = await tts.synthesize(claimed.text)
+        result = await tts.synthesize(claimed.text, claimed.voice)
     except TTSError as error:
         await log_tts_call(db, claimed, tts, clock, error)
         # Erro de configuração não gasta tentativa, como no worker.

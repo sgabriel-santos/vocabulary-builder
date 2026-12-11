@@ -36,7 +36,7 @@ from app.application.review.dto import (
     TermRefView,
 )
 from app.application.review.settings import get_review_settings
-from app.domain.audio import AudioUiStatus, ui_status
+from app.domain.audio import AudioConfig, AudioUiStatus, ui_status, voice_for
 from app.domain.enrichment import CefrLevel, Frequency, SentenceOrigin, day_start_utc
 from app.domain.enrichment_schema import pronunciation
 from app.domain.languages import Language, displayed_definition
@@ -67,7 +67,7 @@ async def get_session(
     *,
     user_id: uuid.UUID,
     language: Language,
-    voice: str,
+    audio_config: AudioConfig,
     extend: bool = False,
     force_card_id: uuid.UUID | None = None,
 ) -> ReviewSessionView:
@@ -84,20 +84,23 @@ async def get_session(
     card_view = None
     if next_id is not None:
         card_view = await build_card_view(
-            db, scheduler, cards[next_id][0], settings, now, voice=voice
+            db, scheduler, cards[next_id][0], settings, now, audio_config=audio_config
         )
     upcoming_audio: tuple[AudioRef, ...] = ()
     if upcoming_id is not None:
-        upcoming_audio = await _upcoming_audio(db, cards[upcoming_id][0], voice)
+        upcoming_audio = await _upcoming_audio(db, cards[upcoming_id][0], audio_config)
     return ReviewSessionView(summary=plan.summary, card=card_view, upcoming_audio=upcoming_audio)
 
 
-async def _upcoming_audio(db: AsyncSession, card: Card, voice: str) -> tuple[AudioRef, ...]:
+async def _upcoming_audio(
+    db: AsyncSession, card: Card, audio_config: AudioConfig
+) -> tuple[AudioRef, ...]:
     """RF-009: só o termo e a frase da frente, os primeiros a tocar no cartão seguinte."""
     content = await load_card_content(db, card)
     texts = [content.term.text]
     if content.choice is not None:
         texts.append(content.choice.text)
+    voice = voice_for(audio_config, Language(content.term.language))
     refs = await audio_refs(db, user_id=card.user_id, voice=voice, texts=texts)
     ready = (refs.get(t) for t in texts)
     return tuple(r for r in ready if r is not None and r.status == AudioUiStatus.READY)
@@ -214,7 +217,7 @@ async def build_card_view(
     settings: ReviewSettings,
     now: datetime,
     *,
-    voice: str,
+    audio_config: AudioConfig,
 ) -> ReviewCardView:
     """Conteúdo vigente do termo (RN-003) com a prévia dos quatro botões (RF-007)."""
     content = await load_card_content(db, card)
@@ -225,6 +228,7 @@ async def build_card_view(
     texts = [term.text, *(s.example.text for s in layout.senses if s.example is not None)]
     if choice is not None:
         texts.append(choice.text)
+    voice = voice_for(audio_config, language)
     refs = await audio_refs(db, user_id=card.user_id, voice=voice, texts=texts)
 
     def audio(text: str) -> AudioRef:

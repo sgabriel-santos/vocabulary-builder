@@ -21,19 +21,27 @@ from app.adapters.db.models import (
     Term,
     TermEnrichment,
 )
-from app.domain.audio import AudioStatus, normalize_audio_text, storage_key, text_hash
+from app.domain.audio import (
+    AudioConfig,
+    AudioStatus,
+    normalize_audio_text,
+    storage_key,
+    text_hash,
+    voice_for,
+)
+from app.domain.languages import Language
 
 logger = structlog.get_logger(__name__)
 
-type ClipIdentity = tuple[uuid.UUID, bytes]
+type ClipIdentity = tuple[uuid.UUID, str, bytes]
 
 
-async def reconcile_audio(db: AsyncSession, voice: str, now: datetime) -> list[str]:
+async def reconcile_audio(db: AsyncSession, config: AudioConfig, now: datetime) -> list[str]:
     """Enfileira os textos sem áudio, remove os clips sem uso e devolve os arquivos a apagar.
 
     Os arquivos só podem ser apagados depois do commit, pelo chamador.
     """
-    desired = await _desired_texts(db)
+    desired = await _desired_texts(db, config)
 
     # Identidade calculada só em Python: `btrim` do Postgres e `str.strip` divergem em
     # tab, quebra de linha e NBSP, o que apagaria e recriaria o mesmo clip a cada ciclo.
@@ -43,8 +51,8 @@ async def reconcile_audio(db: AsyncSession, voice: str, now: datetime) -> list[s
     kept: set[ClipIdentity] = set()
     stale: list[uuid.UUID] = []
     for clip_id, user_id, clip_voice, clip_hash in existing:
-        identity = (user_id, clip_hash)
-        if clip_voice == voice and identity in desired:
+        identity = (user_id, clip_voice, clip_hash)
+        if identity in desired:
             kept.add(identity)
         else:
             stale.append(clip_id)
@@ -60,8 +68,8 @@ async def reconcile_audio(db: AsyncSession, voice: str, now: datetime) -> list[s
             "attempts": 0,
             "queued_at": now,
         }
-        for (user_id, hash_), text in desired.items()
-        if (user_id, hash_) not in kept
+        for (user_id, voice, hash_), text in desired.items()
+        if (user_id, voice, hash_) not in kept
     ]
     if missing:
         await db.execute(insert(AudioClip).on_conflict_do_nothing(), missing)
@@ -85,31 +93,32 @@ async def reconcile_audio(db: AsyncSession, voice: str, now: datetime) -> list[s
     return removed_files
 
 
-async def _desired_texts(db: AsyncSession) -> dict[ClipIdentity, str]:
+async def _desired_texts(db: AsyncSession, config: AudioConfig) -> dict[ClipIdentity, str]:
     """Textos com áudio (RN-001): termo, frases e contextos de termos com enriquecimento vigente,
     mais a versão sugerida de cada tentativa da prática (RN-011 da E5)."""
     enriched = (
-        select(Term.id, Term.user_id, Term.text)
+        select(Term.id, Term.user_id, Term.language, Term.text)
         .join(TermEnrichment, TermEnrichment.term_id == Term.id)
         .cte("enriched")
     )
     rows = await db.execute(
         union(
-            select(enriched.c.user_id, enriched.c.text),
-            select(enriched.c.user_id, ExampleSentence.text).join(
+            select(enriched.c.user_id, enriched.c.language, enriched.c.text),
+            select(enriched.c.user_id, enriched.c.language, ExampleSentence.text).join(
                 enriched, enriched.c.id == ExampleSentence.term_id
             ),
-            select(enriched.c.user_id, Occurrence.context_sentence)
+            select(enriched.c.user_id, enriched.c.language, Occurrence.context_sentence)
             .join(enriched, enriched.c.id == Occurrence.term_id)
             .where(Occurrence.context_sentence.is_not(None)),
-            select(PracticeRound.user_id, PracticeAttempt.suggested_text).join(
-                PracticeRound, PracticeRound.id == PracticeAttempt.round_id
-            ),
+            select(
+                PracticeRound.user_id, PracticeRound.language, PracticeAttempt.suggested_text
+            ).join(PracticeRound, PracticeRound.id == PracticeAttempt.round_id),
         )
     )
     desired: dict[ClipIdentity, str] = {}
-    for user_id, raw in rows:
+    for user_id, language, raw in rows:
+        voice = voice_for(config, Language(language))
         text = normalize_audio_text(raw)
-        if text is not None:
-            desired[(user_id, text_hash(text))] = text
+        if voice is not None and text is not None:
+            desired[(user_id, voice, text_hash(text))] = text
     return desired

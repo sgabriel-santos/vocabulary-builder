@@ -2,6 +2,7 @@
 
 import uuid
 from datetime import UTC, datetime
+from decimal import Decimal
 
 import pytest
 from sqlalchemy import delete, select, text, update
@@ -17,8 +18,9 @@ from app.adapters.db.models import (
 )
 from app.application.audio.reconcile import reconcile_audio
 from app.application.enrichment.merge import merge_terms
-from app.domain.audio import AudioStatus, storage_key
+from app.domain.audio import AudioConfig, AudioStatus, storage_key
 from app.domain.enrichment import SentenceOrigin
+from app.domain.languages import Language
 from app.domain.terms import TermStatus
 from tests.factories import (
     make_audio_clip,
@@ -70,8 +72,19 @@ async def _texts(db: AsyncSession, user: User) -> set[str]:
     return {text for user_id, text in await _clips(db) if user_id == user.id}
 
 
-async def _reconcile(db: AsyncSession, voice: str = VOICE) -> list[str]:
-    return await reconcile_audio(db, voice, NOW)
+def _config(en: str | None = VOICE, ko: str | None = None) -> AudioConfig:
+    return AudioConfig(
+        voices={Language.EN: en, Language.KO: ko},
+        usd_per_mchar=Decimal("30"),
+        free_chars_per_month=900_000,
+        stop_at_free_tier=True,
+        retry_base_seconds=0,
+        config_error_pause_seconds=0,
+    )
+
+
+async def _reconcile(db: AsyncSession, config: AudioConfig | None = None) -> list[str]:
+    return await reconcile_audio(db, config or _config(), NOW)
 
 
 async def test_enriched_term_queues_term_sentences_and_contexts(db_session: AsyncSession) -> None:
@@ -164,7 +177,7 @@ async def test_second_run_changes_nothing(db_session: AsyncSession) -> None:
     await _reconcile(db_session)
     before = {k: (c.id, c.queued_at) for k, c in (await _clips(db_session)).items()}
 
-    assert await reconcile_audio(db_session, VOICE, datetime(2026, 12, 8, tzinfo=UTC)) == []
+    assert await reconcile_audio(db_session, _config(), datetime(2026, 12, 8, tzinfo=UTC)) == []
 
     assert {k: (c.id, c.queued_at) for k, c in (await _clips(db_session)).items()} == before
 
@@ -256,7 +269,7 @@ async def test_merge_keeps_moved_texts_and_drops_the_absorbed_ones(
         absorbed_id=absorbed.id,
         target_id=target.id,
         target_text=target.text,
-        voice=VOICE,
+        audio_config=_config(),
     )
     await _reconcile(db_session)
 
@@ -272,7 +285,7 @@ async def test_voice_change_requeues_everything(db_session: AsyncSession) -> Non
     await _reconcile(db_session)
     old_ids = {c.id for c in (await _clips(db_session)).values()}
 
-    await _reconcile(db_session, voice="en-US-Chirp3-HD-Charon")
+    await _reconcile(db_session, _config("en-US-Chirp3-HD-Charon"))
 
     clips = await _clips(db_session)
     assert {t for _, t in clips} == {"give up", "He gave up."}
@@ -384,3 +397,52 @@ async def test_suggestion_equal_to_an_example_sentence_shares_one_clip(
     await _reconcile(db_session)
 
     assert await _texts(db_session, user) == {"give up", "Never give up."}
+
+
+KO_VOICE = "ko-KR-Chirp3-HD-Achernar"
+
+
+async def _ko_enriched(db: AsyncSession, user: User, term_text: str) -> Term:
+    term = await make_term(db, user, term_text, language=Language.KO)
+    term.status = TermStatus.READY
+    await make_enrichment(db, term)
+    return term
+
+
+async def test_each_language_is_queued_with_its_own_voice(db_session: AsyncSession) -> None:
+    user = await _user(db_session)
+    await _enriched(db_session, user, "give up")
+    await _ko_enriched(db_session, user, "포기하다")
+
+    await _reconcile(db_session, _config(ko=KO_VOICE))
+
+    clips = await _clips(db_session)
+    assert clips[(user.id, "give up")].voice == VOICE
+    assert clips[(user.id, "포기하다")].voice == KO_VOICE
+
+
+async def test_changing_the_korean_voice_replaces_only_korean_clips(
+    db_session: AsyncSession,
+) -> None:
+    user = await _user(db_session)
+    await _enriched(db_session, user, "give up")
+    await _ko_enriched(db_session, user, "포기하다")
+    await _reconcile(db_session, _config(ko=KO_VOICE))
+    before = await _clips(db_session)
+
+    await _reconcile(db_session, _config(ko="ko-KR-Chirp3-HD-Other"))
+
+    after = await _clips(db_session)
+    assert after[(user.id, "give up")].id == before[(user.id, "give up")].id
+    assert after[(user.id, "포기하다")].id != before[(user.id, "포기하다")].id
+    assert after[(user.id, "포기하다")].voice == "ko-KR-Chirp3-HD-Other"
+
+
+async def test_language_without_voice_gets_no_clips(db_session: AsyncSession) -> None:
+    user = await _user(db_session)
+    await _enriched(db_session, user, "give up")
+    await _ko_enriched(db_session, user, "포기하다")
+
+    await _reconcile(db_session, _config(ko=None))
+
+    assert {t for _, t in await _clips(db_session)} == {"give up"}

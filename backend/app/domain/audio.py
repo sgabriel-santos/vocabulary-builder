@@ -5,12 +5,14 @@ Sem I/O.
 
 import hashlib
 import uuid
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, time
 from decimal import Decimal
 from enum import StrEnum
 
 from app.domain.enrichment import BUSINESS_TZ
+from app.domain.languages import Language
 
 MAX_AUDIO_ATTEMPTS = 3
 
@@ -30,12 +32,17 @@ class AudioUiStatus(StrEnum):
 
 @dataclass(frozen=True)
 class AudioConfig:
-    voice: str
+    voices: Mapping[Language, str | None]
     usd_per_mchar: Decimal
     free_chars_per_month: int
     stop_at_free_tier: bool
     retry_base_seconds: float
     config_error_pause_seconds: float
+
+
+def voice_for(config: AudioConfig, language: Language) -> str | None:
+    """`None`: voz do idioma não configurada, sem áudio para ele."""
+    return config.voices.get(language)
 
 
 # --- Identidade (RN-002) ---

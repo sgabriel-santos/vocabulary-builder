@@ -102,3 +102,13 @@ async def test_no_query_without_texts(
 ) -> None:
     assert await audio_refs(db_session, user_id=user.id, voice=VOICE, texts=[" "]) == {}
     assert statements == []
+
+
+async def test_voice_none_marks_everything_failed_without_clip(
+    db_session: AsyncSession, user: User
+) -> None:
+    await make_audio_clip(db_session, user, "give up", status=AudioStatus.READY)
+
+    refs = await audio_refs(db_session, user_id=user.id, voice=None, texts=["give up"])
+
+    assert refs == {"give up": AudioRef(AudioUiStatus.FAILED, None)}

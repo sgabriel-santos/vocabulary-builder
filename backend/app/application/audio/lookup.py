@@ -18,9 +18,12 @@ class AudioRef:
 
 
 async def audio_refs(
-    db: AsyncSession, *, user_id: uuid.UUID, voice: str, texts: Iterable[str]
+    db: AsyncSession, *, user_id: uuid.UUID, voice: str | None, texts: Iterable[str]
 ) -> dict[str, AudioRef]:
-    """Chaveado pelo texto recebido; textos vazios ficam de fora."""
+    """Chaveado pelo texto recebido; textos vazios ficam de fora.
+
+    Voz `None` (idioma sem voz configurada): tudo `failed` e sem clip.
+    """
     hashes: dict[str, bytes] = {}
     for text in texts:
         normalized = normalize_audio_text(text)
@@ -28,6 +31,8 @@ async def audio_refs(
             hashes[text] = text_hash(normalized)
     if not hashes:
         return {}
+    if voice is None:
+        return {text: AudioRef(AudioUiStatus.FAILED, None) for text in hashes}
     rows = await db.execute(
         select(AudioClip.id, AudioClip.text_hash, AudioClip.status).where(
             AudioClip.user_id == user_id,
