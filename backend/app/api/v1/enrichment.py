@@ -53,7 +53,7 @@ async def edit(
             SensePatch(s.index, s.definition, s.definition_pt, s.translation_pt)
             for s in body.senses
         ),
-        pronunciation=body.ipa,
+        pronunciation=body.pronunciation,
         term_type=body.term_type,
         register=body.register_,
     )

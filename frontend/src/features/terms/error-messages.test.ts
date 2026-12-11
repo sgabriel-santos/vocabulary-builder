@@ -34,7 +34,7 @@ describe("messageFor", () => {
     ],
     [{ code: "no_valid_lines" }, "Nenhuma linha válida para importar."],
     [
-      { code: "field_required", field: "definition_en", max: 300 },
+      { code: "field_required", field: "definition", max: 300 },
       "Definição aceita de 1 a 300 caracteres.",
     ],
     [

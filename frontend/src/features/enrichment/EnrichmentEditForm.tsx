@@ -44,7 +44,7 @@ export function EnrichmentEditForm({ termId, payload, onDone }: EnrichmentEditFo
   const [senses, setSenses] = useState(() =>
     payload.senses.map(({ definition, translation_pt }) => ({ definition, translation_pt })),
   );
-  const [ipa, setIpa] = useState(payload.ipa_us);
+  const [ipa, setIpa] = useState(payload.pronunciation ?? "");
   const [termType, setTermType] = useState<TermType>(payload.term_type);
   const [register, setRegister] = useState<Register>(payload.register);
   const edit = useEditEnrichment(termId);
@@ -63,7 +63,7 @@ export function EnrichmentEditForm({ termId, payload, onDone }: EnrichmentEditFo
       if (Object.keys(changed).length > 1) sensePatches.push(changed);
     });
     if (sensePatches.length > 0) patch.senses = sensePatches;
-    if (ipa !== payload.ipa_us) patch.ipa = ipa;
+    if (ipa !== (payload.pronunciation ?? "")) patch.pronunciation = ipa;
     if (termType !== payload.term_type) patch.term_type = termType;
     if (register !== payload.register) patch.register = register;
     return patch;

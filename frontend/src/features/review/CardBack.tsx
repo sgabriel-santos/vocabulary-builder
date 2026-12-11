@@ -49,7 +49,7 @@ export function CardBack({ card, busy, onSuspend }: CardBackProps) {
   return (
     <div className="space-y-4">
       {hasHighlight && first && <Sense sense={first} highlighted />}
-      {term.ipa && <p className="font-mono text-sm">{term.ipa}</p>}
+      {term.pronunciation && <p className="font-mono text-sm">{term.pronunciation}</p>}
       {back.sentence_translation && (
         <p className="text-muted-foreground">{back.sentence_translation}</p>
       )}

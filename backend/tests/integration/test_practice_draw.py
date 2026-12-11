@@ -126,8 +126,8 @@ async def test_draw_returns_current_text_and_senses(db_session: AsyncSession) ->
     assert set(by_id) == {enriched.id, bare.id}
     assert by_id[enriched.id].text == "give up"
     assert by_id[enriched.id].senses == [
-        SenseView("verb", "to stop trying", "desistir"),
-        SenseView("verb", "to stop a habit", "largar"),
+        SenseView("verb", "parar de tentar", "desistir"),
+        SenseView("verb", "deixar um hábito", "largar"),
     ]
     assert by_id[bare.id].senses == []
     assert view.eligible_count == 2

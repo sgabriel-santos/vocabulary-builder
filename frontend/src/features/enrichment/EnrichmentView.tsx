@@ -30,7 +30,9 @@ export function EnrichmentView({ payload }: { payload: Payload }) {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-2">
-        {payload.ipa_us && <span className="font-mono text-sm">{payload.ipa_us}</span>}
+        {payload.pronunciation && (
+          <span className="font-mono text-sm">{payload.pronunciation}</span>
+        )}
         <Badge variant="secondary">{TERM_TYPE_LABELS[payload.term_type]}</Badge>
         <Badge variant="outline" title="Nível CEFR">
           {payload.cefr_level}
@@ -57,7 +59,7 @@ export function EnrichmentView({ payload }: { payload: Payload }) {
         </ol>
       </Section>
 
-      <WordList title="Formas" words={payload.inflections} />
+      <WordList title="Formas" words={payload.inflections ?? []} />
       <WordList title="Colocações" words={payload.collocations} />
       <WordList title="Sinônimos" words={payload.synonyms} />
       <WordList title="Antônimos" words={payload.antonyms} />

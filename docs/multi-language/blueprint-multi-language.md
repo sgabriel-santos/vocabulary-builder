@@ -707,6 +707,7 @@ A F-21 vai num único PR (`feat/F-21-multi-language`). Cada sessão roda numa co
 - **Critério de aceite**: RF-009, RF-010, RF-011 (romanização só no verso: a frente não recebe pronúncia), RF-012, RN-007; critério 6 (API).
 - **Testes**: API — inglês em A2 com `definition_pt` → `display_definition` em pt; em B1 → inglês; termo antigo sem `definition_pt` em A1 → inglês; mudar o nível pelo `PUT /settings` troca a exibida no `GET` seguinte (sem reprocessar); termo coreano: `pronunciation` = romanização, `conjugations` e `speech_level`; inglês: `pronunciation` = IPA, `inflections`; cartão coreano com `term.pronunciation` e `speech_level`, frente sem pronúncia; `PATCH` com `pronunciation` grava `romanization` no coreano; `definition_pt` editada; `phrasal_verb` no coreano → 422 `invalid_term_type`; limites (`too_long` com `max`).
 - **Complexidade**: Média.
+- **Ajuste na implementação**: `term_senses`/`senses_from_payload` ganharam `level` opcional: a prática exibe a definição pelo nível, mas o prompt de avaliação continua com a definição do idioma estudado (sem `level`). O detalhe ganha `display_definition` e `pronunciation` calculados em `get_term` (nada gravado). Frontend ajustado só para compilar (`pronunciation`, `display_definition`); a tela nova é a T-016. Testes novos em `tests/api/test_language_display.py`.
 
 #### T-012 — Áudio com a voz do idioma
 

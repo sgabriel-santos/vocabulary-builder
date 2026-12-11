@@ -125,7 +125,13 @@ async def test_new_card_with_front_back_and_intervals(
     assert (summary["tomorrow_new"], summary["has_any_card"]) == (1, True)
     shown = body["card"]
     assert (shown["card_id"], shown["version"]) == (str(card.id), 1)
-    assert shown["term"] == {"id": str(term.id), "text": "give up", "ipa": IPA, "audio": NO_AUDIO}
+    assert shown["term"] == {
+        "id": str(term.id),
+        "text": "give up",
+        "pronunciation": IPA,
+        "speech_level": None,
+        "audio": NO_AUDIO,
+    }
     assert shown["front"] == {
         "text": "She gave up smoking.",
         "highlight": [4, 11],
@@ -250,7 +256,7 @@ async def test_edited_definition_shows_on_the_next_read(
         )
         or {}
     )
-    payload["senses"] = [{**payload["senses"][0], "definition": "edited"}, payload["senses"][1]]
+    payload["senses"] = [{**payload["senses"][0], "definition_pt": "edited"}, payload["senses"][1]]
     await db_session.execute(
         update(TermEnrichment).where(TermEnrichment.term_id == term.id).values(payload=payload)
     )

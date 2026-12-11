@@ -772,6 +772,17 @@ export interface components {
             /** Explanation Pt */
             explanation_pt: string;
         };
+        /** ConjugationsResponse */
+        ConjugationsResponse: {
+            /** Dictionary */
+            dictionary: string;
+            /** Present Polite */
+            present_polite: string;
+            /** Past Polite */
+            past_polite: string;
+            /** Formal */
+            formal: string;
+        };
         /** CorrectionOut */
         CorrectionOut: {
             /** Original */
@@ -814,8 +825,8 @@ export interface components {
         EnrichmentPatchRequest: {
             /** Senses */
             senses?: components["schemas"]["SensePatchRequest"][];
-            /** Ipa */
-            ipa?: string | null;
+            /** Pronunciation */
+            pronunciation?: string | null;
             term_type?: components["schemas"]["TermType"] | null;
             register?: components["schemas"]["Register"] | null;
         };
@@ -824,12 +835,14 @@ export interface components {
             /** Canonical Form */
             canonical_form: string;
             term_type: components["schemas"]["TermType"];
-            /** Ipa Us */
-            ipa_us: string;
             /** Senses */
             senses: components["schemas"]["SenseResponse"][];
+            /** Pronunciation */
+            pronunciation: string | null;
             /** Inflections */
-            inflections: string[];
+            inflections?: string[] | null;
+            conjugations?: components["schemas"]["ConjugationsResponse"] | null;
+            speech_level?: components["schemas"]["SpeechLevel"] | null;
             register: components["schemas"]["Register"];
             cefr_level: components["schemas"]["CefrLevel"];
             frequency: components["schemas"]["Frequency"];
@@ -1154,8 +1167,9 @@ export interface components {
             id: string;
             /** Text */
             text: string;
-            /** Ipa */
-            ipa: string | null;
+            /** Pronunciation */
+            pronunciation: string | null;
+            speech_level: components["schemas"]["SpeechLevel"] | null;
             audio: components["schemas"]["AudioRefOut"];
         };
         /** RoundDetailOut */
@@ -1257,6 +1271,8 @@ export interface components {
             definition: string;
             /** Definition Pt */
             definition_pt?: string | null;
+            /** Display Definition */
+            display_definition: string;
             /** Translation Pt */
             translation_pt: string;
             /** Is Common */
@@ -1359,6 +1375,11 @@ export interface components {
              */
             autoplay_sentence?: boolean | null;
         };
+        /**
+         * SpeechLevel
+         * @enum {string}
+         */
+        SpeechLevel: "informal_banmal" | "polite" | "honorific";
         /** StudyingLanguageOut */
         StudyingLanguageOut: {
             language: components["schemas"]["Language"];

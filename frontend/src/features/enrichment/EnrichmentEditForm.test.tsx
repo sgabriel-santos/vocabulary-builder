@@ -15,7 +15,7 @@ function servePatch(result: "ok" | "error" = "ok") {
       bodies.push(await request.json());
       if (result === "error") {
         return response(422).json({
-          detail: { code: "field_required", field: "definition_en", max: 300 },
+          detail: { code: "field_required", field: "definition", max: 300 },
         });
       }
       return response(200).json(termDetail({ enrichment: enrichment() }));
@@ -52,7 +52,7 @@ describe("EnrichmentEditForm", () => {
     expect(bodies).toEqual([
       {
         senses: [{ index: 1, translation_pt: "parar com (um hábito)" }],
-        ipa: "/ɡɪv ʌp/",
+        pronunciation: "/ɡɪv ʌp/",
         register: "informal",
       },
     ]);

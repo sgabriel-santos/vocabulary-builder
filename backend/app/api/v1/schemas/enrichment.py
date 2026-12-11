@@ -4,6 +4,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.v1.schemas.audio import AudioRefOut
 from app.domain.enrichment import CefrLevel, Frequency, Register, SentenceOrigin
+from app.domain.enrichment_schema import SpeechLevel
 from app.domain.terms import TermType
 
 # Limites só de segurança: as regras de negócio (e seus limites) ficam em domain/enrichment.py.
@@ -15,6 +16,7 @@ class SenseResponse(BaseModel):
     part_of_speech: str
     definition: str
     definition_pt: str | None = None
+    display_definition: str
     translation_pt: str
     is_common: bool
 
@@ -22,6 +24,13 @@ class SenseResponse(BaseModel):
 class ConfusionResponse(BaseModel):
     term: str
     explanation_pt: str
+
+
+class ConjugationsResponse(BaseModel):
+    dictionary: str
+    present_polite: str
+    past_polite: str
+    formal: str
 
 
 # `register` colide com `BaseModel.register` (ABC); o JSON usa o alias.
@@ -33,9 +42,11 @@ class EnrichmentPayloadResponse(BaseModel):
 
     canonical_form: str
     term_type: TermType
-    ipa_us: str
     senses: list[SenseResponse]
-    inflections: list[str]
+    pronunciation: str | None
+    inflections: list[str] | None = None
+    conjugations: ConjugationsResponse | None = None
+    speech_level: SpeechLevel | None = None
     register_: Register = Field(alias="register")
     cefr_level: CefrLevel
     frequency: Frequency
@@ -78,7 +89,7 @@ class EnrichmentPatchRequest(BaseModel):
     model_config = _REGISTER_ALIAS
 
     senses: list[SensePatchRequest] = Field(default_factory=list, max_length=_SENSES_PATCH_MAX)
-    ipa: str | None = Field(default=None, max_length=_TEXT_FIELD_MAX)
+    pronunciation: str | None = Field(default=None, max_length=_TEXT_FIELD_MAX)
     term_type: TermType | None = None
     register_: Register | None = Field(default=None, alias="register")
 

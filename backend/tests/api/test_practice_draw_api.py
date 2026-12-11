@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 from fastapi import FastAPI
 from httpx import AsyncClient
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.db.models import (
@@ -16,8 +16,10 @@ from app.adapters.db.models import (
     PracticeRoundTerm,
     Term,
     User,
+    UserLanguage,
 )
 from app.core.container import get_random
+from app.domain.languages import Language
 from app.domain.review import Phase
 from tests.factories import make_card, make_enrichment, make_term
 
@@ -74,20 +76,35 @@ async def test_draws_distinct_terms_with_senses(
     assert len(ids) == len(set(ids)) == 3
     assert set(ids) <= {str(t.id) for t in terms}
     assert body["eligible_count"] == 5
-    by_id = {t["id"]: t for t in body["terms"]}
-    for term in terms:
-        drawn = by_id.get(str(term.id))
-        if drawn is None:
-            continue
-        assert drawn["text"] == term.text
-        if term is terms[0]:
-            assert drawn["senses"][0] == {
-                "part_of_speech": "verb",
-                "definition_en": "to stop trying",
-                "translation_pt": "desistir",
-            }
-        else:
-            assert drawn["senses"] == []
+    assert all(t["senses"] == [] for t in body["terms"] if t["id"] != str(terms[0].id))
+
+
+@pytest.mark.parametrize(
+    ("level", "expected"), [("A1", "parar de tentar"), ("B1", "to stop trying")]
+)
+async def test_sense_definition_follows_the_level(
+    auth_client: AsyncClient,
+    db_session: AsyncSession,
+    user: User,
+    level: str,
+    expected: str,
+) -> None:
+    term = await _eligible(db_session, user, "give up")
+    await make_enrichment(db_session, term)
+    await db_session.execute(
+        update(UserLanguage)
+        .where(UserLanguage.user_id == user.id, UserLanguage.language == Language.EN.value)
+        .values(cefr_level=level)
+    )
+
+    body = await _draw(auth_client, {"count": 1})
+
+    assert body["terms"][0]["text"] == "give up"
+    assert body["terms"][0]["senses"][0] == {
+        "part_of_speech": "verb",
+        "definition": expected,
+        "translation_pt": "desistir",
+    }
 
 
 async def test_exclusions_are_respected(

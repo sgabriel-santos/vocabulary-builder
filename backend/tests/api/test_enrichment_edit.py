@@ -67,7 +67,7 @@ async def test_edit_persists_fields_and_marks_manual_edits(
         _edit_url(term.id),
         json={
             "senses": [{"index": 1, "definition": "  to quit a habit ", "translation_pt": "parar"}],
-            "ipa": " /ɡɪv ʌp/ ",  # noqa: RUF001
+            "pronunciation": " /ɡɪv ʌp/ ",  # noqa: RUF001
             "term_type": "idiom",
             "register": "informal",
         },
@@ -80,7 +80,7 @@ async def test_edit_persists_fields_and_marks_manual_edits(
     assert payload["senses"][1]["definition"] == "to quit a habit"
     assert payload["senses"][1]["translation_pt"] == "parar"
     assert payload["senses"][0]["definition"] == "to stop trying"
-    assert (payload["ipa_us"], payload["term_type"], payload["register"]) == (
+    assert (payload["pronunciation"], payload["term_type"], payload["register"]) == (
         "/ɡɪv ʌp/",  # noqa: RUF001
         "idiom",
         "informal",
@@ -106,9 +106,9 @@ async def test_empty_ipa_is_allowed(
 ) -> None:
     term = await _enriched(db_session, user)
 
-    response = await auth_client.patch(_edit_url(term.id), json={"ipa": "  "})
+    response = await auth_client.patch(_edit_url(term.id), json={"pronunciation": "  "})
 
-    assert response.json()["enrichment"]["payload"]["ipa_us"] == ""
+    assert response.json()["enrichment"]["payload"]["pronunciation"] == ""
 
 
 @pytest.mark.parametrize(
@@ -130,7 +130,7 @@ async def test_empty_ipa_is_allowed(
             {"senses": [{"index": 0, "translation_pt": "x" * 201}]},
             {"code": "too_long", "field": "translation_pt", "max": 200},
         ),
-        ({"ipa": "x" * 201}, {"code": "too_long", "field": "pronunciation", "max": 200}),
+        ({"pronunciation": "x" * 201}, {"code": "too_long", "field": "pronunciation", "max": 200}),
         (
             {"senses": [{"index": 2, "translation_pt": "x"}]},
             {"code": "invalid_sense", "field": "senses"},

@@ -1,12 +1,14 @@
 import dataclasses
 import uuid
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.db.models import Card, ExampleSentence, Occurrence, Term, TermEnrichment
 from app.application.audio.lookup import AudioRef, audio_refs
+from app.application.languages.profile import language_settings
 from app.application.practice.history import term_practice_rounds
 from app.application.review.cards import card_review_view
 from app.application.review.settings import get_global_review_settings
@@ -18,8 +20,9 @@ from app.application.terms.dto import (
     TermDetail,
 )
 from app.application.terms.ownership import get_owned_term, occurrence_view
-from app.domain.enrichment import SentenceOrigin
-from app.domain.languages import Language
+from app.domain.enrichment import CefrLevel, SentenceOrigin
+from app.domain.enrichment_schema import pronunciation
+from app.domain.languages import Language, displayed_definition
 
 
 async def _merge_proposal(db: AsyncSession, term: Term) -> MergeProposalView | None:
@@ -41,6 +44,15 @@ def _with_context_audio(view: OccurrenceView, refs: dict[str, AudioRef]) -> Occu
     if view.context_sentence is None:
         return view
     return dataclasses.replace(view, context_audio=refs.get(view.context_sentence))
+
+
+def _read_payload(payload: dict[str, Any], language: Language, level: CefrLevel) -> dict[str, Any]:
+    """RN-007: a definição exibida é derivada na leitura, nada é gravado."""
+    senses = [
+        {**sense, "display_definition": displayed_definition(sense, level)}
+        for sense in payload.get("senses") or []
+    ]
+    return {**payload, "senses": senses, "pronunciation": pronunciation(payload, language)}
 
 
 async def get_term(
@@ -85,16 +97,18 @@ async def get_term(
         term_audio = refs.get(term.text)
         occurrence_views = [_with_context_audio(o, refs) for o in occurrence_views]
         sentence_views = [dataclasses.replace(s, audio=refs.get(s.text)) for s in sentence_views]
+    language = Language(term.language)
+    level = (await language_settings(db, user_id, language)).cefr_level
     return TermDetail(
         id=term.id,
-        language=Language(term.language),
+        language=language,
         text=term.text,
         notes=term.notes,
         created_at=term.created_at,
         occurrences=occurrence_views,
         status=term.status,
         enrichment=EnrichmentView(
-            payload=enrichment.payload,
+            payload=_read_payload(enrichment.payload, language, level),
             edited_by_user=enrichment.edited_by_user,
             canonical_form=enrichment.payload["canonical_form"],
         )

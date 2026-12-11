@@ -54,17 +54,19 @@ export function payload(overrides: Partial<Payload> = {}): Payload {
   return {
     canonical_form: "give up",
     term_type: "phrasal_verb",
-    ipa_us: "/ɡɪv ˈʌp/",
+    pronunciation: "/ɡɪv ˈʌp/",
     senses: [
       {
         part_of_speech: "phrasal verb",
-        definition_en: "to stop trying to do something",
+        definition: "to stop trying to do something",
+        display_definition: "to stop trying to do something",
         translation_pt: "desistir",
         is_common: true,
       },
       {
         part_of_speech: "phrasal verb",
-        definition_en: "to stop a habit",
+        definition: "to stop a habit",
+        display_definition: "to stop a habit",
         translation_pt: "largar (um hábito)",
         is_common: true,
       },

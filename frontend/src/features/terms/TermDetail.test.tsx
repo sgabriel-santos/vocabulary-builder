@@ -329,7 +329,7 @@ describe("TermDetail", () => {
           current = termDetail({
             enrichment: enrichment({
               edited_by_user: true,
-              payload: { ...enrichment().payload, ipa_us: "/novo/" },
+              payload: { ...enrichment().payload, pronunciation: "/novo/" },
             }),
           });
           return response(200).json(current);

@@ -22,6 +22,7 @@ from app.adapters.db.models import (
     TermEnrichment,
 )
 from app.application.audio.lookup import AudioRef, audio_refs
+from app.application.languages.profile import language_settings
 from app.application.review.cards import card_mastery, card_state, schedule_seed
 from app.application.review.dto import (
     BackView,
@@ -37,7 +38,8 @@ from app.application.review.dto import (
 from app.application.review.settings import get_review_settings
 from app.domain.audio import AudioUiStatus, ui_status
 from app.domain.enrichment import CefrLevel, Frequency, SentenceOrigin, day_start_utc
-from app.domain.languages import Language
+from app.domain.enrichment_schema import pronunciation
+from app.domain.languages import Language, displayed_definition
 from app.domain.review import (
     AiSentenceSource,
     CardCandidate,
@@ -217,7 +219,9 @@ async def build_card_view(
     """Conteúdo vigente do termo (RN-003) com a prévia dos quatro botões (RF-007)."""
     content = await load_card_content(db, card)
     term, payload, choice = content.term, content.payload, content.choice
-    layout = back_layout(_senses(payload), choice, content.ai_sentences)
+    language = Language(term.language)
+    level = (await language_settings(db, card.user_id, language)).cefr_level
+    layout = back_layout(_senses(payload, level), choice, content.ai_sentences)
     texts = [term.text, *(s.example.text for s in layout.senses if s.example is not None)]
     if choice is not None:
         texts.append(choice.text)
@@ -229,7 +233,13 @@ async def build_card_view(
     return ReviewCardView(
         card_id=card.id,
         version=card.version,
-        term=TermRefView(term.id, term.text, payload.get("ipa_us") or None, audio(term.text)),
+        term=TermRefView(
+            term.id,
+            term.text,
+            pronunciation(payload, language),
+            payload.get("speech_level") or None,
+            audio(term.text),
+        ),
         front=None
         if choice is None
         else FrontView(
@@ -262,9 +272,9 @@ async def build_card_view(
     )
 
 
-def _senses(payload: dict[str, Any]) -> Sequence[SenseContent]:
+def _senses(payload: dict[str, Any], level: CefrLevel) -> Sequence[SenseContent]:
     return [
-        SenseContent(s["part_of_speech"], s["definition"], s["translation_pt"])
+        SenseContent(s["part_of_speech"], displayed_definition(s, level), s["translation_pt"])
         for s in payload.get("senses") or []
     ]
 
