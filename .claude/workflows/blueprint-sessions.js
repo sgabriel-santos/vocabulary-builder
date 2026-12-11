@@ -50,8 +50,9 @@ const COMMIT = {
     reason: { type: 'string' },
     hash: { type: 'string' },
     message: { type: 'string' },
+    unlisted_files: { type: 'array', items: { type: 'string' }, description: 'Arquivos commitados que não estavam na lista do implementador' },
   },
-  required: ['status', 'reason', 'hash', 'message'],
+  required: ['status', 'reason', 'hash', 'message', 'unlisted_files'],
 }
 
 // Aceita o texto do comando ("docs/.../blueprint-x.md 6 7 --fix-medium --opus") ou o objeto { blueprint, sessions, fixMedium, opus }
@@ -100,6 +101,7 @@ for (const n of sessions) {
   phase('Implementar')
   const impl = await agent(
     `${previous}Implemente a sessão ${n} do blueprint \`${blueprint}\` com a skill feature-development, em **modo autônomo** (seção "Modo autônomo" da skill e "Execução autônoma de sessões" do CLAUDE.md).\n\n` +
+      `- Antes de tudo, rode \`git status --porcelain\`. Se houver qualquer arquivo modificado ou novo, devolva "blocked" com a lista: o commit da sessão anterior deixou algo de fora, ou há trabalho que não é desta sessão.\n` +
       `- Descubra as tarefas da sessão ${n} na tabela de sessões do blueprint e faça a leitura inicial indicada ali; o FRD fica na mesma pasta do blueprint.\n` +
       `- Use \`git log\` para ver o que as sessões anteriores entregaram.\n` +
       `- Rode \`just lint\`, \`just typecheck\` e os testes relevantes até ficarem verdes; rode \`just gen-client\` se mudar rotas ou schemas.\n` +
@@ -157,8 +159,10 @@ for (const n of sessions) {
   const commit = await agent(
     `Finalize a sessão ${n} (tarefas ${impl.tasks.join(', ')}) do blueprint \`${blueprint}\` com um commit, seguindo a seção "Execução autônoma de sessões" do CLAUDE.md.\n\n` +
       `1. Confirme que a branch atual é \`feat/*\`; se não for, devolva "blocked".\n` +
-      `2. Rode \`just lint\`, \`just typecheck\` e \`just test\` (Docker precisa estar ativo). Rode \`just test\` **uma vez só**, com a saída inteira redirecionada para um arquivo no seu diretório de rascunho (fora do repositório), e leia o resumo e as falhas desse arquivo (\`tail\`, \`grep\`); não rode a suíte de novo só para ver a saída. Se a sessão mexeu em rotas ou schemas, rode \`just gen-client\` e confirme que nada mudou depois. Qualquer falha: devolva "blocked" com a saída relevante; não corrija nada aqui.\n` +
-      `3. Faça \`git add\` só dos arquivos da sessão (arquivos que o implementador alterou: ${impl.files.join(', ') || 'veja git status'}; mais o blueprint, se ganhou nota de desvio). Nunca inclua CLAUDE.md, AGENTS.md nem nada em .claude/.\n` +
+      `2. A sessão começou com a árvore limpa, então todo arquivo modificado ou novo no \`git status --porcelain\` é dela. Faça \`git add\` de todos. Se algum for CLAUDE.md, AGENTS.md ou estiver em .claude/, devolva "blocked" sem commitar. ` +
+      `Lista do implementador: ${impl.files.join(', ') || '(vazia)'}. Devolva em unlisted_files os que você adicionou e não estão nela (o implementador esqueceu de citá-los; mesmo assim são da sessão). ` +
+      `Depois do \`git add\`, \`git status --porcelain\` não pode mostrar nada fora do stage: assim as checagens abaixo testam exatamente o que vai no commit.\n` +
+      `3. Rode \`just lint\`, \`just typecheck\` e \`just test\` (Docker precisa estar ativo). Rode \`just test\` **uma vez só**, com a saída inteira redirecionada para um arquivo no seu diretório de rascunho (fora do repositório), e leia o resumo e as falhas desse arquivo (\`tail\`, \`grep\`); não rode a suíte de novo só para ver a saída. Se a sessão mexeu em rotas ou schemas, rode \`just gen-client\` e confirme que nada mudou depois. Qualquer falha: devolva "blocked" com a saída relevante; não corrija nada aqui.\n` +
       `4. Mensagem em inglês, Conventional Commits, no estilo dos commits anteriores da branch (\`git log\`), com o código F-xx; corpo em tópicos com o que mudou e os desvios: ${impl.deviations.join('; ') || 'nenhum'}. Sem Co-Authored-By nem menção à IA.\n` +
       `5. Devolva o hash curto e a mensagem completa.\n\n` +
       `Não leia o blueprint, o FRD nem o código: o resumo da sessão basta para a mensagem (${impl.summary}).`,
@@ -168,8 +172,9 @@ for (const n of sessions) {
     return { stopped_at: n, stage: 'commitar', reason: commit ? commit.reason : 'agente falhou', done }
   }
 
+  if (commit.unlisted_files.length) log(`Sessão ${n}: commitados também ${commit.unlisted_files.join(', ')}, fora da lista do implementador`)
   const minor = review.findings.filter((f) => !FIX.includes(f.severity))
-  done.push({ session: n, impl_model: IMPL_MODEL, hash: commit.hash, message: commit.message, summary: impl.summary, deviations: impl.deviations, manual_checks: impl.manual_checks, minor_findings: minor })
+  done.push({ session: n, impl_model: IMPL_MODEL, hash: commit.hash, unlisted_files: commit.unlisted_files, message: commit.message, summary: impl.summary, deviations: impl.deviations, manual_checks: impl.manual_checks, minor_findings: minor })
   log(`Sessão ${n} commitada (${commit.hash})`)
 }
 
