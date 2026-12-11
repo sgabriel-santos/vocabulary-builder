@@ -12,6 +12,7 @@ import { languagesQueryOptions } from "@/features/languages/useLanguages";
 
 import { extractApiError, GENERIC_ERROR_MESSAGE, messageFor } from "./error-messages";
 import { useCaptureTerm } from "./useCaptureTerm";
+import { preventImeEnter } from "@/lib/ime";
 
 const EMPTY = { term: "", context_sentence: "", source_url: "", source_timestamp: "", notes: "" };
 type Fields = typeof EMPTY;
@@ -104,7 +105,7 @@ export function CaptureForm() {
   }
 
   return (
-    <form className="space-y-4" onSubmit={handleSubmit} noValidate>
+    <form className="space-y-4" onKeyDown={preventImeEnter} onSubmit={handleSubmit} noValidate>
       {field("term", "Termo", (props) => (
         <Input
           {...props}

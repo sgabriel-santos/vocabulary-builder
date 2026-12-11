@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { extractApiError, GENERIC_ERROR_MESSAGE, messageFor } from "./error-messages";
 import { FormField } from "./FormField";
 import { useUpdateTerm } from "./useTermMutations";
+import { preventImeEnter } from "@/lib/ime";
 
 type TermDetail = components["schemas"]["TermDetailResponse"];
 
@@ -51,7 +52,7 @@ export function TermEditForm({ term, onDone }: TermEditFormProps) {
   }
 
   return (
-    <form className="space-y-4" onSubmit={handleSubmit} noValidate>
+    <form className="space-y-4" onKeyDown={preventImeEnter} onSubmit={handleSubmit} noValidate>
       <FormField id="term" label="Termo" error={errorFor("term")}>
         {(props) => (
           <Input

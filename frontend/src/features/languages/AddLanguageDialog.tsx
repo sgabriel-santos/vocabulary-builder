@@ -14,6 +14,7 @@ import { errorMessage } from "@/features/terms/error-messages";
 
 import { CEFR_LEVELS, type CefrLevel, type LanguagesOut } from "./languages";
 import { useAddLanguage } from "./useLanguages";
+import { preventImeEnter } from "@/lib/ime";
 
 const selectClass =
   "border-input bg-background h-9 w-full rounded-lg border px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -54,7 +55,7 @@ export function AddLanguageDialog({ open, onOpenChange, available }: AddLanguage
       }}
     >
       <AlertDialogContent>
-        <form className="grid gap-4" onSubmit={handleSubmit}>
+        <form className="grid gap-4" onKeyDown={preventImeEnter} onSubmit={handleSubmit}>
           <AlertDialogHeader>
             <AlertDialogTitle>Estudar outro idioma</AlertDialogTitle>
           </AlertDialogHeader>

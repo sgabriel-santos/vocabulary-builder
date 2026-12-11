@@ -20,6 +20,7 @@ import { FormField } from "@/features/terms/FormField";
 
 import { REGISTER_LABELS, TERM_TYPE_LABELS } from "./labels";
 import { useEditEnrichment } from "./useEnrichmentMutations";
+import { preventImeEnter } from "@/lib/ime";
 
 type Schemas = components["schemas"];
 type TermType = Schemas["TermType"];
@@ -115,7 +116,7 @@ export function EnrichmentEditForm({ termId, payload, language, onDone }: Enrich
   }
 
   return (
-    <form className="space-y-5" onSubmit={handleSubmit} noValidate>
+    <form className="space-y-5" onKeyDown={preventImeEnter} onSubmit={handleSubmit} noValidate>
       {senses.map((sense, index) => (
         <fieldset key={index} className="space-y-3">
           <legend className="text-muted-foreground text-sm font-medium">Sentido {index + 1}</legend>

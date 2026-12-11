@@ -16,6 +16,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { formatUsd, formatUsdPrecise } from "@/features/enrichment/format";
 import { errorMessage, extractApiError, messageFor } from "@/features/terms/error-messages";
+import { preventImeEnter } from "@/lib/ime";
 import { FormField } from "@/features/terms/FormField";
 import { SESSION_KEY } from "@/features/review/session-query";
 import { LIST_KEY } from "@/features/terms/useTermMutations";
@@ -164,7 +165,7 @@ function SettingsFields({ settings }: { settings: Settings }) {
   }
 
   return (
-    <form className="space-y-5" onSubmit={handleSubmit} noValidate>
+    <form className="space-y-5" onKeyDown={preventImeEnter} onSubmit={handleSubmit} noValidate>
       <fieldset className="space-y-5 border-b pb-5">
         <legend className="pt-1 pr-2 text-lg font-semibold">Idioma: {language.name}</legend>
         <div className="space-y-2">
