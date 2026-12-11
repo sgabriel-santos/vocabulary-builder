@@ -769,6 +769,8 @@ A F-21 vai num único PR (`feat/F-21-multi-language`). Cada sessão roda numa co
 
 > Nota (sessão 13): `EnglishFields`/`KoreanFields` ficam dentro de `EnrichmentView.tsx`; rótulos em `features/languages/languages.ts` (não em `labels.ts`). O verso (`CardBack`) mostra a pronúncia sem rótulo, porque o cartão da API não traz o idioma; `DrawnTerms` não mudou (a API já devolve `definition` exibida). `EnrichmentEditForm` recebe `language`; a definição em português aparece em todos os idiomas (FRD §5.1) e o tipo "phrasal verb" some das opções no coreano.
 
+> **Ajuste depois do lote (2026-12-10):** o cartão da sessão de revisão passou a trazer `term.language`, e o verso mostra a pronúncia com o rótulo do idioma ("Pronúncia (IPA)" ou "Romanização"), como pede o RF-010. `languageName` usa um nome local ("Coreano") enquanto `/languages` não carregou, em vez do código.
+
 #### T-017 — Formulários seguros para o teclado coreano
 
 - **O que**: `lib/ime.ts` (§6.10); `onKeyDown={preventImeEnter}` em todos os `<form>` da §3.3; contadores de caracteres com `textLength` (prática e onde houver contador).
@@ -777,6 +779,8 @@ A F-21 vai num único PR (`feat/F-21-multi-language`). Cada sessão roda numa co
 - **Critério de aceite**: edge cases "sílaba em composição ao enviar" e "jamo e sílaba pronta" (contagem); critério 7 (parte automatizável).
 - **Testes**: Vitest — `keyDown` Enter com `isComposing: true` (via `fireEvent.keyDown(input, { key: "Enter", isComposing: true })`) não envia; com `keyCode: 229` não envia; Enter normal envia; contador de `"사"` mostra 1.
 - **Complexidade**: Média.
+
+> **Ajuste na implementação (T-017, sessão 14; registrado depois):** o teste é `lib/ime.test.tsx` (renderiza JSX) e cobre o Enter dos formulários no lugar de um caso no `CaptureForm.test.tsx`; os testes conferem o retorno de `fireEvent.keyDown` (falso quando houve `preventDefault`), porque o jsdom não envia o formulário num keydown sintético. `event.keyCode` leva `eslint-disable` de `no-deprecated` (exigido pela §6.10). A busca do `TermListToolbar` não é `<form>` e ficou sem o handler; o contador de interesses das configurações conta itens, não caracteres.
 
 ### 7.8 Fase G — Validação, documentação e produção
 
@@ -788,6 +792,8 @@ A F-21 vai num único PR (`feat/F-21-multi-language`). Cada sessão roda numa co
 - **Critério de aceite**: critério 2 do FRD; os ajustes pedidos registrados.
 - **Testes**: os da T-010 continuam verdes após a mudança do prompt.
 - **Complexidade**: Média.
+
+> **Resultado (2026-12-10):** em vez do script descartável, o usuário capturou 4 termos no app local (`안녕하세요`, `남자친구`, `친구`, `친절`) e mostrou o resultado à usuária do coreano, que aprovou; nenhum ajuste no prompt. Conferência: definições em coreano e em pt-BR, romanização, nível de fala (`polite` em `안녕하세요`), frases com tradução e `used_form` correto, inclusive conjugado (`친절해요`, `친절해서`); `Hello` com o coreano ativo ficou como não reconhecido. Pontos menores a acompanhar no uso: uma confusão fraca (`친구나`, a palavra com partícula), um segundo sentido forçado em `친절` e `안녕하세요` classificado como `word`, não expressão. Custo ~US$ 0,0015 por termo.
 
 #### T-019 — Documentação, ADRs e PR (manual)
 

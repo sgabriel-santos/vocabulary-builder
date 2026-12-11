@@ -2,7 +2,7 @@
 
 > Funcionalidade nova: **F-21** (vários idiomas de estudo). Entra antes do bloco em espera do [plano de entregas](../delivery-plan.md) (lacuna, múltipla escolha e progressão), que passa a ser especificado já considerando vários idiomas. Fluxo completo: este FRD é seguido de `feature-blueprint`.
 > Depende da E1 ([FRD da captura](../term-capture/frd-term-capture.md)), da E2 ([FRD do enriquecimento](../term-enrichment/frd-term-enrichment.md)), da E3 ([FRD da revisão](../spaced-repetition/frd-spaced-repetition.md)), da E4 ([FRD do áudio](../term-audio/frd-term-audio.md)) e da E5 ([FRD das frases](../sentence-production/frd-sentence-production.md)); referências como "RN-014 da E2" apontam para esses documentos.
-> **Versão 1.0 (2026-12-10).**
+> **Versão 1.1 (2026-12-10):** questões da seção 11 resolvidas no [blueprint](blueprint-multi-language.md) (§1.2) e implementação concluída; decisão registrada no [ADR 0019](../adr/0019-study-languages-as-courses.md). Versão 1.0 (2026-12-10).
 
 ## 1. Visão Geral
 
@@ -221,9 +221,9 @@ Os estados do termo (E2), do cartão (E3), do áudio (E4) e da rodada (E5) não 
 
 ## 11. Questões em Aberto
 
-Questões técnicas, a resolver no blueprint:
+Questões técnicas, resolvidas no blueprint (§1.2):
 
-- Voz coreana do TTS e confirmação da franquia (amostras para o usuário ouvir).
-- Fonte das bandeiras vetoriais (biblioteca ou arquivos próprios).
-- Como guardar os campos específicos por idioma e como migrar o IPA e as formas flexionadas existentes.
-- Comportamento do envio de formulários durante a composição de texto (IME) nos navegadores usados.
+- ~~Voz coreana do TTS e confirmação da franquia~~: `ko-KR-Chirp3-HD-Achernar`, escolhida ouvindo amostras; a franquia de 1M de caracteres por mês é da SKU do Chirp 3 HD, compartilhada entre idiomas.
+- ~~Fonte das bandeiras vetoriais~~: biblioteca `country-flag-icons` (MIT), import por bandeira.
+- ~~Campos específicos e migração do IPA e das flexões~~: chaves por idioma no payload JSONB; o IPA e as flexões existentes já são as chaves do inglês e não precisaram de migração.
+- ~~Envio de formulários durante a composição (IME)~~: o Enter é ignorado enquanto `isComposing` ou `keyCode === 229` (Safari); a validação no iPhone fica para a produção (critério 7).

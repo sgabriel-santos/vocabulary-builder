@@ -200,7 +200,7 @@ Permitir trocar a voz do áudio dos termos e das frases (F-11) sem perder os áu
 
 ### Caminhos possíveis (a discutir)
 
-1. **Regerar tudo** (comportamento atual ao mudar `TTS_VOICE`).
+1. **Regerar tudo** (comportamento atual ao mudar a voz de um idioma, `TTS_VOICE_EN` ou `TTS_VOICE_KO` desde a F-21).
 2. **Voz nova só para textos novos**: os áudios existentes ficam com a voz antiga (vozes misturadas). Exige tirar a voz da identidade do áudio (RN-002).
 3. **Manter o áudio antigo até o novo ficar pronto**: a consulta do áudio cai para a voz anterior enquanto a nova não está `ready`, e a limpeza só remove o antigo depois disso.
 

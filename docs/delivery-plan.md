@@ -23,6 +23,7 @@
 | E3 | Hábito diário de revisão | FSRS | q10 |
 | E4 | Ouvir termos e frases | Volume de áudio na VPS, TTS | provedor TTS, storage (resolvidas no blueprint; q7 resolvida) |
 | E5 | Usar os termos em frases próprias | Gravação de áudio do usuário | N, critério do sorteio (no FRD) |
+| F-21 | Estudar outros idiomas (coreano primeiro), cada um como um curso | Voz coreana no TTS (mesma franquia) | Modelagem por idioma, voz, migração (no blueprint) |
 | E6 | Ponto de partida sem lista própria | Listas de frequência | q14, q8 |
 
 Ao final da E6, o **critério de pronto do MVP** (seção 14) é atingido.
@@ -161,6 +162,26 @@ Ao final da E6, o **critério de pronto do MVP** (seção 14) é atingido.
 **Pronto quando:** o usuário escreve frases com termos sorteados no celular e recebe, sem espera longa, uma avaliação que aponta se cada termo foi bem usado e como melhorar a frase.
 
 > **Mudança de 2026-12-08:** entrega nova, inserida antes da descoberta de palavras (agora E6) e antes da repaginação de layout. Ordem combinada: E5 → lacuna, múltipla escolha e progressão (em espera) → repaginação → E6. Motivo: o usuário já usa o app todo dia e quer praticar o uso dos termos, não só o significado; isso entrega mais valor agora do que o layout novo. A tela será feita com os componentes atuais.
+
+---
+
+## F-21 — Vários idiomas de estudo (coreano primeiro)
+
+**Status:** 🚧 implementada na branch `feat/F-21-multi-language` (2026-12-10); falta o PR, o deploy e a validação em produção (blueprint T-020). [FRD](multi-language/frd-multi-language.md), [blueprint](multi-language/blueprint-multi-language.md), [ADR 0019](adr/0019-study-languages-as-courses.md).
+
+**Objetivo:** permitir que uma segunda usuária, iniciante em coreano, use o app e dê feedback, e deixar o app pronto para outros idiomas sem mudar telas nem modelo a cada um.
+
+**Escopo:**
+- F-21: idiomas no perfil, idioma ativo num seletor com bandeira (no servidor, vale em todos os aparelhos), dados separados por idioma (termos, revisão, prática, contadores) e nível e limites diários por idioma.
+- Enriquecimento com base comum e campos específicos (inglês: IPA e flexões; coreano: romanização, conjugações e nível de fala), definição em pt-BR para A1/A2, prompts e voz por idioma.
+- Formulários compatíveis com o teclado coreano do iPhone; suíte de isolamento entre usuários.
+- Migração dos dados existentes para o inglês (não compatível com a versão anterior; rollback com `alembic downgrade 0006`, que apaga o coreano).
+
+**Fora do escopo:** remover idioma do perfil, idioma nativo configurável, detecção automática do idioma (I-07), Hanja, TOPIK, romanização como resposta, idiomas além do inglês e do coreano.
+
+**Pronto quando:** a usuária adiciona o coreano, captura, recebe romanização, conjugações e definição em pt-BR, ouve a voz coreana, revisa e pratica em Hangul no iPhone; o usuário existente vê tudo no inglês, sem perda; cada idioma só mostra os próprios dados.
+
+> **Mudança de 2026-12-10:** entrega nova, inserida depois da E5 e antes do bloco em espera (lacuna, múltipla escolha e progressão), que passa a ser especificado já considerando vários idiomas.
 
 ---
 
