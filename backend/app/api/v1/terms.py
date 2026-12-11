@@ -174,7 +174,7 @@ async def detail(
     audio_config: AudioConfigDep,
 ) -> TermDetailResponse:
     term = await get_term(
-        db, user_id=user.id, term_id=term_id, now=clock.now(), voice=audio_config.voice
+        db, user_id=user.id, term_id=term_id, now=clock.now(), audio_config=audio_config
     )
     return TermDetailResponse.model_validate(term, from_attributes=True)
 
@@ -200,7 +200,7 @@ async def update(
         term_id=term_id,
         term_raw=body.term if "term" in present else UNSET,
         notes_raw=body.notes if "notes" in present else UNSET,
-        voice=audio_config.voice,
+        audio_config=audio_config,
     )
     return TermDetailResponse.model_validate(term, from_attributes=True)
 

@@ -19,6 +19,7 @@ from app.application.review.dto import ReviewSessionView
 from app.application.review.errors import CardStale
 from app.application.review.session import get_session, load_card_content
 from app.application.review.settings import get_global_review_settings
+from app.domain.audio import AudioConfig
 from app.domain.review import ExerciseType, Rating, RatingSource, apply_grade
 from app.ports.scheduler import Scheduler
 
@@ -35,7 +36,7 @@ async def grade_card(
     rating: Rating,
     duration_ms: int,
     version: int,
-    voice: str,
+    audio_config: AudioConfig,
     extend: bool = False,
 ) -> tuple[uuid.UUID, ReviewSessionView]:
     """Grava a nota e devolve a sessão recalculada, já com o próximo cartão."""
@@ -86,6 +87,12 @@ async def grade_card(
         server_ms=round((time.perf_counter() - started) * 1000),
     )
     session = await get_session(
-        db, scheduler, now, user_id=user_id, language=language, voice=voice, extend=extend
+        db,
+        scheduler,
+        now,
+        user_id=user_id,
+        language=language,
+        audio_config=audio_config,
+        extend=extend,
     )
     return log.id, session

@@ -53,7 +53,7 @@ async def read_session(
         clock.now(),
         user_id=user.id,
         language=language,
-        voice=audio_config.voice,
+        audio_config=audio_config,
         extend=extend,
     )
     return ReviewSessionResponse.model_validate(view, from_attributes=True)
@@ -82,7 +82,7 @@ async def grade(
         rating=body.rating,
         duration_ms=body.duration_ms,
         version=body.version,
-        voice=audio_config.voice,
+        audio_config=audio_config,
         extend=body.extend,
     )
     return GradeResponse(
@@ -111,7 +111,7 @@ async def undo(
         clock.now(),
         user_id=user.id,
         review_id=review_id,
-        voice=audio_config.voice,
+        audio_config=audio_config,
         extend=body.extend,
     )
     return ReviewSessionResponse.model_validate(view, from_attributes=True)

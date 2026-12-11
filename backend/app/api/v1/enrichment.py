@@ -63,7 +63,7 @@ async def edit(
         term_id=term_id,
         patch=patch,
         now=clock.now(),
-        voice=audio_config.voice,
+        audio_config=audio_config,
     )
     return _detail(term)
 
@@ -148,7 +148,7 @@ async def reprocess(
     audio_config: AudioConfigDep,
 ) -> TermDetailResponse:
     term = await reprocess_term(
-        db, clock, user_id=user.id, term_id=term_id, voice=audio_config.voice
+        db, clock, user_id=user.id, term_id=term_id, audio_config=audio_config
     )
     return _detail(term)
 
@@ -173,7 +173,7 @@ async def merge(
         absorbed_id=term_id,
         target_id=body.target_id,
         target_text=body.target_text,
-        voice=audio_config.voice,
+        audio_config=audio_config,
     )
     return _detail(survivor)
 
@@ -191,6 +191,6 @@ async def dismiss(
     audio_config: AudioConfigDep,
 ) -> TermDetailResponse:
     term = await dismiss_merge(
-        db, user_id=user.id, term_id=term_id, now=clock.now(), voice=audio_config.voice
+        db, user_id=user.id, term_id=term_id, now=clock.now(), audio_config=audio_config
     )
     return _detail(term)

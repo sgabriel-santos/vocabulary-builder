@@ -11,6 +11,7 @@ from app.application.review.cards import apply_state, card_language, load_owned_
 from app.application.review.dto import ReviewSessionView
 from app.application.review.errors import ReviewNotFound, UndoUnavailable
 from app.application.review.session import get_session
+from app.domain.audio import AudioConfig
 from app.domain.review import CardState
 from app.ports.scheduler import Scheduler
 
@@ -22,7 +23,7 @@ async def undo_review(
     *,
     user_id: uuid.UUID,
     review_id: uuid.UUID,
-    voice: str,
+    audio_config: AudioConfig,
     extend: bool = False,
 ) -> ReviewSessionView:
     """Restaura o estado anterior, apaga o log e devolve a sessão com este cartão na frente."""
@@ -52,7 +53,7 @@ async def undo_review(
         now,
         user_id=user_id,
         language=language,
-        voice=voice,
+        audio_config=audio_config,
         extend=extend,
         force_card_id=card.id,
     )

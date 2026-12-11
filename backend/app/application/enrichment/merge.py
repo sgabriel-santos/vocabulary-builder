@@ -13,6 +13,7 @@ from app.application.terms.dto import TermDetail
 from app.application.terms.errors import TermNotFound
 from app.application.terms.get_term import get_term
 from app.application.terms.ownership import get_owned_term
+from app.domain.audio import AudioConfig
 from app.domain.enrichment import SentenceOrigin, TriggerReason
 from app.domain.terms import append_notes
 from app.ports.clock import Clock
@@ -26,7 +27,7 @@ async def merge_terms(
     absorbed_id: uuid.UUID,
     target_id: uuid.UUID,
     target_text: str,
-    voice: str,
+    audio_config: AudioConfig,
 ) -> TermDetail:
     """O alvo sobrevive com texto, origem e data; o absorvido é excluído. Tudo ou nada."""
     # Trava os dois em ordem de id: duas fusões cruzadas não entram em deadlock.
@@ -73,11 +74,18 @@ async def merge_terms(
     except Exception:
         await db.rollback()
         raise
-    return await get_term(db, user_id=user_id, term_id=target_id, now=clock.now(), voice=voice)
+    return await get_term(
+        db, user_id=user_id, term_id=target_id, now=clock.now(), audio_config=audio_config
+    )
 
 
 async def dismiss_merge(
-    db: AsyncSession, *, user_id: uuid.UUID, term_id: uuid.UUID, now: datetime, voice: str
+    db: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    term_id: uuid.UUID,
+    now: datetime,
+    audio_config: AudioConfig,
 ) -> TermDetail:
     """Manter separados: a IA não volta a propor nem a trocar o texto (RN-007)."""
     term = await get_owned_term(db, user_id, term_id, for_update=True)
@@ -86,4 +94,4 @@ async def dismiss_merge(
     term.merge_target_id = None
     term.text_confirmed = True
     await db.commit()
-    return await get_term(db, user_id=user_id, term_id=term_id, now=now, voice=voice)
+    return await get_term(db, user_id=user_id, term_id=term_id, now=now, audio_config=audio_config)

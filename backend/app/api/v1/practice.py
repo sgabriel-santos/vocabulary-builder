@@ -134,7 +134,9 @@ async def list_rounds(
 async def get_round(
     round_id: uuid.UUID, user: CurrentUser, db: DbSession, audio_config: AudioConfigDep
 ) -> RoundDetailOut:
-    view = await history.get_round(db, user_id=user.id, voice=audio_config.voice, round_id=round_id)
+    view = await history.get_round(
+        db, user_id=user.id, audio_config=audio_config, round_id=round_id
+    )
     return RoundDetailOut.model_validate(view, from_attributes=True)
 
 

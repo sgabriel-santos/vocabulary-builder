@@ -11,6 +11,7 @@ from app.application.terms.dto import TermDetail, TermRef
 from app.application.terms.errors import TermConflict
 from app.application.terms.get_term import get_term
 from app.application.terms.ownership import get_owned_term
+from app.domain.audio import AudioConfig
 from app.domain.enrichment import TriggerReason
 from app.domain.terms import (
     NOTES_MAX,
@@ -62,7 +63,7 @@ async def update_term(
     term_id: uuid.UUID,
     term_raw: str | Unset | None = UNSET,
     notes_raw: str | Unset | None = UNSET,
-    voice: str,
+    audio_config: AudioConfig,
 ) -> TermDetail:
     term = await get_owned_term(db, user_id, term_id, for_update=True)
     language = term.language  # lido antes: o rollback expira o objeto
@@ -92,4 +93,6 @@ async def update_term(
             if other is not None:
                 raise TermConflict(TermRef(other.id, other.text)) from exc
         raise
-    return await get_term(db, user_id=user_id, term_id=term_id, now=clock.now(), voice=voice)
+    return await get_term(
+        db, user_id=user_id, term_id=term_id, now=clock.now(), audio_config=audio_config
+    )
