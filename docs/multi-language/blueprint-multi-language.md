@@ -767,6 +767,8 @@ A F-21 vai num único PR (`feat/F-21-multi-language`). Cada sessão roda numa co
 - **Testes**: Vitest — detalhe inglês mostra "Pronúncia (IPA)" e as formas; coreano mostra "Romanização", as quatro conjugações e o nível de fala; sem conjugações, a seção some; verso coreano com romanização e nível de fala; edição envia `definition`, `definition_pt` e `pronunciation` alterados; termo `unrecognized` em coreano mostra a mensagem com "coreano".
 - **Complexidade**: Alta.
 
+> Nota (sessão 13): `EnglishFields`/`KoreanFields` ficam dentro de `EnrichmentView.tsx`; rótulos em `features/languages/languages.ts` (não em `labels.ts`). O verso (`CardBack`) mostra a pronúncia sem rótulo, porque o cartão da API não traz o idioma; `DrawnTerms` não mudou (a API já devolve `definition` exibida). `EnrichmentEditForm` recebe `language`; a definição em português aparece em todos os idiomas (FRD §5.1) e o tipo "phrasal verb" some das opções no coreano.
+
 #### T-017 — Formulários seguros para o teclado coreano
 
 - **O que**: `lib/ime.ts` (§6.10); `onKeyDown={preventImeEnter}` em todos os `<form>` da §3.3; contadores de caracteres com `textLength` (prática e onde houver contador).

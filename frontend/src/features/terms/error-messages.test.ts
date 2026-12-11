@@ -32,6 +32,7 @@ describe("messageFor", () => {
       { code: "daily_limit_reached", spent: "0.5123", limit: "0.50" },
       "Limite diário de IA atingido (US$ 0,50). O enriquecimento volta amanhã ou ao aumentar o limite.",
     ],
+    [{ code: "invalid_term_type" }, "Tipo de termo inválido para este idioma."],
     [{ code: "no_valid_lines" }, "Nenhuma linha válida para importar."],
     [
       { code: "field_required", field: "definition", max: 300 },

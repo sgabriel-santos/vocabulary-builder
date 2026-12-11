@@ -1,6 +1,9 @@
+import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
 import type { components } from "@/api/schema";
+import { languageName } from "@/features/languages/languages";
+import { languagesQueryOptions } from "@/features/languages/useLanguages";
 import { cn } from "@/lib/utils";
 
 type TermDetail = components["schemas"]["TermDetailResponse"];
@@ -26,6 +29,7 @@ function Notice({ children, tone = "info" }: { children: ReactNode; tone?: "info
 
 /** Avisos do detalhe (FRD §7 e blueprint §2.8.4); cada um só na sua condição. */
 export function EnrichmentNotices({ term }: { term: TermDetail }) {
+  const { data: languages } = useQuery(languagesQueryOptions());
   const canonical = term.enrichment?.canonical_form;
   const showBaseForm =
     term.text_confirmed && canonical !== undefined && !sameText(canonical, term.text);
@@ -37,8 +41,9 @@ export function EnrichmentNotices({ term }: { term: TermDetail }) {
       )}
       {term.status === "unrecognized" && (
         <Notice tone="error">
-          Não reconhecemos <em>{term.text}</em> como um termo em inglês. Corrija o texto ou exclua o
-          termo.
+          Não reconhecemos <em>{term.text}</em> como um termo em{" "}
+          {languageName(term.language, languages).toLowerCase()}. Se ele for de outro idioma, troque
+          o idioma ativo e capture de novo; depois exclua este termo.
         </Notice>
       )}
       {term.new_context_pending && (

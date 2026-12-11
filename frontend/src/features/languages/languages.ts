@@ -15,6 +15,27 @@ export const FLAGS: Record<Language, FlagComponent> = {
   ko: KR,
 };
 
+export type SpeechLevel = components["schemas"]["SpeechLevel"];
+export type Conjugations = components["schemas"]["ConjugationsResponse"];
+
+export const PRONUNCIATION_LABELS: Record<Language, string> = {
+  en: "Pronúncia (IPA)",
+  ko: "Romanização",
+};
+
+export const SPEECH_LEVEL_LABELS: Record<SpeechLevel, string> = {
+  informal_banmal: "Informal (반말)",
+  polite: "Polido (존댓말)",
+  honorific: "Honorífico",
+};
+
+export const CONJUGATION_LABELS: Record<keyof Conjugations, string> = {
+  dictionary: "Dicionário",
+  present_polite: "Presente polido",
+  past_polite: "Passado polido",
+  formal: "Formal",
+};
+
 /** Nome do idioma como a API o devolve (idiomas em estudo e disponíveis). */
 export function languageName(code: Language, languages: LanguagesOut | undefined): string {
   const found =

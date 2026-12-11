@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 
 import type { components } from "@/api/schema";
 import { SentenceAudio } from "@/features/audio/SentenceAudio";
+import { SPEECH_LEVEL_LABELS } from "@/features/languages/languages";
 import { cn } from "@/lib/utils";
 
 import { REPROCESS_HINT } from "./labels";
@@ -49,7 +50,14 @@ export function CardBack({ card, busy, onSuspend }: CardBackProps) {
   return (
     <div className="space-y-4">
       {hasHighlight && first && <Sense sense={first} highlighted />}
-      {term.pronunciation && <p className="font-mono text-sm">{term.pronunciation}</p>}
+      {(Boolean(term.pronunciation) || term.speech_level !== null) && (
+        <p className="flex flex-wrap items-center gap-2 text-sm">
+          {term.pronunciation && <span className="font-mono">{term.pronunciation}</span>}
+          {term.speech_level && (
+            <span className="text-muted-foreground">{SPEECH_LEVEL_LABELS[term.speech_level]}</span>
+          )}
+        </p>
+      )}
       {back.sentence_translation && (
         <p className="text-muted-foreground">{back.sentence_translation}</p>
       )}

@@ -2,6 +2,13 @@ import type { ReactNode } from "react";
 
 import type { components } from "@/api/schema";
 import { Badge } from "@/components/ui/badge";
+import {
+  CONJUGATION_LABELS,
+  PRONUNCIATION_LABELS,
+  SPEECH_LEVEL_LABELS,
+  type Conjugations,
+  type Language,
+} from "@/features/languages/languages";
 
 import { FREQUENCY_LABELS, REGISTER_LABELS, TERM_TYPE_LABELS } from "./labels";
 import { Reveal } from "./Reveal";
@@ -26,12 +33,40 @@ function WordList({ title, words }: { title: string; words: string[] }) {
   );
 }
 
-export function EnrichmentView({ payload }: { payload: Payload }) {
+function EnglishFields({ payload }: { payload: Payload }) {
+  return <WordList title="Formas" words={payload.inflections ?? []} />;
+}
+
+function KoreanFields({ conjugations }: { conjugations: Conjugations | null | undefined }) {
+  if (!conjugations) return null;
+  return (
+    <Section title="Conjugações">
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+        {(Object.keys(CONJUGATION_LABELS) as (keyof Conjugations)[]).map((key) => (
+          <div key={key} className="contents">
+            <dt className="text-muted-foreground text-sm">{CONJUGATION_LABELS[key]}</dt>
+            <dd className="break-words">{conjugations[key]}</dd>
+          </div>
+        ))}
+      </dl>
+    </Section>
+  );
+}
+
+export function EnrichmentView({ payload, language }: { payload: Payload; language: Language }) {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-2">
         {payload.pronunciation && (
-          <span className="font-mono text-sm">{payload.pronunciation}</span>
+          <span className="text-sm">
+            <span className="text-muted-foreground">{PRONUNCIATION_LABELS[language]}: </span>
+            <span className="font-mono">{payload.pronunciation}</span>
+          </span>
+        )}
+        {payload.speech_level && (
+          <Badge variant="outline" title="Nível de fala">
+            {SPEECH_LEVEL_LABELS[payload.speech_level]}
+          </Badge>
         )}
         <Badge variant="secondary">{TERM_TYPE_LABELS[payload.term_type]}</Badge>
         <Badge variant="outline" title="Nível CEFR">
@@ -52,14 +87,18 @@ export function EnrichmentView({ payload }: { payload: Payload }) {
               <p className="text-muted-foreground text-xs">
                 Sentido {index + 1} · {sense.part_of_speech}
               </p>
-              <p className="break-words">{sense.definition}</p>
+              <p className="break-words">{sense.display_definition}</p>
               <Reveal>{sense.translation_pt}</Reveal>
             </li>
           ))}
         </ol>
       </Section>
 
-      <WordList title="Formas" words={payload.inflections ?? []} />
+      {language === "ko" ? (
+        <KoreanFields conjugations={payload.conjugations} />
+      ) : (
+        <EnglishFields payload={payload} />
+      )}
       <WordList title="Colocações" words={payload.collocations} />
       <WordList title="Sinônimos" words={payload.synonyms} />
       <WordList title="Antônimos" words={payload.antonyms} />

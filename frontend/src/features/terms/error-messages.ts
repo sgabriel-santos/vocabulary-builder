@@ -18,7 +18,7 @@ const FIELD_LABELS: Record<string, string> = {
   definition_pt: "Definição em português",
   translation_pt: "Tradução",
   ipa: "IPA",
-  pronunciation: "IPA",
+  pronunciation: "Pronúncia",
   interests: "Interesses",
 };
 
@@ -73,6 +73,8 @@ export function messageFor(info: ErrorInfo): string {
       return "Você já estuda este idioma.";
     case "language_not_studied":
       return "Este idioma não está no seu perfil.";
+    case "invalid_term_type":
+      return "Tipo de termo inválido para este idioma.";
     case "invalid_language":
       return "Idioma não suportado.";
     case "invalid_retention":
