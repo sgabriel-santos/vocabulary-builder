@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.auth.dto import AuthenticatedUser
 from app.application.auth.resolve_session import resolve_session
+from app.application.languages.profile import get_active_language
 from app.application.practice.config import PracticeConfig
 from app.application.session import SessionFactory
 from app.core.config import Settings
@@ -28,6 +29,7 @@ from app.core.container import (
 )
 from app.core.rate_limit import InMemoryRateLimiter
 from app.domain.audio import AudioConfig
+from app.domain.languages import Language
 from app.ports.audio_storage import AudioStorage
 from app.ports.clock import Clock
 from app.ports.llm import LLMProvider
@@ -105,3 +107,10 @@ async def current_user(
 
 
 CurrentUser = Annotated[AuthenticatedUser, Depends(current_user)]
+
+
+async def active_language(user: CurrentUser, db: DbSession) -> Language:
+    return await get_active_language(db, user.id)
+
+
+ActiveLanguageDep = Annotated[Language, Depends(active_language)]

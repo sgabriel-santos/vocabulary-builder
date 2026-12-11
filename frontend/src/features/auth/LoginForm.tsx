@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 import { useLogin } from "./useLogin";
+import { preventImeEnter } from "@/lib/ime";
 
 interface LoginFormProps {
   onLoggedIn: () => void;
@@ -36,7 +37,7 @@ export function LoginForm({ onLoggedIn }: LoginFormProps) {
         <CardTitle className="text-xl">Vocabulary Builder</CardTitle>
       </CardHeader>
       <CardContent>
-        <form className="space-y-4" onSubmit={handleSubmit}>
+        <form className="space-y-4" onKeyDown={preventImeEnter} onSubmit={handleSubmit}>
           <div className="space-y-2">
             <Label htmlFor="email">E-mail</Label>
             <Input

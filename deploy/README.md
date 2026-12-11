@@ -197,6 +197,8 @@ Não há cadastro público. Depois do primeiro deploy:
 dc run --rm api python -m app.cli create-user <seu-email>   # senha via prompt (mínimo 8 caracteres)
 ```
 
+O mesmo comando cria outra conta (ex.: a da usuária do coreano, F-21). Toda conta nova começa estudando inglês (A1, 10 novos e 100 revisões por dia); a pessoa adiciona outro idioma pelo seletor do cabeçalho.
+
 ### Operação do dia a dia
 
 ```bash
@@ -224,6 +226,8 @@ IMAGE_TAG=<sha com falha> dc run --rm migrate alembic downgrade <revisão anteri
 ```
 
 Depois, faça o rollback normal para a tag anterior.
+
+**Rollback da F-21 (vários idiomas):** as migrações `0007` a `0009` não são compatíveis com a versão anterior. Voltar para uma imagem de antes da F-21 exige `alembic downgrade 0006` com a imagem da F-21, e o downgrade **apaga os termos e as rodadas em coreano** (nível e limites do inglês voltam para `user_settings`). Faça um backup manual antes do deploy da F-21 (seção 6.3).
 
 ## 5. Volumes (cuidado)
 
@@ -519,8 +523,8 @@ Acrescente ao `/opt/vocab/.env`:
 ```dotenv
 GCP_TTS_CREDENTIALS_FILE=/run/secrets/gcp_tts_credentials
 AUDIO_STORAGE_DIR=/data/audio
-TTS_VOICE=en-US-Chirp3-HD-Achird
-TTS_LANGUAGE_CODE=en-US
+TTS_VOICE_EN=en-US-Chirp3-HD-Achird
+TTS_VOICE_KO=ko-KR-Chirp3-HD-Achernar
 TTS_USD_PER_MCHAR=30
 TTS_FREE_CHARS_PER_MONTH=900000
 TTS_STOP_AT_FREE_TIER=true
@@ -574,7 +578,9 @@ Até o worker terminar, os botões ficam em "Áudio sendo gerado". Se o volume d
 
 ### 9.5 Trocar de voz
 
-`TTS_VOICE` é configuração do operador (sem opção na interface). Mudar a voz e recriar o worker (`dc up -d worker api`) faz a reconciliação apagar todos os áudios da voz antiga e gerar de novo (~176 caracteres por termo, dentro da trava mensal). Manter os áudios antigos durante a troca é a ideia [I-06](../docs/ideas.md#i-06--troca-da-voz-do-áudio).
+`TTS_VOICE_EN` e `TTS_VOICE_KO` (F-21) são configuração do operador (sem opção na interface); o código do idioma vem do nome da voz. Mudar a voz de um idioma e recriar o worker (`dc up -d worker api`) faz a reconciliação apagar os áudios da voz antiga **daquele idioma** e gerar de novo (~176 caracteres por termo, dentro da trava mensal). `TTS_VOICE_KO=` vazio deixa o coreano sem áudio ("falhou", sem "Gerar de novo"); o inglês segue.
+
+**Deploy da F-21:** antes do merge, troque no `/opt/vocab/.env` o `TTS_VOICE` por `TTS_VOICE_EN` (ou apague a linha: o padrão é a mesma voz) e remova `TTS_LANGUAGE_CODE`, que não é mais lida. `TTS_VOICE_KO` só é necessária para outra voz que não a Achernar. Manter os áudios antigos durante a troca é a ideia [I-06](../docs/ideas.md#i-06--troca-da-voz-do-áudio).
 
 ### 9.6 Pausar
 

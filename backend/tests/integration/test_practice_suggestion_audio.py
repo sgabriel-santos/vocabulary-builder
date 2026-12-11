@@ -13,6 +13,7 @@ from app.application.audio.lookup import AudioRef
 from app.application.practice.suggestion_audio import ensure_suggestion_audio
 from app.domain.audio import AudioConfig, AudioStatus, AudioUiStatus, storage_key
 from app.domain.enrichment import ProviderOperation
+from app.domain.languages import Language
 from app.ports.tts import TTSConfigError, TTSTransientError
 from tests.factories import (
     make_audio_clip,
@@ -29,7 +30,7 @@ VOICE = "en-US-Chirp3-HD-Achird"
 NOW = datetime(2026, 12, 15, 15, tzinfo=UTC)
 TEXT = "I gave up because I was grumpy."
 CONFIG = AudioConfig(
-    voice=VOICE,
+    voices={Language.EN: VOICE, Language.KO: None},
     usd_per_mchar=Decimal("30"),
     free_chars_per_month=900_000,
     stop_at_free_tier=True,
@@ -60,6 +61,7 @@ async def _ensure(
         FakeClock(NOW),
         CONFIG,
         user_id=user.id,
+        language=Language.EN,
         text=text,
     )
 
@@ -173,6 +175,7 @@ async def test_clip_locked_by_the_worker_is_skipped(engine: AsyncEngine) -> None
                 FakeClock(NOW),
                 CONFIG,
                 user_id=user.id,
+                language=Language.EN,
                 text=TEXT,
             )
             await worker.rollback()
@@ -276,3 +279,50 @@ async def test_unexpected_error_returns_generating_and_requeues(
         None,
         "unexpected_error",
     )
+
+
+async def test_korean_round_uses_the_korean_voice(db_session: AsyncSession, user: User) -> None:
+    config = AudioConfig(
+        voices={Language.EN: VOICE, Language.KO: "ko-KR-Chirp3-HD-Achernar"},
+        usd_per_mchar=Decimal("30"),
+        free_chars_per_month=900_000,
+        stop_at_free_tier=True,
+        retry_base_seconds=0,
+        config_error_pause_seconds=600,
+    )
+    tts = FakeTTSProvider()
+
+    ref = await ensure_suggestion_audio(
+        single_session_factory(db_session),
+        tts,
+        InMemoryAudioStorage(),
+        FakeClock(NOW),
+        config,
+        user_id=user.id,
+        language=Language.KO,
+        text="저는 포기했어요.",
+    )
+
+    clip = await _clip(db_session, user)
+    assert ref == AudioRef(AudioUiStatus.READY, clip.id)
+    assert (tts.voices, clip.voice) == (["ko-KR-Chirp3-HD-Achernar"], "ko-KR-Chirp3-HD-Achernar")
+
+
+async def test_language_without_voice_does_not_synthesize(
+    db_session: AsyncSession, user: User
+) -> None:
+    tts = FakeTTSProvider()
+
+    ref = await ensure_suggestion_audio(
+        single_session_factory(db_session),
+        tts,
+        InMemoryAudioStorage(),
+        FakeClock(NOW),
+        CONFIG,
+        user_id=user.id,
+        language=Language.KO,
+        text="저는 포기했어요.",
+    )
+
+    assert ref == AudioRef(AudioUiStatus.FAILED, None)
+    assert tts.calls == []

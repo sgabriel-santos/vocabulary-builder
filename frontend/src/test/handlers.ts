@@ -26,14 +26,18 @@ export function emptySummary() {
 
 export function defaultSettings() {
   return {
-    cefr_level: "B1" as const,
+    language: {
+      language: "en" as const,
+      name: "Inglês",
+      cefr_level: "B1" as const,
+      new_cards_per_day: 10,
+      reviews_per_day: 100,
+    },
     interests: null,
     daily_cost_limit_usd: "0.50",
     spent_today_usd: "0.0000",
     avg_cost_per_term_usd: null,
     desired_retention: "0.90",
-    new_cards_per_day: 10,
-    reviews_per_day: 100,
     mastered_stability_days: 60,
     leech_lapses: 5,
     autoplay_term: false,
@@ -58,6 +62,13 @@ export const handlers = [
   ),
   // A revisão consulta as configurações (autoplay) e aquece os áudios prontos.
   http.get("/api/v1/settings", ({ response }) => response(200).json(defaultSettings())),
+  http.get("/api/v1/languages", ({ response }) =>
+    response(200).json({
+      active: "en",
+      studying: [{ language: "en", name: "Inglês", due_count: 0 }],
+      available: [{ language: "ko", name: "Coreano" }],
+    }),
+  ),
   http.get("/api/v1/audio/{clip_id}", ({ response }) =>
     response.untyped(new HttpResponse(new Uint8Array([0xff, 0xfb]), { status: 200 })),
   ),

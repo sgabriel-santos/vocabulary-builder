@@ -4,9 +4,9 @@ Instruções para agentes de IA que trabalham neste repositório. Este é o docu
 
 ## Projeto
 
-**Vocabulary Builder**: PWA de uso pessoal (single-user, com `user_id` no modelo para não bloquear multiusuário) que transforma palavras e expressões em inglês anotadas pelo usuário em vocabulário ativo: captura, enriquecimento por IA, repetição espaçada (FSRS), pronúncia, diário e estúdio de vídeo.
+**Vocabulary Builder**: PWA de uso pessoal (poucos usuários, cada um com conta e dados isolados) que transforma palavras e expressões anotadas pelo usuário em vocabulário ativo, no idioma que ele estuda (inglês e coreano; cada idioma é um curso, F-21): captura, enriquecimento por IA, repetição espaçada (FSRS), pronúncia, diário e estúdio de vídeo.
 
-**Projeto pessoal, não acadêmico.** Apesar de o repositório ficar numa pasta `FIAP/`, não é trabalho da FIAP nem tem avaliação: o objetivo é o aprendizado de inglês do próprio desenvolvedor. Arquitetura e infraestrutura se justificam pelo uso real, não por demonstrar padrões.
+**Projeto pessoal, não acadêmico.** Apesar de o repositório ficar numa pasta `FIAP/`, não é trabalho da FIAP nem tem avaliação: o objetivo é o aprendizado de idiomas do próprio desenvolvedor (inglês) e de uma segunda usuária (coreano). Arquitetura e infraestrutura se justificam pelo uso real, não por demonstrar padrões.
 
 Leia antes de começar:
 
@@ -125,5 +125,6 @@ just --list                # todas as receitas
 | FSRS atrás do port `Scheduler` com fuzz por semente; sessão recalculada a cada resposta; domínio derivado na leitura | Prévia do botão igual ao intervalo gravado; sem estado de sessão no servidor; mudar limiar reclassifica na hora | [0016](docs/adr/0016-review-scheduling-and-session.md) |
 | Google Cloud TTS (Chirp 3 HD, voz fixa) atrás do port `TTSProvider`; geração automática no worker (versão sugerida da prática na própria requisição da API); custo real com trava mensal da franquia | Voz natural aprovada pelo usuário com custo zero na franquia de 1M caracteres/mês | [0017](docs/adr/0017-tts-google-cloud-chirp3.md) |
 | Áudios e gravações do usuário no volume da VPS (port `AudioStorage`), servidos pela API com a sessão; fora do backup (gravações não regeráveis, perda aceita) | Arquivos pequenos; MinIO arquivado; R2 só quando houver arquivos grandes | [0018](docs/adr/0018-audio-storage-vps-volume.md) |
+| Idioma de estudo como curso: `user_languages` com idioma ativo no servidor, idioma no termo e na rodada, payload com base comum e campos por idioma, prompts e voz por idioma | Idioma novo sem mudar telas, rotas nem tabelas; troca vale em todos os aparelhos | [0019](docs/adr/0019-study-languages-as-courses.md) |
 
 Se uma dessas decisões parecer inadequada para uma tarefa, **pare e consulte o usuário** em vez de contorná-la.

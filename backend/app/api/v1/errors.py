@@ -17,6 +17,7 @@ from app.application.enrichment.errors import (
     SentenceNotFound,
     TermProcessing,
 )
+from app.application.languages.errors import LanguageAlreadyStudied, LanguageNotStudied
 from app.application.practice.errors import (
     EvaluationUnavailable,
     PracticeAttemptNotFound,
@@ -35,6 +36,7 @@ from app.application.review.errors import (
 )
 from app.application.terms.errors import OccurrenceNotFound, TermConflict, TermNotFound
 from app.domain.enrichment import EnrichmentInputError
+from app.domain.languages import LanguageInputError
 from app.domain.practice import PracticeInputError
 from app.domain.review import ReviewInputError
 from app.domain.terms import TermValidationError
@@ -48,6 +50,12 @@ def _error(status_code: int, info: ErrorInfo) -> JSONResponse:
 async def _validation(_: Request, exc: Exception) -> JSONResponse:
     err = cast(TermValidationError | EnrichmentInputError | PracticeInputError, exc)
     info = ErrorInfo.model_validate({"code": err.code.value, "field": err.field, "max": err.max})
+    return _error(status.HTTP_422_UNPROCESSABLE_CONTENT, info)
+
+
+async def _language_validation(_: Request, exc: Exception) -> JSONResponse:
+    err = cast(LanguageInputError, exc)
+    info = ErrorInfo.model_validate({"code": err.code.value, "field": err.field})
     return _error(status.HTTP_422_UNPROCESSABLE_CONTENT, info)
 
 
@@ -106,6 +114,8 @@ _SIMPLE_ERRORS = {
     PracticeAttemptNotFound: (status.HTTP_404_NOT_FOUND, "practice_attempt_not_found"),
     RecordingNotFound: (status.HTTP_404_NOT_FOUND, "recording_not_found"),
     EvaluationUnavailable: (status.HTTP_503_SERVICE_UNAVAILABLE, "evaluation_unavailable"),
+    LanguageAlreadyStudied: (status.HTTP_409_CONFLICT, "language_already_studied"),
+    LanguageNotStudied: (status.HTTP_422_UNPROCESSABLE_CONTENT, "language_not_studied"),
     RecordingUnsupported: (status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "recording_unsupported"),
 }
 
@@ -123,6 +133,7 @@ def register_term_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(TermValidationError, _validation)
     app.add_exception_handler(EnrichmentInputError, _validation)
     app.add_exception_handler(PracticeInputError, _validation)
+    app.add_exception_handler(LanguageInputError, _language_validation)
     app.add_exception_handler(PracticeTermsUnavailable, _practice_terms_unavailable)
     app.add_exception_handler(RecordingTooLarge, _recording_too_large)
     app.add_exception_handler(ReviewInputError, _review_validation)

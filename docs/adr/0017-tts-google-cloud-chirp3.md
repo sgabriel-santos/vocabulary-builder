@@ -44,3 +44,11 @@ A versão sugerida da prática de frases (F-20) precisa tocar logo depois da ava
 - **Fallback no worker:** se a síntese falhar ou a trava e o limite impedirem, o clip fica `pending` na fila de áudio (ADR 0014) e a tela consulta até ficar pronto; "Gerar áudio de novo" continua valendo.
 - A credencial é montada também na `api`. Sem ela, a prática funciona e o áudio da versão sugerida fica com o worker.
 - Textos iguais compartilham o áudio: uma frase sugerida igual a uma frase de exemplo usa o mesmo clip.
+
+## Atualização (F-21, 2026-12-10)
+
+Com vários idiomas de estudo ([ADR 0019](0019-study-languages-as-courses.md)), cada idioma tem a sua voz, no mesmo serviço e na mesma franquia mensal (a franquia é por SKU, compartilhada entre idiomas):
+
+- **Variáveis:** `TTS_VOICE_EN` (`en-US-Chirp3-HD-Achird`, a de antes) e `TTS_VOICE_KO` (**`ko-KR-Chirp3-HD-Achernar`**, feminina, escolhida pelo usuário ouvindo amostras das 30 vozes Chirp 3 HD em coreano). Saem `TTS_VOICE` e `TTS_LANGUAGE_CODE`: o código do idioma vem do nome da voz (`ko-KR-…` → `ko-KR`).
+- **Port:** `TTSProvider.synthesize(text, voice)`. A identidade do áudio já incluía a voz, então os áudios de cada idioma ficam separados sem coluna nova; trocar a voz de um idioma regera só os áudios dele.
+- **Voz não configurada** (`TTS_VOICE_KO=` vazio): os textos daquele idioma não entram na fila e aparecem como "falhou", sem "Gerar de novo"; os outros idiomas seguem. Um nome de voz inválido continua sendo erro de configuração (pausa a fila de áudio).

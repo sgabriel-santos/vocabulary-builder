@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { meQueryOptions } from "@/api/client";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useLogout } from "@/features/auth/useLogout";
+import { LanguageSwitcher } from "@/features/languages/LanguageSwitcher";
 import { reviewSessionQueryOptions } from "@/features/review/session-query";
 import { cn } from "@/lib/utils";
 
@@ -23,6 +24,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* Celular: marca e ações na 1ª linha, navegação na 2ª, para o nome não ser cortado (RF-020) */}
       <header className="bg-background sticky top-0 z-10 flex flex-wrap items-center gap-x-4 gap-y-2 border-b pt-[calc(0.75rem+env(safe-area-inset-top))] pr-[max(1rem,env(safe-area-inset-right))] pb-3 pl-[max(1rem,env(safe-area-inset-left))]">
         <span className="font-semibold whitespace-nowrap">Vocabulary Builder</span>
+        <LanguageSwitcher />
         <nav className="order-last flex w-full items-center gap-4 sm:order-none sm:w-auto sm:flex-1">
           <Link
             to="/"

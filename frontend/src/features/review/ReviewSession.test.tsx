@@ -19,7 +19,14 @@ type GradeBody = components["schemas"]["GradeRequest"];
 const NEXT = reviewCard({
   card_id: "33333333-3333-4333-8333-333333333333",
   version: 1,
-  term: { id: "44444444-4444-4444-8444-444444444444", text: "bank", ipa: null, audio: NO_AUDIO },
+  term: {
+    id: "44444444-4444-4444-8444-444444444444",
+    text: "bank",
+    language: "en",
+    pronunciation: null,
+    speech_level: null,
+    audio: NO_AUDIO,
+  },
   front: { text: "I went to the bank.", highlight: [14, 18], kind: "occurrence", audio: NO_AUDIO },
 });
 
@@ -256,7 +263,14 @@ describe("ReviewSession", () => {
   it("nova nota troca a nota que o desfazer desfaz", async () => {
     const third = reviewCard({
       card_id: "66666666-6666-4666-8666-666666666666",
-      term: { id: TERM_ID, text: "run out", ipa: null, audio: NO_AUDIO },
+      term: {
+        id: TERM_ID,
+        text: "run out",
+        language: "en",
+        pronunciation: null,
+        speech_level: null,
+        audio: NO_AUDIO,
+      },
       front: null,
     });
     serveSession(session(reviewCard()));
@@ -407,7 +421,14 @@ describe("ReviewSession — áudio", () => {
   if (!firstSense || !secondSense) throw new Error("sentidos ausentes");
 
   const AUDIO_CARD = reviewCard({
-    term: { id: TERM_ID, text: "give up", ipa: "/ɡɪv ʌp/", audio: ready("term") },
+    term: {
+      id: TERM_ID,
+      text: "give up",
+      language: "en",
+      pronunciation: "/ɡɪv ʌp/",
+      speech_level: null,
+      audio: ready("term"),
+    },
     front: {
       text: "She gave up smoking.",
       highlight: [4, 11],
@@ -435,7 +456,9 @@ describe("ReviewSession — áudio", () => {
     term: {
       id: "44444444-4444-4444-8444-444444444444",
       text: "bank",
-      ipa: null,
+      language: "en",
+      pronunciation: null,
+      speech_level: null,
       audio: ready("t2"),
     },
     front: {

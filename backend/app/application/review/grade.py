@@ -8,11 +8,18 @@ import structlog
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.db.models import ReviewLog
-from app.application.review.cards import apply_state, card_state, load_owned_card, schedule_seed
+from app.application.review.cards import (
+    apply_state,
+    card_language,
+    card_state,
+    load_owned_card,
+    schedule_seed,
+)
 from app.application.review.dto import ReviewSessionView
 from app.application.review.errors import CardStale
 from app.application.review.session import get_session, load_card_content
-from app.application.review.settings import get_review_settings
+from app.application.review.settings import get_global_review_settings
+from app.domain.audio import AudioConfig
 from app.domain.review import ExerciseType, Rating, RatingSource, apply_grade
 from app.ports.scheduler import Scheduler
 
@@ -29,7 +36,7 @@ async def grade_card(
     rating: Rating,
     duration_ms: int,
     version: int,
-    voice: str,
+    audio_config: AudioConfig,
     extend: bool = False,
 ) -> tuple[uuid.UUID, ReviewSessionView]:
     """Grava a nota e devolve a sessão recalculada, já com o próximo cartão."""
@@ -39,7 +46,8 @@ async def grade_card(
     if card.version != version or card.suspended:
         raise CardStale
 
-    settings = await get_review_settings(db, user_id)
+    language = await card_language(db, card)
+    settings = await get_global_review_settings(db, user_id)
     before = card_state(card)
     front = (await load_card_content(db, card)).choice
     scheduled = scheduler.review(
@@ -78,5 +86,13 @@ async def grade_card(
         rating=rating.value,
         server_ms=round((time.perf_counter() - started) * 1000),
     )
-    session = await get_session(db, scheduler, now, user_id=user_id, voice=voice, extend=extend)
+    session = await get_session(
+        db,
+        scheduler,
+        now,
+        user_id=user_id,
+        language=language,
+        audio_config=audio_config,
+        extend=extend,
+    )
     return log.id, session

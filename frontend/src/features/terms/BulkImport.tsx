@@ -1,4 +1,4 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 
@@ -9,6 +9,8 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { savedInNotice } from "@/features/languages/languages";
+import { languagesQueryOptions } from "@/features/languages/useLanguages";
 
 import { extractApiError, GENERIC_ERROR_MESSAGE, messageFor } from "./error-messages";
 
@@ -31,6 +33,7 @@ export function BulkImport() {
   const [text, setText] = useState("");
   const [sourceUrl, setSourceUrl] = useState("");
   const queryClient = useQueryClient();
+  const languages = useQuery(languagesQueryOptions()).data;
   const preview = $api.useMutation("post", "/api/v1/terms/bulk/preview");
   const confirm = $api.useMutation("post", "/api/v1/terms/bulk", {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["get", "/api/v1/terms"] }),
@@ -45,12 +48,14 @@ export function BulkImport() {
 
   if (confirm.data) {
     const summary = confirm.data;
+    const notice = savedInNotice(summary.language, languages);
     return (
       <div className="space-y-4">
         <p role="status">
           {summary.terms_created} termos criados, {summary.occurrences_added} ocorrências
           adicionadas a termos existentes, {summary.lines_ignored} linhas ignoradas.
         </p>
+        {notice && <p>{notice}</p>}
         <div className="flex gap-2">
           <Link to="/terms" className={buttonVariants()}>
             Ver lista

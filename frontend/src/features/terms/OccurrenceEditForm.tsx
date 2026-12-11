@@ -10,6 +10,7 @@ import { extractApiError, GENERIC_ERROR_MESSAGE, messageFor } from "./error-mess
 import { formatTimestamp } from "./format";
 import { FormField } from "./FormField";
 import { useRefreshTerm, useUpdateOccurrence } from "./useTermMutations";
+import { preventImeEnter } from "@/lib/ime";
 
 type Occurrence = components["schemas"]["OccurrenceResponse"];
 type FieldName = "context_sentence" | "source_url" | "source_timestamp";
@@ -77,7 +78,7 @@ export function OccurrenceEditForm({ termId, occurrence, onDone }: OccurrenceEdi
   }
 
   return (
-    <form className="space-y-3" onSubmit={handleSubmit} noValidate>
+    <form className="space-y-3" onKeyDown={preventImeEnter} onSubmit={handleSubmit} noValidate>
       <FormField
         id={id("context_sentence")}
         label="Frase de contexto"

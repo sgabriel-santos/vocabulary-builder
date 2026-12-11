@@ -55,8 +55,6 @@ def _tts(
 ) -> GoogleCloudTTS:
     return GoogleCloudTTS(
         credentials_file=credentials_file,
-        voice=VOICE,
-        language_code="en-US",
         timeout_seconds=30,
         credentials=credentials if credentials is not None else FakeCredentials(),
         http_client=httpx.AsyncClient(transport=httpx.MockTransport(handler)),
@@ -76,7 +74,7 @@ def _capture() -> tuple[list[httpx.Request], Handler]:
 async def test_sends_text_voice_and_mp3_with_bearer_token() -> None:
     seen, handler = _capture()
 
-    await _tts(handler).synthesize("I gave up smoking.")
+    await _tts(handler).synthesize("I gave up smoking.", VOICE)
 
     (request,) = seen
     assert (request.method, str(request.url)) == ("POST", SYNTHESIZE_URL)
@@ -91,13 +89,13 @@ async def test_sends_text_voice_and_mp3_with_bearer_token() -> None:
 async def test_success_returns_decoded_audio_and_billed_characters() -> None:
     tts = _tts()
 
-    result = await tts.synthesize("give up")
+    result = await tts.synthesize("give up", VOICE)
 
     assert result.audio == MP3
     assert result.mime_type == "audio/mpeg"
     assert result.characters == len("give up")
     assert result.latency_ms >= 0
-    assert (tts.provider, tts.voice) == ("google_cloud_tts", VOICE)
+    assert tts.provider == "google_cloud_tts"
 
 
 @pytest.mark.parametrize("body", [{}, {"audioContent": ""}, {"audioContent": "not base64!"}])
@@ -105,7 +103,7 @@ async def test_response_without_valid_audio_is_transient(body: dict[str, str]) -
     tts = _tts(lambda _: httpx.Response(200, json=body))
 
     with pytest.raises(TTSTransientError) as exc_info:
-        await tts.synthesize("give up")
+        await tts.synthesize("give up", VOICE)
 
     assert exc_info.value.code in {"empty_response", "invalid_response"}
 
@@ -116,7 +114,7 @@ async def test_unavailable_or_rate_limited_is_transient(status: int) -> None:
     tts = _tts(lambda _: httpx.Response(status, json=error))
 
     with pytest.raises(TTSTransientError) as exc_info:
-        await tts.synthesize("give up")
+        await tts.synthesize("give up", VOICE)
 
     assert exc_info.value.code == f"http_{status}"
     assert exc_info.value.message == "UNAVAILABLE try again"
@@ -127,7 +125,7 @@ async def test_client_errors_are_config_errors(status: int) -> None:
     tts = _tts(lambda _: httpx.Response(status, text="<html>denied</html>"))
 
     with pytest.raises(TTSConfigError) as exc_info:
-        await tts.synthesize("give up")
+        await tts.synthesize("give up", VOICE)
 
     assert exc_info.value.code == f"http_{status}"
 
@@ -144,7 +142,7 @@ async def test_timeout_and_transport_errors_are_transient(error: Exception, code
         raise error
 
     with pytest.raises(TTSTransientError) as exc_info:
-        await _tts(handler).synthesize("give up")
+        await _tts(handler).synthesize("give up", VOICE)
 
     assert exc_info.value.code == code
 
@@ -154,8 +152,8 @@ async def test_expired_token_is_refreshed_once() -> None:
     credentials = FakeCredentials(expired=True)
     tts = _tts(handler, credentials=credentials)
 
-    await tts.synthesize("give up")
-    await tts.synthesize("give in")
+    await tts.synthesize("give up", VOICE)
+    await tts.synthesize("give in", VOICE)
 
     assert credentials.refreshes == 1
     assert [r.headers["Authorization"] for r in seen] == ["Bearer token-2"] * 2
@@ -164,7 +162,7 @@ async def test_expired_token_is_refreshed_once() -> None:
 async def test_valid_token_is_not_refreshed() -> None:
     credentials = FakeCredentials()
 
-    await _tts(credentials=credentials).synthesize("give up")
+    await _tts(credentials=credentials).synthesize("give up", VOICE)
 
     assert credentials.refreshes == 0
 
@@ -187,7 +185,7 @@ async def test_refresh_failures_are_classified(
     tts = _tts(handler, credentials=FakeCredentials(expired=True, error=error))
 
     with pytest.raises(kind) as exc_info:
-        await tts.synthesize("give up")
+        await tts.synthesize("give up", VOICE)
 
     assert exc_info.value.code == code
     assert seen == []
@@ -199,13 +197,11 @@ async def test_missing_credentials_file_is_config_error(
 ) -> None:
     tts = GoogleCloudTTS(
         credentials_file=tmp_path / filename if filename else None,
-        voice=VOICE,
-        language_code="en-US",
         timeout_seconds=30,
     )
 
     with pytest.raises(TTSConfigError) as exc_info:
-        await tts.synthesize("give up")
+        await tts.synthesize("give up", VOICE)
 
     assert exc_info.value.code == "credentials_missing"
 
@@ -213,11 +209,20 @@ async def test_missing_credentials_file_is_config_error(
 async def test_unreadable_credentials_file_is_config_error(tmp_path: Path) -> None:
     path = tmp_path / "gcp-tts.json"
     path.write_text('{"type": "service_account"}')
-    tts = GoogleCloudTTS(
-        credentials_file=path, voice=VOICE, language_code="en-US", timeout_seconds=30
-    )
+    tts = GoogleCloudTTS(credentials_file=path, timeout_seconds=30)
 
     with pytest.raises(TTSConfigError) as exc_info:
-        await tts.synthesize("give up")
+        await tts.synthesize("give up", VOICE)
 
     assert exc_info.value.code == "credentials_invalid"
+
+
+async def test_korean_voice_sends_ko_kr_language_code() -> None:
+    seen, handler = _capture()
+
+    await _tts(handler).synthesize("포기하다", "ko-KR-Chirp3-HD-Achernar")
+
+    assert json.loads(seen[0].content)["voice"] == {
+        "languageCode": "ko-KR",
+        "name": "ko-KR-Chirp3-HD-Achernar",
+    }

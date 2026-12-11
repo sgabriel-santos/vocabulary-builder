@@ -23,7 +23,8 @@ from app.application.practice.dto import (
     evaluation_view,
 )
 from app.application.practice.errors import PracticeRoundNotFound
-from app.domain.audio import ui_status
+from app.domain.audio import AudioConfig, ui_status, voice_for
+from app.domain.languages import Language
 from app.domain.practice import Naturalness, TermVerdict, recording_key
 from app.ports.audio_storage import AudioStorage
 
@@ -33,15 +34,14 @@ TERM_ROUNDS_MAX = 20
 
 
 async def list_rounds(
-    db: AsyncSession, *, user_id: uuid.UUID, limit: int, offset: int
+    db: AsyncSession, *, user_id: uuid.UUID, language: Language, limit: int, offset: int
 ) -> RoundPage:
-    total = await db.scalar(
-        select(func.count()).select_from(PracticeRound).where(PracticeRound.user_id == user_id)
-    )
+    mine = (PracticeRound.user_id == user_id, PracticeRound.language == language)
+    total = await db.scalar(select(func.count()).select_from(PracticeRound).where(*mine))
     rounds = list(
         await db.execute(
             select(PracticeRound.id, PracticeRound.created_at)
-            .where(PracticeRound.user_id == user_id)
+            .where(*mine)
             .order_by(PracticeRound.created_at.desc(), PracticeRound.id.desc())
             .limit(limit)
             .offset(offset)
@@ -75,7 +75,7 @@ async def list_rounds(
 
 
 async def get_round(
-    db: AsyncSession, *, user_id: uuid.UUID, voice: str, round_id: uuid.UUID
+    db: AsyncSession, *, user_id: uuid.UUID, audio_config: AudioConfig, round_id: uuid.UUID
 ) -> RoundDetailView:
     practice_round = await db.scalar(
         select(PracticeRound).where(PracticeRound.id == round_id, PracticeRound.user_id == user_id)
@@ -91,7 +91,10 @@ async def get_round(
         )
     )
     refs = await audio_refs(
-        db, user_id=user_id, voice=voice, texts=[a.suggested_text for a in attempts]
+        db,
+        user_id=user_id,
+        voice=voice_for(audio_config, Language(practice_round.language)),
+        texts=[a.suggested_text for a in attempts],
     )
     missing = AudioRef(ui_status(None), None)
     return RoundDetailView(

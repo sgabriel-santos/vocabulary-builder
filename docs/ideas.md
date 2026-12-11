@@ -14,6 +14,7 @@ Caderno de ideias que surgiram durante o desenvolvimento e que **ainda não faze
 | [I-04](#i-04--página-do-vídeo) | Página do vídeo | Em incubação |
 | [I-05](#i-05--outros-idiomas-além-do-inglês) | Outros idiomas além do inglês | Em incubação |
 | [I-06](#i-06--troca-da-voz-do-áudio) | Troca da voz do áudio | Em incubação |
+| [I-07](#i-07--detecção-do-idioma-na-captura) | Detecção do idioma na captura | Em incubação |
 
 ---
 
@@ -199,7 +200,7 @@ Permitir trocar a voz do áudio dos termos e das frases (F-11) sem perder os áu
 
 ### Caminhos possíveis (a discutir)
 
-1. **Regerar tudo** (comportamento atual ao mudar `TTS_VOICE`).
+1. **Regerar tudo** (comportamento atual ao mudar a voz de um idioma, `TTS_VOICE_EN` ou `TTS_VOICE_KO` desde a F-21).
 2. **Voz nova só para textos novos**: os áudios existentes ficam com a voz antiga (vozes misturadas). Exige tirar a voz da identidade do áudio (RN-002).
 3. **Manter o áudio antigo até o novo ficar pronto**: a consulta do áudio cai para a voz anterior enquanto a nova não está `ready`, e a limpeza só remove o antigo depois disso.
 
@@ -210,3 +211,22 @@ A coluna `audio_clips.voice` já registra a voz de cada arquivo, o que permite q
 - A troca é do operador (variável de ambiente) ou vira uma configuração do usuário?
 - Vale oferecer amostras das vozes nas configurações?
 - Qual caminho, e com que ritmo de regeração (franquia mensal, limite diário)?
+
+---
+
+## I-07 — Detecção do idioma na captura
+
+**Registrada em:** 2026-12-10 · **Status:** em incubação
+
+### Ideia
+
+Ao capturar um termo, detectar se ele pertence a outro idioma em estudo e sugerir salvá-lo nesse idioma, em vez de deixá-lo como "não reconhecido" no idioma ativo.
+
+### Motivação
+
+- Com a F-21 (vários idiomas), o termo vai sempre para o idioma ativo. Quem esquece de trocar o seletor pode salvar uma palavra no idioma errado; hoje a IA só a marca como não reconhecida (RF-013 do [FRD da F-21](multi-language/frd-multi-language.md)).
+
+### Para discutir ao retomar
+
+- A detecção é local (pelo sistema de escrita, ex.: Hangul) ou feita pela IA no enriquecimento?
+- O app move o termo sozinho ou só sugere?

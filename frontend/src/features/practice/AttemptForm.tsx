@@ -6,6 +6,7 @@ import { Textarea } from "@/components/ui/textarea";
 
 import { ATTEMPT_TEXT_MAX, isValidAttemptText } from "./attempt-text";
 import { TEXT_LENGTH_MESSAGE } from "./useSubmitAttempt";
+import { preventImeEnter, textLength } from "@/lib/ime";
 
 interface AttemptFormProps {
   text: string;
@@ -30,7 +31,7 @@ export function AttemptForm({
   const valid = isValidAttemptText(text);
   // Campo ainda vazio não é erro: o botão só fica desativado.
   const lengthError = text !== "" && !valid ? TEXT_LENGTH_MESSAGE : undefined;
-  const length = text.trim().length;
+  const length = textLength(text.trim());
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -38,7 +39,7 @@ export function AttemptForm({
   }
 
   return (
-    <form className="space-y-2" onSubmit={handleSubmit}>
+    <form className="space-y-2" onKeyDown={preventImeEnter} onSubmit={handleSubmit}>
       <Label htmlFor="attempt-text">Sua frase</Label>
       <p id="attempt-text-hint" className="text-muted-foreground text-sm">
         Escreva até 2 frases em inglês usando os termos.

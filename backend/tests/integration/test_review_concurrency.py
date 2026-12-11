@@ -2,6 +2,7 @@
 
 import asyncio
 from collections.abc import AsyncIterator
+from decimal import Decimal
 
 import pytest_asyncio
 from sqlalchemy import delete, func, select
@@ -11,9 +12,11 @@ from app.adapters.db.models import Card, ReviewLog, User
 from app.adapters.scheduling.fsrs_scheduler import FsrsScheduler
 from app.application.review.errors import CardStale
 from app.application.review.grade import grade_card
+from app.domain.audio import AudioConfig
+from app.domain.languages import Language
 from app.domain.review import Rating
 from app.domain.terms import TermStatus
-from tests.factories import make_card, make_enrichment, make_term
+from tests.factories import make_card, make_enrichment, make_term, make_user_language
 from tests.fakes.clock import FakeClock
 
 
@@ -25,6 +28,7 @@ async def committed_card(engine: AsyncEngine, fake_clock: FakeClock) -> AsyncIte
         user = User(email="review-concurrency@example.com", password_hash="x")
         db.add(user)
         await db.flush()
+        await make_user_language(db, user)
         term = await make_term(db, user, "give up")
         term.status = TermStatus.READY
         await make_enrichment(db, term)
@@ -56,7 +60,14 @@ async def test_concurrent_grades_accept_only_one(
                     rating=rating,
                     duration_ms=1000,
                     version=committed_card.version,
-                    voice="en-US-Chirp3-HD-Achird",
+                    audio_config=AudioConfig(
+                        voices={Language.EN: "en-US-Chirp3-HD-Achird", Language.KO: None},
+                        usd_per_mchar=Decimal("30"),
+                        free_chars_per_month=900_000,
+                        stop_at_free_tier=True,
+                        retry_base_seconds=0,
+                        config_error_pause_seconds=0,
+                    ),
                 )
             except CardStale:
                 return "stale"

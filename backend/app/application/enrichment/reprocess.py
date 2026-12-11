@@ -13,7 +13,9 @@ from app.application.enrichment.triggers import request_processing
 from app.application.terms.dto import TermDetail
 from app.application.terms.get_term import get_term
 from app.application.terms.ownership import get_owned_term
+from app.domain.audio import AudioConfig
 from app.domain.enrichment import TriggerReason
+from app.domain.languages import Language
 from app.domain.terms import TermStatus
 from app.ports.clock import Clock
 
@@ -26,7 +28,12 @@ async def _ensure_budget(db: AsyncSession, user_id: uuid.UUID, now: datetime) ->
 
 
 async def reprocess_term(
-    db: AsyncSession, clock: Clock, *, user_id: uuid.UUID, term_id: uuid.UUID, voice: str
+    db: AsyncSession,
+    clock: Clock,
+    *,
+    user_id: uuid.UUID,
+    term_id: uuid.UUID,
+    audio_config: AudioConfig,
 ) -> TermDetail:
     """A confirmação quando há edições manuais é feita pelo cliente."""
     term = await get_owned_term(db, user_id, term_id, for_update=True)
@@ -36,15 +43,21 @@ async def reprocess_term(
     await _ensure_budget(db, user_id, now)
     await request_processing(db, term, TriggerReason.MANUAL, now)
     await db.commit()
-    return await get_term(db, user_id=user_id, term_id=term_id, now=now, voice=voice)
+    return await get_term(db, user_id=user_id, term_id=term_id, now=now, audio_config=audio_config)
 
 
-async def reprocess_failed(db: AsyncSession, clock: Clock, *, user_id: uuid.UUID) -> int:
+async def reprocess_failed(
+    db: AsyncSession, clock: Clock, *, user_id: uuid.UUID, language: Language
+) -> int:
     now = clock.now()
     await _ensure_budget(db, user_id, now)
     result = await db.execute(
         update(Term)
-        .where(Term.user_id == user_id, Term.status == TermStatus.FAILED)
+        .where(
+            Term.user_id == user_id,
+            Term.language == language,
+            Term.status == TermStatus.FAILED,
+        )
         .values(status=TermStatus.PENDING, queued_at=now)
         .returning(Term.id)
     )

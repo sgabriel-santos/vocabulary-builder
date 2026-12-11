@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import { toast } from "sonner";
 
 import { server } from "./server";
@@ -23,6 +23,9 @@ Object.assign(Element.prototype, {
   releasePointerCapture: () => undefined,
   hasPointerCapture: () => false,
 });
+
+// Com todos os arquivos em paralelo, o 1 s padrão do findBy/waitFor não basta (ver testTimeout).
+configure({ asyncUtilTimeout: 3_000 });
 
 beforeAll(() => {
   server.listen({ onUnhandledFrame: "error" });

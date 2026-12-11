@@ -15,7 +15,7 @@ from app.core.container import (
     get_session_factory,
 )
 from app.main import create_app
-from tests.factories import single_session_factory
+from tests.factories import make_user_language, single_session_factory
 from tests.fakes.clock import FakeClock
 from tests.fakes.password_hasher import FakePasswordHasher
 
@@ -55,6 +55,7 @@ async def user(db_session: AsyncSession) -> User:
     user = User(email=USER_EMAIL, password_hash=FakePasswordHasher().hash(USER_PASSWORD))
     db_session.add(user)
     await db_session.flush()
+    await make_user_language(db_session, user)
     return user
 
 
@@ -63,6 +64,7 @@ async def other_user(db_session: AsyncSession) -> User:
     other = User(email="other@example.com", password_hash=FakePasswordHasher().hash(USER_PASSWORD))
     db_session.add(other)
     await db_session.flush()
+    await make_user_language(db_session, other)
     return other
 
 

@@ -182,7 +182,7 @@ async def test_first_submit_creates_the_round_and_the_attempt(
         "I gived up, I was grumpy",
         "awkward",
         SUGGESTED,
-        "evaluate_sentence.v1",
+        "evaluate_sentence.v2.en",
     )
     assert stored.evaluation["terms"][0]["verdict"] == "awkward"
     practice_round = await db_session.scalar(select(PracticeRound))
@@ -192,7 +192,7 @@ async def test_first_submit_creates_the_round_and_the_attempt(
     [call] = llm.calls
     assert "1. give up — senses: (verb) to stop trying; (verb) to stop a habit" in call.user
     assert "2. grumpy — senses: none" in call.user
-    assert "Learner level (CEFR): B1" in call.user
+    assert "Learner level (CEFR): A1" in call.user
     assert "I gived up, I was grumpy" in call.user
 
 
@@ -381,7 +381,7 @@ async def test_round_of_another_user_is_not_found(
     llm: FakeLLMProvider,
     fake_clock: FakeClock,
 ) -> None:
-    theirs = PracticeRound(user_id=other_user.id, created_at=fake_clock.now())
+    theirs = PracticeRound(user_id=other_user.id, language="en", created_at=fake_clock.now())
     db_session.add(theirs)
     await db_session.flush()
 

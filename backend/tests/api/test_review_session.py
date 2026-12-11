@@ -125,7 +125,14 @@ async def test_new_card_with_front_back_and_intervals(
     assert (summary["tomorrow_new"], summary["has_any_card"]) == (1, True)
     shown = body["card"]
     assert (shown["card_id"], shown["version"]) == (str(card.id), 1)
-    assert shown["term"] == {"id": str(term.id), "text": "give up", "ipa": IPA, "audio": NO_AUDIO}
+    assert shown["term"] == {
+        "id": str(term.id),
+        "text": "give up",
+        "language": "en",
+        "pronunciation": IPA,
+        "speech_level": None,
+        "audio": NO_AUDIO,
+    }
     assert shown["front"] == {
         "text": "She gave up smoking.",
         "highlight": [4, 11],
@@ -186,6 +193,26 @@ async def test_ai_sentence_front_without_sense_has_hint(
     )
 
 
+async def test_ai_sentence_front_highlights_used_form(
+    auth_client: AsyncClient, db_session: AsyncSession, user: User
+) -> None:
+    term, _ = await _term(db_session, user, "give up")
+    db_session.add(
+        ExampleSentence(
+            term_id=term.id,
+            text="She is giving up now.",
+            origin=SentenceOrigin.AI_GENERATED,
+            position=0,
+            used_form="giv",
+        )
+    )
+    await db_session.flush()
+
+    shown = (await _session(auth_client))["card"]
+
+    assert shown["front"]["highlight"] == [7, 10]
+
+
 async def test_front_with_only_the_term(
     auth_client: AsyncClient, db_session: AsyncSession, user: User
 ) -> None:
@@ -230,14 +257,14 @@ async def test_edited_definition_shows_on_the_next_read(
         )
         or {}
     )
-    payload["senses"] = [{**payload["senses"][0], "definition_en": "edited"}, payload["senses"][1]]
+    payload["senses"] = [{**payload["senses"][0], "definition_pt": "edited"}, payload["senses"][1]]
     await db_session.execute(
         update(TermEnrichment).where(TermEnrichment.term_id == term.id).values(payload=payload)
     )
 
     shown = (await _session(auth_client))["card"]
 
-    assert shown["back"]["senses"][0]["definition_en"] == "edited"
+    assert shown["back"]["senses"][0]["definition"] == "edited"
 
 
 async def test_extend_brings_reviews_beyond_the_daily_limit(
@@ -251,11 +278,14 @@ async def test_extend_brings_reviews_beyond_the_daily_limit(
     await auth_client.put(
         "/api/v1/settings",
         json={
-            "cefr_level": "B1",
+            "language": {
+                "language": "en",
+                "cefr_level": "B1",
+                "new_cards_per_day": 10,
+                "reviews_per_day": 10,
+            },
             "daily_cost_limit_usd": "0.50",
             "desired_retention": "0.90",
-            "new_cards_per_day": 10,
-            "reviews_per_day": 10,
             "mastered_stability_days": 60,
             "leech_lapses": 5,
         },

@@ -3,9 +3,9 @@
 > **Propósito deste documento:** servir como fonte única de contexto de alto nível para agentes de IA (e humanos) que vão participar do desenvolvimento. Ele descreve o problema, os objetivos, o escopo funcional, as decisões técnicas já tomadas, o modelo de domínio proposto, o roadmap e as questões em aberto.
 >
 > **Status:** ideia inicial / pré-desenvolvimento.
-> **Versão do documento:** 1.7 — registra a E5 como implementada: F-20 primeira etapa (§5), `PracticeRound`, `PracticeRoundTerm` e `PracticeAttempt` (§9), avaliação de frases (§11.3), gravação verificada por navegador (§12.1), rotas da prática (§13) e q11 resolvida em parte (§15); a API passa a chamar o LLM e o TTS na requisição da prática (§8.1, atualizações dos ADRs [0014](adr/0014-postgres-queue-and-worker-service.md), [0015](adr/0015-llm-provider-gemini.md), [0017](adr/0017-tts-google-cloud-chirp3.md) e [0018](adr/0018-audio-storage-vps-volume.md)). Versão 1.6 adiciona F-20 (frases com termos sorteados, §5 e §14), planejada como E5 antes da descoberta de palavras, e a múltipla escolha aos tipos de exercício da F-08. Versão 1.5 registra a E4 como implementada: F-11 com Google Cloud TTS ([ADR 0017](adr/0017-tts-google-cloud-chirp3.md)), áudios no volume da VPS em vez de object storage (§7.2, §8.1, [ADR 0018](adr/0018-audio-storage-vps-volume.md)), `AudioClip` e configurações de autoplay (§9.2), q3 (storage do áudio) e q7 resolvidas (§15). Versão 1.4 registra a E3 como implementada: `Card`, `ReviewLog` e campos de revisão (§9.2), limiares de domínio (§10.3), montagem da sessão (§10.5), rotas de revisão (§13) e q10 resolvida em parte (§15); decisão no [ADR 0016](adr/0016-review-scheduling-and-session.md). Versão 1.3 registra que é um projeto pessoal, não acadêmico (§3). Versão 1.2 resolve q2 (autenticação) e q3 (hospedagem), consolida a stack escolhida no scaffolding (ver [`scaffolding-specification.md`](scaffolding-specification.md) e [`adr/`](adr/README.md)). Versão 1.1 adicionou F-16 (gerador de palavras frequentes), F-17 (estúdio de vídeo), F-18 (diário) e F-19 (modelo do aprendiz).
+> **Versão do documento:** 1.8 — registra a F-21 (vários idiomas de estudo, coreano primeiro): visão "aprender idiomas, inglês primeiro" e segunda usuária (§1 a §3), F-21 no escopo (§5) e no roadmap (§14), `UserLanguage` e idioma no termo e na rodada (§9.2), schema de enriquecimento por idioma (§11.2) e rotas de idiomas (§13); decisão no [ADR 0019](adr/0019-study-languages-as-courses.md). Versão 1.7 registra a E5 como implementada: F-20 primeira etapa (§5), `PracticeRound`, `PracticeRoundTerm` e `PracticeAttempt` (§9), avaliação de frases (§11.3), gravação verificada por navegador (§12.1), rotas da prática (§13) e q11 resolvida em parte (§15); a API passa a chamar o LLM e o TTS na requisição da prática (§8.1, atualizações dos ADRs [0014](adr/0014-postgres-queue-and-worker-service.md), [0015](adr/0015-llm-provider-gemini.md), [0017](adr/0017-tts-google-cloud-chirp3.md) e [0018](adr/0018-audio-storage-vps-volume.md)). Versão 1.6 adiciona F-20 (frases com termos sorteados, §5 e §14), planejada como E5 antes da descoberta de palavras, e a múltipla escolha aos tipos de exercício da F-08. Versão 1.5 registra a E4 como implementada: F-11 com Google Cloud TTS ([ADR 0017](adr/0017-tts-google-cloud-chirp3.md)), áudios no volume da VPS em vez de object storage (§7.2, §8.1, [ADR 0018](adr/0018-audio-storage-vps-volume.md)), `AudioClip` e configurações de autoplay (§9.2), q3 (storage do áudio) e q7 resolvidas (§15). Versão 1.4 registra a E3 como implementada: `Card`, `ReviewLog` e campos de revisão (§9.2), limiares de domínio (§10.3), montagem da sessão (§10.5), rotas de revisão (§13) e q10 resolvida em parte (§15); decisão no [ADR 0016](adr/0016-review-scheduling-and-session.md). Versão 1.3 registra que é um projeto pessoal, não acadêmico (§3). Versão 1.2 resolve q2 (autenticação) e q3 (hospedagem), consolida a stack escolhida no scaffolding (ver [`scaffolding-specification.md`](scaffolding-specification.md) e [`adr/`](adr/README.md)). Versão 1.1 adicionou F-16 (gerador de palavras frequentes), F-17 (estúdio de vídeo), F-18 (diário) e F-19 (modelo do aprendiz).
 > **Nome do projeto:** provisório ("Vocabulary Builder"). Pode ser alterado.
-> **Idioma do código:** inglês (nomes de variáveis, classes, tabelas, endpoints, commits). **Idioma da documentação e da interface:** português (pt-BR), com o conteúdo de estudo em inglês.
+> **Idioma do código:** inglês (nomes de variáveis, classes, tabelas, endpoints, commits). **Idioma da documentação e da interface:** português (pt-BR), com o conteúdo de estudo no idioma estudado (inglês ou coreano, F-21).
 
 ---
 
@@ -46,6 +46,8 @@ Problemas concretos:
 - Não há um ponto de partida para quando ainda não existe uma lista própria de palavras.
 - Não há prática de produção livre (escrever e falar sem roteiro) nem uma forma de medir a evolução ao longo do tempo.
 
+Desde a F-21, o mesmo problema vale para outros idiomas: uma segunda usuária, falante de português e iniciante em coreano, usa o app com conta própria.
+
 ## 2. Visão do produto
 
 Um aplicativo web (instalável no celular como PWA) onde o usuário **joga palavras e termos com o mínimo de atrito** e o sistema **cuida de todo o resto**:
@@ -64,11 +66,14 @@ Um aplicativo web (instalável no celular como PWA) onde o usuário **joga palav
 
 **Frase-resumo:** "Anote a palavra uma vez; o app transforma em vocabulário ativo."
 
+**Idiomas (F-21):** o app ensina idiomas, inglês primeiro. Cada idioma em estudo é um **curso**: o usuário escolhe o idioma ativo num seletor, e lista, captura, revisão e prática mostram só esse idioma. Nesta versão, inglês e coreano; o idioma nativo continua pt-BR. As descrições deste documento usam o inglês como exemplo; as funcionalidades valem para o idioma do termo ([ADR 0019](adr/0019-study-languages-as-courses.md)).
+
 ## 3. Público-alvo e premissas
 
-- **Uso pessoal, single-user.** Não é um produto comercial neste momento. Publicação e eventual abertura a outros usuários serão tratadas no futuro.
-- **Projeto pessoal, não acadêmico.** Apesar de o repositório ficar numa pasta `FIAP/`, este **não** é um trabalho da FIAP nem tem avaliação. O objetivo é o aprendizado de inglês do próprio usuário. Decisões de arquitetura e infraestrutura se justificam pelo uso real, não por demonstrar padrões.
+- **Uso pessoal, poucos usuários.** Começou single-user; desde a F-21 há uma segunda usuária, com conta própria criada pela CLI e dados isolados (suíte de isolamento, [ADR 0019](adr/0019-study-languages-as-courses.md)). Não é um produto comercial neste momento. Publicação e eventual abertura a outros usuários serão tratadas no futuro.
+- **Projeto pessoal, não acadêmico.** Apesar de o repositório ficar numa pasta `FIAP/`, este **não** é um trabalho da FIAP nem tem avaliação. O objetivo é o aprendizado de idiomas do próprio usuário (inglês) e da segunda usuária (coreano). Decisões de arquitetura e infraestrutura se justificam pelo uso real, não por demonstrar padrões.
 - O usuário é falante nativo de português (pt-BR), aprendendo inglês, com nível intermediário (premissa; ver questões em aberto).
+- A segunda usuária (F-21) é falante nativa de português, iniciante em coreano; lê Hangul e digita com o teclado coreano do celular.
 - O usuário é desenvolvedor fullstack experiente (foco em backend, experiência como tech lead). O projeto também pode servir como ambiente de aprendizado e experimentação.
 - Consequências da premissa single-user:
   - Autenticação simples é suficiente (ver seção 6), mas o modelo de dados deve conter `user_id` para não bloquear multiusuário no futuro.
@@ -404,6 +409,20 @@ Prática de **produção**: saber o significado de um termo não garante saber u
 - Generaliza a produção escrita do F-08 (item 4) para vários termos, como prática separada da sessão de revisão.
 - **Implementado na E5** ([FRD](sentence-production/frd-sentence-production.md)): tela "Praticar" que sorteia 2 a 4 termos (padrão 3, lembrado no aparelho) entre os cartões não suspensos já revisados, com peso 3 para `leech`, 2 para `learning`/`review` e 1 para `mastered`, deixando de fora os termos das 3 últimas rodadas enquanto houver alternativas; trocar um termo e sortear de novo antes do primeiro envio. A IA avalia na hora, com o usuário esperando: ✅/⚠️/❌ por termo, até 3 correções, versão sugerida (com áudio da voz da E4, também a 0,75×), naturalidade (natural, compreensível mas estranho, forçado) e comentário em pt-BR. Reenviar cria nova tentativa na mesma rodada; gravação da própria leitura (até 30 s, a última por tentativa); histórico das rodadas e seção "Frases que você escreveu" no detalhe do termo. Custo no limite diário da E2; nenhum efeito no FSRS.
 
+### F-21 — Vários idiomas de estudo
+
+O idioma estudado vira um **curso** ([FRD](multi-language/frd-multi-language.md), [ADR 0019](adr/0019-study-languages-as-courses.md)).
+
+- O usuário adiciona idiomas ao perfil (não remove) e troca o **idioma ativo** por um seletor com bandeira no cabeçalho, com o número de cartões a revisar hoje em cada idioma. O idioma ativo fica no servidor: trocar no celular vale no desktop.
+- Cada termo pertence a um idioma para sempre; o mesmo texto pode existir em dois idiomas. Lista, captura (individual e em lote), revisão, prática, histórico e contadores mostram só o idioma ativo.
+- Nível CEFR, novos por dia e revisões por dia são **por idioma**; retenção desejada e limiares de domínio continuam globais.
+- O enriquecimento tem uma base comum e campos específicos por idioma: inglês com IPA e flexões; coreano com romanização, conjugações (dicionário, presente polido, passado polido, formal) e nível de fala. Cada sentido traz a definição no idioma estudado e em pt-BR; em A1/A2 a de pt-BR é a exibida.
+- Áudio com uma voz por idioma (Chirp 3 HD, [ADR 0017](adr/0017-tts-google-cloud-chirp3.md)); prompts do enriquecimento e da avaliação por idioma ([ADR 0015](adr/0015-llm-provider-gemini.md)). Na prática do coreano, as frases são em Hangul.
+- Formulários funcionam com o teclado coreano (o Enter da composição não envia), e os textos são normalizados em NFC.
+- **Idioma novo** = registro no domínio, campos específicos, seções dos prompts, voz, bandeira e componente de campos; sem mudança em telas, rotas ou tabelas.
+- **Funcionalidades futuras** (lacuna e múltipla escolha da F-08, pronúncia da F-09, palavras frequentes da F-16, diário da F-18) consideram o idioma do termo desde o FRD.
+- **Implementado** em 2026-12-10 (inglês e coreano). Fora do escopo: remover idioma, idioma nativo configurável, detecção automática do idioma do termo (ideia I-07), Hanja, escala TOPIK e romanização como resposta.
+
 ## 6. Requisitos não funcionais
 
 | Tema | Requisito |
@@ -712,10 +731,15 @@ erDiagram
   - **E3** acrescentou `desired_retention` (padrão 0,90; 0,80 a 0,97), `new_cards_per_day` (10; 0 a 50), `reviews_per_day` (100; 10 a 500), `mastered_stability_days` (60; 14 a 365) e `leech_lapses` (5; 2 a 20). Retenção vale para agendamentos futuros, limites na próxima montagem da sessão e limiares reclassificam na hora.
   - **E4** acrescentou `autoplay_term` e `autoplay_sentence` (reprodução automática na revisão, desligadas por padrão). As chamadas ao TTS entram em `provider_call_logs` com `operation = synthesize_speech` e `input_characters`.
 
+**UserLanguage** (F-21) — idioma em estudo, uma linha por idioma do usuário (tabela `user_languages`, PK `user_id, language`).
+- `language` (`en`, `ko`), `cefr_level` (padrão A1 ao adicionar), `new_cards_per_day` (10), `reviews_per_day` (100), `active` (no máximo um por usuário, por índice único parcial; pelo menos um, garantido pela migração e pela CLI), `created_at`, `updated_at`.
+- A F-21 moveu `cefr_level`, `new_cards_per_day` e `reviews_per_day` de `user_settings` para esta tabela; os valores do usuário existente viraram a linha do inglês.
+
 **Term** — o termo canônico.
 - `user_id`
+- `language` (F-21; `en`, `ko`): definido na captura pelo idioma ativo e nunca muda. Cartões, revisões, ocorrências e áudios herdam o idioma do termo.
 - `text` (forma canônica, ex.: "give up")
-- `normalized_text` (único por usuário, usado na deduplicação; regra de normalização na RN-001 do [FRD da captura](term-capture/frd-term-capture.md#4-regras-de-negócio))
+- `normalized_text` (único por usuário e idioma desde a F-21, usado na deduplicação; regra de normalização na RN-001 do [FRD da captura](term-capture/frd-term-capture.md#4-regras-de-negócio))
 - `term_type` (enum: word, phrasal_verb, idiom, collocation, slang, acronym, other)
 - `status` (enum: pending, enriching, ready, failed, unrecognized)
 - Fila e reprocessamento (E2, [ADR 0014](adr/0014-postgres-queue-and-worker-service.md)): `queued_at`, `processing_id`, `reprocess_requested`, `new_context_pending`, `text_confirmed`, `merge_target_id` (fusão proposta com outro termo), `spelling_corrected_from`
@@ -741,6 +765,7 @@ erDiagram
 **ExampleSentence**
 - `term_id`
 - `text`, `translation_pt`
+- `used_form` (F-21): trecho exato da frase em que o termo aparece, flexionado ou conjugado (ex.: `먹었어요` para `먹다`); marca a frente do cartão. Nulo nas frases antigas e nas próprias.
 - `origin` (enum: ai_generated, user_written; a frase de contexto fica na Occurrence)
 - `position` (ordem das frases da IA)
 - `sense_index` (E3: sentido usado pela frase da IA, índice em `payload.senses`; nulo nas frases próprias e nas geradas antes do prompt v2)
@@ -786,7 +811,7 @@ erDiagram
 - `provider`
 
 **PracticeRound** (F-20, **implementado na E5**) — uma rodada de prática, criada só quando a primeira tentativa é avaliada com sucesso.
-- `user_id`, `created_at`. Os termos da rodada não mudam depois do primeiro envio.
+- `user_id`, `language` (F-21: o dos termos da rodada, todos do mesmo idioma), `created_at`. Os termos da rodada não mudam depois do primeiro envio.
 
 **PracticeRoundTerm** — os termos sorteados da rodada (1 a 4).
 - `round_id`, `position` (1 a 4, ordem de exibição e número no prompt), `term_id` (nulo se o termo for excluído ou absorvido numa fusão), `term_text` (texto do termo no sorteio, mantido se o termo for editado). Único por (`round_id`, `term_id`).
@@ -925,7 +950,7 @@ Implementada na E3 (RN-013 e RN-014 do [FRD](spaced-repetition/frd-spaced-repeti
 
 ### 11.2 Schema de enriquecimento
 
-Implementado na E2 (`domain/enrichment.py`, [FRD](term-enrichment/frd-term-enrichment.md)). Resposta da IA para um termo reconhecido:
+Implementado na E2 ([FRD](term-enrichment/frd-term-enrichment.md)) e separado por idioma na F-21 (`domain/enrichment_schema.py`, [FRD](multi-language/frd-multi-language.md)): uma base comum e campos específicos de cada idioma. Resposta da IA para um termo reconhecido em inglês:
 
 ```json
 {
@@ -935,8 +960,8 @@ Implementado na E2 (`domain/enrichment.py`, [FRD](term-enrichment/frd-term-enric
   "term_type": "phrasal_verb",
   "ipa_us": "/ɡɪv ʌp/",
   "senses": [
-    { "part_of_speech": "verb", "definition_en": "to stop trying to do something", "translation_pt": "desistir", "is_common": true },
-    { "part_of_speech": "verb", "definition_en": "to stop a habit", "translation_pt": "largar (um hábito)", "is_common": true }
+    { "part_of_speech": "verb", "definition": "to stop trying to do something", "definition_pt": "parar de tentar fazer algo", "translation_pt": "desistir", "is_common": true },
+    { "part_of_speech": "verb", "definition": "to stop a habit", "definition_pt": "abandonar um hábito", "translation_pt": "largar (um hábito)", "is_common": true }
   ],
   "occurrence_senses": [{ "occurrence": 1, "sense": 1 }],
   "inflections": ["gives up", "gave up", "given up", "giving up"],
@@ -950,14 +975,15 @@ Implementado na E2 (`domain/enrichment.py`, [FRD](term-enrichment/frd-term-enric
     { "term": "give in", "explanation_pt": "\"give in\" é ceder a uma pressão; \"give up\" é desistir de tentar." }
   ],
   "example_sentences": [
-    { "text": "Don't give up on the bug; check the logs again.", "translation_pt": "Não desista do bug; confira os logs de novo." }
+    { "text": "Don't give up on the bug; check the logs again.", "translation_pt": "Não desista do bug; confira os logs de novo.", "used_form": "give up" }
   ]
 }
 ```
 
 - **Sentidos em lista:** 1 a 5 sentidos comuns (`is_common`); um sentido incomum só entra se alguma ocorrência o usar. `occurrence_senses` liga cada ocorrência com frase de contexto a um sentido e vira `occurrences.sense_index`.
 - **Lema:** `canonical_form` substitui o texto do termo; se colidir com outro termo, o app propõe a fusão (`merge_target_id`).
-- **Frases de exemplo:** 3 a 5, gravadas em `example_sentences`, cada uma contendo o lema ou uma forma flexionada.
+- **Frases de exemplo:** 3 a 5, gravadas em `example_sentences`, cada uma com a forma usada (`used_form`), que precisa aparecer literalmente na frase.
+- **Por idioma (F-21):** a base comum é a de cima sem `ipa_us` e `inflections`, que são do inglês. O coreano tem `romanization`, `conjugations` (`dictionary`, `present_polite`, `past_polite`, `formal`; nulo em substantivos) e `speech_level` (`informal_banmal`, `polite`, `honorific`; nulo quando não se aplica) e não aceita `phrasal_verb`. `definition` é a definição no idioma estudado e `definition_pt` a de pt-BR (nula nos termos enriquecidos antes da F-21); a API calcula a definição exibida pelo nível do idioma. Um termo coreano sem Hangul só pode voltar não reconhecido.
 - `term_enrichments.payload` guarda o objeto sem `recognized`, `is_spelling_correction`, `occurrence_senses` e `example_sentences`.
 - **Fora do schema por ora:** `is_imageable`, `image_prompt` e `mnemonic_pt` (F-04, Fase 3).
 
@@ -1077,6 +1103,12 @@ Limiares configuráveis e a calibrar com uso real.
 
 **Telas do frontend (E5):** `/practice` = Praticar, `/practice/history` = histórico, `/practice/rounds/:id` = detalhe da rodada.
 
+**Idiomas (F-21)**
+- `GET /languages` — idioma ativo, idiomas em estudo (com o número de cartões a revisar hoje) e idiomas disponíveis.
+- `POST /languages` — adiciona um idioma (`language`, `cefr_level` opcional, padrão A1); `409 language_already_studied`.
+- `PUT /languages/active` — troca o idioma ativo; `422 language_not_studied`.
+- Listas, captura, sessão de revisão e sorteio da prática usam o idioma ativo; `GET/PUT /settings` ganhou o bloco `language` (nível e limites do idioma ativo). O detalhe do termo traz `language`, `pronunciation`, `display_definition` e os campos específicos do idioma.
+
 **Outros**
 - `GET /stats` — dados do painel.
 - `GET/PATCH /settings`
@@ -1108,6 +1140,7 @@ Limiares configuráveis e a calibrar com uso real.
 - F-13 lista e detalhe de termos.
 - F-14 exportação JSON.
 - F-20 frases com termos sorteados (escrita, gravação e reprodução da própria voz; avaliação do áudio na Fase 2).
+- F-21 vários idiomas de estudo (inglês e coreano), antes do bloco em espera da F-08.
 - F-16 gerador de palavras frequentes (lotes com "já sei / adicionar / pular"; teste de nivelamento fica para a Fase 3).
 - F-19 versão inicial do modelo do aprendiz (palavras conhecidas e faixa de frequência).
 

@@ -16,6 +16,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { formatUsd, formatUsdPrecise } from "@/features/enrichment/format";
 import { errorMessage, extractApiError, messageFor } from "@/features/terms/error-messages";
+import { preventImeEnter } from "@/lib/ime";
 import { FormField } from "@/features/terms/FormField";
 import { SESSION_KEY } from "@/features/review/session-query";
 import { LIST_KEY } from "@/features/terms/useTermMutations";
@@ -83,7 +84,9 @@ function AutoplaySwitch({ id, label, checked, onChange }: AutoplaySwitchProps) {
 
 function SettingsFields({ settings }: { settings: Settings }) {
   const queryClient = useQueryClient();
-  const [level, setLevel] = useState<CefrLevel>(settings.cefr_level);
+  const { language } = settings;
+  const levelLabel = `Nível em ${language.name.toLowerCase()}`;
+  const [level, setLevel] = useState<CefrLevel>(language.cefr_level);
   const [interests, setInterests] = useState(settings.interests ?? "");
   const [limit, setLimit] = useState(costLimitInput(settings.daily_cost_limit_usd));
   const [limitError, setLimitError] = useState<string>();
@@ -108,9 +111,12 @@ function SettingsFields({ settings }: { settings: Settings }) {
   const fieldErrorShown =
     apiError?.field !== undefined &&
     apiError.field !== null &&
-    ["interests", "daily_cost_limit_usd", ...REVIEW_FIELDS.map((spec) => spec.field)].includes(
-      apiError.field,
-    );
+    [
+      "cefr_level",
+      "interests",
+      "daily_cost_limit_usd",
+      ...REVIEW_FIELDS.map((spec) => spec.field),
+    ].includes(apiError.field);
   const generalError = save.isError && !fieldErrorShown ? errorMessage(save.error) : undefined;
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
@@ -129,13 +135,19 @@ function SettingsFields({ settings }: { settings: Settings }) {
       ),
     );
     if (parsedLimit === undefined || parsedReview.values === undefined) return;
+    const { new_cards_per_day, reviews_per_day, ...globalReview } = parsedReview.values;
     save.mutate(
       {
         body: {
-          cefr_level: level,
+          language: {
+            language: language.language,
+            cefr_level: level,
+            new_cards_per_day,
+            reviews_per_day,
+          },
           interests: interests.trim() === "" ? null : interests,
           daily_cost_limit_usd: parsedLimit,
-          ...parsedReview.values,
+          ...globalReview,
           autoplay_term: autoplayTerm,
           autoplay_sentence: autoplaySentence,
         },
@@ -153,31 +165,60 @@ function SettingsFields({ settings }: { settings: Settings }) {
   }
 
   return (
-    <form className="space-y-5" onSubmit={handleSubmit} noValidate>
-      <div className="space-y-2">
-        <span className="text-sm font-medium">Nível de inglês</span>
-        <Select
-          items={CEFR_OPTIONS}
-          value={level}
-          onValueChange={(value) => {
-            if (value) setLevel(value);
-          }}
-        >
-          <SelectTrigger aria-label="Nível de inglês" className="w-full sm:w-32">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {CEFR_OPTIONS.map((option) => (
-              <SelectItem key={option.value} value={option.value}>
-                {option.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <p className="text-muted-foreground text-sm">
-          Orienta a linguagem das definições e das frases de exemplo.
-        </p>
-      </div>
+    <form className="space-y-5" onKeyDown={preventImeEnter} onSubmit={handleSubmit} noValidate>
+      <fieldset className="space-y-5 border-b pb-5">
+        <legend className="pt-1 pr-2 text-lg font-semibold">Idioma: {language.name}</legend>
+        <div className="space-y-2">
+          <span className="text-sm font-medium">{levelLabel}</span>
+          <Select
+            items={CEFR_OPTIONS}
+            value={level}
+            onValueChange={(value) => {
+              if (value) setLevel(value);
+            }}
+          >
+            <SelectTrigger aria-label={levelLabel} className="w-full sm:w-32">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {CEFR_OPTIONS.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <p className="text-muted-foreground text-sm">
+            Orienta a linguagem das definições e das frases de exemplo.
+          </p>
+        </div>
+
+        {REVIEW_FIELDS.filter((spec) => spec.scope === "language").map((spec) => (
+          <FormField
+            key={spec.field}
+            id={spec.field.replaceAll("_", "-")}
+            label={spec.label}
+            error={reviewErrors[spec.field] ?? errorFor(spec.field)}
+          >
+            {(props) => (
+              <div className="space-y-1">
+                <Input
+                  {...props}
+                  value={review[spec.field]}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    setReview((current) => ({ ...current, [spec.field]: value }));
+                  }}
+                  inputMode={spec.field === "desired_retention" ? "decimal" : "numeric"}
+                  autoComplete="off"
+                  className="sm:w-32"
+                />
+                <p className="text-muted-foreground text-sm">{spec.help}</p>
+              </div>
+            )}
+          </FormField>
+        ))}
+      </fieldset>
 
       <FormField id="interests" label="Interesses" error={errorFor("interests")}>
         {(props) => (
@@ -220,7 +261,7 @@ function SettingsFields({ settings }: { settings: Settings }) {
 
       <fieldset className="space-y-5 border-t pt-5">
         <legend className="pt-1 pr-2 text-lg font-semibold">Revisão</legend>
-        {REVIEW_FIELDS.map((spec) => (
+        {REVIEW_FIELDS.filter((spec) => spec.scope === "global").map((spec) => (
           <FormField
             key={spec.field}
             id={spec.field.replaceAll("_", "-")}
@@ -310,7 +351,7 @@ export function SettingsForm() {
       </section>
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">Preferências</h2>
-        <SettingsFields settings={query.data} />
+        <SettingsFields key={query.data.language.language} settings={query.data} />
       </section>
     </div>
   );

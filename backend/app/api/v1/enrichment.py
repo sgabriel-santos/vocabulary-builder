@@ -5,7 +5,7 @@ from typing import Any
 
 from fastapi import APIRouter, Response, status
 
-from app.api.deps import AudioConfigDep, ClockDep, CurrentUser, DbSession
+from app.api.deps import ActiveLanguageDep, AudioConfigDep, ClockDep, CurrentUser, DbSession
 from app.api.v1.schemas.enrichment import (
     EnrichmentPatchRequest,
     MergeRequest,
@@ -18,7 +18,7 @@ from app.application.enrichment.edit import edit_enrichment
 from app.application.enrichment.merge import dismiss_merge, merge_terms
 from app.application.enrichment.reprocess import reprocess_failed, reprocess_term
 from app.application.enrichment.sentences import add_sentence, delete_sentence, update_sentence
-from app.domain.enrichment import EnrichmentPatch, SensePatch
+from app.domain.enrichment_schema import EnrichmentPatch, SensePatch
 
 router = APIRouter(prefix="/terms", tags=["enrichment"])
 
@@ -49,8 +49,11 @@ async def edit(
     audio_config: AudioConfigDep,
 ) -> TermDetailResponse:
     patch = EnrichmentPatch(
-        senses=tuple(SensePatch(s.index, s.definition_en, s.translation_pt) for s in body.senses),
-        ipa=body.ipa,
+        senses=tuple(
+            SensePatch(s.index, s.definition, s.definition_pt, s.translation_pt)
+            for s in body.senses
+        ),
+        pronunciation=body.pronunciation,
         term_type=body.term_type,
         register=body.register_,
     )
@@ -60,7 +63,7 @@ async def edit(
         term_id=term_id,
         patch=patch,
         now=clock.now(),
-        voice=audio_config.voice,
+        audio_config=audio_config,
     )
     return _detail(term)
 
@@ -126,9 +129,9 @@ async def remove_sentence(
     responses=_UNAUTHORIZED | _CONFLICT,
 )
 async def reprocess_all_failed(
-    user: CurrentUser, db: DbSession, clock: ClockDep
+    user: CurrentUser, db: DbSession, clock: ClockDep, language: ActiveLanguageDep
 ) -> ReprocessFailedResponse:
-    requeued = await reprocess_failed(db, clock, user_id=user.id)
+    requeued = await reprocess_failed(db, clock, user_id=user.id, language=language)
     return ReprocessFailedResponse(requeued=requeued)
 
 
@@ -145,7 +148,7 @@ async def reprocess(
     audio_config: AudioConfigDep,
 ) -> TermDetailResponse:
     term = await reprocess_term(
-        db, clock, user_id=user.id, term_id=term_id, voice=audio_config.voice
+        db, clock, user_id=user.id, term_id=term_id, audio_config=audio_config
     )
     return _detail(term)
 
@@ -170,7 +173,7 @@ async def merge(
         absorbed_id=term_id,
         target_id=body.target_id,
         target_text=body.target_text,
-        voice=audio_config.voice,
+        audio_config=audio_config,
     )
     return _detail(survivor)
 
@@ -188,6 +191,6 @@ async def dismiss(
     audio_config: AudioConfigDep,
 ) -> TermDetailResponse:
     term = await dismiss_merge(
-        db, user_id=user.id, term_id=term_id, now=clock.now(), voice=audio_config.voice
+        db, user_id=user.id, term_id=term_id, now=clock.now(), audio_config=audio_config
     )
     return _detail(term)

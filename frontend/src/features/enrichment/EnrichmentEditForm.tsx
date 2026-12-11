@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { useState, type SubmitEvent } from "react";
 import { toast } from "sonner";
 
@@ -12,11 +13,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { languageName, PRONUNCIATION_LABELS, type Language } from "@/features/languages/languages";
+import { languagesQueryOptions } from "@/features/languages/useLanguages";
 import { errorMessage } from "@/features/terms/error-messages";
 import { FormField } from "@/features/terms/FormField";
 
 import { REGISTER_LABELS, TERM_TYPE_LABELS } from "./labels";
 import { useEditEnrichment } from "./useEnrichmentMutations";
+import { preventImeEnter } from "@/lib/ime";
 
 type Schemas = components["schemas"];
 type TermType = Schemas["TermType"];
@@ -28,6 +32,9 @@ const TERM_TYPE_OPTIONS = Object.entries(TERM_TYPE_LABELS).map(([value, label]) 
   value: value as TermType,
   label,
 }));
+const KOREAN_TERM_TYPE_OPTIONS = TERM_TYPE_OPTIONS.filter(
+  (option) => option.value !== "phrasal_verb",
+);
 const REGISTER_OPTIONS = Object.entries(REGISTER_LABELS).map(([value, label]) => ({
   value: value as Register,
   label,
@@ -36,18 +43,26 @@ const REGISTER_OPTIONS = Object.entries(REGISTER_LABELS).map(([value, label]) =>
 interface EnrichmentEditFormProps {
   termId: string;
   payload: Schemas["EnrichmentPayloadResponse"];
+  language: Language;
   onDone: () => void;
 }
 
 /** RF-007: só definição/tradução por sentido, IPA, tipo e registro; envia apenas o que mudou. */
-export function EnrichmentEditForm({ termId, payload, onDone }: EnrichmentEditFormProps) {
+export function EnrichmentEditForm({ termId, payload, language, onDone }: EnrichmentEditFormProps) {
   const [senses, setSenses] = useState(() =>
-    payload.senses.map(({ definition_en, translation_pt }) => ({ definition_en, translation_pt })),
+    payload.senses.map(({ definition, definition_pt, translation_pt }) => ({
+      definition,
+      definition_pt: definition_pt ?? "",
+      translation_pt,
+    })),
   );
-  const [ipa, setIpa] = useState(payload.ipa_us);
+  const [ipa, setIpa] = useState(payload.pronunciation ?? "");
   const [termType, setTermType] = useState<TermType>(payload.term_type);
   const [register, setRegister] = useState<Register>(payload.register);
   const edit = useEditEnrichment(termId);
+  const { data: languages } = useQuery(languagesQueryOptions());
+  const termTypeOptions = language === "ko" ? KOREAN_TERM_TYPE_OPTIONS : TERM_TYPE_OPTIONS;
+  const languageLower = languageName(language, languages).toLowerCase();
 
   function buildPatch(): EnrichmentPatch {
     const patch: EnrichmentPatch = {};
@@ -56,15 +71,17 @@ export function EnrichmentEditForm({ termId, payload, onDone }: EnrichmentEditFo
       const original = payload.senses[index];
       if (!original) return;
       const changed: SensePatch = { index };
-      if (sense.definition_en !== original.definition_en)
-        changed.definition_en = sense.definition_en;
+      if (sense.definition !== original.definition) changed.definition = sense.definition;
+      if (sense.definition_pt !== (original.definition_pt ?? "")) {
+        changed.definition_pt = sense.definition_pt;
+      }
       if (sense.translation_pt !== original.translation_pt) {
         changed.translation_pt = sense.translation_pt;
       }
       if (Object.keys(changed).length > 1) sensePatches.push(changed);
     });
     if (sensePatches.length > 0) patch.senses = sensePatches;
-    if (ipa !== payload.ipa_us) patch.ipa = ipa;
+    if (ipa !== (payload.pronunciation ?? "")) patch.pronunciation = ipa;
     if (termType !== payload.term_type) patch.term_type = termType;
     if (register !== payload.register) patch.register = register;
     return patch;
@@ -88,24 +105,44 @@ export function EnrichmentEditForm({ termId, payload, onDone }: EnrichmentEditFo
     );
   }
 
-  function updateSense(index: number, field: "definition_en" | "translation_pt", value: string) {
+  function updateSense(
+    index: number,
+    field: "definition" | "definition_pt" | "translation_pt",
+    value: string,
+  ) {
     setSenses((current) =>
       current.map((sense, i) => (i === index ? { ...sense, [field]: value } : sense)),
     );
   }
 
   return (
-    <form className="space-y-5" onSubmit={handleSubmit} noValidate>
+    <form className="space-y-5" onKeyDown={preventImeEnter} onSubmit={handleSubmit} noValidate>
       {senses.map((sense, index) => (
         <fieldset key={index} className="space-y-3">
           <legend className="text-muted-foreground text-sm font-medium">Sentido {index + 1}</legend>
-          <FormField id={`sense-${String(index)}-definition`} label="Definição">
+          <FormField
+            id={`sense-${String(index)}-definition`}
+            label={`Definição em ${languageLower}`}
+          >
             {(props) => (
               <Textarea
                 {...props}
-                value={sense.definition_en}
+                value={sense.definition}
                 onChange={(event) => {
-                  updateSense(index, "definition_en", event.target.value);
+                  updateSense(index, "definition", event.target.value);
+                }}
+                maxLength={300}
+                rows={2}
+              />
+            )}
+          </FormField>
+          <FormField id={`sense-${String(index)}-definition-pt`} label="Definição em português">
+            {(props) => (
+              <Textarea
+                {...props}
+                value={sense.definition_pt}
+                onChange={(event) => {
+                  updateSense(index, "definition_pt", event.target.value);
                 }}
                 maxLength={300}
                 rows={2}
@@ -127,7 +164,7 @@ export function EnrichmentEditForm({ termId, payload, onDone }: EnrichmentEditFo
         </fieldset>
       ))}
 
-      <FormField id="ipa" label="IPA">
+      <FormField id="ipa" label={PRONUNCIATION_LABELS[language]}>
         {(props) => (
           <Input
             {...props}
@@ -147,7 +184,7 @@ export function EnrichmentEditForm({ termId, payload, onDone }: EnrichmentEditFo
         <div className="space-y-2 sm:flex-1">
           <span className="text-sm font-medium">Tipo</span>
           <Select
-            items={TERM_TYPE_OPTIONS}
+            items={termTypeOptions}
             value={termType}
             onValueChange={(value) => {
               if (value) setTermType(value);
@@ -157,7 +194,7 @@ export function EnrichmentEditForm({ termId, payload, onDone }: EnrichmentEditFo
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {TERM_TYPE_OPTIONS.map((option) => (
+              {termTypeOptions.map((option) => (
                 <SelectItem key={option.value} value={option.value}>
                   {option.label}
                 </SelectItem>

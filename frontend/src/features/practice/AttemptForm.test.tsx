@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 
@@ -121,5 +121,25 @@ describe("AttemptForm", () => {
     await user.click(screen.getByRole("button", { name: "Tentar de novo" }));
 
     expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("AttemptForm com teclado coreano", () => {
+  it("conta uma sílaba hangul como 1 caractere", async () => {
+    render(<Harness onSubmit={vi.fn()} />);
+    await userEvent.type(screen.getByRole("textbox"), "사");
+    expect(screen.getByText("1/400")).toBeInTheDocument();
+  });
+
+  it("Enter durante a composição IME não envia nem age por padrão", async () => {
+    const onSubmit = vi.fn();
+    render(<Harness onSubmit={onSubmit} />);
+    const field = screen.getByRole("textbox");
+    await userEvent.type(field, "사과");
+
+    expect(fireEvent.keyDown(field, { key: "Enter", isComposing: true })).toBe(false);
+    expect(fireEvent.keyDown(field, { key: "Enter", keyCode: 229 })).toBe(false);
+    expect(fireEvent.keyDown(field, { key: "Enter" })).toBe(true);
+    expect(onSubmit).not.toHaveBeenCalled();
   });
 });

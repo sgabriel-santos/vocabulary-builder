@@ -25,7 +25,7 @@ function Senses({ term }: { term: DrawnTerm }) {
       {term.senses.map((sense, index) => (
         <li key={index} className="break-words">
           <span className="text-muted-foreground italic">{sense.part_of_speech}</span>{" "}
-          {sense.definition_en} — {sense.translation_pt}
+          {sense.definition} — {sense.translation_pt}
         </li>
       ))}
     </ul>

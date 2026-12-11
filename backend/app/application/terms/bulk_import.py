@@ -9,6 +9,7 @@ from app.adapters.db.models import Occurrence, Term
 from app.application.enrichment.triggers import request_processing
 from app.application.terms.dto import BulkPreview, BulkSummary
 from app.domain.enrichment import TriggerReason
+from app.domain.languages import Language
 from app.domain.terms import (
     LineStatus,
     TermErrorCode,
@@ -24,25 +25,34 @@ from app.ports.clock import Clock
 
 
 async def _existing_normalized(
-    db: AsyncSession, user_id: uuid.UUID, candidates: set[str]
+    db: AsyncSession, user_id: uuid.UUID, language: Language, candidates: set[str]
 ) -> set[str]:
     if not candidates:
         return set()
     rows = await db.scalars(
         select(Term.normalized_text).where(
-            Term.user_id == user_id, Term.normalized_text.in_(candidates)
+            Term.user_id == user_id,
+            Term.language == language,
+            Term.normalized_text.in_(candidates),
         )
     )
     return set(rows)
 
 
 async def preview_bulk_import(
-    db: AsyncSession, *, user_id: uuid.UUID, text: str, source_url: str | None = None
+    db: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    language: Language,
+    text: str,
+    source_url: str | None = None,
 ) -> BulkPreview:
     url = validate_batch_source_url(source_url)
     lines = parse_bulk_text(text)
     candidates = {line.capture.normalized_text for line in lines if line.capture}
-    classified = classify_batch(lines, await _existing_normalized(db, user_id, candidates))
+    classified = classify_batch(
+        lines, await _existing_normalized(db, user_id, language, candidates)
+    )
     totals = Counter(c.status for c in classified)
     return BulkPreview(
         lines=classified,
@@ -50,6 +60,7 @@ async def preview_bulk_import(
         existing=totals[LineStatus.EXISTING],
         invalid=totals[LineStatus.INVALID],
         source_url=url,
+        language=language,
     )
 
 
@@ -58,6 +69,7 @@ async def confirm_bulk_import(
     clock: Clock,
     *,
     user_id: uuid.UUID,
+    language: Language,
     text: str,
     source_url: str | None = None,
 ) -> BulkSummary:
@@ -82,6 +94,7 @@ async def confirm_bulk_import(
                     {
                         "id": uuid.uuid7(),
                         "user_id": user_id,
+                        "language": language,
                         "text": display,
                         "normalized_text": normalized,
                         "status": TermStatus.PENDING,
@@ -93,7 +106,7 @@ async def confirm_bulk_import(
                     for normalized, display in firsts.items()
                 ]
             )
-            .on_conflict_do_nothing(index_elements=["user_id", "normalized_text"])
+            .on_conflict_do_nothing(index_elements=["user_id", "language", "normalized_text"])
             .returning(Term.id)
         )
         created_ids = set(created.all())
@@ -101,7 +114,9 @@ async def confirm_bulk_import(
 
         rows = await db.execute(
             select(Term.normalized_text, Term.id).where(
-                Term.user_id == user_id, Term.normalized_text.in_(firsts)
+                Term.user_id == user_id,
+                Term.language == language,
+                Term.normalized_text.in_(firsts),
             )
         )
         id_by_normalized: dict[str, uuid.UUID] = {n: i for n, i in rows}
@@ -140,4 +155,5 @@ async def confirm_bulk_import(
         terms_created=terms_created,
         occurrences_added=len(valid) - terms_created,
         lines_ignored=len(lines) - len(valid),
+        language=language,
     )

@@ -16,7 +16,14 @@ export function reviewCard(overrides: Partial<ReviewCard> = {}): ReviewCard {
   return {
     card_id: CARD_ID,
     version: 3,
-    term: { id: TERM_ID, text: "give up", ipa: "/ɡɪv ʌp/", audio: NO_AUDIO },
+    term: {
+      id: TERM_ID,
+      text: "give up",
+      language: "en",
+      pronunciation: "/ɡɪv ʌp/",
+      speech_level: null,
+      audio: NO_AUDIO,
+    },
     front: {
       text: "She gave up smoking.",
       highlight: [4, 11],
@@ -31,14 +38,14 @@ export function reviewCard(overrides: Partial<ReviewCard> = {}): ReviewCard {
         {
           index: 0,
           part_of_speech: "phrasal verb",
-          definition_en: "to stop doing something",
+          definition: "to stop doing something",
           translation_pt: "desistir",
           example: null,
         },
         {
           index: 1,
           part_of_speech: "phrasal verb",
-          definition_en: "to surrender",
+          definition: "to surrender",
           translation_pt: "render-se",
           example: {
             text: "They gave up after a long siege.",

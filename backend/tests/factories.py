@@ -21,15 +21,18 @@ from app.adapters.db.models import (
     Term,
     TermEnrichment,
     User,
+    UserLanguage,
     UserSettings,
 )
 from app.application.session import SessionFactory
 from app.domain.audio import AudioStatus, normalize_audio_text, text_hash
-from app.domain.enrichment import EnrichmentResult, ProviderOperation, to_payload
+from app.domain.enrichment import ProviderOperation
+from app.domain.enrichment_schema import RESULT_MODELS, to_payload
+from app.domain.languages import Language
 from app.domain.practice import SentenceEvaluation
 from app.domain.review import ExerciseType, Rating, RatingSource
 from app.domain.terms import TermOrigin, display_text, normalize_term
-from tests.fakes.llm import enrichment_response
+from tests.fakes.llm import enrichment_response, korean_enrichment_response
 
 DEFAULT_CREATED_AT = datetime(2025, 12, 1, 12, tzinfo=UTC)
 
@@ -51,6 +54,7 @@ async def make_term(
     *,
     notes: str | None = None,
     origin: TermOrigin = TermOrigin.MANUAL,
+    language: Language = Language.EN,
     created_at: datetime = DEFAULT_CREATED_AT,
     occurrences: list[datetime] | int = 0,
     context_sentence: str | None = None,
@@ -58,6 +62,7 @@ async def make_term(
     """Cria um termo; `occurrences` é a quantidade ou a lista de `captured_at`."""
     term = Term(
         user_id=user.id,
+        language=language.value,
         text=display_text(text),
         normalized_text=normalize_term(text),
         notes=notes,
@@ -81,6 +86,32 @@ async def make_term(
     return term
 
 
+async def make_user_language(
+    db: AsyncSession,
+    user: User,
+    language: Language = Language.EN,
+    *,
+    cefr_level: str = "A1",
+    new_cards_per_day: int = 10,
+    reviews_per_day: int = 100,
+    active: bool = True,
+    created_at: datetime = DEFAULT_CREATED_AT,
+) -> UserLanguage:
+    row = UserLanguage(
+        user_id=user.id,
+        language=language.value,
+        cefr_level=cefr_level,
+        new_cards_per_day=new_cards_per_day,
+        reviews_per_day=reviews_per_day,
+        active=active,
+        created_at=created_at,
+        updated_at=created_at,
+    )
+    db.add(row)
+    await db.flush()
+    return row
+
+
 async def make_enrichment(
     db: AsyncSession,
     term: Term,
@@ -91,8 +122,9 @@ async def make_enrichment(
     **overrides: Any,
 ) -> TermEnrichment:
     """Enriquecimento válido para `term` (o payload que o processamento gravaria)."""
-    response = enrichment_response(canonical or term.text, **overrides)
-    result = EnrichmentResult.model_validate(response)
+    build = korean_enrichment_response if term.language == Language.KO else enrichment_response
+    response = build(canonical or term.text, **overrides)
+    result = RESULT_MODELS[Language(term.language)].model_validate(response)
     enrichment = TermEnrichment(
         term_id=term.id,
         payload=to_payload(result),
@@ -252,10 +284,11 @@ async def make_practice_round(
     user: User,
     terms: Sequence[Term],
     *,
+    language: Language = Language.EN,
     created_at: datetime = DEFAULT_CREATED_AT,
 ) -> PracticeRound:
     """Rodada com os termos na ordem dada (posições 1..n), com o texto atual de cada um."""
-    practice_round = PracticeRound(user_id=user.id, created_at=created_at)
+    practice_round = PracticeRound(user_id=user.id, language=language.value, created_at=created_at)
     db.add(practice_round)
     await db.flush()
     db.add_all(
@@ -307,7 +340,7 @@ async def make_practice_attempt(
         "evaluation": evaluation,
         "naturalness": evaluation["naturalness"],
         "suggested_text": evaluation["suggested_text"],
-        "prompt_version": "evaluate_sentence.v1",
+        "prompt_version": "evaluate_sentence.v2.en",
         "created_at": created_at,
     }
     attempt = PracticeAttempt(**(fields | overrides))

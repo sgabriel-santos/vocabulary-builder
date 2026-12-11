@@ -7,10 +7,11 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.db.models import ReviewLog
-from app.application.review.cards import apply_state, load_owned_card
+from app.application.review.cards import apply_state, card_language, load_owned_card
 from app.application.review.dto import ReviewSessionView
 from app.application.review.errors import ReviewNotFound, UndoUnavailable
 from app.application.review.session import get_session
+from app.domain.audio import AudioConfig
 from app.domain.review import CardState
 from app.ports.scheduler import Scheduler
 
@@ -22,7 +23,7 @@ async def undo_review(
     *,
     user_id: uuid.UUID,
     review_id: uuid.UUID,
-    voice: str,
+    audio_config: AudioConfig,
     extend: bool = False,
 ) -> ReviewSessionView:
     """Restaura o estado anterior, apaga o log e devolve a sessão com este cartão na frente."""
@@ -41,6 +42,7 @@ async def undo_review(
     if latest_id != log.id or card.version != log.card_version_after:
         raise UndoUnavailable
 
+    language = await card_language(db, card)
     apply_state(card, CardState.from_snapshot(log.state_before))
     card.version += 1
     await db.delete(log)
@@ -50,7 +52,8 @@ async def undo_review(
         scheduler,
         now,
         user_id=user_id,
-        voice=voice,
+        language=language,
+        audio_config=audio_config,
         extend=extend,
         force_card_id=card.id,
     )

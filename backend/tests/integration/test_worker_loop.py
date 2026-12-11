@@ -16,6 +16,7 @@ from app.adapters.db.models import AudioClip, Term, User
 from app.application.audio import process as audio_process
 from app.application.enrichment.process import ProcessingConfig
 from app.domain.audio import AudioConfig, AudioStatus
+from app.domain.languages import Language
 from app.domain.terms import TermStatus
 from app.ports.tts import TTSConfigError
 from app.workers import enrichment as enrichment_worker
@@ -35,7 +36,7 @@ from tests.fakes.tts import FakeTTSProvider
 VOICE = "en-US-Chirp3-HD-Achird"
 PROCESSING = ProcessingConfig(Decimal("0.10"), Decimal("0.40"), retry_base_seconds=0)
 AUDIO = AudioConfig(
-    voice=VOICE,
+    voices={Language.EN: VOICE, Language.KO: None},
     usd_per_mchar=Decimal("30"),
     free_chars_per_month=900_000,
     stop_at_free_tier=True,
@@ -92,11 +93,12 @@ async def _clips(db: AsyncSession) -> dict[str, AudioClip]:
 
 
 async def _wait_until(condition: Callable[[], bool]) -> None:
-    for _ in range(500):
+    # Com a máquina carregada, a suíte inteira já passou de 5 s aqui.
+    for _ in range(1000):
         if condition():
             return
         await asyncio.sleep(0.01)
-    raise AssertionError("condition not met within 5 s")
+    raise AssertionError("condition not met within 10 s")
 
 
 class Recorder:
@@ -128,7 +130,7 @@ def _start(
         loop.run_worker(
             single_session_factory(db),
             llm or FakeLLMProvider(),
-            tts or FakeTTSProvider(voice=VOICE),
+            tts or FakeTTSProvider(),
             storage or InMemoryAudioStorage(),
             clock,
             PROCESSING,
@@ -230,7 +232,7 @@ async def test_enrichment_runs_before_audio_and_new_term_gets_audio(
     await _pending_term(db_session, "give up")
     recorder = Recorder()
     llm = FakeLLMProvider([enrichment_result("give up")], on_call=recorder.llm)
-    tts = FakeTTSProvider(voice=VOICE, on_call=recorder.tts)
+    tts = FakeTTSProvider(on_call=recorder.tts)
     storage = InMemoryAudioStorage()
     stop = asyncio.Event()
 
@@ -268,7 +270,7 @@ async def test_term_captured_between_two_audios_goes_first(
             await _pending_term(db_session, "give up")
 
     llm = FakeLLMProvider([enrichment_result("give up")], on_call=recorder.llm)
-    tts = FakeTTSProvider(voice=VOICE, on_call=capture_on_first_audio)
+    tts = FakeTTSProvider(on_call=capture_on_first_audio)
     stop = asyncio.Event()
 
     task = _start(
@@ -291,7 +293,7 @@ async def test_term_held_by_daily_limit_also_holds_audio(
     await make_call_log(db_session, user, "0.01", fake_clock.now())
     await db_session.commit()
     llm = FakeLLMProvider()
-    tts = FakeTTSProvider(voice=VOICE)
+    tts = FakeTTSProvider()
     stop = asyncio.Event()
 
     task = _start(
@@ -322,7 +324,7 @@ async def test_reconciliation_respects_the_interval(
 
     monkeypatch.setattr(loop, "reconcile_audio", counting)
     now = 0.0
-    tts = FakeTTSProvider(voice=VOICE)
+    tts = FakeTTSProvider()
     stop = asyncio.Event()
 
     task = _start(
@@ -376,7 +378,6 @@ async def test_config_error_pauses_only_audio(
     llm = FakeLLMProvider([enrichment_result("give up")])
     tts = FakeTTSProvider(
         [TTSConfigError("credentials_missing", "no file")],
-        voice=VOICE,
         on_call=capture_during_audio,
     )
     stop = asyncio.Event()
@@ -407,7 +408,7 @@ async def test_unexpected_audio_error_returns_clip_and_resumes_after_pause(
                 raise PermissionError("read-only")
             await super().save(key, data)
 
-    tts = FakeTTSProvider(voice=VOICE)
+    tts = FakeTTSProvider()
     stop = asyncio.Event()
 
     task = _start(
@@ -439,7 +440,7 @@ async def test_stop_lets_the_current_audio_finish(
     async def stop_during_call(text: str) -> None:
         stop.set()
 
-    tts = FakeTTSProvider(voice=VOICE, on_call=stop_during_call)
+    tts = FakeTTSProvider(on_call=stop_during_call)
     storage = InMemoryAudioStorage()
     task = _start(
         db_session,

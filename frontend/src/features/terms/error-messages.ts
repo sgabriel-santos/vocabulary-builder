@@ -14,14 +14,16 @@ const FIELD_LABELS: Record<string, string> = {
   source_url: "URL da fonte",
   source_timestamp: "Timestamp",
   notes: "Notas",
-  definition_en: "Definição",
+  definition: "Definição",
+  definition_pt: "Definição em português",
   translation_pt: "Tradução",
   ipa: "IPA",
+  pronunciation: "Pronúncia",
   interests: "Interesses",
 };
 
 // Campos obrigatórios do enriquecimento: a mensagem cita a faixa inteira (blueprint §2.8.4).
-const RANGED_FIELDS = new Set(["definition_en", "translation_pt"]);
+const RANGED_FIELDS = new Set(["definition", "definition_pt", "translation_pt"]);
 
 function fieldLabel(field: string | null | undefined): string {
   return FIELD_LABELS[field ?? ""] ?? "O campo";
@@ -67,6 +69,14 @@ export function messageFor(info: ErrorInfo): string {
       return "Informe um valor entre US$ 0,00 e US$ 10,00.";
     case "invalid_cefr":
       return "Escolha um nível entre A1 e C2.";
+    case "language_already_studied":
+      return "Você já estuda este idioma.";
+    case "language_not_studied":
+      return "Este idioma não está no seu perfil.";
+    case "invalid_term_type":
+      return "Tipo de termo inválido para este idioma.";
+    case "invalid_language":
+      return "Idioma não suportado.";
     case "invalid_retention":
       return "Informe uma retenção entre 0,80 e 0,97.";
     case "invalid_new_per_day":

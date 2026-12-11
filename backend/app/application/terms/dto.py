@@ -6,6 +6,7 @@ from typing import Any
 from app.application.audio.lookup import AudioRef
 from app.application.practice.dto import TermPracticeView
 from app.application.review.dto import CardBadgeView, CardReviewView
+from app.domain.languages import Language
 from app.domain.terms import ClassifiedLine
 
 
@@ -20,6 +21,7 @@ class CaptureResult:
     created: bool
     term: TermRef
     occurrence_id: uuid.UUID
+    language: Language
 
 
 @dataclass(frozen=True)
@@ -29,6 +31,7 @@ class BulkPreview:
     existing: int
     invalid: int
     source_url: str | None
+    language: Language
 
 
 @dataclass(frozen=True)
@@ -36,6 +39,7 @@ class BulkSummary:
     terms_created: int
     occurrences_added: int
     lines_ignored: int
+    language: Language
 
 
 @dataclass(frozen=True)
@@ -102,6 +106,7 @@ class MergeProposalView:
 @dataclass(frozen=True)
 class TermDetail:
     id: uuid.UUID
+    language: Language
     text: str
     notes: str | None
     created_at: datetime

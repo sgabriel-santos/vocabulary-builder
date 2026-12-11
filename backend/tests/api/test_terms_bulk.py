@@ -93,7 +93,12 @@ async def test_confirm_imports_valid_lines(
 
     assert response.status_code == 200
     summary = response.json()
-    assert summary == {"terms_created": 2, "occurrences_added": 2, "lines_ignored": 1}
+    assert summary == {
+        "terms_created": 2,
+        "occurrences_added": 2,
+        "lines_ignored": 1,
+        "language": "en",
+    }
     assert summary["terms_created"] == preview["new"]
     assert summary["occurrences_added"] == preview["existing"]
     assert summary["lines_ignored"] == preview["invalid"]
@@ -130,7 +135,12 @@ async def test_repeated_term_in_batch_creates_one_term(
     response = await auth_client.post(CONFIRM, json={"text": text})
 
     assert [line["duplicate_in_batch"] for line in preview["lines"]] == [False, True, True]
-    assert response.json() == {"terms_created": 1, "occurrences_added": 2, "lines_ignored": 0}
+    assert response.json() == {
+        "terms_created": 1,
+        "occurrences_added": 2,
+        "lines_ignored": 0,
+        "language": "en",
+    }
     terms = await _terms_by_normalized(db_session, user)
     assert list(terms) == ["give up"]
     assert terms["give up"].text == "give up"
@@ -146,7 +156,12 @@ async def test_term_created_between_preview_and_confirm(
     await make_term(db_session, user, "give up")
     response = await auth_client.post(CONFIRM, json={"text": text})
 
-    assert response.json() == {"terms_created": 1, "occurrences_added": 1, "lines_ignored": 0}
+    assert response.json() == {
+        "terms_created": 1,
+        "occurrences_added": 1,
+        "lines_ignored": 0,
+        "language": "en",
+    }
 
 
 @pytest.mark.parametrize("url", [PREVIEW, CONFIRM])

@@ -21,6 +21,7 @@ from app.application.practice.config import PracticeConfig
 from app.application.session import SessionFactory
 from app.core.config import Settings
 from app.domain.audio import AudioConfig
+from app.domain.languages import Language
 from app.ports.audio_storage import AudioStorage
 from app.ports.clock import Clock
 from app.ports.llm import LLMProvider
@@ -115,7 +116,7 @@ def get_practice_config(settings: Settings) -> PracticeConfig:
 
 def get_audio_config(settings: Settings) -> AudioConfig:
     return AudioConfig(
-        voice=settings.tts_voice,
+        voices={Language.EN: settings.tts_voice_en, Language.KO: settings.tts_voice_ko},
         usd_per_mchar=settings.tts_usd_per_mchar,
         free_chars_per_month=settings.tts_free_chars_per_month,
         stop_at_free_tier=settings.tts_stop_at_free_tier,
@@ -131,8 +132,6 @@ def get_audio_storage(settings: Settings) -> AudioStorage:
 def get_tts_provider(settings: Settings) -> TTSProvider:
     return GoogleCloudTTS(
         credentials_file=settings.gcp_tts_credentials_file,
-        voice=settings.tts_voice,
-        language_code=settings.tts_language_code,
         timeout_seconds=settings.tts_timeout_seconds,
     )
 
@@ -140,20 +139,14 @@ def get_tts_provider(settings: Settings) -> TTSProvider:
 def get_practice_tts_provider(settings: Settings) -> TTSProvider:
     return _practice_tts(
         settings.gcp_tts_credentials_file,
-        settings.tts_voice,
-        settings.tts_language_code,
         settings.practice_tts_timeout_seconds,
     )
 
 
 @lru_cache
-def _practice_tts(
-    credentials_file: Path | None, voice: str, language_code: str, timeout_seconds: float
-) -> GoogleCloudTTS:
+def _practice_tts(credentials_file: Path | None, timeout_seconds: float) -> GoogleCloudTTS:
     # Um cliente por processo na API, com o tempo limite curto da síntese na requisição.
     return GoogleCloudTTS(
         credentials_file=credentials_file,
-        voice=voice,
-        language_code=language_code,
         timeout_seconds=timeout_seconds,
     )

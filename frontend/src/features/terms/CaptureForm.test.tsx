@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 
@@ -10,11 +10,12 @@ import { CaptureForm } from "./CaptureForm";
 
 const TERM_ID = "01900000-0000-7000-8000-000000000001";
 
-function captureResponse(created: boolean) {
+function captureResponse(created: boolean, language: "en" | "ko" = "en") {
   return {
     created,
     term: { id: TERM_ID, text: "give up" },
     occurrence_id: "01900000-0000-7000-8000-000000000002",
+    language,
   };
 }
 
@@ -23,6 +24,25 @@ function captureError(detail: { code: string; field?: string; max?: number }) {
 }
 
 describe("CaptureForm", () => {
+  it("não envia nem deixa o Enter padrão agir durante a composição IME", async () => {
+    let posts = 0;
+    server.use(
+      http.post("/api/v1/terms", ({ response }) => {
+        posts += 1;
+        return response(201).json(captureResponse(true));
+      }),
+    );
+    await renderWithRouter(<CaptureForm />);
+    const user = userEvent.setup();
+    const termInput = screen.getByLabelText("Termo");
+    await user.type(termInput, "사과");
+
+    expect(fireEvent.keyDown(termInput, { key: "Enter", isComposing: true })).toBe(false);
+    expect(fireEvent.keyDown(termInput, { key: "Enter", keyCode: 229 })).toBe(false);
+    expect(fireEvent.keyDown(termInput, { key: "Enter" })).toBe(true);
+    expect(posts).toBe(0);
+  });
+
   it("envia campos opcionais vazios como null", async () => {
     let sentBody: unknown;
     server.use(
@@ -175,5 +195,32 @@ describe("CaptureForm", () => {
     expect(await screen.findByRole("button", { name: "Salvando…" })).toBeDisabled();
     release();
     expect(await screen.findByRole("button", { name: "Salvar" })).toBeEnabled();
+  });
+
+  it("avisa onde salvou quando o idioma da resposta difere do exibido", async () => {
+    server.use(
+      http.post("/api/v1/terms", ({ response }) => response(201).json(captureResponse(true, "ko"))),
+    );
+    await renderWithRouter(<CaptureForm />);
+    const user = userEvent.setup();
+
+    await user.type(screen.getByLabelText("Termo"), "사과");
+    await user.click(screen.getByRole("button", { name: "Salvar" }));
+
+    expect(await screen.findByText("Salvo em Coreano.")).toBeInTheDocument();
+  });
+
+  it("não avisa quando o idioma é o exibido", async () => {
+    server.use(
+      http.post("/api/v1/terms", ({ response }) => response(201).json(captureResponse(true))),
+    );
+    await renderWithRouter(<CaptureForm />);
+    const user = userEvent.setup();
+
+    await user.type(screen.getByLabelText("Termo"), "give up");
+    await user.click(screen.getByRole("button", { name: "Salvar" }));
+
+    expect(await screen.findByText("Termo salvo.")).toBeInTheDocument();
+    expect(screen.queryByText(/Salvo em/)).not.toBeInTheDocument();
   });
 });

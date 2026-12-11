@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.db.models import ExampleSentence, Term, TermEnrichment, User
 from app.domain.enrichment import SentenceOrigin
+from app.domain.languages import Language
 from app.domain.terms import TermStatus
 from tests.factories import make_enrichment, make_term
 
@@ -65,10 +66,8 @@ async def test_edit_persists_fields_and_marks_manual_edits(
     response = await auth_client.patch(
         _edit_url(term.id),
         json={
-            "senses": [
-                {"index": 1, "definition_en": "  to quit a habit ", "translation_pt": "parar"}
-            ],
-            "ipa": " /ɡɪv ʌp/ ",  # noqa: RUF001
+            "senses": [{"index": 1, "definition": "  to quit a habit ", "translation_pt": "parar"}],
+            "pronunciation": " /ɡɪv ʌp/ ",  # noqa: RUF001
             "term_type": "idiom",
             "register": "informal",
         },
@@ -78,10 +77,10 @@ async def test_edit_persists_fields_and_marks_manual_edits(
     body = response.json()
     assert body["enrichment"]["edited_by_user"] is True
     payload = body["enrichment"]["payload"]
-    assert payload["senses"][1]["definition_en"] == "to quit a habit"
+    assert payload["senses"][1]["definition"] == "to quit a habit"
     assert payload["senses"][1]["translation_pt"] == "parar"
-    assert payload["senses"][0]["definition_en"] == "to stop trying"
-    assert (payload["ipa_us"], payload["term_type"], payload["register"]) == (
+    assert payload["senses"][0]["definition"] == "to stop trying"
+    assert (payload["pronunciation"], payload["term_type"], payload["register"]) == (
         "/ɡɪv ʌp/",  # noqa: RUF001
         "idiom",
         "informal",
@@ -107,21 +106,21 @@ async def test_empty_ipa_is_allowed(
 ) -> None:
     term = await _enriched(db_session, user)
 
-    response = await auth_client.patch(_edit_url(term.id), json={"ipa": "  "})
+    response = await auth_client.patch(_edit_url(term.id), json={"pronunciation": "  "})
 
-    assert response.json()["enrichment"]["payload"]["ipa_us"] == ""
+    assert response.json()["enrichment"]["payload"]["pronunciation"] == ""
 
 
 @pytest.mark.parametrize(
     ("body", "error"),
     [
         (
-            {"senses": [{"index": 0, "definition_en": " "}]},
-            {"code": "field_required", "field": "definition_en", "max": 300},
+            {"senses": [{"index": 0, "definition": " "}]},
+            {"code": "field_required", "field": "definition", "max": 300},
         ),
         (
-            {"senses": [{"index": 0, "definition_en": "x" * 301}]},
-            {"code": "too_long", "field": "definition_en", "max": 300},
+            {"senses": [{"index": 0, "definition": "x" * 301}]},
+            {"code": "too_long", "field": "definition", "max": 300},
         ),
         (
             {"senses": [{"index": 0, "translation_pt": ""}]},
@@ -131,7 +130,7 @@ async def test_empty_ipa_is_allowed(
             {"senses": [{"index": 0, "translation_pt": "x" * 201}]},
             {"code": "too_long", "field": "translation_pt", "max": 200},
         ),
-        ({"ipa": "x" * 201}, {"code": "too_long", "field": "ipa", "max": 200}),
+        ({"pronunciation": "x" * 201}, {"code": "too_long", "field": "pronunciation", "max": 200}),
         (
             {"senses": [{"index": 2, "translation_pt": "x"}]},
             {"code": "invalid_sense", "field": "senses"},
@@ -161,6 +160,20 @@ async def test_edit_rejects_invalid_enums(
     term = await _enriched(db_session, user)
 
     assert (await auth_client.patch(_edit_url(term.id), json=body)).status_code == 422
+
+
+async def test_phrasal_verb_on_korean_term_is_a_422(
+    auth_client: AsyncClient, db_session: AsyncSession, user: User
+) -> None:
+    term = await make_term(db_session, user, "학교", language=Language.KO)
+    term.status = TermStatus.READY
+    await make_enrichment(db_session, term)
+    await db_session.flush()
+
+    response = await auth_client.patch(_edit_url(term.id), json={"term_type": "phrasal_verb"})
+
+    assert response.status_code == 422
+    assert response.json()["detail"]["code"] == "invalid_term_type"
 
 
 async def test_edit_without_enrichment_is_a_conflict(

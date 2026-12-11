@@ -4,7 +4,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.adapters.db.models import User
 from app.application.auth.dto import AuthenticatedUser
 from app.application.auth.errors import InvalidUserInput, UserAlreadyExists
+from app.application.languages.profile import ensure_default_language
 from app.domain.auth import normalize_email
+from app.ports.clock import Clock
 from app.ports.password_hasher import PasswordHasher
 
 MIN_PASSWORD_LENGTH = 8
@@ -16,7 +18,7 @@ def _is_valid_email(email: str) -> bool:
 
 
 async def create_user(
-    db: AsyncSession, hasher: PasswordHasher, *, email: str, password: str
+    db: AsyncSession, hasher: PasswordHasher, clock: Clock, *, email: str, password: str
 ) -> AuthenticatedUser:
     email = normalize_email(email)
     if not _is_valid_email(email):
@@ -28,5 +30,6 @@ async def create_user(
 
     user = User(email=email, password_hash=hasher.hash(password))
     db.add(user)
-    await db.commit()
+    await db.flush()
+    await ensure_default_language(db, clock, user.id)
     return AuthenticatedUser(id=user.id, email=user.email)

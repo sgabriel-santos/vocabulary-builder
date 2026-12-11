@@ -7,9 +7,14 @@ from functools import cache
 from pathlib import Path
 
 from app.domain.enrichment import EnrichmentRequest
+from app.domain.languages import Language
 
-PROMPT_VERSION = "enrich_term.v2"
-_SYSTEM_PROMPT_FILE = Path(__file__).parent / "prompts" / "enrich_term_v2.md"
+_PROMPTS_DIR = Path(__file__).parent / "prompts"
+_LANGUAGE_NAMES = {Language.EN: "English", Language.KO: "Korean"}
+
+
+def prompt_version(language: Language) -> str:
+    return f"enrich_term.v3.{language.value}"
 
 
 @dataclass(frozen=True)
@@ -30,12 +35,15 @@ class EnrichmentPrompt:
 
 
 @cache
-def system_prompt() -> str:
-    return _SYSTEM_PROMPT_FILE.read_text(encoding="utf-8")
+def system_prompt(language: Language) -> str:
+    base = (_PROMPTS_DIR / "enrich_term_v3.md").read_text(encoding="utf-8")
+    section = (_PROMPTS_DIR / f"enrich_term_v3.{language.value}.md").read_text(encoding="utf-8")
+    return base.replace("{language_name}", _LANGUAGE_NAMES[language]) + "\n" + section
 
 
 def build_prompt(
     *,
+    language: Language,
     term_text: str,
     occurrences: list[OccurrenceInput],
     cefr_level: str,
@@ -47,7 +55,11 @@ def build_prompt(
     )
     numbered = dict(enumerate(with_sentence, start=1))
 
-    lines = [f"Term: {term_text}", f"Learner level (CEFR): {cefr_level}"]
+    lines = [
+        f"Language: {_LANGUAGE_NAMES[language]}",
+        f"Term: {term_text}",
+        f"Learner level (CEFR): {cefr_level}",
+    ]
     if interests:
         lines.append(f"Learner interests: {interests}")
     if numbered:
@@ -59,7 +71,7 @@ def build_prompt(
         lines.append("Context sentences: none")
 
     return EnrichmentPrompt(
-        system=system_prompt(),
+        system=system_prompt(language),
         user="\n".join(lines),
         request=EnrichmentRequest(term_text=term_text, occurrence_numbers=tuple(numbered)),
         occurrence_ids={n: o.id for n, o in numbered.items()},

@@ -30,9 +30,6 @@ class TTSProvider(Protocol):
     @property
     def provider(self) -> str: ...
 
-    @property
-    def voice(self) -> str: ...
-
-    async def synthesize(self, text: str) -> TTSResult:
-        """Gera a fala de `text`; levanta `TTSError` em falha."""
+    async def synthesize(self, text: str, voice: str) -> TTSResult:
+        """Gera a fala de `text` com `voice`; levanta `TTSError` em falha."""
         ...

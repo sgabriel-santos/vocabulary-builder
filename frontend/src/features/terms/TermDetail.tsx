@@ -175,13 +175,14 @@ export function TermDetail({ termId }: { termId: string }) {
             <EnrichmentEditForm
               termId={termId}
               payload={term.enrichment.payload}
+              language={term.language}
               onDone={() => {
                 setEditingEnrichment(false);
               }}
             />
           ) : (
             <>
-              <EnrichmentView payload={term.enrichment.payload} />
+              <EnrichmentView payload={term.enrichment.payload} language={term.language} />
               <Button
                 variant="outline"
                 size="sm"

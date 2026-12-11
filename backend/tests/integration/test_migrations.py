@@ -1,3 +1,4 @@
+import json
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -110,8 +111,8 @@ def test_migration_0003_downgrade_turns_unrecognized_into_failed(postgres_url: s
             )
             conn.execute(
                 text(
-                    "INSERT INTO terms (id, user_id, text, normalized_text, status, origin)"
-                    " VALUES (:id, :u, 'asdf', 'asdf', 'unrecognized', 'manual')"
+                    "INSERT INTO terms (id, user_id, language, text, normalized_text, status,"
+                    " origin) VALUES (:id, :u, 'en', 'asdf', 'asdf', 'unrecognized', 'manual')"
                 ),
                 {"id": term_id, "u": user_id},
             )
@@ -193,7 +194,10 @@ def test_migration_0006_downgrade_drops_evaluation_logs_and_practice_tables(
                     {"id": uuid.uuid4(), "u": user_id, "p": uuid.uuid4(), "op": operation},
                 )
             conn.execute(
-                text("INSERT INTO practice_rounds (id, user_id, created_at) VALUES (:id, :u, :c)"),
+                text(
+                    "INSERT INTO practice_rounds (id, user_id, language, created_at)"
+                    " VALUES (:id, :u, 'en', :c)"
+                ),
                 {"id": uuid.uuid4(), "u": user_id, "c": datetime.now(UTC)},
             )
 
@@ -231,3 +235,254 @@ def test_models_match_migrations(postgres_url: str) -> None:
         engine.dispose()
 
     assert diff == []
+
+
+def test_migration_0007_copies_settings_into_english_profile(postgres_url: str) -> None:
+    cfg = alembic_config(postgres_url)
+    engine = create_engine(postgres_url)
+    with_settings, without_settings = uuid.uuid4(), uuid.uuid4()
+    term_id, round_id = uuid.uuid4(), uuid.uuid4()
+    command.downgrade(cfg, "0006")
+    try:
+        with engine.begin() as conn:
+            for user_id, email in (
+                (with_settings, "s7@example.com"),
+                (without_settings, "n7@example.com"),
+            ):
+                conn.execute(
+                    text("INSERT INTO users (id, email, password_hash) VALUES (:id, :e, 'x')"),
+                    {"id": user_id, "e": email},
+                )
+            conn.execute(
+                text(
+                    "INSERT INTO user_settings (user_id, cefr_level, new_cards_per_day,"
+                    " reviews_per_day) VALUES (:u, 'C1', 20, 200)"
+                ),
+                {"u": with_settings},
+            )
+            conn.execute(
+                text(
+                    "INSERT INTO terms (id, user_id, text, normalized_text, origin)"
+                    " VALUES (:id, :u, 'a', 'a', 'manual')"
+                ),
+                {"id": term_id, "u": with_settings},
+            )
+            conn.execute(
+                text(
+                    "INSERT INTO practice_rounds (id, user_id, created_at) VALUES (:id, :u, now())"
+                ),
+                {"id": round_id, "u": with_settings},
+            )
+
+        command.upgrade(cfg, "head")
+
+        with engine.connect() as conn:
+            rows = conn.execute(
+                text(
+                    "SELECT user_id, language, cefr_level, new_cards_per_day, reviews_per_day,"
+                    " active FROM user_languages WHERE user_id IN (:a, :b)"
+                ),
+                {"a": with_settings, "b": without_settings},
+            ).all()
+            term_language = conn.scalar(
+                text("SELECT language FROM terms WHERE id = :id"), {"id": term_id}
+            )
+            round_language = conn.scalar(
+                text("SELECT language FROM practice_rounds WHERE id = :id"), {"id": round_id}
+            )
+        assert sorted(rows, key=lambda r: r[2]) == sorted(
+            [
+                (without_settings, "en", "B1", 10, 100, True),
+                (with_settings, "en", "C1", 20, 200, True),
+            ],
+            key=lambda r: r[2],
+        )
+        assert term_language == "en"
+        assert round_language == "en"
+    finally:
+        command.upgrade(cfg, "head")
+        with engine.begin() as conn:
+            conn.execute(
+                text("DELETE FROM users WHERE id IN (:a, :b)"),
+                {"a": with_settings, "b": without_settings},
+            )
+        engine.dispose()
+
+
+def test_migration_0007_downgrade_drops_non_english_data_and_restores_keys(
+    postgres_url: str,
+) -> None:
+    cfg = alembic_config(postgres_url)
+    engine = create_engine(postgres_url)
+    user_id = uuid.uuid4()
+    try:
+        with engine.begin() as conn:
+            conn.execute(
+                text("INSERT INTO users (id, email, password_hash) VALUES (:id, :e, 'x')"),
+                {"id": user_id, "e": "d7@example.com"},
+            )
+            for language in ("en", "ko"):
+                conn.execute(
+                    text(
+                        "INSERT INTO terms (id, user_id, language, text, normalized_text, origin)"
+                        " VALUES (:id, :u, :l, 'a', 'a', 'manual')"
+                    ),
+                    {"id": uuid.uuid4(), "u": user_id, "l": language},
+                )
+                conn.execute(
+                    text(
+                        "INSERT INTO practice_rounds (id, user_id, language, created_at)"
+                        " VALUES (:id, :u, :l, now())"
+                    ),
+                    {"id": uuid.uuid4(), "u": user_id, "l": language},
+                )
+
+        command.downgrade(cfg, "0006")
+
+        with engine.connect() as conn:
+            terms = conn.scalar(
+                text("SELECT count(*) FROM terms WHERE user_id = :u"), {"u": user_id}
+            )
+            rounds = conn.scalar(
+                text("SELECT count(*) FROM practice_rounds WHERE user_id = :u"), {"u": user_id}
+            )
+            unique_constraint = conn.scalar(
+                text(
+                    "SELECT pg_get_constraintdef(oid) FROM pg_constraint"
+                    " WHERE conname = 'uq_terms_user_id_normalized_text'"
+                )
+            )
+            round_index = conn.scalar(
+                text(
+                    "SELECT indexdef FROM pg_indexes"
+                    " WHERE indexname = 'ix_practice_rounds_user_id_created_at'"
+                )
+            )
+        assert (terms, rounds) == (1, 1)
+        assert unique_constraint == "UNIQUE (user_id, normalized_text)"
+        assert round_index is not None and "(user_id, created_at)" in round_index
+    finally:
+        command.upgrade(cfg, "head")
+        with engine.begin() as conn:
+            conn.execute(text("DELETE FROM users WHERE id = :u"), {"u": user_id})
+        engine.dispose()
+
+
+def test_migration_0008_downgrade_restores_columns_from_english_profile(
+    postgres_url: str,
+) -> None:
+    cfg = alembic_config(postgres_url)
+    engine = create_engine(postgres_url)
+    user_id = uuid.uuid4()
+    try:
+        with engine.begin() as conn:
+            conn.execute(
+                text("INSERT INTO users (id, email, password_hash) VALUES (:id, :e, 'x')"),
+                {"id": user_id, "e": "d8@example.com"},
+            )
+            conn.execute(text("INSERT INTO user_settings (user_id) VALUES (:u)"), {"u": user_id})
+            for language, level, new, reviews, active in (
+                ("en", "C1", 20, 200, True),
+                ("ko", "A2", 3, 30, False),
+            ):
+                conn.execute(
+                    text(
+                        "INSERT INTO user_languages (user_id, language, cefr_level,"
+                        " new_cards_per_day, reviews_per_day, active, created_at, updated_at)"
+                        " VALUES (:u, :l, :c, :n, :r, :a, now(), now())"
+                    ),
+                    {"u": user_id, "l": language, "c": level, "n": new, "r": reviews, "a": active},
+                )
+
+        command.downgrade(cfg, "0007")
+
+        with engine.connect() as conn:
+            restored = conn.execute(
+                text(
+                    "SELECT cefr_level, new_cards_per_day, reviews_per_day"
+                    " FROM user_settings WHERE user_id = :u"
+                ),
+                {"u": user_id},
+            ).one()
+        assert tuple(restored) == ("C1", 20, 200)
+
+        command.upgrade(cfg, "head")
+
+        with engine.connect() as conn:
+            columns = set(
+                conn.scalars(
+                    text(
+                        "SELECT column_name FROM information_schema.columns"
+                        " WHERE table_name = 'user_settings'"
+                    )
+                )
+            )
+        assert not columns & {"cefr_level", "new_cards_per_day", "reviews_per_day"}
+    finally:
+        command.upgrade(cfg, "head")
+        with engine.begin() as conn:
+            conn.execute(text("DELETE FROM users WHERE id = :u"), {"u": user_id})
+        engine.dispose()
+
+
+def test_migration_0009_renames_definition_and_removes_language_defaults(
+    postgres_url: str,
+) -> None:
+    cfg = alembic_config(postgres_url)
+    engine = create_engine(postgres_url)
+    user_id, with_senses, without_senses = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    old = '{"canonical_form": "x", "senses": [{"definition_en": "a", "is_common": true}]}'
+    new = '{"canonical_form": "x", "senses": [{"definition": "a", "is_common": true}]}'
+    command.downgrade(cfg, "0008")
+    try:
+        with engine.begin() as conn:
+            conn.execute(
+                text("INSERT INTO users (id, email, password_hash) VALUES (:id, :e, 'x')"),
+                {"id": user_id, "e": "m0009@example.com"},
+            )
+            for term_id, payload in ((with_senses, old), (without_senses, '{"senses": []}')):
+                conn.execute(
+                    text(
+                        "INSERT INTO terms (id, user_id, text, normalized_text, origin)"
+                        " VALUES (:id, :u, :t, :t, 'manual')"
+                    ),
+                    {"id": term_id, "u": user_id, "t": str(term_id)},
+                )
+                conn.execute(
+                    text(
+                        "INSERT INTO term_enrichments (id, term_id, payload, provider, model,"
+                        " prompt_version) VALUES (gen_random_uuid(), :id,"
+                        " CAST(:p AS jsonb), 'p', 'm', 'v')"
+                    ),
+                    {"id": term_id, "p": payload},
+                )
+
+        command.upgrade(cfg, "0009")
+        with engine.connect() as conn:
+            payloads = dict(
+                conn.execute(text("SELECT term_id, payload::text FROM term_enrichments")).all()
+            )
+            assert json.loads(payloads[with_senses]) == json.loads(new)
+            assert json.loads(payloads[without_senses]) == {"senses": []}
+
+        with engine.begin() as conn, pytest.raises(IntegrityError, match="language"):
+            conn.execute(
+                text(
+                    "INSERT INTO terms (id, user_id, text, normalized_text, origin)"
+                    " VALUES (gen_random_uuid(), :u, 'z', 'z', 'manual')"
+                ),
+                {"u": user_id},
+            )
+
+        command.downgrade(cfg, "0008")
+        with engine.connect() as conn:
+            restored = conn.scalar(
+                text("SELECT payload::text FROM term_enrichments WHERE term_id = :t"),
+                {"t": with_senses},
+            )
+        assert json.loads(restored or "{}") == json.loads(old)
+    finally:
+        command.upgrade(cfg, "head")
+        with engine.begin() as conn:
+            conn.execute(text("DELETE FROM users WHERE id = :u"), {"u": user_id})
+        engine.dispose()

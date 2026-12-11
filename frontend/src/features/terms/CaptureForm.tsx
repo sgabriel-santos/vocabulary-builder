@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useRef, useState, type ReactNode, type SubmitEvent } from "react";
 import { toast } from "sonner";
@@ -6,9 +7,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { savedInNotice } from "@/features/languages/languages";
+import { languagesQueryOptions } from "@/features/languages/useLanguages";
 
 import { extractApiError, GENERIC_ERROR_MESSAGE, messageFor } from "./error-messages";
 import { useCaptureTerm } from "./useCaptureTerm";
+import { preventImeEnter } from "@/lib/ime";
 
 const EMPTY = { term: "", context_sentence: "", source_url: "", source_timestamp: "", notes: "" };
 type Fields = typeof EMPTY;
@@ -25,6 +29,7 @@ export function CaptureForm() {
   const termRef = useRef<HTMLInputElement>(null);
   const capture = useCaptureTerm();
   const navigate = useNavigate();
+  const languages = useQuery(languagesQueryOptions()).data;
 
   const apiError = extractApiError(capture.error);
   const fieldError = apiError && isFieldName(apiError.field) ? apiError.field : undefined;
@@ -57,6 +62,8 @@ export function CaptureForm() {
         onSuccess: (data) => {
           setFields(EMPTY);
           termRef.current?.focus();
+          const notice = savedInNotice(data.language, languages);
+          if (notice) toast.info(notice);
           if (data.created) {
             toast.success("Termo salvo.");
           } else {
@@ -98,7 +105,7 @@ export function CaptureForm() {
   }
 
   return (
-    <form className="space-y-4" onSubmit={handleSubmit} noValidate>
+    <form className="space-y-4" onKeyDown={preventImeEnter} onSubmit={handleSubmit} noValidate>
       {field("term", "Termo", (props) => (
         <Input
           {...props}

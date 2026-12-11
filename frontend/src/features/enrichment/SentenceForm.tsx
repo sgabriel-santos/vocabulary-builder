@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { SENTENCE_LENGTH_MESSAGE } from "@/features/terms/error-messages";
 import { FormField } from "@/features/terms/FormField";
+import { preventImeEnter } from "@/lib/ime";
 
 export interface SentenceValues {
   text: string;
@@ -44,7 +45,7 @@ export function SentenceForm({
   }
 
   return (
-    <form className="space-y-3" onSubmit={handleSubmit} noValidate>
+    <form className="space-y-3" onKeyDown={preventImeEnter} onSubmit={handleSubmit} noValidate>
       <FormField id={`${idPrefix}-text`} label="Frase" error={clientError ?? serverError}>
         {(props) => (
           <Textarea

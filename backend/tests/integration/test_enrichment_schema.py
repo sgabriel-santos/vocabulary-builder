@@ -31,6 +31,7 @@ async def _user(db: AsyncSession, email: str = "enrichment@example.com") -> User
 async def _term(db: AsyncSession, user: User, text: str = "give up", **overrides: Any) -> Term:
     fields: dict[str, Any] = {
         "user_id": user.id,
+        "language": "en",
         "text": text,
         "normalized_text": text,
         "origin": "manual",
@@ -168,7 +169,6 @@ async def test_user_settings_defaults(db_session: AsyncSession) -> None:
     await db_session.flush()
     await db_session.refresh(settings)
 
-    assert settings.cefr_level == "B1"
     assert settings.interests is None
     assert settings.daily_cost_limit_usd == Decimal("0.50")
 
@@ -182,7 +182,6 @@ async def test_user_settings_accepts_limit_bounds(db_session: AsyncSession, limi
 @pytest.mark.parametrize(
     ("overrides", "constraint"),
     [
-        ({"cefr_level": "D1"}, "ck_user_settings_cefr_level"),
         ({"daily_cost_limit_usd": Decimal("10.01")}, "ck_user_settings_daily_cost_limit_range"),
         ({"daily_cost_limit_usd": Decimal("-0.01")}, "ck_user_settings_daily_cost_limit_range"),
     ],

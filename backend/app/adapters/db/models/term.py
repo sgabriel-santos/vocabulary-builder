@@ -15,14 +15,16 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.adapters.db.base import Base, TimestampMixin, UUIDPrimaryKeyMixin, in_list
+from app.domain.languages import LANGUAGE_CODE_MAX, Language
 from app.domain.terms import NOTES_MAX, TERM_MAX, TermOrigin, TermStatus, TermType
 
 
 class Term(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     __tablename__ = "terms"
     __table_args__ = (
-        UniqueConstraint("user_id", "normalized_text"),
+        UniqueConstraint("user_id", "language", "normalized_text"),
         CheckConstraint(f"char_length(notes) <= {NOTES_MAX}", name="notes_length"),
+        CheckConstraint(in_list("language", Language), name="language"),
         CheckConstraint(in_list("status", TermStatus), name="status"),
         CheckConstraint(in_list("term_type", TermType), name="term_type"),
         CheckConstraint(in_list("origin", TermOrigin), name="origin"),
@@ -35,6 +37,7 @@ class Term(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     )
 
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    language: Mapped[str] = mapped_column(String(LANGUAGE_CODE_MAX))
     text: Mapped[str] = mapped_column(String(TERM_MAX))
     normalized_text: Mapped[str] = mapped_column(String(TERM_MAX))
     notes: Mapped[str | None] = mapped_column(Text)

@@ -27,18 +27,18 @@ from app.adapters.db.models import (
 from app.adapters.db.models.provider_call_log import ERROR_MESSAGE_MAX
 from app.application.enrichment.budget import budget_status
 from app.application.enrichment.prompt import (
-    PROMPT_VERSION,
     EnrichmentPrompt,
     OccurrenceInput,
     build_prompt,
+    prompt_version,
     repair_instruction,
 )
 from app.application.enrichment.settings import get_settings
+from app.application.languages.profile import language_settings
 from app.application.review.cards import ensure_card
 from app.domain.enrichment import (
     DEFAULT_DAILY_COST_LIMIT,
     ApplyText,
-    EnrichmentResult,
     EnrichmentValidationError,
     KeepText,
     ProcessingOutcome,
@@ -47,11 +47,15 @@ from app.domain.enrichment import (
     SentenceOrigin,
     day_start_utc,
     decide_text,
-    enrichment_json_schema,
     estimate_cost,
+)
+from app.domain.enrichment_schema import (
+    BaseEnrichment,
+    enrichment_json_schema,
     to_payload,
     validate_result,
 )
+from app.domain.languages import Language
 from app.domain.terms import TermStatus, normalize_term
 from app.ports.clock import Clock
 from app.ports.llm import (
@@ -66,7 +70,7 @@ from app.ports.llm import (
 logger = structlog.get_logger(__name__)
 
 MAX_TRANSIENT_ATTEMPTS = 3
-_UNIQUE_NORMALIZED = "uq_terms_user_id_normalized_text"
+_UNIQUE_NORMALIZED = "uq_terms_user_id_language_normalized_text"
 
 
 @dataclass(frozen=True)
@@ -80,6 +84,7 @@ class ProcessingConfig:
 class ClaimedTerm:
     term_id: uuid.UUID
     user_id: uuid.UUID
+    language: Language
     processing_id: uuid.UUID
     prompt: EnrichmentPrompt
 
@@ -116,16 +121,18 @@ async def claim_next(db: AsyncSession, now: datetime) -> ClaimedTerm | None:
     term.processing_id = processing_id
     occurrences = await db.scalars(select(Occurrence).where(Occurrence.term_id == term.id))
     settings = await get_settings(db, term.user_id)
+    level = await language_settings(db, term.user_id, Language(term.language))
     prompt = build_prompt(
+        language=Language(term.language),
         term_text=term.text,
         occurrences=[
             OccurrenceInput(o.id, o.original_text, o.context_sentence, o.captured_at)
             for o in occurrences
         ],
-        cefr_level=settings.cefr_level.value,
+        cefr_level=level.cefr_level.value,
         interests=settings.interests,
     )
-    claimed = ClaimedTerm(term.id, term.user_id, processing_id, prompt)
+    claimed = ClaimedTerm(term.id, term.user_id, Language(term.language), processing_id, prompt)
     await db.commit()
     return claimed
 
@@ -142,7 +149,7 @@ async def run_processing(
 ) -> ProcessingOutcome | None:
     """Processa o termo reservado. `None`: devolvido à fila (limite) ou descartado (excluído)."""
     prompt = claimed.prompt
-    schema = enrichment_json_schema()
+    schema = enrichment_json_schema(claimed.language)
     history: list[RepairTurn] = []
     operation = ProviderOperation.ENRICH_TERM
     transient_failures = 0
@@ -171,7 +178,7 @@ async def run_processing(
 
         await _log_call(db, claimed, llm, clock, config, operation, response)
         try:
-            result = validate_result(response.text, prompt.request)
+            result = validate_result(response.text, prompt.request, claimed.language)
         except EnrichmentValidationError as error:
             if history:
                 return await mark_failed(db, claimed, clock, "invalid_response", error.message)
@@ -280,7 +287,7 @@ async def mark_failed(
 async def apply_result(
     db: AsyncSession,
     claimed: ClaimedTerm,
-    result: EnrichmentResult,
+    result: BaseEnrichment,
     llm: LLMProvider,
     clock: Clock,
 ) -> ProcessingOutcome | None:
@@ -314,6 +321,7 @@ async def _find_colliding(db: AsyncSession, term: Term, normalized: str) -> uuid
     collision: uuid.UUID | None = await db.scalar(
         select(Term.id).where(
             Term.user_id == term.user_id,
+            Term.language == term.language,
             Term.normalized_text == normalized,
             Term.id != term.id,
         )
@@ -321,7 +329,7 @@ async def _find_colliding(db: AsyncSession, term: Term, normalized: str) -> uuid
     return collision
 
 
-async def _apply_text(db: AsyncSession, term: Term, result: EnrichmentResult) -> None:
+async def _apply_text(db: AsyncSession, term: Term, result: BaseEnrichment) -> None:
     """Lema, correção de grafia ou proposta de fusão (RN-005 a RN-007)."""
     canonical = result.canonical_form
     if canonical is None:  # a validação garante quando `recognized`
@@ -361,7 +369,7 @@ async def _apply_text(db: AsyncSession, term: Term, result: EnrichmentResult) ->
 
 
 async def _upsert_enrichment(
-    db: AsyncSession, term: Term, result: EnrichmentResult, llm: LLMProvider
+    db: AsyncSession, term: Term, result: BaseEnrichment, llm: LLMProvider
 ) -> None:
     payload = to_payload(result)
     enrichment = await db.scalar(select(TermEnrichment).where(TermEnrichment.term_id == term.id))
@@ -371,13 +379,13 @@ async def _upsert_enrichment(
     enrichment.payload = payload
     enrichment.provider = llm.provider
     enrichment.model = llm.model
-    enrichment.prompt_version = PROMPT_VERSION
+    enrichment.prompt_version = prompt_version(Language(term.language))
     enrichment.edited_by_user = False
     term.term_type = result.term_type
 
 
 async def _replace_ai_sentences(
-    db: AsyncSession, term: Term, result: EnrichmentResult | None, clock: Clock
+    db: AsyncSession, term: Term, result: BaseEnrichment | None, clock: Clock
 ) -> None:
     """Troca todas as frases da IA, inclusive as excluídas; as próprias ficam (RN-012)."""
     await db.execute(
@@ -397,6 +405,7 @@ async def _replace_ai_sentences(
             origin=SentenceOrigin.AI_GENERATED,
             position=position,
             sense_index=sentence.sense - 1,
+            used_form=sentence.used_form,
             created_at=now,
         )
         for position, sentence in enumerate(result.example_sentences)
@@ -404,7 +413,7 @@ async def _replace_ai_sentences(
 
 
 async def _assign_senses(
-    db: AsyncSession, term: Term, result: EnrichmentResult | None, prompt: EnrichmentPrompt
+    db: AsyncSession, term: Term, result: BaseEnrichment | None, prompt: EnrichmentPrompt
 ) -> None:
     """Sentido de cada ocorrência enviada (RN-003). Ocorrências não enviadas ficam sem sentido."""
     await db.execute(

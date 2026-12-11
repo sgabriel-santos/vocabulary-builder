@@ -15,7 +15,7 @@ function servePatch(result: "ok" | "error" = "ok") {
       bodies.push(await request.json());
       if (result === "error") {
         return response(422).json({
-          detail: { code: "field_required", field: "definition_en", max: 300 },
+          detail: { code: "field_required", field: "definition", max: 300 },
         });
       }
       return response(200).json(termDetail({ enrichment: enrichment() }));
@@ -24,10 +24,13 @@ function servePatch(result: "ok" | "error" = "ok") {
   return bodies;
 }
 
-async function renderForm() {
+async function renderForm(
+  language: "en" | "ko" = "en",
+  data: ReturnType<typeof payload> = payload(),
+) {
   const onDone = vi.fn();
   await renderWithRouter(
-    <EnrichmentEditForm termId={TERM_ID} payload={payload()} onDone={onDone} />,
+    <EnrichmentEditForm termId={TERM_ID} payload={data} language={language} onDone={onDone} />,
   );
   return { onDone, user: userEvent.setup() };
 }
@@ -41,7 +44,7 @@ describe("EnrichmentEditForm", () => {
     if (!translation) throw new Error("tradução do sentido 2 ausente");
     await user.clear(translation);
     await user.type(translation, "parar com (um hábito)");
-    const ipa = screen.getByLabelText("IPA");
+    const ipa = screen.getByLabelText("Pronúncia (IPA)");
     await user.clear(ipa);
     await user.type(ipa, "/ɡɪv ʌp/");
     await user.click(screen.getByRole("combobox", { name: "Registro" }));
@@ -52,7 +55,7 @@ describe("EnrichmentEditForm", () => {
     expect(bodies).toEqual([
       {
         senses: [{ index: 1, translation_pt: "parar com (um hábito)" }],
-        ipa: "/ɡɪv ʌp/",
+        pronunciation: "/ɡɪv ʌp/",
         register: "informal",
       },
     ]);
@@ -73,7 +76,7 @@ describe("EnrichmentEditForm", () => {
     servePatch("error");
     const { onDone, user } = await renderForm();
 
-    const [definition] = screen.getAllByLabelText("Definição");
+    const [definition] = screen.getAllByLabelText(/^Definição em /);
     if (!definition) throw new Error("definição ausente");
     await user.clear(definition);
     await user.type(definition, " ");
@@ -89,10 +92,60 @@ describe("EnrichmentEditForm", () => {
     const bodies = servePatch();
     const { onDone, user } = await renderForm();
 
-    await user.type(screen.getByLabelText("IPA"), "x");
+    await user.type(screen.getByLabelText("Pronúncia (IPA)"), "x");
     await user.click(screen.getByRole("button", { name: "Cancelar" }));
 
     expect(onDone).toHaveBeenCalledOnce();
     expect(bodies).toEqual([]);
+  });
+
+  it("inglês mostra a definição em português de cada sentido", async () => {
+    await renderForm("en");
+
+    expect(screen.getAllByLabelText("Definição em português").length).toBeGreaterThan(0);
+  });
+
+  it("coreano não oferece phrasal verb no tipo", async () => {
+    const { user } = await renderForm("ko");
+
+    await user.click(screen.getByRole("combobox", { name: "Tipo" }));
+    expect(screen.queryByRole("option", { name: "phrasal verb" })).not.toBeInTheDocument();
+  });
+
+  it("inglês oferece phrasal verb no tipo", async () => {
+    const { user } = await renderForm("en");
+
+    await user.click(screen.getByRole("combobox", { name: "Tipo" }));
+    expect(await screen.findByRole("option", { name: "phrasal verb" })).toBeInTheDocument();
+  });
+
+  it("coreano envia definition, definition_pt e pronunciation alterados", async () => {
+    const bodies = servePatch();
+    const base = payload();
+    const [first] = base.senses;
+    if (!first) throw new Error("sentido ausente");
+    const { user } = await renderForm("ko", {
+      ...base,
+      senses: [{ ...first, definition: "먹다", definition_pt: "comer" }],
+    });
+
+    const definition = await screen.findByLabelText("Definição em coreano");
+    await user.clear(definition);
+    await user.type(definition, "밥을 먹다");
+    const definitionPt = screen.getByLabelText("Definição em português");
+    await user.clear(definitionPt);
+    await user.type(definitionPt, "comer arroz");
+    const romanization = screen.getByLabelText("Romanização");
+    await user.clear(romanization);
+    await user.type(romanization, "meogda");
+    await user.click(screen.getByRole("button", { name: "Salvar" }));
+
+    expect(await screen.findByText("Enriquecimento atualizado.")).toBeInTheDocument();
+    expect(bodies).toEqual([
+      {
+        senses: [{ index: 0, definition: "밥을 먹다", definition_pt: "comer arroz" }],
+        pronunciation: "meogda",
+      },
+    ]);
   });
 });

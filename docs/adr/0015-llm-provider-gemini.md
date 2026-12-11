@@ -34,3 +34,13 @@ A avaliação das frases da prática (F-20) usa o mesmo provedor e o mesmo model
 - **No máximo 2 chamadas por envio**, cada uma com 15 s de tempo limite (`PRACTICE_LLM_TIMEOUT_SECONDS`): falha transitória → uma retentativa depois de 1 s; resposta inválida → uma chamada de correção com o erro (como o reparo da E2); erro de configuração ou tentativas esgotadas → "Não foi possível avaliar agora". Espera máxima de ~31 s.
 - **Prompt versionado** (`evaluate_sentence.v1`), com o texto do usuário delimitado como dado; a resposta é validada contra o schema do domínio (mesmo helper de schema simplificado do enriquecimento).
 - A chave passa a ser montada também na `api`, que é a parte exposta; continua em `/run/secrets`, nunca em logs nem respostas. Custo medido de ~US$ 0,001 a 0,002 por envio.
+
+## Atualização (F-21, 2026-12-10)
+
+Com vários idiomas de estudo ([ADR 0019](0019-study-languages-as-courses.md)), o mesmo provedor e o mesmo modelo atendem o inglês e o coreano; mudam os prompts:
+
+- **Prompt por idioma:** um arquivo base com as regras comuns e uma seção por idioma, montados na chamada. Enriquecimento: `enrich_term_v3.md` + `enrich_term_v3.en.md` / `.ko.md`; avaliação da prática: `evaluate_sentence_v2.md` + `evaluate_sentence_v2.en.md` / `.ko.md`. A versão gravada em `term_enrichments.prompt_version` e em `provider_call_logs` inclui o idioma (`enrich_term.v3.ko`, `evaluate_sentence.v2.en`).
+- **Schema por idioma:** a validação usa o modelo Pydantic do idioma do termo (base comum + campos específicos), e o schema simplificado enviado ao Gemini sai do mesmo modelo. Validações locais novas: a forma usada em cada frase de exemplo aparece literalmente na frase (`used_form`), e um termo sem Hangul no coreano não pode voltar reconhecido (a IA tenderia a "corrigir" `apple` para a tradução `사과`).
+- **Definição em pt-BR:** cada sentido traz `definition` no idioma estudado e `definition_pt`; quem está em A1/A2 vê a de pt-BR.
+- **Avaliação do coreano:** a seção do coreano exige Hangul e o registro polido (해요체); uma frase romanizada recebe o pedido para reescrever em Hangul.
+- **Qualidade conferida antes de fechar o prompt:** 4 termos coreanos reais (`안녕하세요`, `남자친구`, `친구`, `친절`) avaliados pela usuária do coreano (critério 2 do FRD), sem ajuste no prompt. Custo medido: ~US$ 0,0015 por termo coreano (2,5 s), contra ~US$ 0,0018 do inglês.

@@ -24,6 +24,7 @@ from app.application.audio.process import (
 from app.application.enrichment.budget import avg_cost_per_term
 from app.domain.audio import AudioConfig, AudioStatus, storage_key
 from app.domain.enrichment import ProcessingOutcome
+from app.domain.languages import Language
 from app.ports.tts import TTSConfigError, TTSTransientError
 from tests.factories import (
     make_audio_clip,
@@ -39,7 +40,7 @@ from tests.fakes.tts import FakeTTSProvider
 VOICE = "en-US-Chirp3-HD-Achird"
 NOW = datetime(2026, 12, 15, 15, tzinfo=UTC)
 CONFIG = AudioConfig(
-    voice=VOICE,
+    voices={Language.EN: VOICE, Language.KO: None},
     usd_per_mchar=Decimal("30"),
     free_chars_per_month=900_000,
     stop_at_free_tier=True,
@@ -106,12 +107,34 @@ async def _synthesize(
     outcome = await run_synthesis(
         db,
         claimed,
-        tts or FakeTTSProvider(voice=VOICE),
+        tts or FakeTTSProvider(),
         storage or InMemoryAudioStorage(),
         clock,
         config,
     )
     return claimed, outcome
+
+
+async def test_synthesis_uses_the_voice_of_the_clip(
+    db_session: AsyncSession, clock: FakeClock
+) -> None:
+    korean_voice = "ko-KR-Chirp3-HD-Achernar"
+    config = AudioConfig(
+        **{**CONFIG.__dict__, "voices": {Language.EN: VOICE, Language.KO: korean_voice}}
+    )
+    user = await _user(db_session)
+    await make_audio_clip(db_session, user, "사과", voice=korean_voice)
+    await db_session.commit()
+    tts = FakeTTSProvider()
+
+    await _synthesize(db_session, clock, tts=tts, config=config)
+
+    assert tts.voices == [korean_voice]
+    log = await db_session.scalar(
+        select(ProviderCallLog).where(ProviderCallLog.operation == "synthesize_speech")
+    )
+    assert log is not None
+    assert log.model == korean_voice
 
 
 # --- Reserva ---
@@ -250,7 +273,6 @@ async def test_transient_failures_then_success(db_session: AsyncSession, clock: 
     clip = await _clip(db_session, user, "give up")
     tts = FakeTTSProvider(
         [TTSTransientError("unavailable", "503"), TTSTransientError("timeout", "timed out")],
-        voice=VOICE,
     )
 
     _, outcome = await _synthesize(db_session, clock, tts)
@@ -272,7 +294,7 @@ async def test_third_transient_failure_marks_failed(
 ) -> None:
     user = await _user(db_session)
     clip = await _clip(db_session, user, "give up")
-    tts = FakeTTSProvider([TTSTransientError("unavailable", "503") for _ in range(3)], voice=VOICE)
+    tts = FakeTTSProvider([TTSTransientError("unavailable", "503") for _ in range(3)])
     storage = InMemoryAudioStorage()
 
     _, outcome = await _synthesize(db_session, clock, tts, storage)
@@ -294,7 +316,7 @@ async def test_attempts_continue_after_a_restart(
 ) -> None:
     user = await _user(db_session)
     clip = await _clip(db_session, user, "give up", attempts=2)
-    tts = FakeTTSProvider([TTSTransientError("unavailable", "503")], voice=VOICE)
+    tts = FakeTTSProvider([TTSTransientError("unavailable", "503")])
 
     _, outcome = await _synthesize(db_session, clock, tts)
 
@@ -307,7 +329,7 @@ async def test_config_error_returns_clip_to_queue_without_spending_attempts(
 ) -> None:
     user = await _user(db_session)
     clip = await _clip(db_session, user, "give up", attempts=1)
-    tts = FakeTTSProvider([TTSConfigError("credentials_missing", "no file")], voice=VOICE)
+    tts = FakeTTSProvider([TTSConfigError("credentials_missing", "no file")])
 
     _, outcome = await _synthesize(db_session, clock, tts)
 
@@ -337,9 +359,7 @@ async def test_clip_removed_during_the_call_discards_the_file(
     await db_session.commit()
     storage = InMemoryAudioStorage()
 
-    outcome = await run_synthesis(
-        db_session, claimed, FakeTTSProvider(voice=VOICE), storage, clock, CONFIG
-    )
+    outcome = await run_synthesis(db_session, claimed, FakeTTSProvider(), storage, clock, CONFIG)
 
     assert outcome == SynthesisOutcome.DISCARDED
     assert storage.files == {}
@@ -359,7 +379,7 @@ async def test_clip_reclaimed_by_another_processing_is_not_overwritten(
     await db_session.commit()
 
     outcome = await run_synthesis(
-        db_session, claimed, FakeTTSProvider(voice=VOICE), InMemoryAudioStorage(), clock, CONFIG
+        db_session, claimed, FakeTTSProvider(), InMemoryAudioStorage(), clock, CONFIG
     )
 
     assert outcome == SynthesisOutcome.DISCARDED
@@ -383,9 +403,7 @@ async def test_discard_keeps_the_file_written_by_the_other_processing(
     )
     await db_session.commit()
 
-    outcome = await run_synthesis(
-        db_session, claimed, FakeTTSProvider(voice=VOICE), storage, clock, CONFIG
-    )
+    outcome = await run_synthesis(db_session, claimed, FakeTTSProvider(), storage, clock, CONFIG)
 
     assert outcome == SynthesisOutcome.DISCARDED
     assert key in storage.files
@@ -439,7 +457,7 @@ async def test_process_next_audio_with_empty_queue(
 ) -> None:
     outcome = await process_next_audio(
         single_session_factory(db_session),
-        FakeTTSProvider(voice=VOICE),
+        FakeTTSProvider(),
         InMemoryAudioStorage(),
         clock,
         CONFIG,
@@ -460,7 +478,7 @@ async def test_unexpected_error_returns_clip_to_queue(
 
     outcome = await process_next_audio(
         single_session_factory(db_session),
-        FakeTTSProvider(voice=VOICE),
+        FakeTTSProvider(),
         BrokenStorage(),
         clock,
         CONFIG,

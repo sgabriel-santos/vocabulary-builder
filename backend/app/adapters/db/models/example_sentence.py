@@ -25,4 +25,6 @@ class ExampleSentence(UUIDPrimaryKeyMixin, Base):
     position: Mapped[int | None] = mapped_column(SmallInteger)
     # Sentido (0-based em `payload.senses`) das frases da IA geradas a partir do prompt v2.
     sense_index: Mapped[int | None] = mapped_column(SmallInteger)
+    # Forma usada no texto da frase (flexionada), quando difere do termo (RN-008).
+    used_form: Mapped[str | None] = mapped_column(String(100))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

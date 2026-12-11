@@ -29,13 +29,15 @@ def enrichment_response(canonical: str = "give up", **overrides: Any) -> dict[st
         "senses": [
             {
                 "part_of_speech": "verb",
-                "definition_en": "to stop trying",
+                "definition": "to stop trying",
+                "definition_pt": "parar de tentar",
                 "translation_pt": "desistir",
                 "is_common": True,
             },
             {
                 "part_of_speech": "verb",
-                "definition_en": "to stop a habit",
+                "definition": "to stop a habit",
+                "definition_pt": "deixar um hábito",
                 "translation_pt": "largar",
                 "is_common": True,
             },
@@ -54,9 +56,44 @@ def enrichment_response(canonical: str = "give up", **overrides: Any) -> dict[st
                 "text": f"Sentence {i} with {canonical}.",
                 "translation_pt": f"Frase {i}.",
                 "sense": sense,
+                "used_form": canonical,
             }
             for i, sense in enumerate((1, 2, 1), start=1)
         ],
+    }
+    return response | overrides
+
+
+def korean_enrichment_response(canonical: str = "먹다", **overrides: Any) -> dict[str, Any]:
+    """Resposta válida da IA para um verbo coreano, sem ocorrências."""
+    response = enrichment_response(canonical)
+    for key in ("ipa_us", "inflections"):
+        del response[key]
+    response["term_type"] = "word"
+    response["senses"] = [
+        {
+            "part_of_speech": "verb",
+            "definition": "음식을 입에 넣어 삼키다",
+            "definition_pt": "pôr comida na boca e engolir",
+            "translation_pt": "comer",
+            "is_common": True,
+        }
+    ]
+    response["example_sentences"] = [
+        {
+            "text": f"저는 매일 {canonical[:-1]}어요 {i}.",
+            "translation_pt": f"Frase {i}.",
+            "sense": 1,
+            "used_form": f"{canonical[:-1]}어요",
+        }
+        for i in range(1, 4)
+    ]
+    response["romanization"] = "meokda"
+    response["conjugations"] = {
+        "dictionary": canonical,
+        "present_polite": f"{canonical[:-1]}어요",
+        "past_polite": f"{canonical[:-1]}었어요",
+        "formal": f"{canonical[:-1]}습니다",
     }
     return response | overrides
 

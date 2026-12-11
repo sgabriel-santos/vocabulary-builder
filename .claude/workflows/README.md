@@ -11,6 +11,7 @@ As regras de autonomia (quando o agente para, o que o commit pode conter, nada d
 - Sessões marcadas como **autônoma** na tabela "Sessões de desenvolvimento" do blueprint (§7.1).
 - O blueprint e o FRD já estão commitados, e a branch atual é a `feat/*` da entrega.
 - Docker está ativo, porque o commit roda `just test`.
+- A árvore de trabalho está limpa (`git status` sem nada): cada implementador confere isso antes de começar e para se houver arquivo modificado.
 
 Não use em sessões **manuais** (infra, deploy, documentação, abertura do PR), nem quando o blueprint ainda tiver questão em aberto. Também não use quando a sessão depender de checagem que só você faz no navegador ou no celular antes de seguir para a próxima.
 
@@ -35,7 +36,7 @@ O resultado lista, por sessão, o hash, o modelo do implementador (`impl_model`)
 | Revisar | Opus | Fase curta e só de leitura; é a barreira de qualidade sobre o trabalho do Sonnet |
 | Corrigir | Sonnet | O escopo já vem definido pelos achados |
 | Revisar de novo | Sonnet | Confere só os achados corrigidos, não a sessão inteira |
-| Commitar | Haiku, esforço baixo | Trabalho mecânico: checks, `git add` e mensagem a partir do resumo da sessão |
+| Commitar | Haiku, esforço baixo | Trabalho mecânico: `git add` de tudo o que a sessão mudou, checks e mensagem a partir do resumo da sessão |
 
 ### Decisões de custo
 
@@ -69,3 +70,15 @@ python3 .claude/workflows/token-usage.py <dir>      # ~/.claude/projects/<projet
 Mostra, por agente e por papel, os passos, a leitura e a escrita de cache, a saída e um custo ponderado. A ponderação usa a proporção de preços da API: leitura de cache 0,1×, escrita 1,25× e saída 5× o preço da entrada. É uma aproximação, porque o peso exato no limite de uso não é público.
 
 Se o prompt de algum agente mudar no `blueprint-sessions.js`, atualize os marcadores em `ROLES` no script.
+
+### Commit com tudo o que a sessão mudou
+
+Na F-21 (sessões 8 a 14, 2026-12-10), o implementador da sessão 10 alterou routers e casos de uso sem citá-los na lista de arquivos. O commit fez `git add` só da lista e rodou as checagens na árvore de trabalho inteira, então os testes passaram, mas os commits das sessões 10 e 11 ficaram quebrados. Desde então:
+- cada sessão começa com a árvore limpa (o implementador para se não estiver);
+- o commit adiciona tudo o que aparece no `git status` (menos CLAUDE.md, AGENTS.md e `.claude/`, que bloqueiam) e confere que nada ficou fora do stage antes das checagens, que assim testam exatamente o que vai no commit;
+- os arquivos commitados fora da lista do implementador aparecem em `unlisted_files` no resultado.
+
+### Outras lições da F-21
+
+- **Migração local:** quando a sessão cria arquivo em `migrations/versions/`, o resultado traz a checagem manual "rodar `just migrate`". Na F-21, a sessão 8 criou a 0009 sem pedir isso, e o detalhe dos termos quebrou no banco local até a migração ser aplicada.
+- **Versão do script:** o Claude Code carrega o workflow quando a sessão começa. Depois de mudar `blueprint-sessions.js`, abra uma sessão nova (ou rode com `scriptPath`) para que a mudança valha na próxima execução.

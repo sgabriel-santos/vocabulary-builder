@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.adapters.db.models import Card, PracticeAttempt, PracticeRound, PracticeRoundTerm, Term
 from app.application.enrichment.budget import budget_status
 from app.application.enrichment.errors import DailyLimitReached
-from app.application.enrichment.settings import get_settings
+from app.application.languages.profile import get_active_language, language_settings
 from app.application.practice.config import PracticeConfig
 from app.application.practice.draw import term_senses
 from app.application.practice.dto import (
@@ -34,10 +34,11 @@ from app.application.practice.errors import (
     PracticeTermsUnavailable,
 )
 from app.application.practice.evaluate import evaluate_sentence
-from app.application.practice.prompt import PROMPT_VERSION, PromptTerm, build_evaluation_prompt
+from app.application.practice.prompt import PromptTerm, build_evaluation_prompt, prompt_version
 from app.application.practice.suggestion_audio import ensure_suggestion_audio
 from app.application.session import SessionFactory
 from app.domain.audio import AudioConfig
+from app.domain.languages import Language
 from app.domain.practice import TERM_COUNT_MAX, TERM_COUNT_MIN, validate_attempt_text
 from app.ports.audio_storage import AudioStorage
 from app.ports.clock import Clock
@@ -101,11 +102,13 @@ async def _submit(deps: SubmitDeps, user_id: uuid.UUID, cmd: SubmitCommand) -> S
         if budget.reached:
             raise DailyLimitReached(budget.spent, budget.limit)
         senses = await term_senses(db, [t.term_id for t in terms if t.term_id is not None])
-        cefr = (await get_settings(db, user_id)).cefr_level.value
+        language = await _terms_language(db, user_id, cmd, terms)
+        cefr = (await language_settings(db, user_id, language)).cefr_level.value
         # Nenhuma transação fica aberta durante a chamada à IA.
         await db.commit()
 
     prompt = build_evaluation_prompt(
+        language,
         [
             PromptTerm(t.position, t.text, senses.get(t.term_id, []) if t.term_id else [])
             for t in terms
@@ -128,7 +131,7 @@ async def _submit(deps: SubmitDeps, user_id: uuid.UUID, cmd: SubmitCommand) -> S
     suggested_text = evaluation.suggested_text.strip()
 
     async with deps.session_factory() as db:
-        round_id = cmd.round_id or await _create_round(db, user_id, terms, now)
+        round_id = cmd.round_id or await _create_round(db, user_id, terms, language, now)
         try:
             await db.execute(
                 insert(PracticeAttempt).values(
@@ -138,7 +141,7 @@ async def _submit(deps: SubmitDeps, user_id: uuid.UUID, cmd: SubmitCommand) -> S
                     evaluation=evaluation.model_dump(mode="json"),
                     naturalness=evaluation.naturalness.value,
                     suggested_text=suggested_text,
-                    prompt_version=PROMPT_VERSION,
+                    prompt_version=prompt_version(language),
                     created_at=now,
                 )
             )
@@ -165,6 +168,7 @@ async def _submit(deps: SubmitDeps, user_id: uuid.UUID, cmd: SubmitCommand) -> S
         deps.clock,
         deps.audio_config,
         user_id=user_id,
+        language=language,
         text=suggested_text,
     )
     return SubmitResult(
@@ -208,6 +212,20 @@ async def _round_terms(
     return [RoundTermView(position, term_id, text) for position, term_id, text in rows]
 
 
+async def _terms_language(
+    db: AsyncSession, user_id: uuid.UUID, cmd: SubmitCommand, terms: Sequence[RoundTermView]
+) -> Language:
+    """Idioma da rodada existente ou, no 1º envio, o dos termos sorteados (todos iguais)."""
+    if cmd.round_id is not None:
+        code = await db.scalar(
+            select(PracticeRound.language).where(PracticeRound.id == cmd.round_id)
+        )
+    else:
+        term_ids = [t.term_id for t in terms if t.term_id is not None]
+        code = await db.scalar(select(Term.language).where(Term.id.in_(term_ids)).limit(1))
+    return Language(code) if code is not None else await get_active_language(db, user_id)
+
+
 async def _drawn_terms(
     db: AsyncSession, user_id: uuid.UUID, term_ids: Sequence[uuid.UUID]
 ) -> list[RoundTermView]:
@@ -227,6 +245,9 @@ async def _drawn_terms(
     unavailable = [term_id for term_id in term_ids if term_id not in eligible]
     if unavailable:
         raise PracticeTermsUnavailable(unavailable)
+    languages = set(await db.scalars(select(Term.language).where(Term.id.in_(term_ids))))
+    if len(languages) > 1:
+        raise PracticeRequestInvalid
     rows = await db.execute(select(Term.id, Term.text).where(Term.id.in_(term_ids)))
     texts = {term_id: text for term_id, text in rows}
     return [
@@ -236,10 +257,18 @@ async def _drawn_terms(
 
 
 async def _create_round(
-    db: AsyncSession, user_id: uuid.UUID, terms: Sequence[RoundTermView], now: datetime
+    db: AsyncSession,
+    user_id: uuid.UUID,
+    terms: Sequence[RoundTermView],
+    language: Language,
+    now: datetime,
 ) -> uuid.UUID:
     round_id = uuid.uuid7()
-    await db.execute(insert(PracticeRound).values(id=round_id, user_id=user_id, created_at=now))
+    await db.execute(
+        insert(PracticeRound).values(
+            id=round_id, user_id=user_id, language=language.value, created_at=now
+        )
+    )
     for term in terms:
         # Subconsulta: um termo excluído durante a avaliação fica nulo, com o texto (RN-014).
         current_id = (

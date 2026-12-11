@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 
 from app.domain.llm_schema import format_validation_errors, simplify_json_schema
 from app.domain.review import Mastery
+from app.domain.terms import nfc
 
 TERM_COUNT_MIN = 1
 TERM_COUNT_MAX = 4
@@ -99,7 +100,7 @@ class PracticeInputError(Exception):
 
 
 def validate_attempt_text(text: str) -> str:
-    cleaned = text.strip()
+    cleaned = nfc(text).strip()
     if not cleaned:
         raise PracticeInputError(PracticeErrorCode.TEXT_REQUIRED, "text", ATTEMPT_TEXT_MAX)
     if len(cleaned) > ATTEMPT_TEXT_MAX:

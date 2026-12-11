@@ -22,27 +22,23 @@ class FakeTTSProvider:
         self,
         script: list[TTSResult | TTSError] | None = None,
         *,
-        voice: str = "fake-voice",
         on_call: Callable[[str], Awaitable[None]] | None = None,
     ) -> None:
         self._script = list(script or [])
         self._on_call = on_call
-        self._voice = voice
         self.calls: list[str] = []
+        self.voices: list[str] = []
 
     @property
     def provider(self) -> str:
         return "fake"
 
-    @property
-    def voice(self) -> str:
-        return self._voice
-
     def add(self, *steps: TTSResult | TTSError) -> None:
         self._script.extend(steps)
 
-    async def synthesize(self, text: str) -> TTSResult:
+    async def synthesize(self, text: str, voice: str) -> TTSResult:
         self.calls.append(text)
+        self.voices.append(voice)
         if self._on_call is not None:
             await self._on_call(text)
         if not self._script:

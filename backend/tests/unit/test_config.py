@@ -18,6 +18,7 @@ from app.core.container import (
     get_tts_provider,
 )
 from app.domain.audio import AudioConfig
+from app.domain.languages import Language
 
 _PROVIDER_ENV = (
     "GEMINI_API_KEY",
@@ -25,8 +26,8 @@ _PROVIDER_ENV = (
     "LLM_INPUT_USD_PER_MTOK",
     "LLM_OUTPUT_USD_PER_MTOK",
     "LLM_THINKING_LEVEL",
-    "TTS_VOICE",
-    "TTS_LANGUAGE_CODE",
+    "TTS_VOICE_EN",
+    "TTS_VOICE_KO",
     "TTS_USD_PER_MCHAR",
     "TTS_FREE_CHARS_PER_MONTH",
     "TTS_STOP_AT_FREE_TIER",
@@ -101,8 +102,8 @@ def test_llm_provider_is_built_from_settings() -> None:
 def test_tts_defaults() -> None:
     settings = Settings(_secrets_dir=None)
 
-    assert settings.tts_voice == "en-US-Chirp3-HD-Achird"
-    assert settings.tts_language_code == "en-US"
+    assert settings.tts_voice_en == "en-US-Chirp3-HD-Achird"
+    assert settings.tts_voice_ko == "ko-KR-Chirp3-HD-Achernar"
     assert settings.tts_usd_per_mchar == Decimal("30")
     assert settings.tts_free_chars_per_month == 900_000
     assert settings.tts_stop_at_free_tier is True
@@ -121,7 +122,7 @@ def test_tts_credentials_file_is_a_path(monkeypatch: pytest.MonkeyPatch) -> None
 def test_audio_dependencies_are_built_from_settings(tmp_path: Path) -> None:
     settings = Settings(
         _secrets_dir=None,
-        tts_voice="en-US-Chirp3-HD-Charon",
+        tts_voice_en="en-US-Chirp3-HD-Charon",
         tts_free_chars_per_month=0,
         tts_stop_at_free_tier=False,
         tts_config_error_pause_seconds=60,
@@ -129,7 +130,10 @@ def test_audio_dependencies_are_built_from_settings(tmp_path: Path) -> None:
     )
 
     assert get_audio_config(settings) == AudioConfig(
-        voice="en-US-Chirp3-HD-Charon",
+        voices={
+            Language.EN: "en-US-Chirp3-HD-Charon",
+            Language.KO: "ko-KR-Chirp3-HD-Achernar",
+        },
         usd_per_mchar=Decimal("30"),
         free_chars_per_month=0,
         stop_at_free_tier=False,
@@ -138,7 +142,7 @@ def test_audio_dependencies_are_built_from_settings(tmp_path: Path) -> None:
     )
     assert isinstance(get_audio_storage(settings), FilesystemAudioStorage)
     provider = get_tts_provider(settings)
-    assert (provider.provider, provider.voice) == ("google_cloud_tts", "en-US-Chirp3-HD-Charon")
+    assert provider.provider == "google_cloud_tts"
 
 
 def test_practice_defaults() -> None:
@@ -177,13 +181,18 @@ def test_practice_dependencies_are_built_from_settings() -> None:
 def test_practice_tts_provider_uses_the_short_timeout_and_is_cached() -> None:
     settings = Settings(
         _secrets_dir=None,
-        tts_voice="en-US-Chirp3-HD-Achird",
         practice_tts_timeout_seconds=8,
     )
 
     provider = get_practice_tts_provider(settings)
 
     assert isinstance(provider, GoogleCloudTTS)
-    assert provider.voice == "en-US-Chirp3-HD-Achird"
     assert provider._http.timeout.read == 8
     assert get_practice_tts_provider(settings) is provider
+
+
+def test_empty_ko_voice_means_not_configured() -> None:
+    settings = Settings(_secrets_dir=None, tts_voice_ko="")
+
+    assert settings.tts_voice_ko is None
+    assert get_audio_config(settings).voices[Language.KO] is None

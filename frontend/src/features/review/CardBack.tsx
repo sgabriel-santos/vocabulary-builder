@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 
 import type { components } from "@/api/schema";
 import { SentenceAudio } from "@/features/audio/SentenceAudio";
+import { PRONUNCIATION_LABELS, SPEECH_LEVEL_LABELS } from "@/features/languages/languages";
 import { cn } from "@/lib/utils";
 
 import { REPROCESS_HINT } from "./labels";
@@ -14,7 +15,7 @@ function Sense({ sense, highlighted = false }: { sense: BackSense; highlighted?:
   return (
     <div className={cn("space-y-1", highlighted && "bg-primary/5 rounded-lg border p-4")}>
       <p className="text-muted-foreground text-xs">{sense.part_of_speech}</p>
-      <p className={cn(highlighted && "text-lg font-medium")}>{sense.definition_en}</p>
+      <p className={cn(highlighted && "text-lg font-medium")}>{sense.definition}</p>
       <p className="text-muted-foreground">{sense.translation_pt}</p>
       {sense.example && (
         <div className="flex items-start gap-2 pt-1">
@@ -49,7 +50,19 @@ export function CardBack({ card, busy, onSuspend }: CardBackProps) {
   return (
     <div className="space-y-4">
       {hasHighlight && first && <Sense sense={first} highlighted />}
-      {term.ipa && <p className="font-mono text-sm">{term.ipa}</p>}
+      {(Boolean(term.pronunciation) || term.speech_level !== null) && (
+        <p className="flex flex-wrap items-center gap-2 text-sm">
+          {term.pronunciation && (
+            <span>
+              <span className="text-muted-foreground">{PRONUNCIATION_LABELS[term.language]}: </span>
+              <span className="font-mono">{term.pronunciation}</span>
+            </span>
+          )}
+          {term.speech_level && (
+            <span className="text-muted-foreground">{SPEECH_LEVEL_LABELS[term.speech_level]}</span>
+          )}
+        </p>
+      )}
       {back.sentence_translation && (
         <p className="text-muted-foreground">{back.sentence_translation}</p>
       )}

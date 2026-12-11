@@ -8,6 +8,7 @@ from app.adapters.db.models import Occurrence, Term
 from app.application.enrichment.triggers import request_processing
 from app.application.terms.dto import CaptureResult, TermRef
 from app.domain.enrichment import TriggerReason
+from app.domain.languages import Language
 from app.domain.terms import (
     TermOrigin,
     TermStatus,
@@ -19,7 +20,12 @@ from app.ports.clock import Clock
 
 
 async def capture_term(
-    db: AsyncSession, clock: Clock, *, user_id: uuid.UUID, capture: ValidatedCapture
+    db: AsyncSession,
+    clock: Clock,
+    *,
+    user_id: uuid.UUID,
+    language: Language,
+    capture: ValidatedCapture,
 ) -> CaptureResult:
     now = clock.now()
     # ON CONFLICT DO NOTHING: uma captura simultânea do mesmo termo novo espera a outra
@@ -29,6 +35,7 @@ async def capture_term(
         .values(
             id=uuid.uuid7(),
             user_id=user_id,
+            language=language,
             text=capture.display_text,
             normalized_text=capture.normalized_text,
             notes=capture.notes,
@@ -38,7 +45,7 @@ async def capture_term(
             updated_at=now,
             queued_at=now,
         )
-        .on_conflict_do_nothing(index_elements=["user_id", "normalized_text"])
+        .on_conflict_do_nothing(index_elements=["user_id", "language", "normalized_text"])
         .returning(Term.id)
     )
     if inserted_id is not None:
@@ -46,7 +53,11 @@ async def capture_term(
     else:
         term = await db.scalar(
             select(Term)
-            .where(Term.user_id == user_id, Term.normalized_text == capture.normalized_text)
+            .where(
+                Term.user_id == user_id,
+                Term.language == language,
+                Term.normalized_text == capture.normalized_text,
+            )
             .with_for_update()
         )
         if term is None:  # excluído entre o conflito e o SELECT
@@ -70,4 +81,6 @@ async def capture_term(
     db.add(occurrence)
     await db.flush()
     await db.commit()
-    return CaptureResult(created=created, term=term_ref, occurrence_id=occurrence.id)
+    return CaptureResult(
+        created=created, term=term_ref, occurrence_id=occurrence.id, language=language
+    )

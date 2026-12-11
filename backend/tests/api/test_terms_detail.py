@@ -374,9 +374,11 @@ async def test_detail_of_ready_term_has_enrichment_sentences_and_senses(
     assert set(payload) == {
         "canonical_form",
         "term_type",
-        "ipa_us",
+        "pronunciation",
         "senses",
         "inflections",
+        "conjugations",
+        "speech_level",
         "register",
         "cefr_level",
         "frequency",

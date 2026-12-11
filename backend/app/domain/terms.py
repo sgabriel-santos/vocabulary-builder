@@ -68,8 +68,12 @@ _WS = re.compile(r"\s+")
 _QUOTES = str.maketrans({"\u2019": "'", "\u2018": "'", "\u201c": '"', "\u201d": '"'})
 
 
+def nfc(s: str) -> str:
+    return unicodedata.normalize("NFC", s)
+
+
 def collapse_ws(s: str) -> str:
-    return _WS.sub(" ", s.strip())
+    return _WS.sub(" ", nfc(s).strip())
 
 
 def unify_quotes(s: str) -> str:
@@ -85,7 +89,7 @@ def _is_edge_char(c: str) -> bool:
 
 
 def normalize_term(raw: str) -> str:
-    s = unify_quotes(collapse_ws(raw).lower())
+    s = unify_quotes(collapse_ws(nfc(raw)).lower())
     start, end = 0, len(s)
     while start < end and _is_edge_char(s[start]):
         start += 1
@@ -99,7 +103,7 @@ def normalize_term(raw: str) -> str:
 
 def validate_term_text(raw: str | None, field: str = "term") -> tuple[str, str, str]:
     """Devolve (original, exibido, normalizado)."""
-    stripped = (raw or "").strip()
+    stripped = nfc(raw or "").strip()
     if not stripped:
         raise TermValidationError(TermErrorCode.TERM_REQUIRED, field)
     if len(stripped) > TERM_MAX:
@@ -201,7 +205,7 @@ def validate_batch_source_url(raw: str | None) -> str | None:
 
 
 def validate_optional_text(raw: str | None, field: str, max_len: int) -> str | None:
-    s = clean_optional(raw)
+    s = clean_optional(nfc(raw) if raw else raw)
     if s is not None and len(s) > max_len:
         raise TermValidationError(TermErrorCode.TOO_LONG, field, max_len)
     return s

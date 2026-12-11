@@ -41,10 +41,10 @@ async def _heartbeat(path: Path, interval: float) -> None:
 
 
 async def _reconcile(
-    session_factory: SessionFactory, storage: AudioStorage, voice: str, now: datetime
+    session_factory: SessionFactory, storage: AudioStorage, config: AudioConfig, now: datetime
 ) -> None:
     async with session_factory() as db:
-        keys = await reconcile_audio(db, voice, now)
+        keys = await reconcile_audio(db, config, now)
     for key in keys:
         try:
             await storage.delete(key)
@@ -77,7 +77,7 @@ async def run_worker(
         reset_terms=reset_terms,
         reset_clips=reset_clips,
         model=llm.model,
-        voice=audio_config.voice,
+        voices={language.value: voice for language, voice in audio_config.voices.items()},
     )
 
     heartbeat = asyncio.create_task(_heartbeat(heartbeat_path, heartbeat_seconds))
@@ -90,7 +90,7 @@ async def run_worker(
                 if await process_next(session_factory, llm, clock, processing_config):
                     continue
                 if last_reconcile is None or monotonic() - last_reconcile >= poll_seconds:
-                    await _reconcile(session_factory, storage, audio_config.voice, clock.now())
+                    await _reconcile(session_factory, storage, audio_config, clock.now())
                     last_reconcile = monotonic()
                 if audio_paused_until is None or clock.now() >= audio_paused_until:
                     audio_paused_until = None

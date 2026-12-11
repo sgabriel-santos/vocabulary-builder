@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.adapters.db.models import Card, Term
 from app.application.review.dto import CardReviewView
 from app.application.review.errors import CardNotFound
+from app.domain.languages import Language
 from app.domain.review import (
     CardSkill,
     CardState,
@@ -137,4 +138,10 @@ def mastery_sql(settings: ReviewSettings) -> ColumnElement[str]:
             Mastery.LEARNING.value,
         ),
         else_=Mastery.REVIEW.value,
+    )
+
+
+async def card_language(db: AsyncSession, card: Card) -> Language:
+    return Language(
+        await db.scalar(select(Term.language).where(Term.id == card.term_id).limit(1)) or ""
     )

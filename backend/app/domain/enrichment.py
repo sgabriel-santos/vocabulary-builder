@@ -3,20 +3,17 @@
 Sem I/O.
 """
 
-import copy
-import re
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, time
 from decimal import Decimal, InvalidOperation
 from enum import StrEnum
-from typing import Annotated, Any
+from typing import Annotated
 from zoneinfo import ZoneInfo
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import BaseModel, ConfigDict, Field
 
-from app.domain.llm_schema import format_validation_errors, simplify_json_schema
-from app.domain.terms import TERM_MAX, TermStatus, TermType, display_text, normalize_term
+from app.domain.terms import TERM_MAX, TermStatus, display_text, nfc, normalize_term
 
 PART_OF_SPEECH_MAX = 30
 DEFINITION_MAX = 300
@@ -99,6 +96,7 @@ class EnrichmentErrorCode(StrEnum):
     FIELD_REQUIRED = "field_required"
     INVALID_SENSE = "invalid_sense"
     SENTENCE_REQUIRED = "sentence_required"
+    INVALID_TERM_TYPE = "invalid_term_type"
 
 
 # Não pode ser frozen: o Python atribui __traceback__ à exceção.
@@ -119,19 +117,11 @@ _CENTS = Decimal("0.01")
 
 @dataclass(frozen=True)
 class ValidatedSettings:
-    cefr_level: CefrLevel
     interests: str | None
     daily_cost_limit_usd: Decimal
 
 
-def validate_settings(
-    *, cefr_level: str, interests: str | None, daily_cost_limit_usd: Decimal
-) -> ValidatedSettings:
-    try:
-        level = CefrLevel(cefr_level)
-    except ValueError:
-        raise EnrichmentInputError(EnrichmentErrorCode.INVALID_CEFR, "cefr_level") from None
-
+def validate_settings(*, interests: str | None, daily_cost_limit_usd: Decimal) -> ValidatedSettings:
     cleaned = (interests or "").strip() or None
     if cleaned is not None and len(cleaned) > INTERESTS_MAX:
         raise EnrichmentInputError(EnrichmentErrorCode.TOO_LONG, "interests", INTERESTS_MAX)
@@ -144,27 +134,10 @@ def validate_settings(
     if not (in_range and whole_cents):
         raise EnrichmentInputError(EnrichmentErrorCode.INVALID_COST_LIMIT, "daily_cost_limit_usd")
 
-    return ValidatedSettings(level, cleaned, daily_cost_limit_usd.quantize(_CENTS))
+    return ValidatedSettings(cleaned, daily_cost_limit_usd.quantize(_CENTS))
 
 
-# --- Edição do enriquecimento e frases próprias (RF-007, RF-008) ---
-
-
-@dataclass(frozen=True)
-class SensePatch:
-    """`index` começa em 0, como em `payload["senses"]`; `None` mantém o valor atual."""
-
-    index: int
-    definition_en: str | None = None
-    translation_pt: str | None = None
-
-
-@dataclass(frozen=True)
-class EnrichmentPatch:
-    senses: tuple[SensePatch, ...] = ()
-    ipa: str | None = None
-    term_type: TermType | None = None
-    register: Register | None = None
+# --- Frases próprias (RF-008) ---
 
 
 def _required_text(value: str, field: str, max_length: int) -> str:
@@ -176,34 +149,6 @@ def _required_text(value: str, field: str, max_length: int) -> str:
     return cleaned
 
 
-def apply_enrichment_patch(payload: dict[str, Any], patch: EnrichmentPatch) -> dict[str, Any]:
-    """Devolve um novo payload; não é possível adicionar, remover ou reordenar sentidos."""
-    updated = copy.deepcopy(payload)
-    senses: list[dict[str, Any]] = updated.get("senses") or []
-    for sense_patch in patch.senses:
-        if not 0 <= sense_patch.index < len(senses):
-            raise EnrichmentInputError(EnrichmentErrorCode.INVALID_SENSE, "senses")
-        sense = senses[sense_patch.index]
-        if sense_patch.definition_en is not None:
-            sense["definition_en"] = _required_text(
-                sense_patch.definition_en, "definition_en", DEFINITION_MAX
-            )
-        if sense_patch.translation_pt is not None:
-            sense["translation_pt"] = _required_text(
-                sense_patch.translation_pt, "translation_pt", TRANSLATION_MAX
-            )
-    if patch.ipa is not None:
-        ipa = patch.ipa.strip()
-        if len(ipa) > IPA_MAX:
-            raise EnrichmentInputError(EnrichmentErrorCode.TOO_LONG, "ipa", IPA_MAX)
-        updated["ipa_us"] = ipa
-    if patch.term_type is not None:
-        updated["term_type"] = patch.term_type.value
-    if patch.register is not None:
-        updated["register"] = patch.register.value
-    return updated
-
-
 @dataclass(frozen=True)
 class ValidatedSentence:
     text: str
@@ -211,7 +156,7 @@ class ValidatedSentence:
 
 
 def validate_user_sentence(text: str, translation_pt: str | None) -> ValidatedSentence:
-    cleaned = text.strip()
+    cleaned = nfc(text).strip()
     if not cleaned:
         raise EnrichmentInputError(EnrichmentErrorCode.SENTENCE_REQUIRED, "text", SENTENCE_MAX)
     if len(cleaned) > SENTENCE_MAX:
@@ -224,7 +169,7 @@ def validate_user_sentence(text: str, translation_pt: str | None) -> ValidatedSe
     return ValidatedSentence(cleaned, translation)
 
 
-# --- Schema da resposta da IA (RF-002, RN-001 a RN-004) ---
+# --- Tipos comuns da resposta da IA (RF-002, RN-001 a RN-004) ---
 
 
 class _Strict(BaseModel):
@@ -232,13 +177,6 @@ class _Strict(BaseModel):
 
 
 ShortText = Annotated[str, Field(min_length=1, max_length=TERM_MAX)]
-
-
-class Sense(_Strict):
-    part_of_speech: str = Field(min_length=1, max_length=PART_OF_SPEECH_MAX)
-    definition_en: str = Field(min_length=1, max_length=DEFINITION_MAX)
-    translation_pt: str = Field(min_length=1, max_length=TRANSLATION_MAX)
-    is_common: bool
 
 
 class OccurrenceSense(_Strict):
@@ -249,76 +187,6 @@ class OccurrenceSense(_Strict):
 class Confusion(_Strict):
     term: ShortText
     explanation_pt: str = Field(min_length=1, max_length=CONFUSION_EXPLANATION_MAX)
-
-
-class GeneratedSentence(_Strict):
-    text: str = Field(min_length=1, max_length=SENTENCE_MAX)
-    translation_pt: str = Field(min_length=1, max_length=SENTENCE_TRANSLATION_MAX)
-    sense: int = Field(ge=1, description="1-based index in senses")
-
-
-class EnrichmentResult(_Strict):
-    """Resposta da IA. Os campos de conteúdo são opcionais para aceitar o "não reconhecido"."""
-
-    model_config = ConfigDict(validate_by_name=True, validate_by_alias=True)
-
-    recognized: bool
-    canonical_form: ShortText | None = None
-    is_spelling_correction: bool | None = None
-    term_type: TermType | None = None
-    ipa_us: str | None = Field(default=None, max_length=IPA_MAX)
-    senses: list[Sense] | None = Field(default=None, min_length=1)
-    occurrence_senses: list[OccurrenceSense] | None = None
-    inflections: list[ShortText] | None = Field(default=None, max_length=INFLECTIONS_MAX)
-    # `register` colide com `BaseModel.register` (ABC); o JSON usa o alias.
-    register_: Register | None = Field(default=None, alias="register")
-    cefr_level: CefrLevel | None = None
-    frequency: Frequency | None = None
-    collocations: list[ShortText] | None = Field(default=None, max_length=COLLOCATIONS_MAX)
-    synonyms: list[ShortText] | None = Field(default=None, max_length=SYNONYMS_MAX)
-    antonyms: list[ShortText] | None = Field(default=None, max_length=ANTONYMS_MAX)
-    common_confusions: list[Confusion] | None = Field(default=None, max_length=CONFUSIONS_MAX)
-    example_sentences: list[GeneratedSentence] | None = Field(
-        default=None, min_length=EXAMPLE_SENTENCES_MIN, max_length=EXAMPLE_SENTENCES_MAX
-    )
-
-    @model_validator(mode="after")
-    def _unrecognized_with_correction(self) -> EnrichmentResult:
-        # A IA não reconheceu o texto, mas propôs uma grafia: trata-se de correção (RN-005).
-        if not self.recognized and self.canonical_form is not None:
-            self.recognized = True
-            self.is_spelling_correction = True
-        return self
-
-
-_REQUIRED_WHEN_RECOGNIZED = (
-    "canonical_form",
-    "is_spelling_correction",
-    "term_type",
-    "ipa_us",
-    "senses",
-    "inflections",
-    "register_",
-    "cefr_level",
-    "frequency",
-    "collocations",
-    "synonyms",
-    "antonyms",
-    "common_confusions",
-    "example_sentences",
-)
-
-# Campos de controle que não fazem parte do enriquecimento gravado.
-_NOT_IN_PAYLOAD = {"recognized", "is_spelling_correction", "occurrence_senses", "example_sentences"}
-
-
-def enrichment_json_schema() -> dict[str, Any]:
-    """Schema enviado ao provedor (forma simples de `simplify_json_schema`)."""
-    return simplify_json_schema(EnrichmentResult.model_json_schema(by_alias=True))
-
-
-def to_payload(result: EnrichmentResult) -> dict[str, Any]:
-    return result.model_dump(mode="json", by_alias=True, exclude=_NOT_IN_PAYLOAD)
 
 
 @dataclass(frozen=True)
@@ -335,58 +203,16 @@ class EnrichmentValidationError(Exception):
         self.message = message
 
 
-def validate_result(raw_json: str, request: EnrichmentRequest) -> EnrichmentResult:
-    try:
-        result = EnrichmentResult.model_validate_json(raw_json)
-    except ValidationError as e:
-        raise EnrichmentValidationError(format_validation_errors(e)) from e
-    problems = _cross_check(result, request)
-    if problems:
-        raise EnrichmentValidationError("; ".join(problems))
-    return result
-
-
-def _cross_check(result: EnrichmentResult, request: EnrichmentRequest) -> list[str]:
-    if not result.recognized:
-        return []
-    missing = [
-        EnrichmentResult.model_fields[name].alias or name
-        for name in _REQUIRED_WHEN_RECOGNIZED
-        if getattr(result, name) is None
-    ]
-    canonical, senses = result.canonical_form, result.senses
-    inflections, sentences = result.inflections, result.example_sentences
-    if missing or canonical is None or senses is None or inflections is None or sentences is None:
-        return [f"{name} is required when recognized is true" for name in missing]
-
-    problems: list[str] = []
-    if not any(c.isalnum() for c in normalize_term(canonical)):
-        problems.append("canonical_form must contain letters or digits")
-    problems += _check_senses(senses)
-    occurrence_problems, used_senses = _check_occurrence_senses(
-        result.occurrence_senses or [], len(senses), request
-    )
-    problems += occurrence_problems
-    # RN-002: um sentido fora dos comuns só entra se alguma ocorrência o usa.
-    problems += [
-        f"sense {i} has is_common=false but no occurrence uses it"
-        for i, sense in enumerate(senses, start=1)
-        if not sense.is_common and i not in used_senses
-    ]
-    problems += _check_sentences(sentences, [canonical, *inflections], len(senses))
-    return problems
-
-
-def _check_senses(senses: list[Sense]) -> list[str]:
+def _check_senses(common_flags: list[bool]) -> list[str]:
     problems = []
-    common = sum(s.is_common for s in senses)
+    common = sum(common_flags)
     if not COMMON_SENSES_MIN <= common <= COMMON_SENSES_MAX:
         problems.append(
             f"senses must have {COMMON_SENSES_MIN} to {COMMON_SENSES_MAX} senses with "
             f"is_common=true (got {common})"
         )
-    first_uncommon = next((i for i, s in enumerate(senses) if not s.is_common), len(senses))
-    if any(s.is_common for s in senses[first_uncommon:]):
+    first_uncommon = next((i for i, c in enumerate(common_flags) if not c), len(common_flags))
+    if any(common_flags[first_uncommon:]):
         problems.append("senses with is_common=true must come before the other senses")
     return problems
 
@@ -417,30 +243,6 @@ def _check_occurrence_senses(
         f"occurrence {n} is missing from occurrence_senses" for n in sorted(expected - seen)
     ]
     return problems, used_senses
-
-
-def _check_sentences(
-    sentences: list[GeneratedSentence], forms: list[str], senses_count: int
-) -> list[str]:
-    words = {w for form in forms for w in _words(form)}
-    problems = []
-    for i, sentence in enumerate(sentences):
-        if not words & _words(sentence.text):
-            problems.append(
-                f"example_sentences.{i}: must contain the term or one of its inflections"
-            )
-        if sentence.sense > senses_count:
-            problems.append(
-                f"example_sentences.{i}: references sense {sentence.sense}, which does not exist"
-            )
-    return problems
-
-
-_WORD = re.compile(r"[^\W_]+(?:'[^\W_]+)*")
-
-
-def _words(text: str) -> set[str]:
-    return set(_WORD.findall(normalize_term(text)))
 
 
 # --- Texto do termo: lema, correção e colisão (RN-005 a RN-007) ---

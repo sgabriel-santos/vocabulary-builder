@@ -79,7 +79,7 @@ export function OccurrenceItem({ termId, occurrence, sense }: OccurrenceItemProp
       )}
       {sense && occurrence.sense_index != null && (
         <p className="text-muted-foreground text-sm break-words">
-          Sentido {occurrence.sense_index + 1}: {sense.definition_en}
+          Sentido {occurrence.sense_index + 1}: {sense.display_definition}
         </p>
       )}
       <p className="text-muted-foreground flex flex-wrap gap-x-2 text-sm">

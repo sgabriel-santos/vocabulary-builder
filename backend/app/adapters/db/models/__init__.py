@@ -11,6 +11,7 @@ from app.adapters.db.models.session import UserSession
 from app.adapters.db.models.term import Term
 from app.adapters.db.models.term_enrichment import TermEnrichment
 from app.adapters.db.models.user import User
+from app.adapters.db.models.user_language import UserLanguage
 from app.adapters.db.models.user_settings import UserSettings
 
 __all__ = [
@@ -26,6 +27,7 @@ __all__ = [
     "Term",
     "TermEnrichment",
     "User",
+    "UserLanguage",
     "UserSession",
     "UserSettings",
 ]

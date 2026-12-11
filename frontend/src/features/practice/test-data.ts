@@ -22,7 +22,7 @@ export function drawnTerm(n: number, overrides: Partial<DrawnTerm> = {}): DrawnT
     senses: [
       {
         part_of_speech: "verb",
-        definition_en: `definition ${String(n)}`,
+        definition: `definition ${String(n)}`,
         translation_pt: `tradução ${String(n)}`,
       },
     ],

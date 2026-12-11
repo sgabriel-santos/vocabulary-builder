@@ -1,4 +1,4 @@
-import { act, screen, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 
@@ -278,9 +278,22 @@ describe("TermDetail", () => {
       serveDetail({ text: "asdf", status: "unrecognized" });
       await renderWithRouter(<TermDetail termId={TERM_ID} />, { path: PATH });
 
-      expect(await screen.findByText(/Não reconhecemos/)).toHaveTextContent(
-        "Não reconhecemos asdf como um termo em inglês. Corrija o texto ou exclua o termo.",
-      );
+      await waitFor(() => {
+        expect(screen.getByText(/Não reconhecemos/)).toHaveTextContent(
+          "Não reconhecemos asdf como um termo em inglês. Se ele for de outro idioma, troque o idioma ativo e capture de novo; depois exclua este termo.",
+        );
+      });
+    });
+
+    it("não reconhecido em coreano cita o idioma do termo", async () => {
+      serveDetail({ text: "asdf", status: "unrecognized", language: "ko" });
+      await renderWithRouter(<TermDetail termId={TERM_ID} />, { path: PATH });
+
+      await waitFor(() => {
+        expect(screen.getByText(/Não reconhecemos/)).toHaveTextContent(
+          "Não reconhecemos asdf como um termo em coreano. Se ele for de outro idioma, troque o idioma ativo e capture de novo; depois exclua este termo.",
+        );
+      });
     });
 
     it("mostra os selos de status e de fusão pendente no título", async () => {
@@ -329,7 +342,7 @@ describe("TermDetail", () => {
           current = termDetail({
             enrichment: enrichment({
               edited_by_user: true,
-              payload: { ...enrichment().payload, ipa_us: "/novo/" },
+              payload: { ...enrichment().payload, pronunciation: "/novo/" },
             }),
           });
           return response(200).json(current);
@@ -339,7 +352,7 @@ describe("TermDetail", () => {
       const user = userEvent.setup();
 
       await user.click(await screen.findByRole("button", { name: "Editar enriquecimento" }));
-      const ipa = screen.getByLabelText("IPA");
+      const ipa = screen.getByLabelText("Pronúncia (IPA)");
       await user.clear(ipa);
       await user.type(ipa, "/novo/");
       await user.click(screen.getByRole("button", { name: "Salvar" }));
