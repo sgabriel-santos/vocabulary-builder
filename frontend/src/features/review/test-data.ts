@@ -22,6 +22,7 @@ export function reviewCard(overrides: Partial<ReviewCard> = {}): ReviewCard {
       language: "en",
       pronunciation: "/ɡɪv ʌp/",
       speech_level: null,
+      speech_forms: null,
       audio: NO_AUDIO,
     },
     front: {

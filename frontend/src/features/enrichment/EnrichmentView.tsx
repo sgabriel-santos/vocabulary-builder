@@ -3,11 +3,12 @@ import type { ReactNode } from "react";
 import type { components } from "@/api/schema";
 import { Badge } from "@/components/ui/badge";
 import {
-  CONJUGATION_LABELS,
   PRONUNCIATION_LABELS,
+  SPEECH_FORM_LABELS,
+  SPEECH_FORM_LEVELS,
   SPEECH_LEVEL_LABELS,
-  type Conjugations,
   type Language,
+  type SpeechForms,
 } from "@/features/languages/languages";
 
 import { FREQUENCY_LABELS, REGISTER_LABELS, TERM_TYPE_LABELS } from "./labels";
@@ -37,18 +38,39 @@ function EnglishFields({ payload }: { payload: Payload }) {
   return <WordList title="Formas" words={payload.inflections ?? []} />;
 }
 
-function KoreanFields({ conjugations }: { conjugations: Conjugations | null | undefined }) {
-  if (!conjugations) return null;
+function KoreanFields({ forms }: { forms: SpeechForms | null | undefined }) {
+  if (!forms) return null;
+  const hasPast = SPEECH_FORM_LEVELS.some((level) => forms[`${level}_past`]);
   return (
-    <Section title="Conjugações">
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
-        {(Object.keys(CONJUGATION_LABELS) as (keyof Conjugations)[]).map((key) => (
-          <div key={key} className="contents">
-            <dt className="text-muted-foreground text-sm">{CONJUGATION_LABELS[key]}</dt>
-            <dd className="break-words">{conjugations[key]}</dd>
-          </div>
-        ))}
-      </dl>
+    <Section title="Formas por nível de fala">
+      <table className="w-full text-left">
+        <thead className="text-muted-foreground text-sm">
+          <tr>
+            <th scope="col" className="sr-only">
+              Nível
+            </th>
+            <th scope="col" className="font-normal">
+              Presente
+            </th>
+            {hasPast && (
+              <th scope="col" className="font-normal">
+                Passado
+              </th>
+            )}
+          </tr>
+        </thead>
+        <tbody>
+          {SPEECH_FORM_LEVELS.map((level) => (
+            <tr key={level}>
+              <th scope="row" className="text-muted-foreground pr-4 text-sm font-normal">
+                {SPEECH_FORM_LABELS[level]}
+              </th>
+              <td className="pr-4 break-words">{forms[level]}</td>
+              {hasPast && <td className="break-words">{forms[`${level}_past`]}</td>}
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </Section>
   );
 }
@@ -95,7 +117,7 @@ export function EnrichmentView({ payload, language }: { payload: Payload; langua
       </Section>
 
       {language === "ko" ? (
-        <KoreanFields conjugations={payload.conjugations} />
+        <KoreanFields forms={payload.speech_forms} />
       ) : (
         <EnglishFields payload={payload} />
       )}

@@ -772,17 +772,6 @@ export interface components {
             /** Explanation Pt */
             explanation_pt: string;
         };
-        /** ConjugationsResponse */
-        ConjugationsResponse: {
-            /** Dictionary */
-            dictionary: string;
-            /** Present Polite */
-            present_polite: string;
-            /** Past Polite */
-            past_polite: string;
-            /** Formal */
-            formal: string;
-        };
         /** CorrectionOut */
         CorrectionOut: {
             /** Original */
@@ -841,7 +830,7 @@ export interface components {
             pronunciation: string | null;
             /** Inflections */
             inflections?: string[] | null;
-            conjugations?: components["schemas"]["ConjugationsResponse"] | null;
+            speech_forms?: components["schemas"]["SpeechFormsResponse"] | null;
             speech_level?: components["schemas"]["SpeechLevel"] | null;
             register: components["schemas"]["Register"];
             cefr_level: components["schemas"]["CefrLevel"];
@@ -1171,6 +1160,7 @@ export interface components {
             /** Pronunciation */
             pronunciation: string | null;
             speech_level: components["schemas"]["SpeechLevel"] | null;
+            speech_forms: components["schemas"]["SpeechFormsBrief"] | null;
             audio: components["schemas"]["AudioRefOut"];
         };
         /** RoundDetailOut */
@@ -1375,6 +1365,30 @@ export interface components {
              * @description Ausente mantém o valor salvo
              */
             autoplay_sentence?: boolean | null;
+        };
+        /** SpeechFormsBrief */
+        SpeechFormsBrief: {
+            /** Informal */
+            informal: string;
+            /** Polite */
+            polite: string;
+            /** Formal */
+            formal: string;
+        };
+        /** SpeechFormsResponse */
+        SpeechFormsResponse: {
+            /** Informal */
+            informal: string;
+            /** Polite */
+            polite: string;
+            /** Formal */
+            formal: string;
+            /** Informal Past */
+            informal_past?: string | null;
+            /** Polite Past */
+            polite_past?: string | null;
+            /** Formal Past */
+            formal_past?: string | null;
         };
         /**
          * SpeechLevel

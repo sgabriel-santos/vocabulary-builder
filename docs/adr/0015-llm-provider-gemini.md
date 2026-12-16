@@ -39,7 +39,7 @@ A avaliação das frases da prática (F-20) usa o mesmo provedor e o mesmo model
 
 Com vários idiomas de estudo ([ADR 0019](0019-study-languages-as-courses.md)), o mesmo provedor e o mesmo modelo atendem o inglês e o coreano; mudam os prompts:
 
-- **Prompt por idioma:** um arquivo base com as regras comuns e uma seção por idioma, montados na chamada. Enriquecimento: `enrich_term_v3.md` + `enrich_term_v3.en.md` / `.ko.md`; avaliação da prática: `evaluate_sentence_v2.md` + `evaluate_sentence_v2.en.md` / `.ko.md`. A versão gravada em `term_enrichments.prompt_version` e em `provider_call_logs` inclui o idioma (`enrich_term.v3.ko`, `evaluate_sentence.v2.en`).
+- **Prompt por idioma:** um arquivo base com as regras comuns e uma seção por idioma, montados na chamada. Enriquecimento: `enrich_term_v4.md` + `enrich_term_v4.en.md` / `.ko.md`; avaliação da prática: `evaluate_sentence_v2.md` + `evaluate_sentence_v2.en.md` / `.ko.md`. A versão gravada em `term_enrichments.prompt_version` e em `provider_call_logs` inclui o idioma (`enrich_term.v4.ko`, `evaluate_sentence.v2.en`).
 - **Schema por idioma:** a validação usa o modelo Pydantic do idioma do termo (base comum + campos específicos), e o schema simplificado enviado ao Gemini sai do mesmo modelo. Validações locais novas: a forma usada em cada frase de exemplo aparece literalmente na frase (`used_form`), e um termo sem Hangul no coreano não pode voltar reconhecido (a IA tenderia a "corrigir" `apple` para a tradução `사과`).
 - **Definição em pt-BR:** cada sentido traz `definition` no idioma estudado e `definition_pt`; quem está em A1/A2 vê a de pt-BR.
 - **Avaliação do coreano:** a seção do coreano exige Hangul e o registro polido (해요체); uma frase romanizada recebe o pedido para reescrever em Hangul.

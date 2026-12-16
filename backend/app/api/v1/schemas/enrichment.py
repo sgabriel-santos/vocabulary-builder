@@ -26,11 +26,13 @@ class ConfusionResponse(BaseModel):
     explanation_pt: str
 
 
-class ConjugationsResponse(BaseModel):
-    dictionary: str
-    present_polite: str
-    past_polite: str
+class SpeechFormsResponse(BaseModel):
+    informal: str
+    polite: str
     formal: str
+    informal_past: str | None = None
+    polite_past: str | None = None
+    formal_past: str | None = None
 
 
 # `register` colide com `BaseModel.register` (ABC); o JSON usa o alias.
@@ -45,7 +47,7 @@ class EnrichmentPayloadResponse(BaseModel):
     senses: list[SenseResponse]
     pronunciation: str | None
     inflections: list[str] | None = None
-    conjugations: ConjugationsResponse | None = None
+    speech_forms: SpeechFormsResponse | None = None
     speech_level: SpeechLevel | None = None
     register_: Register = Field(alias="register")
     cefr_level: CefrLevel

@@ -35,6 +35,14 @@ You receive a {language_name} term the learner saved (a word, idiom, collocation
 - "example_sentences": 3 to 5 natural sentences, each containing the term or one of its inflected forms, with a Brazilian Portuguese translation and with "used_form": the exact part of the sentence where the term appears, copied character by character from "text". Vary sentence structures, use supporting vocabulary suited to the learner's level and, when it fits naturally, topics from the learner's interests.
 - Each example sentence has "sense": the 1-based index in "senses" of the sense the sentence uses. The sentence must clearly show that sense, and the translation must match it. Spread the sentences across the common senses, starting with the first one; a sense with "is_common": false only gets a sentence after every common sense has one.
 
+## Brazilian Portuguese
+
+- Write every Portuguese text as a Brazilian would say it: natural, idiomatic phrasing that conveys the meaning, never a word-for-word copy of the {language_name} structure. Do not put an article before possessives ("Minha família", not "A minha família").
+- "translation_pt": when the sense corresponds to more than one common Portuguese word, list them separated by commas (for example "ciúme, inveja").
+- Each sentence translation keeps who does what to whom exactly as in the original sentence: same subject, same object, same cause and effect, and the same gender for each person.
+- Before writing each translation, read it as a Brazilian would: if it sounds translated, rewrite it with the words a Brazilian would use.
+- If a word has no gender in {language_name}, do not invent one in "translation_pt" or in the definitions: give both forms (for example "irmão mais novo, irmã mais nova").
+
 ## Length limits
 
 Definitions up to 300 characters; used_form up to 100; sense translations up to 200; example sentences, their translations and confusion explanations up to 300.

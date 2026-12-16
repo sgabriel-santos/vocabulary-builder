@@ -66,11 +66,13 @@ def ko(**over: Any) -> str:
     data = _common("먹다", "verb", "저는 밥을 먹어요.", "먹어요")
     data |= {
         "romanization": "meokda",
-        "conjugations": {
-            "dictionary": "먹다",
-            "present_polite": "먹어요",
-            "past_polite": "먹었어요",
+        "speech_forms": {
+            "informal": "먹어",
+            "polite": "먹어요",
             "formal": "먹습니다",
+            "informal_past": "먹었어",
+            "polite_past": "먹었어요",
+            "formal_past": "먹었습니다",
         },
         "speech_level": "polite",
     }
@@ -117,27 +119,67 @@ def test_korean_valid_verb_and_noun() -> None:
     assert isinstance(validate_result(ko(), KO_REQ, Language.KO), KoreanEnrichment)
     noun = json.loads(ko())
     noun["senses"][0]["part_of_speech"] = "noun"
-    del noun["conjugations"]
+    del noun["speech_forms"]
     noun_req = EnrichmentRequest(term_text="먹다", occurrence_numbers=())
     validate_result(json.dumps(noun), noun_req, Language.KO)
 
 
-def test_korean_verb_without_conjugations() -> None:
+def test_korean_verb_without_speech_forms() -> None:
     data = json.loads(ko())
-    del data["conjugations"]
-    invalid(json.dumps(data), KO_REQ, Language.KO, "conjugations is required")
+    del data["speech_forms"]
+    invalid(json.dumps(data), KO_REQ, Language.KO, "speech_forms is required")
 
 
-def test_korean_noun_with_conjugations() -> None:
+def test_korean_verb_without_past_forms() -> None:
     data = json.loads(ko())
+    del data["speech_forms"]["formal_past"]
+    invalid(json.dumps(data), KO_REQ, Language.KO, "needs the past forms")
+
+
+def test_korean_verb_canonical_form_not_in_dictionary_form() -> None:
+    invalid(ko(canonical_form="먹어요"), KO_REQ, Language.KO, "ending in 다")
+
+
+def _expression(**forms: str) -> dict[str, Any]:
+    data: dict[str, Any] = json.loads(ko(canonical_form="감사합니다"))
+    data["senses"][0]["part_of_speech"] = "expression"
+    data["speech_forms"] = {"informal": "고마워", "polite": "고마워요", "formal": "감사합니다"}
+    data["speech_forms"] |= forms
+    return data
+
+
+def test_korean_expression_with_level_equivalents() -> None:
+    result = validate_result(json.dumps(_expression()), KO_REQ, Language.KO)
+    assert isinstance(result, KoreanEnrichment) and result.speech_forms is not None
+    assert result.speech_forms.past() == (None, None, None)
+
+
+def test_korean_expression_with_past_forms() -> None:
+    data = _expression(polite_past="고마웠어요")
+    invalid(json.dumps(data), KO_REQ, Language.KO, "past forms are only for verbs")
+
+
+def test_korean_expression_must_include_the_term() -> None:
+    data = _expression(formal="고맙습니다")
+    invalid(json.dumps(data), KO_REQ, Language.KO, "must include canonical_form")
+
+
+def test_korean_noun_with_speech_forms() -> None:
+    data = json.loads(ko(canonical_form="질투"))
     data["senses"][0]["part_of_speech"] = "noun"
-    invalid(json.dumps(data), KO_REQ, Language.KO, "conjugations must be absent")
+    data["speech_forms"] = {"informal": "질투", "polite": "질투예요", "formal": "질투입니다"}
+    invalid(json.dumps(data), KO_REQ, Language.KO, "must be absent for nouns")
 
 
-def test_korean_dictionary_differs() -> None:
-    data = json.loads(ko())
-    data["conjugations"]["dictionary"] = "마시다"
-    invalid(json.dumps(data), KO_REQ, Language.KO, "dictionary must equal canonical_form")
+def test_korean_expression_without_the_term_among_its_forms() -> None:
+    data = json.loads(ko(canonical_form="질투"))
+    data["senses"][0]["part_of_speech"] = "expression"
+    data["speech_forms"] = {"informal": "질투해", "polite": "질투해요", "formal": "질투합니다"}
+    invalid(json.dumps(data), KO_REQ, Language.KO, "must include canonical_form")
+
+
+def test_korean_rejects_old_conjugations_field() -> None:
+    invalid(ko(conjugations={"dictionary": "먹다"}), KO_REQ, Language.KO, "conjugations")
 
 
 def test_korean_phrasal_verb() -> None:
@@ -176,7 +218,7 @@ def test_json_schema_without_refs(language: Language) -> None:
 def test_korean_payload() -> None:
     payload = to_payload(validate_result(ko(), KO_REQ, Language.KO))
     assert payload["romanization"] == "meokda"
-    assert payload["conjugations"]["formal"] == "먹습니다"
+    assert payload["speech_forms"]["formal_past"] == "먹었습니다"
     assert payload["speech_level"] == "polite"
     assert payload["register"] == "neutral"
     assert not {"recognized", "example_sentences"} & payload.keys()

@@ -33,6 +33,7 @@ from app.application.review.dto import (
     ReviewCardView,
     ReviewSessionView,
     SenseView,
+    SpeechFormsBriefView,
     TermRefView,
 )
 from app.application.review.settings import get_review_settings
@@ -58,6 +59,17 @@ from app.domain.review import (
 )
 from app.domain.terms import TermStatus
 from app.ports.scheduler import Scheduler
+
+
+def _speech_forms_brief(payload: dict[str, Any]) -> SpeechFormsBriefView | None:
+    """Payloads anteriores ao prompt v4 não têm `speech_forms` (FRD §12)."""
+    forms = payload.get("speech_forms")
+    if not isinstance(forms, dict):
+        return None
+    informal, polite, formal = (forms.get(k) for k in ("informal", "polite", "formal"))
+    if not (isinstance(informal, str) and isinstance(polite, str) and isinstance(formal, str)):
+        return None
+    return SpeechFormsBriefView(informal, polite, formal)
 
 
 async def get_session(
@@ -243,6 +255,7 @@ async def build_card_view(
             language,
             pronunciation(payload, language),
             payload.get("speech_level") or None,
+            _speech_forms_brief(payload),
             audio(term.text),
         ),
         front=None

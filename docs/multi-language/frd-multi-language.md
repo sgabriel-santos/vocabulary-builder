@@ -56,7 +56,7 @@ O idioma nativo continua fixo em pt-BR: traduções, explicações, feedback da 
 
 **RF-009 — Definição exibida conforme o nível.** Cada sentido tem duas definições: em pt-BR e no idioma estudado (seção 5.1). O detalhe do termo e o verso do cartão mostram a definição em pt-BR quando o nível atual do usuário naquele idioma é `A1` ou `A2`, e a definição no idioma estudado do `B1` em diante (RN-007).
 
-**RF-010 — Campos específicos na tela.** O detalhe do termo e o verso do cartão mostram os campos específicos do idioma do termo (seções 5.2 e 5.3), no lugar onde hoje aparece o IPA e as formas flexionadas. Rótulos dependem do idioma (ex.: "Pronúncia (IPA)" no inglês, "Romanização" no coreano).
+**RF-010 — Campos específicos na tela.** O detalhe do termo e o verso do cartão mostram os campos específicos do idioma do termo (seções 5.2 e 5.3), no lugar onde hoje aparece o IPA e as formas flexionadas. Rótulos dependem do idioma (ex.: "Pronúncia (IPA)" no inglês, "Romanização" no coreano). No coreano, o verso mostra as formas do presente nos três níveis numa linha; o detalhe mostra a tabela com presente e passado (seção 12).
 
 **RF-011 — Romanização só no verso.** No coreano, a romanização aparece no verso do cartão e no detalhe do termo, nunca na frente do cartão.
 
@@ -137,7 +137,7 @@ Sem mudança de conteúdo em relação à E2:
 | Campo | Tipo | Obrigatório | Validações |
 |---|---|---|---|
 | Romanização | texto | Sim | Romanização revisada do coreano; até 200 caracteres |
-| Conjugações | objeto | Sim para verbos e adjetivos; ausente nos demais | Quatro formas: dicionário (`먹다`), presente polido (`먹어요`), passado polido (`먹었어요`) e formal (`먹습니다`); até 50 caracteres cada |
+| Formas por nível de fala | objeto | Sim para verbos e adjetivos (presente e passado); opcional para expressões que mudam com o nível (só presente); ausente nos demais | Informal (`먹어` / `먹었어`), polido (`먹어요` / `먹었어요`) e formal (`먹습니다` / `먹었습니다`); numa expressão, os equivalentes de cada nível (`고마워` / `고마워요` / `감사합니다`), um deles igual ao termo; até 50 caracteres cada. Substitui as "conjugações" (seção 12) |
 | Nível de fala | enum | Não | Preenchido só quando o termo é próprio de um nível: `informal_banmal` (반말), `polite` (존댓말), `honorific` (honorífico). Termo neutro fica sem valor |
 
 O tipo do termo no coreano usa os mesmos valores da E2; `phrasal_verb` não se aplica e não deve ser devolvido.
@@ -227,3 +227,26 @@ Questões técnicas, resolvidas no blueprint (§1.2):
 - ~~Fonte das bandeiras vetoriais~~: biblioteca `country-flag-icons` (MIT), import por bandeira.
 - ~~Campos específicos e migração do IPA e das flexões~~: chaves por idioma no payload JSONB; o IPA e as flexões existentes já são as chaves do inglês e não precisaram de migração.
 - ~~Envio de formulários durante a composição (IME)~~: o Enter é ignorado enquanto `isComposing` ou `keyCode === 229` (o Chrome do Android manda 229 durante a composição; o Safari manda o Enter da confirmação com `isComposing` falso); a validação no Android fica para a produção (critério 7).
+
+## 12. Feedback da produção (critério 9)
+
+Registrado em 2026-12-15, depois de alguns termos coreanos capturados pela usuária.
+
+**Traduções para o pt-BR pouco naturais ou erradas.** Exemplos:
+
+| Frase | Tradução gerada | Problema |
+|---|---|---|
+| 가족은 저에게 가장 소중한 사람이에요. | "A minha família é a pessoa mais preciosa para mim." | Palavra por palavra, com artigo antes do possessivo (soa português de Portugal) |
+| 동생이 선물을 받아서 질투를 해요. | "O meu irmão mais novo está com ciúmes porque ganhou um presente." | **Sentido errado**: o sujeito omitido de 질투를 해요 é quem fala, não quem ganhou o presente; e 동생 não tem gênero |
+| 질투 | "ciúme" | Incompleta: 질투 cobre ciúme e inveja |
+
+Decisões:
+
+- As instruções da IA passam a pedir pt-BR idiomático (traduzir o sentido, não a estrutura), todos os equivalentes comuns na tradução do sentido (`ciúme, inveja`), frases de exemplo em que fique claro quem faz o quê (no coreano, sujeito explícito quando a omissão deixaria a frase ambígua) com a tradução mantendo os mesmos papéis, e sem gênero inventado para palavras neutras (동생). As regras de português valem para os dois idiomas.
+- Termos já enriquecidos são corrigidos com o reprocessamento manual que já existe (mantém cartão e histórico; edições manuais são sobrescritas, com confirmação). Sem migração.
+
+**Variações por nível de fala.** As "conjugações" (dicionário, presente polido, passado polido, formal) viram **formas por nível de fala** (seção 5.3): informal, polido e formal, no presente e no passado, para verbos e adjetivos; e, para expressões que mudam com o nível (agradecimentos, desculpas, cumprimentos), os equivalentes de cada nível, só no presente. Substantivos e expressões que não variam ficam sem o campo.
+
+- **Verso do cartão**: uma linha com o presente nos três níveis, com rótulo (ex.: informal 소중해 · polido 소중해요 · formal 소중합니다). Revê a decisão do blueprint de deixar as conjugações só no detalhe: quem não lembrou a palavra tende a querer ver as outras formas.
+- **Detalhe do termo**: tabela informal / polido / formal × presente / passado.
+- Termos coreanos enriquecidos antes da mudança não mostram as formas até serem reprocessados.

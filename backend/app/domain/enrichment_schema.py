@@ -44,7 +44,7 @@ from app.domain.terms import TermType, nfc, normalize_term, unify_quotes
 
 USED_FORM_MAX = 100
 ROMANIZATION_MAX = 200
-CONJUGATION_MAX = 50
+SPEECH_FORM_MAX = 50
 PRONUNCIATION_MAX = IPA_MAX
 
 _KOREAN_CONJUGATED_POS = {"verb", "adjective"}
@@ -110,11 +110,19 @@ class EnglishEnrichment(BaseEnrichment):
     inflections: list[ShortText] | None = Field(default=None, max_length=INFLECTIONS_MAX)
 
 
-class KoreanConjugations(_Strict):
-    dictionary: str = Field(min_length=1, max_length=CONJUGATION_MAX)
-    present_polite: str = Field(min_length=1, max_length=CONJUGATION_MAX)
-    past_polite: str = Field(min_length=1, max_length=CONJUGATION_MAX)
-    formal: str = Field(min_length=1, max_length=CONJUGATION_MAX)
+class KoreanSpeechForms(_Strict):
+    informal: str = Field(min_length=1, max_length=SPEECH_FORM_MAX)
+    polite: str = Field(min_length=1, max_length=SPEECH_FORM_MAX)
+    formal: str = Field(min_length=1, max_length=SPEECH_FORM_MAX)
+    informal_past: str | None = Field(default=None, min_length=1, max_length=SPEECH_FORM_MAX)
+    polite_past: str | None = Field(default=None, min_length=1, max_length=SPEECH_FORM_MAX)
+    formal_past: str | None = Field(default=None, min_length=1, max_length=SPEECH_FORM_MAX)
+
+    def present(self) -> tuple[str, str, str]:
+        return (self.informal, self.polite, self.formal)
+
+    def past(self) -> tuple[str | None, str | None, str | None]:
+        return (self.informal_past, self.polite_past, self.formal_past)
 
 
 class SpeechLevel(StrEnum):
@@ -125,7 +133,7 @@ class SpeechLevel(StrEnum):
 
 class KoreanEnrichment(BaseEnrichment):
     romanization: str | None = Field(default=None, max_length=ROMANIZATION_MAX)
-    conjugations: KoreanConjugations | None = None
+    speech_forms: KoreanSpeechForms | None = None
     speech_level: SpeechLevel | None = None
 
 
@@ -242,15 +250,25 @@ def _check_korean(result: KoreanEnrichment, canonical: str, senses: list[Sense])
     if result.term_type == TermType.PHRASAL_VERB:
         problems.append("phrasal_verb does not apply to Korean")
     needs = any(s.part_of_speech.casefold() in _KOREAN_CONJUGATED_POS for s in senses)
-    conjugations = result.conjugations
-    if needs and conjugations is None:
-        problems.append("conjugations is required for verbs and adjectives")
-    elif not needs and conjugations is not None:
-        problems.append("conjugations must be absent for this term")
-    if conjugations is not None and normalize_term(conjugations.dictionary) != normalize_term(
-        canonical
-    ):
-        problems.append("conjugations.dictionary must equal canonical_form")
+    forms = result.speech_forms
+    if needs:
+        if forms is None:
+            problems.append("speech_forms is required for verbs and adjectives")
+        elif None in forms.past():
+            problems.append("speech_forms needs the past forms for verbs and adjectives")
+        if not normalize_term(canonical).endswith("다"):
+            problems.append(
+                "canonical_form of a verb or adjective is the dictionary form ending in 다"
+            )
+    elif forms is not None:
+        if all(s.part_of_speech.casefold() == "noun" for s in senses):
+            problems.append("speech_forms must be absent for nouns")
+        if any(form is not None for form in forms.past()):
+            problems.append("speech_forms past forms are only for verbs and adjectives")
+        if normalize_term(canonical) not in {normalize_term(f) for f in forms.present()}:
+            problems.append(
+                "speech_forms of an expression must include canonical_form as one of its levels"
+            )
     return problems
 
 

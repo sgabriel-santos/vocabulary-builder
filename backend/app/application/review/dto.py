@@ -8,12 +8,20 @@ from app.domain.review import FrontKind, Mastery, SessionSummary
 
 
 @dataclass(frozen=True)
+class SpeechFormsBriefView:
+    informal: str
+    polite: str
+    formal: str
+
+
+@dataclass(frozen=True)
 class TermRefView:
     id: uuid.UUID
     text: str
     language: str
     pronunciation: str | None
     speech_level: str | None
+    speech_forms: SpeechFormsBriefView | None
     audio: AudioRef
 
 
