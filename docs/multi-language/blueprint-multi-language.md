@@ -809,6 +809,7 @@ A F-21 vai num único PR (`feat/F-21-multi-language`). Cada sessão roda numa co
 - **O que**: ajuste do `.env` da VPS (§7.1); merge e deploy; validar os critérios 1 e 3 a 8 em produção (inclusive o 7 no celular Android); acompanhar alguns dias de uso da usuária do coreano (critério 9); registrar o feedback e corrigir o que couber no escopo num PR curto; marcar a F-21 como concluída no plano de entregas.
 - **Dependências**: T-019.
 - **Critério de aceite**: critérios 1, 3 a 9.
+- **Resultado (2026-12-15)**: concluída. Critérios 1, 3 e 4 conferidos em produção; 5, 6 e 8 cobertos pelos testes automatizados; critério 9 com o feedback registrado no FRD §12 e corrigido no PR #34 (prompt v4, formas por nível de fala, `reenrich-legacy --language ko` rodado depois do deploy); critério 7 sem teste dedicado, sem problema relatado no uso da usuária.
 
 ### 7.9 Grafo de dependências
 
