@@ -714,42 +714,39 @@ Em todas as tarefas: `just lint`, `just typecheck` e os testes relevantes passam
 
 ### 7.1 Sessões de desenvolvimento
 
-A F-08 vai num único PR (`feat/F-08-exercise-ladder`). Cada sessão roda numa conversa nova (ou num agente novo do workflow) com a skill `feature-development` e termina num ponto estável com commit. No máximo uma tarefa Alta por sessão.
+A F-08 vai num único PR (`feat/F-08-exercise-ladder`). Cada sessão roda numa conversa nova (ou num agente novo do workflow) com a skill `feature-development` e termina num ponto estável com commit. No máximo uma tarefa Alta por sessão, agrupada com as tarefas Baixa/Média coesas (mesma camada ou que a consomem).
 
 | Sessão | Tarefas | Entrega | Leitura inicial | Modo |
 |---|---|---|---|---|
-| 1 | T-001 | Degrau, escolha do exercício, opções, notas sugeridas, correção da lacuna, dica e segmentos (domínio puro) | §1.2, §2.1, §6.1–§6.4, §7 (T-001); `domain/{review,terms,languages}.py`, `tests/unit/test_review_domain.py` | autônoma |
-| 2 | T-002 | Schemas e validação das respostas da IA (domínio) | §1.2 (D8), §2.7, §6.6, §7 (T-002); `domain/{enrichment_schema,llm_schema,enrichment,terms}.py`, `tests/unit/test_enrichment_schema.py` | autônoma |
-| 3 | T-003 | Migração `0010`, modelos, revisão do enriquecimento, configuração | §2.2–§2.6, §2.8, §3.2 (modelos, revisão, config), §7 (T-003); `adapters/db/models/{term,review_log,audio_clip,provider_call_log}.py`, `migrations/versions/0009_language_payload.py`, `application/enrichment/{process,edit}.py`, `application/terms/update_term.py`, `core/{config,container}.py`, `api/deps.py`, `tests/factories.py`, `tests/integration/test_migrations.py` | autônoma |
-| 4 | T-004, T-005 | Prompts e reconciliação do material (inclui o áudio das frases de lacuna) | §6.7 (reconciliação), §6.8, §6.9, §7 (T-004, T-005); `application/practice/prompt.py`, `application/practice/prompts/*`, `application/audio/reconcile.py`, `application/review/session.py` (`load_card_content`), `tests/integration/test_audio_reconcile.py` | autônoma |
-| 5 | T-006 | Geração do material no worker (reserva, chamada, validação, gravação, laço) | §5.2, §5.4, §6.7 (reserva, geração, gravação, laço), §7 (T-006); `application/enrichment/process.py`, `application/enrichment/budget.py`, `workers/{loop,__main__,enrichment}.py`, `tests/fakes/llm.py`, `tests/integration/test_enrichment_process.py`, `test_enrichment_worker.py` | autônoma |
-| 6 | T-007 | Exercício na sessão de revisão (`gen-client`) | §4.1, §5.3, §6.1, §6.2, §6.10, §7 (T-007); `application/review/{session,dto}.py`, `api/v1/{review,schemas/review}.py`, `tests/api/test_review_session.py`, `test_review_audio.py`, `features/review/{ReviewSession,CardFront,CardBack,session-query,test-data}.ts*` | autônoma |
-| 7 | T-008 | `reveal` e `hint` (`gen-client`) | §4.2, §4.3, §4.6, §5.4, §6.3, §6.4, §6.10, §7 (T-008); `application/exercises/view.py`, `application/review/{session,cards,errors}.py`, `api/v1/{review,errors}.py`, `tests/api/test_isolation.py` | autônoma |
-| 8 | T-009 | Nota e desfazer com o exercício (`gen-client`) | §4.4, §4.5, §5.2, §6.5, §7 (T-009); `application/review/{grade,undo}.py`, `api/v1/schemas/review.py`, `tests/api/test_review_grade.py` | autônoma |
-| 9 | T-010 | Frontend: fluxo do cartão, nota sugerida, troca, múltipla escolha | §2.9, §3.3, §6.11, §7 (T-010); `features/review/*`, `features/audio/{useAutoplay,prefetch}.ts`, `src/test/handlers.ts` | autônoma |
-| 10 | T-011 | Frontend: escuta e autoplay por exercício | §3.3, §6.11 (autoplay), §7 (T-011); `features/review/*`, `features/audio/*` | autônoma |
-| 11 | T-012 | Frontend: lacuna (campos, dica, resultado, teclado) | §2.9, §3.3, §6.4, §6.11 (lacuna), §7 (T-012); `features/review/*`, `lib/ime.ts`, `features/practice/AttemptForm.tsx` (exemplo de formulário com IME) | autônoma |
-| 12 | T-013 | Prompts avaliados com amostras reais (inglês e coreano) | §6.6, §6.9, §7 (T-013); `application/exercises/prompts/*` | manual |
-| 13 | T-014 | Documentação, ADRs e abertura do PR | §1.2, §3.4, §9, §10, §7 (T-014); `docs/`, `AGENTS.md`, `deploy/README.md` | manual |
+| 1 | T-001, T-002 | Degrau, escolha do exercício, opções, notas sugeridas, correção da lacuna, dica e segmentos; schemas e validação das respostas da IA (domínio puro) | §1.2, §2.1, §2.7, §6.1–§6.4, §6.6, §7 (T-001, T-002); `domain/{review,terms,languages,enrichment_schema,llm_schema,enrichment}.py`, `tests/unit/test_review_domain.py`, `tests/unit/test_enrichment_schema.py` | autônoma |
+| 2 | T-003, T-004 | Migração `0010`, modelos, revisão do enriquecimento, configuração; prompts do material | §2.2–§2.6, §2.8, §3.2 (modelos, revisão, config), §6.9, §7 (T-003, T-004); `adapters/db/models/{term,review_log,audio_clip,provider_call_log}.py`, `migrations/versions/0009_language_payload.py`, `application/enrichment/{process,edit}.py`, `application/terms/update_term.py`, `core/{config,container}.py`, `api/deps.py`, `tests/factories.py`, `tests/integration/test_migrations.py`, `application/practice/prompt.py`, `application/practice/prompts/*` | autônoma |
+| 3 | T-005 | Reconciliação do material (inclui o áudio das frases de lacuna) | §5.2, §6.7 (reconciliação), §6.8, §7 (T-005); `application/audio/reconcile.py`, `application/review/session.py` (`load_card_content`), `tests/integration/test_audio_reconcile.py` | autônoma |
+| 4 | T-006 | Geração do material no worker (reserva, chamada, validação, gravação, laço) | §5.2, §5.4, §6.7 (reserva, geração, gravação, laço), §7 (T-006); `application/enrichment/process.py`, `application/enrichment/budget.py`, `workers/{loop,__main__,enrichment}.py`, `tests/fakes/llm.py`, `tests/integration/test_enrichment_process.py`, `test_enrichment_worker.py` | autônoma |
+| 5 | T-007 | Exercício na sessão de revisão (`gen-client`) | §4.1, §5.3, §6.1, §6.2, §6.10, §7 (T-007); `application/review/{session,dto}.py`, `api/v1/{review,schemas/review}.py`, `tests/api/test_review_session.py`, `test_review_audio.py`, `features/review/{ReviewSession,CardFront,CardBack,session-query,test-data}.ts*` | autônoma |
+| 6 | T-008, T-009 | `reveal` e `hint`; nota e desfazer com o exercício (`gen-client`) | §4.2–§4.6, §5.2, §5.4, §6.3–§6.5, §6.10, §7 (T-008, T-009); `application/exercises/view.py`, `application/review/{session,cards,errors,grade,undo}.py`, `api/v1/{review,errors}.py`, `api/v1/schemas/review.py`, `tests/api/test_isolation.py`, `tests/api/test_review_grade.py` | autônoma |
+| 7 | T-010, T-011 | Frontend: fluxo do cartão, nota sugerida, troca, múltipla escolha, escuta e autoplay por exercício | §2.9, §3.3, §6.11, §7 (T-010, T-011); `features/review/*`, `features/audio/*`, `src/test/handlers.ts` | autônoma |
+| 8 | T-012 | Frontend: lacuna (campos, dica, resultado, teclado) | §2.9, §3.3, §6.4, §6.11 (lacuna), §7 (T-012); `features/review/*`, `lib/ime.ts`, `features/practice/AttemptForm.tsx` (exemplo de formulário com IME) | autônoma |
+| 9 | T-013 | Prompts avaliados com amostras reais (inglês e coreano) | §6.6, §6.9, §7 (T-013); `application/exercises/prompts/*` | manual |
+| 10 | T-014 | Documentação, ADRs e abertura do PR | §1.2, §3.4, §9, §10, §7 (T-014); `docs/`, `AGENTS.md`, `deploy/README.md` | manual |
 | — | T-015 | Backlog, deploy e validação em produção | Após o merge | operacional |
 
-**Execução autônoma** das sessões 1 a 11 (o blueprint precisa estar commitado antes). Pelo limite de uso, em dois lotes:
+**Execução autônoma** das sessões 1 a 8 (o blueprint precisa estar commitado antes). Pelo limite de uso, em dois lotes:
 ```
-/blueprint-sessions docs/exercise-ladder/blueprint-exercise-ladder.md 1 2 3 4 5 6
-/blueprint-sessions docs/exercise-ladder/blueprint-exercise-ladder.md 7 8 9 10 11
+/blueprint-sessions docs/exercise-ladder/blueprint-exercise-ladder.md 1 2 3 4
+/blueprint-sessions docs/exercise-ladder/blueprint-exercise-ladder.md 5 6 7 8
 ```
 (acrescente `--fix-medium` para corrigir também os achados médios da revisão; `--opus` volta o implementador para o Opus). As checagens manuais abaixo viram pendências no relatório do workflow.
 
 **Abertura manual** (trocando número e tarefas):
 > Implemente a sessão *N* do blueprint `docs/exercise-ladder/blueprint-exercise-ladder.md` (T-xxx) com a skill feature-development.
 
-**Encerramento de toda sessão:** `just lint`, `just typecheck` e `just test` verdes (`just gen-client` nas sessões 6, 7 e 8); commit (no workflow, feito pelo agente de commit; na sessão manual, apresentado ao usuário e feito só após aprovação); desvios registrados no corpo do commit e numa nota "Ajuste na implementação" na tarefa correspondente deste blueprint; memória `exercise-ladder` atualizada pelo agente principal ao fim.
+**Encerramento de toda sessão:** `just lint`, `just typecheck` e `just test` verdes (`just gen-client` nas sessões 5 e 6); commit (no workflow, feito pelo agente de commit; na sessão manual, apresentado ao usuário e feito só após aprovação); desvios registrados no corpo do commit e numa nota "Ajuste na implementação" na tarefa correspondente deste blueprint; memória `exercise-ladder` atualizada pelo agente principal ao fim.
 
 **Checagens manuais (pendências):**
-- **Sessão 3**: `just migrate` no banco local com os dados atuais: revisão continua funcionando (só reconhecimento, ainda sem material); a migração também desce e sobe de novo sem erro (o usuário roda o downgrade).
-- **Sessão 5**: com a chave local do Gemini e o worker rodando (`just dev`), cartões novos ganham distratores e, forçando a estabilidade de um cartão para ≥ 21 d no banco local, ele ganha frase de lacuna e o áudio dela; o gasto aparece em `provider_call_logs`.
-- **Sessões 9 a 11**: no navegador, com material gerado localmente: MC (acerto e erro em cartão novo e em revisão), troca, escuta (com autoplay ligado e desligado), lacuna (exata, outra forma, digitação, dica, em branco), Enter na sugerida, desfazer reapresentando a mesma frase e as mesmas opções; aba de rede sem a resposta antes de responder.
-- **Sessão 11**: no Chrome do desktop com teclado coreano e no celular Android (PWA, pela rede local com HTTPS ou depois do deploy): lacuna de 2 partes passando de um campo ao outro pelo teclado (critério 12).
+- **Sessão 2**: `just migrate` no banco local com os dados atuais: revisão continua funcionando (só reconhecimento, ainda sem material); a migração também desce e sobe de novo sem erro (o usuário roda o downgrade).
+- **Sessão 4**: com a chave local do Gemini e o worker rodando (`just dev`), cartões novos ganham distratores e, forçando a estabilidade de um cartão para ≥ 21 d no banco local, ele ganha frase de lacuna e o áudio dela; o gasto aparece em `provider_call_logs`.
+- **Sessões 7 e 8**: no navegador, com material gerado localmente: MC (acerto e erro em cartão novo e em revisão), troca, escuta (com autoplay ligado e desligado), lacuna (exata, outra forma, digitação, dica, em branco), Enter na sugerida, desfazer reapresentando a mesma frase e as mesmas opções; aba de rede sem a resposta antes de responder.
+- **Sessão 8**: no Chrome do desktop com teclado coreano e no celular Android (PWA, pela rede local com HTTPS ou depois do deploy): lacuna de 2 partes passando de um campo ao outro pelo teclado (critério 12).
 
 **Tarefas operacionais (fora das sessões):**
 - **Antes do merge (T-015)**: contar os cartões de produção por degrau para estimar o backlog inicial e o custo (§9).
@@ -801,7 +798,7 @@ A F-08 vai num único PR (`feat/F-08-exercise-ladder`). Cada sessão roda numa c
 
 - **O que**: `application/exercises/prompts/distractors_v1{,.en,.ko}.md` e `gap_sentence_v1{,.en,.ko}.md` (§6.9); `application/exercises/prompt.py`: `DistractorsPrompt`/`GapPrompt` (system, user, e os dados de validação: `term_text`, `canonical_form`, `translations`, `existing_sentences`, `sense_index`), `build_distractors_prompt(...)`, `build_gap_prompt(...)`, `prompt_version(kind, language)`, `repair_instruction`, e a função que escolhe o sentido-alvo (próxima frente do rodízio, §6.9).
 - **Onde**: `backend/app/application/exercises/{__init__,prompt}.py`, `prompts/*`; `backend/tests/unit/test_exercise_prompt.py`.
-- **Dependências**: T-002, T-003.
+- **Dependências**: T-002 (recebe dados simples; não usa os modelos da T-003).
 - **Critério de aceite**: RN-005, RN-006, RN-014 (instruções do coreano), D7 (frases anteriores no prompt).
 - **Testes** (unitários): prompt dos distratores lista todos os sentidos e traduções; prompt da lacuna traz nível, interesses, sentido-alvo, frases a evitar e as últimas 5 frases de lacuna com as partes; sentido-alvo = sentido da próxima frente do rodízio; sem sentido → 0; seção do idioma certa (`.ko.md` no coreano); `prompt_version` por idioma.
 - **Complexidade**: Média.
@@ -828,7 +825,7 @@ A F-08 vai num único PR (`feat/F-08-exercise-ladder`). Cada sessão roda numa c
 
 #### T-007 — Exercício na sessão de revisão
 
-- **O que**: `application/exercises/view.py` (`current_exercise`, §6.1, §6.2, §6.10); `build_card_view` devolve a união da §4.1 (`dto.py`: `RecognitionExerciseView`, `MultipleChoiceExerciseView`, `ListeningExerciseView`, `GapExerciseView`); `card_parts(...)` extraído para reuso; `get_session`/`grade_card`/`undo_review` recebem `exercise_config`; `_upcoming_audio` pelo exercício do próximo cartão; schemas Pydantic com `type: Literal[...]` e `Field(discriminator="type")`; `ExerciseConfigDep` nas rotas. `just gen-client`. Frontend mínimo para compilar: `ReviewSession` lê `card.exercise`; reconhecimento funciona como hoje; os outros tipos mostram provisoriamente o botão "Trocar para reconhecimento" desabilitado e um aviso (substituídos nas sessões 9 a 11; nada é publicado antes do PR).
+- **O que**: `application/exercises/view.py` (`current_exercise`, §6.1, §6.2, §6.10); `build_card_view` devolve a união da §4.1 (`dto.py`: `RecognitionExerciseView`, `MultipleChoiceExerciseView`, `ListeningExerciseView`, `GapExerciseView`); `card_parts(...)` extraído para reuso; `get_session`/`grade_card`/`undo_review` recebem `exercise_config`; `_upcoming_audio` pelo exercício do próximo cartão; schemas Pydantic com `type: Literal[...]` e `Field(discriminator="type")`; `ExerciseConfigDep` nas rotas. `just gen-client`. Frontend mínimo para compilar: `ReviewSession` lê `card.exercise`; reconhecimento funciona como hoje; os outros tipos mostram provisoriamente o botão "Trocar para reconhecimento" desabilitado e um aviso (substituídos nas sessões 7 e 8; nada é publicado antes do PR).
 - **Onde**: `backend/app/application/exercises/view.py`; `backend/app/application/review/{session,dto,grade,undo}.py`; `backend/app/api/v1/{review,schemas/review}.py`; `frontend/src/api/schema.d.ts` (gerado); `frontend/src/features/review/{ReviewSession,CardFront,CardBack,session-query,test-data}.ts*`; `backend/tests/api/test_review_session.py`, `test_review_audio.py`.
 - **Dependências**: T-003 (T-006 não é necessária: os testes criam o material com as fábricas).
 - **Critério de aceite**: RF-001, RF-002, RF-005 (frente), RF-007 (frente), RF-009 (frente), RN-001 a RN-004, critérios 1 e 9; resposta ausente do payload (D5).
@@ -911,9 +908,8 @@ A F-08 vai num único PR (`feat/F-08-exercise-ladder`). Cada sessão roda numa c
 ### 7.8 Grafo de dependências
 
 ```
-T-001 ─┬─ T-002 ─┐
-       └─ T-003 ─┼─ T-004 ─┐
-                 ├─ T-005 ─┴─ T-006 ─────────────── T-013 ─┐
+T-001 ─┬─ T-002 ─── T-004 ─┐
+       └─ T-003 ─┬─ T-005 ─┴─ T-006 ─────────────── T-013 ─┐
                  └─ T-007 ── T-008 ── T-009 ── T-010 ── T-011 ── T-012 ── T-014 ── T-015
 ```
 
@@ -988,7 +984,7 @@ T-001 ─┬─ T-002 ─┐
 - **Ajustes do FRD 1.1** cobertos: escuta respeita o autoplay (T-011), desfazer mantém a frase seguinte (T-005, T-009).
 - **Dependências**: sem ciclos; T-007 não depende da geração (fábricas), o que permite paralelizar mentalmente, mas a ordem das sessões é linear.
 - **Testes**: toda tarefa com lógica tem testes nos níveis aplicáveis; T-014/T-015 são documentação e operação.
-- **Sessões**: toda tarefa não operacional está em exatamente uma sessão; nenhuma sessão depende de uma posterior; no máximo uma Alta por sessão (sessão 4: T-005 Alta + T-004 Média).
+- **Sessões**: toda tarefa não operacional está em exatamente uma sessão; nenhuma sessão depende de uma posterior; no máximo uma Alta por sessão; sessões 1, 6 e 7 juntam uma Alta com uma Média coesa, a 2 junta duas Médias; T-005 e T-006, e T-007 e T-008 (pares de Altas) ficam separadas.
 - **Esquecidas, conferidas**: migração e downgrade (T-003), `.env.example` e `deploy/README.md` (T-003, T-014), `gen-client` (T-007 a T-009), fakes e fábricas (T-003, T-006), ADRs e overview (T-014), suíte de isolamento (T-008), estimativa do backlog (T-015).
 
 ## 9. Riscos e Pontos de Atenção
