@@ -115,8 +115,14 @@ Inclua também tarefas que não são código mas são necessárias: migrations, 
 Distribua as tarefas em **sessões**: grupos executados, cada um, numa conversa nova de IA (com `feature-development`), terminando num ponto estável. Assim a implementação pode ser retomada em qualquer momento, sem depender do contexto de conversas anteriores.
 
 Regras de corte:
-- **Tamanho**: no máximo uma tarefa de complexidade Alta por sessão, mais uma ou duas Baixa/Média. Na dúvida, divida: sessões menores custam pouco; uma sessão que estoura o contexto perde o fio.
-- **Coesão**: agrupe tarefas que tocam a mesma camada ou que uma consome a outra (ex.: domínio puro; persistência; contrato da API; uma tela).
+- **Tamanho**: no máximo uma tarefa de complexidade Alta por sessão, mais uma ou duas Baixa/Média. Duas Altas nunca ficam juntas: uma sessão que estoura o contexto perde o fio.
+- **Granularidade**: sessão não é sinônimo de tarefa. Cada sessão tem custo fixo alto: no workflow `blueprint-sessions`, abre de 3 a 4 agentes (implementar, revisar, corrigir, commitar), cada um com a base fixa do prompt e a releitura do blueprint. Por isso, **preencha a sessão até o limite de tamanho** com tarefas coesas, em vez de abrir uma sessão por tarefa:
+  - uma Alta + uma Média coesa (ex.: endpoints de resposta + gravação da nota, que compartilham o mesmo contrato);
+  - duas ou três Baixa/Média coesas (ex.: migração + prompts que a geração vai usar);
+  - uma Alta sozinha só quando não há tarefa Baixa/Média coesa disponível (ex.: a tela mais complexa, ou a lógica mais delicada de estado).
+- **Coesão**: agrupe tarefas que tocam a mesma camada ou que uma consome a outra (ex.: domínio puro; persistência; contrato da API; uma tela). Antes de fechar o plano, percorra as sessões com uma tarefa só e pergunte se a vizinha (anterior ou seguinte) cabe junto sem estourar o tamanho. Se cabe e é coesa, junte.
+- **Meta de contagem**: como referência, o número de sessões autônomas fica perto de metade a dois terços do número de tarefas. Mais sessões que isso indica granularidade excessiva; revise o agrupamento.
+- **Lotes do workflow**: sugira lotes de no máximo 4 a 5 sessões autônomas, cortados num limite natural (ex.: backend × frontend), por causa do limite de uso.
 - **Dependências**: toda tarefa de uma sessão depende só de tarefas da mesma sessão ou de sessões anteriores.
 - **Ponto estável no fim**: lint, typecheck e testes verdes, e um commit (com o fluxo de aprovação do projeto, se houver). Contratos que outra camada consome (ex.: client gerado da API) fecham numa sessão antes da camada que os usa.
 - **Tarefas operacionais** (ações do usuário fora do repositório, deploy, validação em produção) ficam fora das sessões, indicadas no momento em que são necessárias.
@@ -164,7 +170,7 @@ Verificar: há dependências circulares? Tarefas órfãs (sem dependência mas q
 Cada tarefa tem testes planejados para os níveis aplicáveis (unitário, integração, e2e)? Tarefas que alteram lógica de negócio sem testes planejados = gap.
 
 **Sessões**
-Toda tarefa não operacional está em exatamente uma sessão? Alguma sessão depende de tarefa de sessão posterior ou excede o tamanho máximo?
+Toda tarefa não operacional está em exatamente uma sessão? Alguma sessão depende de tarefa de sessão posterior ou excede o tamanho máximo? Alguma sessão com uma tarefa só poderia absorver uma vizinha coesa sem exceder o tamanho (granularidade excessiva)?
 
 **Tarefas esquecidas**
 Com base na arquitetura, há algo que o plano não contemplou? Considere: migrations de banco, alterações de configuração, setup de testes, atualização de documentação, alterações em CI/CD, impacto em funcionalidades existentes.
