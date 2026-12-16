@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.adapters.db.models import (
     AudioClip,
     Card,
+    GapSentence,
     Occurrence,
     PracticeAttempt,
     PracticeRound,
@@ -19,6 +20,7 @@ from app.adapters.db.models import (
     ProviderCallLog,
     ReviewLog,
     Term,
+    TermDistractors,
     TermEnrichment,
     User,
     UserLanguage,
@@ -28,9 +30,10 @@ from app.application.session import SessionFactory
 from app.domain.audio import AudioStatus, normalize_audio_text, text_hash
 from app.domain.enrichment import ProviderOperation
 from app.domain.enrichment_schema import RESULT_MODELS, to_payload
+from app.domain.exercises import ExerciseConfig, MaterialStatus
 from app.domain.languages import Language
 from app.domain.practice import SentenceEvaluation
-from app.domain.review import ExerciseType, Rating, RatingSource
+from app.domain.review import ExerciseType, Phase, Rating, RatingSource
 from app.domain.terms import TermOrigin, display_text, normalize_term
 from tests.fakes.llm import enrichment_response, korean_enrichment_response
 
@@ -181,6 +184,81 @@ async def make_card(db: AsyncSession, term: Term, **overrides: Any) -> Card:
     db.add(card)
     await db.flush()
     return card
+
+
+async def make_card_in_tier(
+    db: AsyncSession, term: Term, tier: int, config: ExerciseConfig | None = None, **overrides: Any
+) -> Card:
+    """Cartão na fase de revisão com estabilidade do degrau pedido (1 a 3), pelos limiares."""
+    config = config or ExerciseConfig()
+    stability = {
+        1: float(config.tier2_days) / 2,
+        2: float(config.tier2_days),
+        3: float(config.tier3_days),
+    }[tier]
+    fields: dict[str, Any] = {
+        "phase": Phase.REVIEW.value,
+        "stability": stability,
+        "difficulty": 5.0,
+        "reps": 3,
+        "last_review_at": DEFAULT_CREATED_AT,
+    }
+    return await make_card(db, term, **(fields | overrides))
+
+
+async def make_term_distractors(
+    db: AsyncSession,
+    term: Term,
+    *,
+    status: MaterialStatus = MaterialStatus.READY,
+    options: list[str] | None = None,
+    **overrides: Any,
+) -> TermDistractors:
+    ready = status is MaterialStatus.READY
+    fields: dict[str, Any] = {
+        "user_id": term.user_id,
+        "term_id": term.id,
+        "enrichment_revision": term.enrichment_revision,
+        "status": status.value,
+        "queued_at": DEFAULT_CREATED_AT,
+        "options": (options or ["inveja", "vergonha", "raiva"]) if ready else None,
+        "ready_at": DEFAULT_CREATED_AT if ready else None,
+    }
+    row = TermDistractors(**(fields | overrides))
+    db.add(row)
+    await db.flush()
+    return row
+
+
+async def make_gap_sentence(
+    db: AsyncSession,
+    card: Card,
+    *,
+    status: MaterialStatus = MaterialStatus.READY,
+    **overrides: Any,
+) -> GapSentence:
+    ready = status is MaterialStatus.READY
+    fields: dict[str, Any] = {
+        "user_id": card.user_id,
+        "card_id": card.id,
+        "enrichment_revision": 0,
+        "status": status.value,
+        "queued_at": DEFAULT_CREATED_AT,
+    }
+    if ready:
+        fields |= {
+            "sense_index": 0,
+            "text": "Don't give up now.",
+            "parts": [[6, 13]],
+            "other_forms": ["giving up"],
+            "translation_pt": "Não desista agora.",
+            "translation_highlight": [4, 11],
+            "ready_at": DEFAULT_CREATED_AT,
+        }
+    row = GapSentence(**(fields | overrides))
+    db.add(row)
+    await db.flush()
+    return row
 
 
 def _snapshot(card: Card) -> dict[str, Any]:

@@ -79,6 +79,10 @@ class Settings(BaseSettings):
     practice_tts_timeout_seconds: float = 8
     practice_recording_max_bytes: int = 2_000_000
 
+    # Escada de exercícios (F-08): estabilidade (dias) que abre os degraus 2 e 3.
+    exercise_tier2_days: int = 7
+    exercise_tier3_days: int = 21
+
     @field_validator(
         "gemini_api_key",
         "llm_thinking_level",
@@ -97,6 +101,10 @@ class Settings(BaseSettings):
     def _validate(self) -> Self:
         # Valida o formato cedo para falhar no boot, não no primeiro login.
         _ = self.login_rate_limit_parsed
+        if not 0 < self.exercise_tier2_days < self.exercise_tier3_days:
+            raise ValueError(
+                "EXERCISE_TIER2_DAYS e EXERCISE_TIER3_DAYS devem satisfazer 0 < tier2 < tier3"
+            )
         if self.app_env == "production":
             if not self.session_cookie_secure:
                 raise ValueError("SESSION_COOKIE_SECURE deve ser true em produção")

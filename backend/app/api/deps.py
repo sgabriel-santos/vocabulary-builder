@@ -18,6 +18,7 @@ from app.core.container import (
     get_audio_storage,
     get_clock,
     get_db_session,
+    get_exercise_config,
     get_password_hasher,
     get_practice_config,
     get_practice_llm_provider,
@@ -29,6 +30,7 @@ from app.core.container import (
 )
 from app.core.rate_limit import InMemoryRateLimiter
 from app.domain.audio import AudioConfig
+from app.domain.exercises import ExerciseConfig
 from app.domain.languages import Language
 from app.ports.audio_storage import AudioStorage
 from app.ports.clock import Clock
@@ -51,6 +53,10 @@ def audio_config(settings: SettingsDep) -> AudioConfig:
     return get_audio_config(settings)
 
 
+def exercise_config(settings: SettingsDep) -> ExerciseConfig:
+    return get_exercise_config(settings)
+
+
 def audio_storage(settings: SettingsDep) -> AudioStorage:
     return get_audio_storage(settings)
 
@@ -68,6 +74,7 @@ def practice_config(settings: SettingsDep) -> PracticeConfig:
 
 
 AudioConfigDep = Annotated[AudioConfig, Depends(audio_config)]
+ExerciseConfigDep = Annotated[ExerciseConfig, Depends(exercise_config)]
 AudioStorageDep = Annotated[AudioStorage, Depends(audio_storage)]
 PracticeLLMDep = Annotated[LLMProvider, Depends(practice_llm_provider)]
 PracticeTTSDep = Annotated[TTSProvider, Depends(practice_tts_provider)]

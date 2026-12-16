@@ -98,7 +98,7 @@ async def test_review_log_round_trips_snapshots(db_session: AsyncSession) -> Non
     [
         ({"rating": "perfect"}, "ck_review_logs_rating"),
         ({"rating_source": "teacher"}, "ck_review_logs_rating_source"),
-        ({"exercise_type": "listening"}, "ck_review_logs_exercise_type"),
+        ({"exercise_type": "dictation"}, "ck_review_logs_exercise_type"),
         ({"front_kind": "user_sentence"}, "ck_review_logs_front_kind"),
         ({"duration_ms": -1}, "ck_review_logs_duration_ms_non_negative"),
     ],

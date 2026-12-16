@@ -108,6 +108,20 @@ async def test_edit_text_recalculates_normalized(
     assert (stored.text, stored.normalized_text) == ("To Give In!", "give in")
 
 
+async def test_edit_text_raises_the_enrichment_revision_but_notes_do_not(
+    auth_client: AsyncClient, db_session: AsyncSession, user: User
+) -> None:
+    term = await make_term(db_session, user, "give up")
+
+    await auth_client.patch(_url(term.id), json={"notes": "x"})
+    await auth_client.patch(_url(term.id), json={"term": "give in"})
+
+    stored = await _stored(db_session, term.id)
+    assert stored is not None
+    await db_session.refresh(stored)
+    assert stored.enrichment_revision == 1
+
+
 async def test_edit_changing_only_spelling_is_allowed(
     auth_client: AsyncClient, db_session: AsyncSession, user: User
 ) -> None:

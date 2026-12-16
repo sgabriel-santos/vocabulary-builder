@@ -3,6 +3,7 @@
 from app.adapters.db.models.audio_clip import AudioClip
 from app.adapters.db.models.card import Card
 from app.adapters.db.models.example_sentence import ExampleSentence
+from app.adapters.db.models.exercise_material import GapSentence, TermDistractors
 from app.adapters.db.models.occurrence import Occurrence
 from app.adapters.db.models.practice import PracticeAttempt, PracticeRound, PracticeRoundTerm
 from app.adapters.db.models.provider_call_log import ProviderCallLog
@@ -18,6 +19,7 @@ __all__ = [
     "AudioClip",
     "Card",
     "ExampleSentence",
+    "GapSentence",
     "Occurrence",
     "PracticeAttempt",
     "PracticeRound",
@@ -25,6 +27,7 @@ __all__ = [
     "ProviderCallLog",
     "ReviewLog",
     "Term",
+    "TermDistractors",
     "TermEnrichment",
     "User",
     "UserLanguage",

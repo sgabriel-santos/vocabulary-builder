@@ -52,6 +52,7 @@ async def _on_text_edited(db: AsyncSession, term: Term, clock: Clock) -> None:
     term.text_confirmed = term.status != TermStatus.UNRECOGNIZED
     term.spelling_corrected_from = None
     term.merge_target_id = None
+    term.enrichment_revision += 1
     await request_processing(db, term, TriggerReason.TEXT_EDITED, clock.now())
 
 

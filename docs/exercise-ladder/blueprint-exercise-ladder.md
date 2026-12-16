@@ -792,6 +792,7 @@ A F-08 vai num único PR (`feat/F-08-exercise-ladder`). Cada sessão roda numa c
 - **Critério de aceite**: §2.2–§2.6, §2.8; RN-011 (revisão sobe nos três casos).
 - **Testes**: integração — `test_migrations` (upgrade/downgrade/upgrade); `CHECK` recusa `exercise_type`/`status`/`operation` inválidos; cascata: excluir termo apaga distratores e frases; excluir frase deixa `review_logs.gap_sentence_id` nulo; revisão sobe ao processar (reconhecido e não reconhecido), ao editar o enriquecimento e ao editar o texto (testes nos arquivos existentes de processamento e de edição). Unitário — configuração: `7/21` ok; `21/7`, `0/21` e iguais → erro no boot.
 - **Complexidade**: Média.
+- **Ajuste na implementação**: o `downgrade` apaga as chamadas das 4 operações novas e regrava `review_logs.exercise_type` como `recognition` antes de restaurar os `CHECK` antigos. Fábrica de degrau: `make_card_in_tier(db, term, tier, config)`. Worker: `get_exercise_config` existe, mas só é ligado ao worker na sessão 4 (T-006).
 
 ### 7.4 Fase C — Geração do material
 
@@ -803,6 +804,7 @@ A F-08 vai num único PR (`feat/F-08-exercise-ladder`). Cada sessão roda numa c
 - **Critério de aceite**: RN-005, RN-006, RN-014 (instruções do coreano), D7 (frases anteriores no prompt).
 - **Testes** (unitários): prompt dos distratores lista todos os sentidos e traduções; prompt da lacuna traz nível, interesses, sentido-alvo, frases a evitar e as últimas 5 frases de lacuna com as partes; sentido-alvo = sentido da próxima frente do rodízio; sem sentido → 0; seção do idioma certa (`.ko.md` no coreano); `prompt_version` por idioma.
 - **Complexidade**: Média.
+- **Ajuste na implementação**: a linha `Target sense:` do prompt da lacuna não leva número (como no exemplo do §6.9); `build_gap_prompt` recebe `canonical_form`, `avoid_sentences` e `previous` (da mais antiga à mais recente, corta nas últimas 5), e `existing_sentences` = evitar + anteriores.
 
 #### T-005 — Reconciliação do material e áudio das frases de lacuna
 
