@@ -973,4 +973,4 @@ Payload gravado: `speech_forms` no lugar de `conjugations`. Payloads antigos com
 ### 11.6 Avaliação e produção
 
 - Antes do PR, com a chave local do Gemini: 소중하다, 질투, 동생 e uma expressão (감사합니다) mais 2 termos da usuária; o usuário e a usuária do coreano aprovam traduções e formas. Conferir 2 termos em inglês (regras de português na base).
-- Depois do deploy: reprocessar os termos coreanos pela interface (avisar a usuária que edições manuais são sobrescritas).
+- Depois do deploy: `reenrich-legacy --language ko` (`--dry-run` antes; runbook §8.1). O comando ganhou `--language`: enfileira só os termos do idioma fora da versão atual do prompt (`terms.language` e `prompt_version` no filtro), sem edições manuais; sem o parâmetro, o comportamento da E3 (v1) não muda. Termos editados, se houver, pelo botão Reprocessar.

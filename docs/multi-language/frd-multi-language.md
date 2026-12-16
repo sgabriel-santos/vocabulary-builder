@@ -243,7 +243,7 @@ Registrado em 2026-12-15, depois de alguns termos coreanos capturados pela usuá
 Decisões:
 
 - As instruções da IA passam a pedir pt-BR idiomático (traduzir o sentido, não a estrutura), todos os equivalentes comuns na tradução do sentido (`ciúme, inveja`), frases de exemplo em que fique claro quem faz o quê (no coreano, sujeito explícito quando a omissão deixaria a frase ambígua) com a tradução mantendo os mesmos papéis, e sem gênero inventado para palavras neutras (동생). As regras de português valem para os dois idiomas.
-- Termos já enriquecidos são corrigidos com o reprocessamento manual que já existe (mantém cartão e histórico; edições manuais são sobrescritas, com confirmação). Sem migração.
+- Termos coreanos já enriquecidos são reprocessados em lote depois do deploy, só os do coreano e sem edições manuais (mantém cartão e histórico). Os editados, se houver, ficam com o reprocessamento manual que já existe, que sobrescreve as edições após confirmação. Sem migração.
 
 **Variações por nível de fala.** As "conjugações" (dicionário, presente polido, passado polido, formal) viram **formas por nível de fala** (seção 5.3): informal, polido e formal, no presente e no passado, para verbos e adjetivos; e, para expressões que mudam com o nível (agradecimentos, desculpas, cumprimentos), os equivalentes de cada nível, só no presente. Substantivos e expressões que não variam ficam sem o campo.
 
