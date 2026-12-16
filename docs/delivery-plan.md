@@ -167,7 +167,7 @@ Ao final da E6, o **critério de pronto do MVP** (seção 14) é atingido.
 
 ## F-21 — Vários idiomas de estudo (coreano primeiro)
 
-**Status:** 🚧 implementada na branch `feat/F-21-multi-language` (2026-12-10); falta o PR, o deploy e a validação em produção (blueprint T-020). [FRD](multi-language/frd-multi-language.md), [blueprint](multi-language/blueprint-multi-language.md), [ADR 0019](adr/0019-study-languages-as-courses.md).
+**Status:** ✅ concluída em 2026-12-15 (PRs #32, #33 e #34; validada em produção, blueprint T-020: migração com o inglês intacto, termos coreanos com romanização, voz e prática, troca de idioma refletida entre aparelhos; o feedback da usuária do coreano, com traduções literais e pedido das formas por nível de fala, foi corrigido no PR #34 e os termos coreanos foram reprocessados com o prompt v4. O teclado coreano no Android (critério 7) não teve teste dedicado, mas nenhum problema apareceu no uso da usuária). [FRD](multi-language/frd-multi-language.md), [blueprint](multi-language/blueprint-multi-language.md), [ADR 0019](adr/0019-study-languages-as-courses.md).
 
 **Objetivo:** permitir que uma segunda usuária, iniciante em coreano, use o app e dê feedback, e deixar o app pronto para outros idiomas sem mudar telas nem modelo a cada um.
 
