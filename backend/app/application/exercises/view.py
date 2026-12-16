@@ -60,19 +60,10 @@ async def current_exercise(
 
     options: list[str] = []
     correct_index: int | None = None
-    if level == 1 and senses:
-        distractors = await db.scalar(
-            select(TermDistractors.options).where(
-                TermDistractors.term_id == term.id,
-                TermDistractors.status == MaterialStatus.READY.value,
-                TermDistractors.enrichment_revision == term.enrichment_revision,
-            )
-        )
-        if distractors is not None and len(distractors) == DISTRACTOR_COUNT:
-            correct = correct_option(senses, highlighted)
-            taken = {normalize_answer(d, language) for d in distractors}
-            if normalize_answer(correct, language) not in taken:
-                options, correct_index = shuffled_options(correct, distractors, seed)
+    if level == 1:
+        material = await mc_material(db, term, senses=senses, highlighted=highlighted, seed=seed)
+        if material is not None:
+            options, correct_index = material
 
     voice = voice_for(audio_config, language)
     listening = False
@@ -96,6 +87,34 @@ async def current_exercise(
         correct_index=correct_index if exercise == ExerciseType.MULTIPLE_CHOICE else None,
         gap=gap if exercise == ExerciseType.GAP else None,
     )
+
+
+async def mc_material(
+    db: AsyncSession,
+    term: Term,
+    *,
+    senses: Sequence[SenseContent],
+    highlighted: int | None,
+    seed: str,
+) -> tuple[list[str], int] | None:
+    """Opções embaralhadas e índice certo; `None` se os distratores não valem mais (RN-004)."""
+    if not senses:
+        return None
+    distractors = await db.scalar(
+        select(TermDistractors.options).where(
+            TermDistractors.term_id == term.id,
+            TermDistractors.status == MaterialStatus.READY.value,
+            TermDistractors.enrichment_revision == term.enrichment_revision,
+        )
+    )
+    if distractors is None or len(distractors) != DISTRACTOR_COUNT:
+        return None
+    language = Language(term.language)
+    correct = correct_option(senses, highlighted)
+    taken = {normalize_answer(d, language) for d in distractors}
+    if normalize_answer(correct, language) in taken:
+        return None
+    return shuffled_options(correct, distractors, seed)
 
 
 async def _presentable_gap(

@@ -374,6 +374,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cards/{card_id}/exercise/reveal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reveal */
+        post: operations["review-reveal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cards/{card_id}/exercise/hint": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Hint */
+        post: operations["review-hint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reviews/{review_id}/undo": {
         parameters: {
             query?: never;
@@ -627,7 +661,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "term_required" | "term_no_alnum" | "too_long" | "invalid_url" | "invalid_timestamp" | "notes_overflow" | "batch_too_large" | "no_valid_lines" | "term_not_found" | "occurrence_not_found" | "term_conflict" | "field_required" | "invalid_sense" | "no_enrichment" | "term_processing" | "daily_limit_reached" | "merge_stale" | "no_merge_proposal" | "sentence_required" | "sentence_not_found" | "sentence_not_editable" | "invalid_cefr" | "invalid_cost_limit" | "invalid_retention" | "invalid_new_per_day" | "invalid_reviews_per_day" | "invalid_mastered_threshold" | "invalid_leech_threshold" | "card_not_found" | "card_stale" | "review_not_found" | "undo_unavailable" | "audio_not_found" | "audio_not_failed" | "text_required" | "practice_request_invalid" | "practice_round_not_found" | "practice_attempt_not_found" | "recording_not_found" | "practice_terms_unavailable" | "evaluation_unavailable" | "recording_too_large" | "recording_unsupported" | "invalid_term_type" | "invalid_language" | "language_not_studied" | "language_already_studied";
+            code: "term_required" | "term_no_alnum" | "too_long" | "invalid_url" | "invalid_timestamp" | "notes_overflow" | "batch_too_large" | "no_valid_lines" | "term_not_found" | "occurrence_not_found" | "term_conflict" | "field_required" | "invalid_sense" | "no_enrichment" | "term_processing" | "daily_limit_reached" | "merge_stale" | "no_merge_proposal" | "sentence_required" | "sentence_not_found" | "sentence_not_editable" | "invalid_cefr" | "invalid_cost_limit" | "invalid_retention" | "invalid_new_per_day" | "invalid_reviews_per_day" | "invalid_mastered_threshold" | "invalid_leech_threshold" | "invalid_gap_parts" | "exercise_stale" | "card_not_found" | "card_stale" | "review_not_found" | "undo_unavailable" | "audio_not_found" | "audio_not_failed" | "text_required" | "practice_request_invalid" | "practice_round_not_found" | "practice_attempt_not_found" | "recording_not_found" | "practice_terms_unavailable" | "evaluation_unavailable" | "recording_too_large" | "recording_unsupported" | "invalid_term_type" | "invalid_language" | "language_not_studied" | "language_already_studied";
             /** Field */
             field?: string | null;
             /** Max */
@@ -858,7 +892,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "term_required" | "term_no_alnum" | "too_long" | "invalid_url" | "invalid_timestamp" | "notes_overflow" | "batch_too_large" | "no_valid_lines" | "term_not_found" | "occurrence_not_found" | "term_conflict" | "field_required" | "invalid_sense" | "no_enrichment" | "term_processing" | "daily_limit_reached" | "merge_stale" | "no_merge_proposal" | "sentence_required" | "sentence_not_found" | "sentence_not_editable" | "invalid_cefr" | "invalid_cost_limit" | "invalid_retention" | "invalid_new_per_day" | "invalid_reviews_per_day" | "invalid_mastered_threshold" | "invalid_leech_threshold" | "card_not_found" | "card_stale" | "review_not_found" | "undo_unavailable" | "audio_not_found" | "audio_not_failed" | "text_required" | "practice_request_invalid" | "practice_round_not_found" | "practice_attempt_not_found" | "recording_not_found" | "practice_terms_unavailable" | "evaluation_unavailable" | "recording_too_large" | "recording_unsupported" | "invalid_term_type" | "invalid_language" | "language_not_studied" | "language_already_studied";
+            code: "term_required" | "term_no_alnum" | "too_long" | "invalid_url" | "invalid_timestamp" | "notes_overflow" | "batch_too_large" | "no_valid_lines" | "term_not_found" | "occurrence_not_found" | "term_conflict" | "field_required" | "invalid_sense" | "no_enrichment" | "term_processing" | "daily_limit_reached" | "merge_stale" | "no_merge_proposal" | "sentence_required" | "sentence_not_found" | "sentence_not_editable" | "invalid_cefr" | "invalid_cost_limit" | "invalid_retention" | "invalid_new_per_day" | "invalid_reviews_per_day" | "invalid_mastered_threshold" | "invalid_leech_threshold" | "invalid_gap_parts" | "exercise_stale" | "card_not_found" | "card_stale" | "review_not_found" | "undo_unavailable" | "audio_not_found" | "audio_not_failed" | "text_required" | "practice_request_invalid" | "practice_round_not_found" | "practice_attempt_not_found" | "recording_not_found" | "practice_terms_unavailable" | "evaluation_unavailable" | "recording_too_large" | "recording_unsupported" | "invalid_term_type" | "invalid_language" | "language_not_studied" | "language_already_studied";
             /** Field */
             field?: string | null;
             /** Max */
@@ -887,6 +921,47 @@ export interface components {
             /** Comment Pt */
             comment_pt: string;
         };
+        /**
+         * ExerciseGrade
+         * @description O que o cliente apresentou e respondeu; o servidor recalcula a nota sugerida (D13).
+         */
+        ExerciseGrade: {
+            presented: components["schemas"]["ExerciseType"];
+            /**
+             * Switched
+             * @default false
+             */
+            switched: boolean;
+            /** Choice Index */
+            choice_index?: number | null;
+            /** Gap Sentence Id */
+            gap_sentence_id?: string | null;
+            /** Parts */
+            parts?: string[] | null;
+            /**
+             * Hint Used
+             * @default false
+             */
+            hint_used: boolean;
+        };
+        /** ExerciseRevealResponse */
+        ExerciseRevealResponse: {
+            term: components["schemas"]["ReviewTermRef"];
+            front: components["schemas"]["CardFront"] | null;
+            back: components["schemas"]["CardBack"];
+            /** Correct Index */
+            correct_index: number | null;
+            result: components["schemas"]["GapResult"] | null;
+            /** Expected Parts */
+            expected_parts: string[] | null;
+            suggested_rating: components["schemas"]["Rating"] | null;
+            gap_audio: components["schemas"]["AudioRefOut"] | null;
+        };
+        /**
+         * ExerciseType
+         * @enum {string}
+         */
+        ExerciseType: "multiple_choice" | "listening" | "recognition" | "gap";
         /**
          * Frequency
          * @enum {string}
@@ -921,6 +996,11 @@ export interface components {
                 number
             ] | null;
         };
+        /**
+         * GapResult
+         * @enum {string}
+         */
+        GapResult: "correct" | "close_form" | "close_typo" | "wrong";
         /**
          * GapSegment
          * @description Trecho fixo (`text`) ou lacuna de índice `blank`; exatamente um dos dois.
@@ -963,6 +1043,7 @@ export interface components {
              * @default false
              */
             extend: boolean;
+            exercise?: components["schemas"]["ExerciseGrade"] | null;
         };
         /** GradeResponse */
         GradeResponse: {
@@ -990,6 +1071,21 @@ export interface components {
              * @enum {string}
              */
             database: "ok" | "unavailable";
+        };
+        /** HintRequest */
+        HintRequest: {
+            /** Version */
+            version: number;
+            /**
+             * Gap Sentence Id
+             * Format: uuid
+             */
+            gap_sentence_id: string;
+        };
+        /** HintResponse */
+        HintResponse: {
+            /** Hints */
+            hints: string[];
         };
         /**
          * Language
@@ -1193,6 +1289,60 @@ export interface components {
         ReprocessFailedResponse: {
             /** Requeued */
             requeued: number;
+        };
+        /** RevealChoiceRequest */
+        RevealChoiceRequest: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "choice";
+            /** Version */
+            version: number;
+            /** Choice Index */
+            choice_index: number;
+        };
+        /** RevealGapRequest */
+        RevealGapRequest: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "gap";
+            /** Version */
+            version: number;
+            /**
+             * Gap Sentence Id
+             * Format: uuid
+             */
+            gap_sentence_id: string;
+            /** Parts */
+            parts: string[];
+            /**
+             * Hint Used
+             * @default false
+             */
+            hint_used: boolean;
+        };
+        /** RevealListeningRequest */
+        RevealListeningRequest: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "listening";
+            /** Version */
+            version: number;
+        };
+        /** RevealSwitchRequest */
+        RevealSwitchRequest: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "switch";
+            /** Version */
+            version: number;
         };
         /** ReviewCard */
         ReviewCard: {
@@ -2893,6 +3043,126 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GradeResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "review-reveal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                card_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RevealChoiceRequest"] | components["schemas"]["RevealGapRequest"] | components["schemas"]["RevealListeningRequest"] | components["schemas"]["RevealSwitchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExerciseRevealResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "review-hint": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                card_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HintRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HintResponse"];
                 };
             };
             /** @description Not authenticated */

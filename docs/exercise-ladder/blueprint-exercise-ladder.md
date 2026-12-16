@@ -849,6 +849,8 @@ A F-08 vai num único PR (`feat/F-08-exercise-ladder`). Cada sessão roda numa c
 - **Testes** (api): `choice` certa em cartão novo → `correct_index`, `suggested_rating = good`, verso; errada → `again`; certa em revisão → `hard`; `gap` exata → `correct`/`good` com `expected_parts`, `gap_audio` e verso destacando o sentido da frase; com dica → `hard`; outra forma → `close_form`; digitação → `close_typo`; coreano (forma de dicionário, romanização); número de partes errado → 422; parte com 101 caracteres → 422; `listening` → termo, frente e verso; `switch` de MC, escuta e lacuna → reconhecimento; `switch` com o cartão em reconhecimento → `exercise_stale`; `kind` diferente do exercício atual → `exercise_stale`; id de frase diferente → `exercise_stale`; versão antiga → `card_stale`; suspenso → `card_stale`; `hint` → máscaras; nada gravado no banco após `reveal`/`hint` (logs e `used_at` iguais); cartão de outro usuário → 404.
 - **Complexidade**: Alta.
 
+> **Ajuste na implementação (sessão 6)**: `view.py` ganhou `mc_material` (opções e índice certo), usado pela sessão, pelo `reveal` e pela nota; em `session.py`, `_exercise_for` virou `exercise_for` e a montagem do reconhecimento foi extraída para `recognition_view` (aceita um layout próprio, usado no verso da lacuna). Número de partes diferente do da frase → `ReviewInputError(invalid_gap_parts)` (422), e os códigos `invalid_gap_parts` e `exercise_stale` entraram em `ErrorInfo`. O `reveal` de `listening` só vale com o exercício atual `listening`; o `switch` vale em MC, escuta e lacuna. Testes em `test_exercise_reveal.py`; sondas de isolamento em `test_isolation.py`.
+
 #### T-009 — Nota e desfazer com o exercício
 
 - **O que**: `GradeRequest.exercise` (§4.4) e `grade_card` (§6.5): campos novos do log, sugerida recalculada, `used_at`; `undo_review` devolve a frase (§4.5). `just gen-client`.
@@ -857,6 +859,8 @@ A F-08 vai num único PR (`feat/F-08-exercise-ladder`). Cada sessão roda numa c
 - **Critério de aceite**: RF-013, RF-014, RN-002 (troca conta como reconhecimento), RN-010, D6, D13; critérios 7 e 8.
 - **Testes** (api): nota sem `exercise` → log `recognition`, como hoje; MC respondida → `multiple_choice`, `answer` com índice e texto, `suggested_rating`; MC trocada → `recognition`, `switched = true`, sem sugerida; escuta → `listening`; escuta trocada → `recognition` e a próxima apresentação do cartão no degrau 2 é escuta; lacuna → `gap`, `parts`, `hint_used`, `gap_sentence_id`, `front_kind` nulo, frase `used_at` preenchido; lacuna trocada → `recognition`, `switched`, frase **não** usada e reapresentada na próxima vez; nota com a nota do usuário diferente da sugerida grava a do usuário; material apagado antes da nota → nota gravada com sugerida nula; desfazer lacuna → `used_at` nulo e a sessão devolve a mesma frase, mesmo com uma frase mais nova já `ready`; desfazer MC → mesmas opções na mesma ordem; desfazer escuta → escuta de novo.
 - **Complexidade**: Média.
+
+> **Ajuste na implementação (sessão 6)**: `GradeExercise` (dataclass) vive em `grade.py`; `_evaluate` recalcula a sugerida (MC por `mc_material` com a semente do estado antes da nota; lacuna por `check_gap`) e marca `used_at` com `UPDATE ... WHERE used_at IS NULL` usando o `now` do relógio. Frase de lacuna trocada ou sem `parts` só grava `gap_sentence_id`. O desfazer zera `used_at` só se o log não foi trocado. Testes em `test_exercise_grade.py`.
 
 ### 7.6 Fase E — Frontend
 

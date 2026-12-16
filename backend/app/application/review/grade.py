@@ -2,12 +2,17 @@
 
 import time
 import uuid
+from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import datetime
+from typing import Any
 
 import structlog
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.adapters.db.models import ReviewLog
+from app.adapters.db.models import Card, GapSentence, ReviewLog
+from app.application.exercises.view import mc_material
 from app.application.review.cards import (
     apply_state,
     card_language,
@@ -17,14 +22,41 @@ from app.application.review.cards import (
 )
 from app.application.review.dto import ReviewSessionView
 from app.application.review.errors import CardStale
-from app.application.review.session import get_session, load_card_content
+from app.application.review.session import CardParts, card_parts, get_session
 from app.application.review.settings import get_global_review_settings
 from app.domain.audio import AudioConfig
-from app.domain.exercises import ExerciseConfig
+from app.domain.exercises import (
+    ExerciseConfig,
+    MaterialStatus,
+    check_gap,
+    expected_display,
+    in_steps,
+    suggest_choice,
+)
 from app.domain.review import ExerciseType, Rating, RatingSource, apply_grade
 from app.ports.scheduler import Scheduler
 
 logger = structlog.get_logger(__name__)
+
+
+@dataclass(frozen=True)
+class GradeExercise:
+    """O que o cliente apresentou e respondeu; a sugerida é sempre recalculada aqui (D13)."""
+
+    presented: ExerciseType
+    switched: bool = False
+    choice_index: int | None = None
+    gap_sentence_id: uuid.UUID | None = None
+    parts: Sequence[str] | None = None
+    hint_used: bool = False
+
+
+@dataclass(frozen=True)
+class _Outcome:
+    suggested: Rating | None = None
+    answer: dict[str, Any] | None = None
+    hint_used: bool | None = None
+    gap_sentence_id: uuid.UUID | None = None
 
 
 async def grade_card(
@@ -40,6 +72,7 @@ async def grade_card(
     audio_config: AudioConfig,
     exercise_config: ExerciseConfig,
     extend: bool = False,
+    exercise: GradeExercise | None = None,
 ) -> tuple[uuid.UUID, ReviewSessionView]:
     """Grava a nota e devolve a sessão recalculada, já com o próximo cartão."""
     started = time.perf_counter()
@@ -51,7 +84,13 @@ async def grade_card(
     language = await card_language(db, card)
     settings = await get_global_review_settings(db, user_id)
     before = card_state(card)
-    front = (await load_card_content(db, card)).choice
+    parts = await card_parts(db, card)
+    front = parts.content.choice
+    ex = exercise or GradeExercise(presented=ExerciseType.RECOGNITION)
+    logged_type = ExerciseType.RECOGNITION if ex.switched else ex.presented
+    outcome = await _evaluate(
+        db, card, parts, ex, steps=in_steps(before.reps, before.scheduling.phase), now=now
+    )
     scheduled = scheduler.review(
         before.scheduling,
         rating,
@@ -69,9 +108,14 @@ async def grade_card(
         card_id=card.id,
         rating=rating.value,
         rating_source=RatingSource.USER.value,
-        exercise_type=ExerciseType.RECOGNITION.value,
-        front_kind=None if front is None else front.kind.value,
-        front_ref_id=None if front is None else front.ref_id,
+        exercise_type=logged_type.value,
+        switched=ex.switched,
+        suggested_rating=None if outcome.suggested is None else outcome.suggested.value,
+        answer=outcome.answer,
+        hint_used=outcome.hint_used,
+        gap_sentence_id=outcome.gap_sentence_id,
+        front_kind=None if front is None or logged_type == ExerciseType.GAP else front.kind.value,
+        front_ref_id=None if front is None or logged_type == ExerciseType.GAP else front.ref_id,
         duration_ms=duration_ms,
         was_new=before.is_new,
         reviewed_at=now,
@@ -99,3 +143,74 @@ async def grade_card(
         extend=extend,
     )
     return log.id, session
+
+
+async def _evaluate(
+    db: AsyncSession, card: Card, parts: CardParts, ex: GradeExercise, *, steps: bool, now: datetime
+) -> _Outcome:
+    """Sugerida, resposta e uso da frase; material que sumiu deixa a sugerida nula (D13)."""
+    if ex.presented == ExerciseType.MULTIPLE_CHOICE and not ex.switched:
+        if ex.choice_index is None:
+            return _Outcome()
+        material = await mc_material(
+            db,
+            parts.content.term,
+            senses=parts.senses,
+            highlighted=parts.layout.highlighted_sense,
+            seed=schedule_seed(card),
+        )
+        if material is None:
+            return _Outcome()
+        options, correct = material
+        return _Outcome(
+            suggested=suggest_choice(ex.choice_index == correct, steps),
+            answer={"choice_index": ex.choice_index, "choice_text": options[ex.choice_index]},
+        )
+    if ex.presented != ExerciseType.GAP or ex.gap_sentence_id is None:
+        return _Outcome()
+
+    gap = await db.scalar(
+        select(GapSentence).where(
+            GapSentence.id == ex.gap_sentence_id,
+            GapSentence.card_id == card.id,
+            GapSentence.status == MaterialStatus.READY.value,
+        )
+    )
+    if gap is None:
+        return _Outcome()
+    if ex.switched or ex.parts is None:
+        return _Outcome(gap_sentence_id=gap.id)
+
+    suggested = None
+    spans = [(int(a), int(b)) for a, b in gap.parts or []]
+    if len(ex.parts) == len(spans):
+        payload = parts.content.payload
+        others = {
+            *(gap.other_forms or []),
+            payload.get("canonical_form") or "",
+            *(payload.get("inflections") or []),
+            parts.content.term.text,
+        }
+        suggested = check_gap(
+            expected_display(gap.text or "", spans),
+            {o for o in others if o},
+            ex.parts,
+            hint_used=ex.hint_used,
+            steps=steps,
+            language=parts.language,
+        ).suggested
+    await db.execute(
+        update(GapSentence)
+        .where(
+            GapSentence.id == gap.id,
+            GapSentence.card_id == card.id,
+            GapSentence.used_at.is_(None),
+        )
+        .values(used_at=now)
+    )
+    return _Outcome(
+        suggested=suggested,
+        answer={"parts": list(ex.parts)},
+        hint_used=ex.hint_used,
+        gap_sentence_id=gap.id,
+    )

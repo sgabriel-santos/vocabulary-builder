@@ -3,10 +3,10 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.adapters.db.models import ReviewLog
+from app.adapters.db.models import GapSentence, ReviewLog
 from app.application.review.cards import apply_state, card_language, load_owned_card
 from app.application.review.dto import ReviewSessionView
 from app.application.review.errors import ReviewNotFound, UndoUnavailable
@@ -47,6 +47,12 @@ async def undo_review(
     language = await card_language(db, card)
     apply_state(card, CardState.from_snapshot(log.state_before))
     card.version += 1
+    if log.gap_sentence_id is not None and not log.switched:
+        await db.execute(
+            update(GapSentence)
+            .where(GapSentence.id == log.gap_sentence_id, GapSentence.card_id == card.id)
+            .values(used_at=None)
+        )
     await db.delete(log)
     await db.commit()
     return await get_session(

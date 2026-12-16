@@ -127,7 +127,7 @@ async def _upcoming_audio(
 ) -> tuple[AudioRef, ...]:
     """RF-009: o que toca primeiro no cartão seguinte; a lacuna não toca nada."""
     parts = await card_parts(db, card)
-    exercise = await _exercise_for(db, card, parts, exercise_config, audio_config)
+    exercise = await exercise_for(db, card, parts, exercise_config, audio_config)
     if exercise.type == ExerciseType.GAP:
         return ()
     content = parts.content
@@ -264,7 +264,7 @@ async def card_parts(db: AsyncSession, card: Card) -> CardParts:
     return CardParts(content, language, senses, layout)
 
 
-async def _exercise_for(
+async def exercise_for(
     db: AsyncSession,
     card: Card,
     parts: CardParts,
@@ -297,7 +297,7 @@ async def build_card_view(
 ) -> ReviewCardView:
     """Exercício atual do cartão (RN-001 a RN-004) com a prévia dos quatro botões (RF-007)."""
     parts = await card_parts(db, card)
-    exercise = await _exercise_for(db, card, parts, exercise_config, audio_config)
+    exercise = await exercise_for(db, card, parts, exercise_config, audio_config)
     return ReviewCardView(
         card_id=card.id,
         version=card.version,
@@ -326,7 +326,26 @@ async def _exercise_view(
             translation_highlight=None if not highlight else (highlight[0], highlight[1]),
         )
 
-    content, layout = parts.content, parts.layout
+    recognition = await recognition_view(db, card, parts, audio_config)
+    if exercise.type == ExerciseType.LISTENING and recognition.front is not None:
+        return ListeningExerciseView(front_audio=recognition.front.audio)
+    if exercise.type == ExerciseType.MULTIPLE_CHOICE:
+        return MultipleChoiceExerciseView(
+            term=recognition.term, front=recognition.front, options=exercise.options
+        )
+    return recognition
+
+
+async def recognition_view(
+    db: AsyncSession,
+    card: Card,
+    parts: CardParts,
+    audio_config: AudioConfig,
+    layout: BackLayout | None = None,
+) -> RecognitionExerciseView:
+    """Termo, frente e verso do reconhecimento; `layout` troca o destaque do verso (lacuna)."""
+    content = parts.content
+    layout = layout or parts.layout
     term, payload, choice = content.term, content.payload, content.choice
     texts = [term.text, *(s.example.text for s in layout.senses if s.example is not None)]
     if choice is not None:
@@ -347,9 +366,6 @@ async def _exercise_view(
             audio(choice.text),
         )
     )
-    if exercise.type == ExerciseType.LISTENING and choice is not None:
-        return ListeningExerciseView(front_audio=audio(choice.text))
-
     term_ref = TermRefView(
         term.id,
         term.text,
@@ -359,8 +375,6 @@ async def _exercise_view(
         _speech_forms_brief(payload),
         audio(term.text),
     )
-    if exercise.type == ExerciseType.MULTIPLE_CHOICE:
-        return MultipleChoiceExerciseView(term=term_ref, front=front, options=exercise.options)
     return RecognitionExerciseView(
         term=term_ref,
         front=front,

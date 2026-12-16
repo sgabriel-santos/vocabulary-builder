@@ -5,8 +5,9 @@ from pydantic import BaseModel, Field
 
 from app.api.v1.schemas.audio import AudioRefOut
 from app.domain.enrichment_schema import SpeechLevel
+from app.domain.exercises import GAP_ANSWER_MAX, GAP_PARTS_MAX, GAP_PARTS_MIN, GapResult
 from app.domain.languages import Language
-from app.domain.review import FrontKind, Mastery, Rating
+from app.domain.review import ExerciseType, FrontKind, Mastery, Rating
 
 
 class SessionSummarySchema(BaseModel):
@@ -140,11 +141,79 @@ class ReviewSessionResponse(BaseModel):
     )
 
 
+GapParts = Annotated[
+    list[Annotated[str, Field(max_length=GAP_ANSWER_MAX)]],
+    Field(min_length=GAP_PARTS_MIN, max_length=GAP_PARTS_MAX),
+]
+
+
+class ExerciseGrade(BaseModel):
+    """O que o cliente apresentou e respondeu; o servidor recalcula a nota sugerida (D13)."""
+
+    presented: ExerciseType
+    switched: bool = False
+    choice_index: int | None = Field(default=None, ge=0, le=3)
+    gap_sentence_id: uuid.UUID | None = None
+    parts: GapParts | None = None
+    hint_used: bool = False
+
+
 class GradeRequest(BaseModel):
     rating: Rating
     duration_ms: int = Field(ge=0, description="Tempo entre a frente aparecer e a nota")
     version: int = Field(ge=1, description="Versão do cartão apresentado")
     extend: bool = False
+    exercise: ExerciseGrade | None = None
+
+
+class RevealChoiceRequest(BaseModel):
+    kind: Literal["choice"]
+    version: int = Field(ge=1)
+    choice_index: int = Field(ge=0, le=3)
+
+
+class RevealGapRequest(BaseModel):
+    kind: Literal["gap"]
+    version: int = Field(ge=1)
+    gap_sentence_id: uuid.UUID
+    parts: GapParts
+    hint_used: bool = False
+
+
+class RevealListeningRequest(BaseModel):
+    kind: Literal["listening"]
+    version: int = Field(ge=1)
+
+
+class RevealSwitchRequest(BaseModel):
+    kind: Literal["switch"]
+    version: int = Field(ge=1)
+
+
+RevealRequest = Annotated[
+    RevealChoiceRequest | RevealGapRequest | RevealListeningRequest | RevealSwitchRequest,
+    Field(discriminator="kind"),
+]
+
+
+class ExerciseRevealResponse(BaseModel):
+    term: ReviewTermRef
+    front: CardFront | None
+    back: CardBack
+    correct_index: int | None
+    result: GapResult | None
+    expected_parts: list[str] | None
+    suggested_rating: Rating | None
+    gap_audio: AudioRefOut | None
+
+
+class HintRequest(BaseModel):
+    version: int = Field(ge=1)
+    gap_sentence_id: uuid.UUID
+
+
+class HintResponse(BaseModel):
+    hints: list[str]
 
 
 class GradeResponse(BaseModel):

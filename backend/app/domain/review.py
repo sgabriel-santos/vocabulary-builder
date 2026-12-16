@@ -212,6 +212,7 @@ class ReviewErrorCode(StrEnum):
     INVALID_REVIEWS_PER_DAY = "invalid_reviews_per_day"
     INVALID_MASTERED_THRESHOLD = "invalid_mastered_threshold"
     INVALID_LEECH_THRESHOLD = "invalid_leech_threshold"
+    INVALID_GAP_PARTS = "invalid_gap_parts"
 
 
 # Não pode ser frozen: o Python atribui __traceback__ à exceção.
