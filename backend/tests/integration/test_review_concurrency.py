@@ -13,6 +13,7 @@ from app.adapters.scheduling.fsrs_scheduler import FsrsScheduler
 from app.application.review.errors import CardStale
 from app.application.review.grade import grade_card
 from app.domain.audio import AudioConfig
+from app.domain.exercises import ExerciseConfig
 from app.domain.languages import Language
 from app.domain.review import Rating
 from app.domain.terms import TermStatus
@@ -60,6 +61,7 @@ async def test_concurrent_grades_accept_only_one(
                     rating=rating,
                     duration_ms=1000,
                     version=committed_card.version,
+                    exercise_config=ExerciseConfig(),
                     audio_config=AudioConfig(
                         voices={Language.EN: "en-US-Chirp3-HD-Achird", Language.KO: None},
                         usd_per_mchar=Decimal("30"),

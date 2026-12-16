@@ -3,10 +3,25 @@ import type { components } from "@/api/schema";
 
 type Schemas = components["schemas"];
 
-/** O openapi-fetch entrega a tupla `highlight` como `number[]`. */
-export type ReviewCard = Omit<Schemas["ReviewCard"], "front"> & {
-  front: (Omit<Schemas["CardFront"], "highlight"> & { highlight: number[] | null }) | null;
+/** O openapi-fetch entrega as tuplas (`highlight`) como `number[]`. */
+type LooseFront = (Omit<Schemas["CardFront"], "highlight"> & { highlight: number[] | null }) | null;
+export type RecognitionExercise = Omit<Schemas["RecognitionExercise"], "front"> & {
+  front: LooseFront;
 };
+export type MultipleChoiceExercise = Omit<Schemas["MultipleChoiceExercise"], "front"> & {
+  front: LooseFront;
+};
+export type ListeningExercise = Schemas["ListeningExercise"];
+export type GapExercise = Omit<Schemas["GapExercise"], "translation_highlight"> & {
+  translation_highlight: number[] | null;
+};
+export type ReviewExercise =
+  RecognitionExercise | MultipleChoiceExercise | ListeningExercise | GapExercise;
+
+export type ReviewCard = Omit<Schemas["ReviewCard"], "exercise"> & { exercise: ReviewExercise };
+
+/** Cartão de reconhecimento achatado: o formato que `CardFront` e `CardBack` consomem. */
+export type RecognitionCard = Omit<ReviewCard, "exercise"> & Omit<RecognitionExercise, "type">;
 
 export interface ReviewSessionData {
   summary: Schemas["SessionSummarySchema"];

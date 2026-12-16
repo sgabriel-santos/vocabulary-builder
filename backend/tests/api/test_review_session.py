@@ -53,6 +53,9 @@ async def _session(client: AsyncClient, **params: Any) -> dict[str, Any]:
     response = await client.get(SESSION, params=params)
     assert response.status_code == 200
     body: dict[str, Any] = response.json()
+    card = body["card"]
+    if card is not None:
+        body["card"] = card | card["exercise"]  # campos do exercício ao lado dos do cartão
     return body
 
 

@@ -3,9 +3,9 @@ import { SentenceAudio } from "@/features/audio/SentenceAudio";
 import { cn } from "@/lib/utils";
 
 import { splitHighlight } from "./highlight";
-import type { ReviewCard } from "./session-query";
+import type { RecognitionCard } from "./session-query";
 
-function FrontSentence({ front }: { front: NonNullable<ReviewCard["front"]> }) {
+function FrontSentence({ front }: { front: NonNullable<RecognitionCard["front"]> }) {
   const parts = splitHighlight(front.text, front.highlight);
   if (!parts) return <p className="text-lg">{front.text}</p>;
   return (
@@ -20,7 +20,7 @@ function FrontSentence({ front }: { front: NonNullable<ReviewCard["front"]> }) {
 }
 
 interface CardFrontProps {
-  card: ReviewCard;
+  card: RecognitionCard;
   /** Sem `onReveal`, a frente fica estática (acima do verso). */
   onReveal?: () => void;
 }

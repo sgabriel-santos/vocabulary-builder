@@ -11,6 +11,7 @@ from app.api.deps import (
     ClockDep,
     CurrentUser,
     DbSession,
+    ExerciseConfigDep,
     SchedulerDep,
 )
 from app.api.v1.schemas.review import (
@@ -43,6 +44,7 @@ async def read_session(
     clock: ClockDep,
     scheduler: SchedulerDep,
     audio_config: AudioConfigDep,
+    exercise_config: ExerciseConfigDep,
     language: ActiveLanguageDep,
     extend: bool = False,
 ) -> ReviewSessionResponse:
@@ -54,6 +56,7 @@ async def read_session(
         user_id=user.id,
         language=language,
         audio_config=audio_config,
+        exercise_config=exercise_config,
         extend=extend,
     )
     return ReviewSessionResponse.model_validate(view, from_attributes=True)
@@ -72,6 +75,7 @@ async def grade(
     clock: ClockDep,
     scheduler: SchedulerDep,
     audio_config: AudioConfigDep,
+    exercise_config: ExerciseConfigDep,
 ) -> GradeResponse:
     review_id, view = await grade_card(
         db,
@@ -83,6 +87,7 @@ async def grade(
         duration_ms=body.duration_ms,
         version=body.version,
         audio_config=audio_config,
+        exercise_config=exercise_config,
         extend=body.extend,
     )
     return GradeResponse(
@@ -104,6 +109,7 @@ async def undo(
     clock: ClockDep,
     scheduler: SchedulerDep,
     audio_config: AudioConfigDep,
+    exercise_config: ExerciseConfigDep,
 ) -> ReviewSessionResponse:
     view = await undo_review(
         db,
@@ -112,6 +118,7 @@ async def undo(
         user_id=user.id,
         review_id=review_id,
         audio_config=audio_config,
+        exercise_config=exercise_config,
         extend=body.extend,
     )
     return ReviewSessionResponse.model_validate(view, from_attributes=True)

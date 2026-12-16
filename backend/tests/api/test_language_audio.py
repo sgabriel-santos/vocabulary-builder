@@ -68,9 +68,11 @@ async def test_card_and_upcoming_use_the_korean_voice(
 
     body = (await auth_client.get(SESSION)).json()
 
-    assert body["card"]["term"]["audio"] in (_ref(korean_a), _ref(korean_b))
+    assert body["card"]["exercise"]["term"]["audio"] in (_ref(korean_a), _ref(korean_b))
     assert body["upcoming_audio"] == [
-        _ref(korean_b) if body["card"]["term"]["audio"] == _ref(korean_a) else _ref(korean_a)
+        _ref(korean_b)
+        if body["card"]["exercise"]["term"]["audio"] == _ref(korean_a)
+        else _ref(korean_a)
     ]
 
 

@@ -3,12 +3,12 @@ import { screen } from "@testing-library/react";
 import { renderWithRouter } from "@/test/render";
 
 import { CardBack } from "./CardBack";
-import { reviewCard } from "./test-data";
+import { recognitionCard } from "./test-data";
 
 describe("CardBack", () => {
   it("coreano mostra romanização e nível de fala", async () => {
-    const base = reviewCard();
-    const card = reviewCard({
+    const base = recognitionCard();
+    const card = recognitionCard({
       term: {
         ...base.term,
         text: "먹다",
@@ -26,8 +26,8 @@ describe("CardBack", () => {
   });
 
   it("coreano mostra as formas do presente nos três níveis", async () => {
-    const base = reviewCard();
-    const card = reviewCard({
+    const base = recognitionCard();
+    const card = recognitionCard({
       term: {
         ...base.term,
         text: "소중하다",
@@ -45,8 +45,8 @@ describe("CardBack", () => {
   });
 
   it("coreano com romanização vazia ainda mostra o nível de fala", async () => {
-    const base = reviewCard();
-    const card = reviewCard({
+    const base = recognitionCard();
+    const card = recognitionCard({
       term: {
         ...base.term,
         text: "먹다",
@@ -61,7 +61,7 @@ describe("CardBack", () => {
   });
 
   it("inglês não mostra nível de fala", async () => {
-    await renderWithRouter(<CardBack card={reviewCard()} busy={false} onSuspend={vi.fn()} />);
+    await renderWithRouter(<CardBack card={recognitionCard()} busy={false} onSuspend={vi.fn()} />);
 
     expect(screen.getByText(/^Pronúncia \(IPA\):/)).toBeInTheDocument();
     expect(screen.queryByText(/Polido|Informal|Honorífico/)).not.toBeInTheDocument();

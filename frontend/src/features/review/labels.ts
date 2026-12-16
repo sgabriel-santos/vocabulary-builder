@@ -32,3 +32,6 @@ export const SUSPEND_ERROR_MESSAGE = "Não foi possível suspender o cartão. Te
 export function leechMessage(lapses: number): string {
   return `Você esqueceu este termo ${String(lapses)} vezes. Que tal rever a definição, adicionar contexto ou suspender?`;
 }
+
+export const SWITCH_TO_RECOGNITION = "Trocar para reconhecimento";
+export const NON_RECOGNITION_NOTICE = "Este exercício ainda não está disponível nesta tela.";

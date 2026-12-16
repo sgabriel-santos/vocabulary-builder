@@ -3,6 +3,8 @@ import { emptySummary } from "@/test/handlers";
 
 // Tipo do schema (tupla em `highlight`), que é o que os handlers do MSW esperam.
 type ReviewCard = components["schemas"]["ReviewCard"];
+type FlatRecognition = Omit<ReviewCard, "exercise"> &
+  Omit<components["schemas"]["RecognitionExercise"], "type">;
 
 type Summary = ReturnType<typeof emptySummary>;
 type AudioRef = components["schemas"]["AudioRefOut"];
@@ -12,7 +14,7 @@ export const NO_AUDIO: AudioRef = { status: "generating", clip_id: null };
 export const CARD_ID = "11111111-1111-4111-8111-111111111111";
 export const TERM_ID = "22222222-2222-4222-8222-222222222222";
 
-export function reviewCard(overrides: Partial<ReviewCard> = {}): ReviewCard {
+export function recognitionCard(overrides: Partial<FlatRecognition> = {}): FlatRecognition {
   return {
     card_id: CARD_ID,
     version: 3,
@@ -59,6 +61,18 @@ export function reviewCard(overrides: Partial<ReviewCard> = {}): ReviewCard {
     leech: null,
     intervals: { again: 600, hard: 172800, good: 345600, easy: 777600 },
     ...overrides,
+  };
+}
+
+/** Cartão da sessão com o exercício de reconhecimento (os campos achatados vão para `exercise`). */
+export function reviewCard(overrides: Partial<FlatRecognition> = {}): ReviewCard {
+  const { card_id, version, leech, intervals, term, front, back } = recognitionCard(overrides);
+  return {
+    card_id,
+    version,
+    leech,
+    intervals,
+    exercise: { type: "recognition", term, front, back },
   };
 }
 

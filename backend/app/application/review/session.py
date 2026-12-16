@@ -22,14 +22,20 @@ from app.adapters.db.models import (
     TermEnrichment,
 )
 from app.application.audio.lookup import AudioRef, audio_refs
+from app.application.exercises.view import CurrentExercise, current_exercise
 from app.application.languages.profile import language_settings
 from app.application.review.cards import card_mastery, card_state, schedule_seed
 from app.application.review.dto import (
     BackView,
     ExampleView,
+    ExerciseView,
     FrontView,
+    GapExerciseView,
     IntervalsView,
     LeechView,
+    ListeningExerciseView,
+    MultipleChoiceExerciseView,
+    RecognitionExerciseView,
     ReviewCardView,
     ReviewSessionView,
     SenseView,
@@ -40,11 +46,14 @@ from app.application.review.settings import get_review_settings
 from app.domain.audio import AudioConfig, AudioUiStatus, ui_status, voice_for
 from app.domain.enrichment import CefrLevel, Frequency, SentenceOrigin, day_start_utc
 from app.domain.enrichment_schema import pronunciation
+from app.domain.exercises import ExerciseConfig, gap_segments
 from app.domain.languages import Language, displayed_definition
 from app.domain.review import (
     AiSentenceSource,
+    BackLayout,
     CardCandidate,
     DayCounters,
+    ExerciseType,
     FrontChoice,
     Mastery,
     OccurrenceSource,
@@ -80,6 +89,7 @@ async def get_session(
     user_id: uuid.UUID,
     language: Language,
     audio_config: AudioConfig,
+    exercise_config: ExerciseConfig,
     extend: bool = False,
     force_card_id: uuid.UUID | None = None,
 ) -> ReviewSessionView:
@@ -96,23 +106,36 @@ async def get_session(
     card_view = None
     if next_id is not None:
         card_view = await build_card_view(
-            db, scheduler, cards[next_id][0], settings, now, audio_config=audio_config
+            db,
+            scheduler,
+            cards[next_id][0],
+            settings,
+            now,
+            audio_config=audio_config,
+            exercise_config=exercise_config,
         )
     upcoming_audio: tuple[AudioRef, ...] = ()
     if upcoming_id is not None:
-        upcoming_audio = await _upcoming_audio(db, cards[upcoming_id][0], audio_config)
+        upcoming_audio = await _upcoming_audio(
+            db, cards[upcoming_id][0], audio_config, exercise_config
+        )
     return ReviewSessionView(summary=plan.summary, card=card_view, upcoming_audio=upcoming_audio)
 
 
 async def _upcoming_audio(
-    db: AsyncSession, card: Card, audio_config: AudioConfig
+    db: AsyncSession, card: Card, audio_config: AudioConfig, exercise_config: ExerciseConfig
 ) -> tuple[AudioRef, ...]:
-    """RF-009: só o termo e a frase da frente, os primeiros a tocar no cartão seguinte."""
-    content = await load_card_content(db, card)
-    texts = [content.term.text]
-    if content.choice is not None:
-        texts.append(content.choice.text)
-    voice = voice_for(audio_config, Language(content.term.language))
+    """RF-009: o que toca primeiro no cartão seguinte; a lacuna não toca nada."""
+    parts = await card_parts(db, card)
+    exercise = await _exercise_for(db, card, parts, exercise_config, audio_config)
+    if exercise.type == ExerciseType.GAP:
+        return ()
+    content = parts.content
+    front = None if content.choice is None else content.choice.text
+    texts = [] if exercise.type == ExerciseType.LISTENING else [content.term.text]
+    if front is not None:
+        texts.append(front)
+    voice = voice_for(audio_config, parts.language)
     refs = await audio_refs(db, user_id=card.user_id, voice=voice, texts=texts)
     ready = (refs.get(t) for t in texts)
     return tuple(r for r in ready if r is not None and r.status == AudioUiStatus.READY)
@@ -222,6 +245,46 @@ async def load_card_content(db: AsyncSession, card: Card) -> CardContent:
     return CardContent(term, payload, choice, ai_sentences)
 
 
+@dataclass(frozen=True)
+class CardParts:
+    """Conteúdo vigente do termo, sentidos no nível do usuário e o layout do verso."""
+
+    content: CardContent
+    language: Language
+    senses: Sequence[SenseContent]
+    layout: BackLayout
+
+
+async def card_parts(db: AsyncSession, card: Card) -> CardParts:
+    content = await load_card_content(db, card)
+    language = Language(content.term.language)
+    level = (await language_settings(db, card.user_id, language)).cefr_level
+    senses = _senses(content.payload, level)
+    layout = back_layout(senses, content.choice, content.ai_sentences)
+    return CardParts(content, language, senses, layout)
+
+
+async def _exercise_for(
+    db: AsyncSession,
+    card: Card,
+    parts: CardParts,
+    exercise_config: ExerciseConfig,
+    audio_config: AudioConfig,
+) -> CurrentExercise:
+    choice = parts.content.choice
+    return await current_exercise(
+        db,
+        card,
+        term=parts.content.term,
+        senses=parts.senses,
+        highlighted=parts.layout.highlighted_sense,
+        front_text=None if choice is None else choice.text,
+        config=exercise_config,
+        audio_config=audio_config,
+        seed=schedule_seed(card),
+    )
+
+
 async def build_card_view(
     db: AsyncSession,
     scheduler: Scheduler,
@@ -230,42 +293,77 @@ async def build_card_view(
     now: datetime,
     *,
     audio_config: AudioConfig,
+    exercise_config: ExerciseConfig,
 ) -> ReviewCardView:
-    """Conteúdo vigente do termo (RN-003) com a prévia dos quatro botões (RF-007)."""
-    content = await load_card_content(db, card)
+    """Exercício atual do cartão (RN-001 a RN-004) com a prévia dos quatro botões (RF-007)."""
+    parts = await card_parts(db, card)
+    exercise = await _exercise_for(db, card, parts, exercise_config, audio_config)
+    return ReviewCardView(
+        card_id=card.id,
+        version=card.version,
+        leech=LeechView(card.lapses) if card_mastery(card, settings) == Mastery.LEECH else None,
+        intervals=_intervals(scheduler, card, settings, now),
+        exercise=await _exercise_view(db, card, parts, exercise, audio_config),
+    )
+
+
+async def _exercise_view(
+    db: AsyncSession,
+    card: Card,
+    parts: CardParts,
+    exercise: CurrentExercise,
+    audio_config: AudioConfig,
+) -> ExerciseView:
+    if exercise.type == ExerciseType.GAP and exercise.gap is not None:
+        gap = exercise.gap
+        spans = [(int(a), int(b)) for a, b in gap.parts or []]
+        highlight = gap.translation_highlight
+        return GapExerciseView(
+            gap_sentence_id=gap.id,
+            segments=tuple(gap_segments(gap.text or "", spans)),
+            blank_count=len(spans),
+            translation_pt=gap.translation_pt or "",
+            translation_highlight=None if not highlight else (highlight[0], highlight[1]),
+        )
+
+    content, layout = parts.content, parts.layout
     term, payload, choice = content.term, content.payload, content.choice
-    language = Language(term.language)
-    level = (await language_settings(db, card.user_id, language)).cefr_level
-    layout = back_layout(_senses(payload, level), choice, content.ai_sentences)
     texts = [term.text, *(s.example.text for s in layout.senses if s.example is not None)]
     if choice is not None:
         texts.append(choice.text)
-    voice = voice_for(audio_config, language)
+    voice = voice_for(audio_config, parts.language)
     refs = await audio_refs(db, user_id=card.user_id, voice=voice, texts=texts)
 
     def audio(text: str) -> AudioRef:
         return refs.get(text) or AudioRef(ui_status(None), None)
 
-    return ReviewCardView(
-        card_id=card.id,
-        version=card.version,
-        term=TermRefView(
-            term.id,
-            term.text,
-            language,
-            pronunciation(payload, language),
-            payload.get("speech_level") or None,
-            _speech_forms_brief(payload),
-            audio(term.text),
-        ),
-        front=None
+    front = (
+        None
         if choice is None
         else FrontView(
             choice.text,
             find_highlight(choice.text, choice.forms, exact=choice.exact),
             choice.kind,
             audio(choice.text),
-        ),
+        )
+    )
+    if exercise.type == ExerciseType.LISTENING and choice is not None:
+        return ListeningExerciseView(front_audio=audio(choice.text))
+
+    term_ref = TermRefView(
+        term.id,
+        term.text,
+        parts.language,
+        pronunciation(payload, parts.language),
+        payload.get("speech_level") or None,
+        _speech_forms_brief(payload),
+        audio(term.text),
+    )
+    if exercise.type == ExerciseType.MULTIPLE_CHOICE:
+        return MultipleChoiceExerciseView(term=term_ref, front=front, options=exercise.options)
+    return RecognitionExerciseView(
+        term=term_ref,
+        front=front,
         back=BackView(
             highlighted_sense=layout.highlighted_sense,
             sentence_translation=layout.sentence_translation,
@@ -285,8 +383,6 @@ async def build_card_view(
                 for s in layout.senses
             ),
         ),
-        leech=LeechView(card.lapses) if card_mastery(card, settings) == Mastery.LEECH else None,
-        intervals=_intervals(scheduler, card, settings, now),
     )
 
 

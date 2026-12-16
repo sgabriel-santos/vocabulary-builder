@@ -1,4 +1,5 @@
 import uuid
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
@@ -78,14 +79,57 @@ class GradeIntervals(BaseModel):
     easy: int
 
 
-class ReviewCard(BaseModel):
-    card_id: uuid.UUID
-    version: int
+class RecognitionExercise(BaseModel):
+    type: Literal["recognition"]
     term: ReviewTermRef
     front: CardFront | None
     back: CardBack
+
+
+class MultipleChoiceExercise(BaseModel):
+    """Sem o índice certo nem o verso: a resposta só sai no `reveal`."""
+
+    type: Literal["multiple_choice"]
+    term: ReviewTermRef
+    front: CardFront | None
+    options: list[str] = Field(min_length=4, max_length=4)
+
+
+class ListeningExercise(BaseModel):
+    """Só o áudio da frase: nem termo, nem texto, nem verso."""
+
+    type: Literal["listening"]
+    front_audio: AudioRefOut
+
+
+class GapSegment(BaseModel):
+    """Trecho fixo (`text`) ou lacuna de índice `blank`; exatamente um dos dois."""
+
+    text: str | None
+    blank: int | None
+
+
+class GapExercise(BaseModel):
+    type: Literal["gap"]
+    gap_sentence_id: uuid.UUID
+    segments: list[GapSegment]
+    blank_count: int
+    translation_pt: str
+    translation_highlight: tuple[int, int] | None
+
+
+Exercise = Annotated[
+    RecognitionExercise | MultipleChoiceExercise | ListeningExercise | GapExercise,
+    Field(discriminator="type"),
+]
+
+
+class ReviewCard(BaseModel):
+    card_id: uuid.UUID
+    version: int
     leech: LeechInfo | None
     intervals: GradeIntervals
+    exercise: Exercise
 
 
 class ReviewSessionResponse(BaseModel):

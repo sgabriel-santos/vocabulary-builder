@@ -897,6 +897,40 @@ export interface components {
          * @enum {string}
          */
         FrontKind: "occurrence" | "ai_sentence";
+        /** GapExercise */
+        GapExercise: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "gap";
+            /**
+             * Gap Sentence Id
+             * Format: uuid
+             */
+            gap_sentence_id: string;
+            /** Segments */
+            segments: components["schemas"]["GapSegment"][];
+            /** Blank Count */
+            blank_count: number;
+            /** Translation Pt */
+            translation_pt: string;
+            /** Translation Highlight */
+            translation_highlight: [
+                number,
+                number
+            ] | null;
+        };
+        /**
+         * GapSegment
+         * @description Trecho fixo (`text`) ou lacuna de índice `blank`; exatamente um dos dois.
+         */
+        GapSegment: {
+            /** Text */
+            text: string | null;
+            /** Blank */
+            blank: number | null;
+        };
         /**
          * GradeIntervals
          * @description Segundos até o próximo vencimento para cada nota.
@@ -1003,6 +1037,18 @@ export interface components {
             /** Lapses */
             lapses: number;
         };
+        /**
+         * ListeningExercise
+         * @description Só o áudio da frase: nem termo, nem texto, nem verso.
+         */
+        ListeningExercise: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "listening";
+            front_audio: components["schemas"]["AudioRefOut"];
+        };
         /** LoginRequest */
         LoginRequest: {
             /** Email */
@@ -1046,6 +1092,21 @@ export interface components {
             target_id: string;
             /** Target Text */
             target_text: string;
+        };
+        /**
+         * MultipleChoiceExercise
+         * @description Sem o índice certo nem o verso: a resposta só sai no `reveal`.
+         */
+        MultipleChoiceExercise: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "multiple_choice";
+            term: components["schemas"]["ReviewTermRef"];
+            front: components["schemas"]["CardFront"] | null;
+            /** Options */
+            options: string[];
         };
         /**
          * Naturalness
@@ -1097,6 +1158,17 @@ export interface components {
          * @enum {string}
          */
         Rating: "again" | "hard" | "good" | "easy";
+        /** RecognitionExercise */
+        RecognitionExercise: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "recognition";
+            term: components["schemas"]["ReviewTermRef"];
+            front: components["schemas"]["CardFront"] | null;
+            back: components["schemas"]["CardBack"];
+        };
         /** RecordingOut */
         RecordingOut: {
             /**
@@ -1131,11 +1203,10 @@ export interface components {
             card_id: string;
             /** Version */
             version: number;
-            term: components["schemas"]["ReviewTermRef"];
-            front: components["schemas"]["CardFront"] | null;
-            back: components["schemas"]["CardBack"];
             leech: components["schemas"]["LeechInfo"] | null;
             intervals: components["schemas"]["GradeIntervals"];
+            /** Exercise */
+            exercise: components["schemas"]["RecognitionExercise"] | components["schemas"]["MultipleChoiceExercise"] | components["schemas"]["ListeningExercise"] | components["schemas"]["GapExercise"];
         };
         /** ReviewSessionResponse */
         ReviewSessionResponse: {

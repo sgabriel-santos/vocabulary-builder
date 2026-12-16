@@ -2,8 +2,10 @@
 
 import uuid
 from dataclasses import dataclass
+from typing import Literal
 
 from app.application.audio.lookup import AudioRef
+from app.domain.exercises import Segment
 from app.domain.review import FrontKind, Mastery, SessionSummary
 
 
@@ -74,15 +76,52 @@ class IntervalsView:
 
 
 @dataclass(frozen=True)
-class ReviewCardView:
-    card_id: uuid.UUID
-    version: int
+class RecognitionExerciseView:
     term: TermRefView
     # `None`: a frente mostra só o termo.
     front: FrontView | None
     back: BackView
+    type: Literal["recognition"] = "recognition"
+
+
+@dataclass(frozen=True)
+class MultipleChoiceExerciseView:
+    """Sem o índice certo nem o verso: a resposta só sai no `reveal` (D5)."""
+
+    term: TermRefView
+    front: FrontView | None
+    options: tuple[str, ...]
+    type: Literal["multiple_choice"] = "multiple_choice"
+
+
+@dataclass(frozen=True)
+class ListeningExerciseView:
+    front_audio: AudioRef
+    type: Literal["listening"] = "listening"
+
+
+@dataclass(frozen=True)
+class GapExerciseView:
+    gap_sentence_id: uuid.UUID
+    segments: tuple[Segment, ...]
+    blank_count: int
+    translation_pt: str
+    translation_highlight: tuple[int, int] | None
+    type: Literal["gap"] = "gap"
+
+
+ExerciseView = (
+    RecognitionExerciseView | MultipleChoiceExerciseView | ListeningExerciseView | GapExerciseView
+)
+
+
+@dataclass(frozen=True)
+class ReviewCardView:
+    card_id: uuid.UUID
+    version: int
     leech: LeechView | None
     intervals: IntervalsView
+    exercise: ExerciseView
 
 
 @dataclass(frozen=True)

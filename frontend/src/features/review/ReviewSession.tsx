@@ -12,10 +12,26 @@ import { CardFront } from "./CardFront";
 import { CardMenu } from "./CardMenu";
 import { GradeButtons } from "./GradeButtons";
 import { GradeHelp } from "./GradeHelp";
-import { SAVE_ERROR_MESSAGE } from "./labels";
+import { NON_RECOGNITION_NOTICE, SAVE_ERROR_MESSAGE, SWITCH_TO_RECOGNITION } from "./labels";
 import { SessionSummary } from "./SessionSummary";
 import { useReviewHotkeys } from "./useReviewHotkeys";
+import type { RecognitionCard, ReviewCard } from "./session-query";
 import { useReviewSession } from "./useReviewSession";
+
+function frontAudios(card: ReviewCard | null) {
+  const exercise = card?.exercise;
+  if (exercise?.type === "recognition" || exercise?.type === "multiple_choice") {
+    return { term: exercise.term.audio, front: exercise.front?.audio };
+  }
+  if (exercise?.type === "listening") return { term: undefined, front: exercise.front_audio };
+  return { term: undefined, front: undefined };
+}
+
+function flatten(card: ReviewCard): RecognitionCard | null {
+  const { exercise, ...rest } = card;
+  if (exercise.type !== "recognition") return null;
+  return { ...rest, term: exercise.term, front: exercise.front, back: exercise.back };
+}
 
 export function ReviewSession({ extend }: { extend: boolean }) {
   const {
@@ -38,8 +54,8 @@ export function ReviewSession({ extend }: { extend: boolean }) {
   useAutoplay({
     cardKey,
     revealed,
-    term: card?.term.audio,
-    front: card?.front?.audio,
+    term: frontAudios(card).term,
+    front: frontAudios(card).front,
     settings: settings.data,
   });
 
@@ -48,10 +64,14 @@ export function ReviewSession({ extend }: { extend: boolean }) {
   useEffect(() => {
     if (!data) return;
     const current = data.card;
+    const audios = frontAudios(current);
+    const exercise = current?.exercise;
     prefetchAudio([
-      current?.term.audio,
-      current?.front?.audio,
-      ...(current?.back.senses.map((sense) => sense.example?.audio) ?? []),
+      audios.term,
+      audios.front,
+      ...(exercise?.type === "recognition"
+        ? exercise.back.senses.map((sense) => sense.example?.audio)
+        : []),
       ...data.upcoming_audio,
     ]);
   }, [data]);
@@ -99,6 +119,20 @@ export function ReviewSession({ extend }: { extend: boolean }) {
     );
   }
 
+  const recognition = flatten(card);
+  if (!recognition) {
+    return (
+      <section className="space-y-6">
+        <p role="status" className="text-muted-foreground">
+          {NON_RECOGNITION_NOTICE}
+        </p>
+        <Button variant="outline" disabled>
+          {SWITCH_TO_RECOGNITION}
+        </Button>
+      </section>
+    );
+  }
+
   return (
     <section className="space-y-6">
       <div className="flex min-h-9 items-center justify-between gap-2">
@@ -107,8 +141,8 @@ export function ReviewSession({ extend }: { extend: boolean }) {
       </div>
       {revealed ? (
         <>
-          <CardFront card={card} />
-          <CardBack card={card} busy={submitting} onSuspend={suspend} />
+          <CardFront card={recognition} />
+          <CardBack card={recognition} busy={submitting} onSuspend={suspend} />
           {saveFailed && (
             <p role="alert" className="text-destructive text-sm">
               {SAVE_ERROR_MESSAGE}
@@ -117,7 +151,7 @@ export function ReviewSession({ extend }: { extend: boolean }) {
           <GradeButtons intervals={card.intervals} disabled={submitting} onGrade={submit} />
         </>
       ) : (
-        <CardFront card={card} onReveal={reveal} />
+        <CardFront card={recognition} onReveal={reveal} />
       )}
       <GradeHelp />
     </section>

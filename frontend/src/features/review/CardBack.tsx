@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 
 import { REPROCESS_HINT } from "./labels";
 import { LeechNotice } from "./LeechNotice";
-import type { ReviewCard } from "./session-query";
+import type { RecognitionCard } from "./session-query";
 
 type BackSense = components["schemas"]["BackSense"];
 
@@ -41,7 +41,7 @@ function Sense({ sense, highlighted = false }: { sense: BackSense; highlighted?:
 
 /** Verso na ordem do RF-006; os sentidos já vêm com o da frase primeiro (RN-002). */
 interface CardBackProps {
-  card: ReviewCard;
+  card: RecognitionCard;
   busy: boolean;
   onSuspend: () => void;
 }
