@@ -825,6 +825,8 @@ A F-08 vai num único PR (`feat/F-08-exercise-ladder`). Cada sessão roda numa c
 - **Testes** (integração, com o fake do LLM): reserva o pendente do cartão que vence primeiro entre as duas tabelas; usuário com limite atingido é pulado; limite atingido no meio → volta a `pending`; distratores válidos → `ready` com `options`, `model`, `prompt_version`; frase válida → `ready` com posições calculadas, `sense_index` e `translation_highlight`; inválida e reparada → `ready` com 2 chamadas registradas (`*_repair`); inválida duas vezes → `failed`; 3 transitórias → `failed`; erro de configuração → `failed`; revisão do termo mudou durante a chamada → resultado descartado, linha `pending`; linha apagada durante a chamada → descartado sem erro; chamadas em `provider_call_logs` com `term_id` e operação certos; `reset_interrupted_material`; laço: enriquecimento pendente é processado antes do material, e material antes do áudio.
 - **Complexidade**: Alta.
 
+> **Ajuste na implementação (sessão 4)**: `run_worker` recebe `exercise_config` como argumento nomeado opcional (padrão `ExerciseConfig()`), ligado em `__main__` por `get_exercise_config`. O fake do LLM não mudou: o roteiro por ordem basta, porque o laço processa uma operação por vez. A reserva só pega linha com `enrichment_revision` igual à do termo (linha com revisão antiga espera a reconciliação) e incrementa `attempts`. Reconciliação do material e do áudio rodam em sessões separadas no laço.
+
 ### 7.5 Fase D — Revisão na API
 
 #### T-007 — Exercício na sessão de revisão
