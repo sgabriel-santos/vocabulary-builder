@@ -489,6 +489,21 @@ Com o limite diário de US$ 0,50 e ~US$ 0,0016 por termo, a fila anda cerca de 3
 dc exec db psql -U vocab vocab -c "select count(*) from terms t join term_enrichments e on e.term_id = t.id where t.status = 'ready' and e.prompt_version = 'enrich_term.v1' and not e.edited_by_user"
 ```
 
+### 8.1 Reprocessamento por idioma (prompt novo)
+
+Quando o prompt de um idioma muda de versão (ex.: `enrich_term.v4` com as traduções revistas e as formas por nível de fala do coreano, FRD da F-21 §12), `--language` enfileira **só os termos daquele idioma** cujo enriquecimento não está na versão atual. Valem as mesmas regras de cima: só `ready`, sem edições manuais, idempotente, limite diário respeitado. Termos de outros idiomas não entram, nem os do idioma já na versão atual.
+
+```bash
+dc run --rm api python -m app.cli reenrich-legacy --language ko --dry-run   # quantidade e custo estimado
+dc run --rm api python -m app.cli reenrich-legacy --language ko             # enfileira; imprime quantos
+```
+
+Os termos com edição manual ficam de fora; quem quiser atualizá-los usa o botão Reprocessar no detalhe do termo, que pede confirmação. Para conferir o que falta (zero ao fim):
+
+```bash
+dc exec db psql -U vocab vocab -c "select e.prompt_version, count(*) from terms t join term_enrichments e on e.term_id = t.id where t.language = 'ko' and t.status = 'ready' group by 1"
+```
+
 ## 9. Áudio (E4)
 
 O `worker` gera o áudio dos termos e das frases com o Google Cloud Text-to-Speech, voz `en-US-Chirp3-HD-Achird` ([ADR 0017](../docs/adr/0017-tts-google-cloud-chirp3.md)), e grava os MP3 no volume `vocab_audio_data`. A `api` serve cada arquivo em `GET /api/v1/audio/{id}`, com a sessão do dono ([ADR 0018](../docs/adr/0018-audio-storage-vps-volume.md)). A fila é a tabela `audio_clips`: com a fila de enriquecimento vazia, no máximo a cada `WORKER_POLL_SECONDS`, o worker compara os textos com áudio com os clips existentes, enfileira os que faltam e apaga os sem uso. O enriquecimento sempre vem antes do áudio.

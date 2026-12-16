@@ -27,7 +27,7 @@ O idioma nativo continua fixo em pt-BR. Telas com os componentes atuais, sem pol
 | Idioma da rodada da prática | O idioma dos termos enviados (todos do mesmo idioma, senão 422) | Coerente mesmo se o idioma ativo mudar em outro aparelho entre o sorteio e o envio |
 | Ações sobre um item | Nota, desfazer, suspensão, edição e enriquecimento usam o idioma **do item**, não o ativo | Edge case "idioma trocado em outro aparelho" |
 | Listas, captura e contadores | Usam o idioma ativo **no servidor** no momento da requisição (`ActiveLanguageDep`) | RF-003, edge case "captura logo depois de trocar em outro aparelho" |
-| Verso do cartão no coreano | Romanização e nível de fala; conjugações só no detalhe do termo | Escolhido pelo usuário; mesma regra do inglês (IPA no verso, flexões só no detalhe) |
+| Verso do cartão no coreano | Romanização e nível de fala; conjugações só no detalhe do termo (revisto no feedback: formas do presente também no verso, §11) | Escolhido pelo usuário; mesma regra do inglês (IPA no verso, flexões só no detalhe) |
 | Prompts | Enriquecimento `enrich_term_v3.md` (base) + `enrich_term_v3.en.md` / `enrich_term_v3.ko.md`; avaliação `evaluate_sentence_v2.md` + `evaluate_sentence_v2.en.md` / `.ko.md`. Versão gravada: `enrich_term.v3.en`, `enrich_term.v3.ko` | Idioma novo = um arquivo de seção (RN-013); base comum sem duplicação |
 | Termo sem Hangul no coreano | Validação local: termo coreano cujo texto não tem nenhum caractere Hangul e volta `recognized: true` é resposta inválida (vai para a correção) | Impede que a IA "corrija" `apple` para `사과` (tradução no lugar de correção); o caminho certo é `unrecognized` (RF-013) |
 | Nível do usuário criado pela CLI | Inglês com os padrões da RN-004 (`A1`, 10, 100) | RN-005; hoje o padrão sem linha é `B1`, que só vale para a migração dos usuários existentes |
@@ -915,3 +915,62 @@ T-010 ── T-018 ── T-019                                                 
 - Remoção das colunas de `user_settings` e do padrão de idioma de forma compatível (escolhida a migração direta, §1.2).
 - Tela de administração de idiomas (idioma novo = código e configuração, RN-013).
 - Limite de custo de IA por idioma (RN-003: é global).
+
+## 11. Ajustes do feedback (critério 9, branch `feat/F-21-korean-feedback`)
+
+Decisões no FRD §12. Um PR curto, sem migração.
+
+### 11.1 Prompt `enrich_term_v4` (`application/enrichment/prompts/`)
+
+Os três arquivos passam a `v4` (as regras de português mudam a base, que vale para os dois idiomas): `prompt_version` = `enrich_term.v4.{language}`.
+
+- **Base** (`enrich_term_v4.md`): seção nova sobre o português: pt-BR como se fala no Brasil, traduzindo o sentido e não a estrutura do original (sem artigo antes do possessivo: "Minha família"); `translation_pt` lista os equivalentes comuns separados por vírgula quando o sentido cobre mais de uma palavra em português (`ciúme, inveja`); a tradução de cada frase mantém quem faz o quê; palavra sem gênero no original não ganha gênero inventado na tradução do sentido.
+- **Coreano** (`enrich_term_v4.ko.md`): o coreano omite o sujeito, então cada frase deixa claro quem faz o quê (sujeito explícito, como 저는/제가, quando a omissão deixaria a frase ambígua) e a tradução usa esse sujeito; `speech_forms` no lugar de `conjugations` (§11.2).
+- **Inglês** (`enrich_term_v4.en.md`): igual ao v3.
+
+### 11.2 Schema (`domain/enrichment_schema.py`)
+
+`KoreanConjugations` e `conjugations` saem; entra `speech_forms: KoreanSpeechForms | None`:
+
+| Campo | Tipo | Regra |
+|---|---|---|
+| `informal`, `polite`, `formal` | texto 1–50 | Presente em 해체, 해요체 e 합니다체; numa expressão, o equivalente de cada nível |
+| `informal_past`, `polite_past`, `formal_past` | texto 1–50 ou nulo | Só verbos e adjetivos |
+
+Validação cruzada (substitui a das conjugações, §6.2):
+
+```
+precisa = algum sentido com part_of_speech em {"verb", "adjective"}
+precisa e speech_forms nulo → "speech_forms is required for verbs and adjectives"
+precisa e algum *_past nulo → "speech_forms needs the past forms for verbs and adjectives"
+precisa e canonical_form não termina em 다 → "canonical_form of a verb or adjective is the dictionary form ending in 다"
+não precisa e speech_forms presente:
+    todos os sentidos são "noun" → "speech_forms must be absent for nouns"
+    algum *_past presente → "speech_forms past forms are only for verbs and adjectives"
+    canonical_form (normalize_term) fora de {informal, polite, formal} → "speech_forms of an expression must include canonical_form as one of its levels"
+```
+
+Payload gravado: `speech_forms` no lugar de `conjugations`. Payloads antigos com `conjugations` ficam como estão (a chave é ignorada na leitura) até o reprocessamento.
+
+### 11.3 API
+
+- `EnrichmentPayloadResponse`: `conjugations` sai; entra `speech_forms: SpeechFormsResponse | None` (os seis campos; passados opcionais).
+- Cartão (`ReviewTermRef` / `TermRefView`): `speech_forms: SpeechFormsBrief | None` com `informal`, `polite`, `formal` (lidos do payload; nulo se faltar algum).
+- `just gen-client`.
+
+### 11.4 Frontend
+
+- `languages.ts`: `CONJUGATION_LABELS` sai; entra `SPEECH_FORM_LABELS` (`informal`: "Informal (해)", `polite`: "Polido (해요)", `formal`: "Formal (합니다)").
+- `CardBack`: linha com as três formas do presente e os rótulos, logo abaixo da romanização.
+- `EnrichmentView` (`KoreanFields`): tabela "Formas por nível de fala", linhas informal / polido / formal, colunas presente e (se houver) passado.
+
+### 11.5 Testes
+
+- Unitários (`test_enrichment_schema.py`): verbo com as seis formas → ok; verbo sem passado → erro; verbo sem `speech_forms` → erro; forma canônica de verbo sem 다 → erro; expressão com três formas, uma igual ao termo → ok; expressão com passado → erro; expressão sem o termo entre as formas → erro; substantivo sem `speech_forms` → ok; substantivo com formas de cópula (질투예요) → erro; `conjugations` → erro (`extra="forbid"`). `test_enrichment_prompt.py`: versão `v4`, regras novas presentes.
+- API: detalhe com `speech_forms`; payload antigo com `conjugations` → `speech_forms` nulo sem erro; cartão com as formas do presente.
+- Frontend: verso com a linha das formas; detalhe com a tabela (com e sem passado).
+
+### 11.6 Avaliação e produção
+
+- Antes do PR, com a chave local do Gemini: 소중하다, 질투, 동생 e uma expressão (감사합니다) mais 2 termos da usuária; o usuário e a usuária do coreano aprovam traduções e formas. Conferir 2 termos em inglês (regras de português na base).
+- Depois do deploy: `reenrich-legacy --language ko` (`--dry-run` antes; runbook §8.1). O comando ganhou `--language`: enfileira só os termos do idioma fora da versão atual do prompt (`terms.language` e `prompt_version` no filtro), sem edições manuais; sem o parâmetro, o comportamento da E3 (v1) não muda. Termos editados, se houver, pelo botão Reprocessar.

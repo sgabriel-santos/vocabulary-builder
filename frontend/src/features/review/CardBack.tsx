@@ -2,7 +2,12 @@ import { Link } from "@tanstack/react-router";
 
 import type { components } from "@/api/schema";
 import { SentenceAudio } from "@/features/audio/SentenceAudio";
-import { PRONUNCIATION_LABELS, SPEECH_LEVEL_LABELS } from "@/features/languages/languages";
+import {
+  PRONUNCIATION_LABELS,
+  SPEECH_FORM_LABELS,
+  SPEECH_FORM_LEVELS,
+  SPEECH_LEVEL_LABELS,
+} from "@/features/languages/languages";
 import { cn } from "@/lib/utils";
 
 import { REPROCESS_HINT } from "./labels";
@@ -61,6 +66,16 @@ export function CardBack({ card, busy, onSuspend }: CardBackProps) {
           {term.speech_level && (
             <span className="text-muted-foreground">{SPEECH_LEVEL_LABELS[term.speech_level]}</span>
           )}
+        </p>
+      )}
+      {term.speech_forms && (
+        <p className="flex flex-wrap gap-x-3 gap-y-1 text-sm" aria-label="Formas por nível de fala">
+          {SPEECH_FORM_LEVELS.map((level) => (
+            <span key={level}>
+              <span className="text-muted-foreground">{SPEECH_FORM_LABELS[level]}: </span>
+              {term.speech_forms?.[level]}
+            </span>
+          ))}
         </p>
       )}
       {back.sentence_translation && (

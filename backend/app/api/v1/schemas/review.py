@@ -20,12 +20,19 @@ class SessionSummarySchema(BaseModel):
     has_any_card: bool
 
 
+class SpeechFormsBrief(BaseModel):
+    informal: str
+    polite: str
+    formal: str
+
+
 class ReviewTermRef(BaseModel):
     id: uuid.UUID
     text: str
     language: Language
     pronunciation: str | None
     speech_level: SpeechLevel | None
+    speech_forms: SpeechFormsBrief | None
     audio: AudioRefOut
 
 

@@ -2,7 +2,9 @@
 
 - create-user <email>: cria um usuário (senha via prompt, nunca por argumento).
 - seed-dev: cria o usuário de desenvolvimento (idempotente; recusado em produção).
-- reenrich-legacy [--dry-run]: enfileira os termos enriquecidos com o prompt v1 (RF-019 da E3).
+- reenrich-legacy [--language ko] [--dry-run]: enfileira os termos enriquecidos com um prompt
+  antigo: sem idioma, os do prompt v1 (RF-019 da E3); com idioma, só os daquele idioma fora da
+  versão atual do prompt (FRD da F-21, §12).
 """
 
 import argparse
@@ -22,6 +24,7 @@ from app.application.enrichment.reenrich_legacy import enqueue_legacy, estimate_
 from app.application.languages.profile import ensure_default_language
 from app.core.config import Settings, get_settings
 from app.domain.auth import normalize_email
+from app.domain.languages import LANGUAGES, Language
 
 
 async def _create_user(settings: Settings, email: str, password: str) -> None:
@@ -78,14 +81,15 @@ def cmd_seed_dev(settings: Settings) -> int:
     return 0
 
 
-async def _reenrich_legacy(settings: Settings, *, dry_run: bool) -> str:
+async def _reenrich_legacy(settings: Settings, *, dry_run: bool, language: Language | None) -> str:
     engine = build_engine(settings)
     clock = SystemClock()
+    scope = f" ({LANGUAGES[language].name_pt.lower()})" if language else ""
     try:
         async with build_sessionmaker(engine)() as db:
             if not dry_run:
-                return f"Termos enfileirados: {await enqueue_legacy(db, clock)}"
-            estimate = await estimate_legacy(db, clock.now())
+                return f"Termos enfileirados{scope}: {await enqueue_legacy(db, clock, language)}"
+            estimate = await estimate_legacy(db, clock.now(), language)
     finally:
         await engine.dispose()
     cost = (
@@ -93,11 +97,11 @@ async def _reenrich_legacy(settings: Settings, *, dry_run: bool) -> str:
         if estimate.cost_usd is not None
         else "sem custo médio ainda"
     )
-    return f"Termos a reprocessar: {estimate.count} ({cost})"
+    return f"Termos a reprocessar{scope}: {estimate.count} ({cost})"
 
 
-def cmd_reenrich_legacy(settings: Settings, *, dry_run: bool) -> int:
-    print(asyncio.run(_reenrich_legacy(settings, dry_run=dry_run)))
+def cmd_reenrich_legacy(settings: Settings, *, dry_run: bool, language: Language | None) -> int:
+    print(asyncio.run(_reenrich_legacy(settings, dry_run=dry_run, language=language)))
     return 0
 
 
@@ -108,7 +112,13 @@ def main(argv: list[str] | None = None) -> int:
     create.add_argument("email")
     sub.add_parser("seed-dev", help="cria o usuário de desenvolvimento")
     reenrich = sub.add_parser(
-        "reenrich-legacy", help="enfileira os termos enriquecidos com o prompt v1"
+        "reenrich-legacy", help="enfileira os termos enriquecidos com um prompt antigo"
+    )
+    reenrich.add_argument(
+        "--language",
+        type=Language,
+        choices=list(Language),
+        help="só termos deste idioma fora da versão atual do prompt; sem ele, os do prompt v1",
     )
     reenrich.add_argument(
         "--dry-run", action="store_true", help="só mostra a quantidade e o custo estimado"
@@ -119,7 +129,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "create-user":
         return cmd_create_user(settings, args.email)
     if args.command == "reenrich-legacy":
-        return cmd_reenrich_legacy(settings, dry_run=args.dry_run)
+        return cmd_reenrich_legacy(settings, dry_run=args.dry_run, language=args.language)
     return cmd_seed_dev(settings)
 
 

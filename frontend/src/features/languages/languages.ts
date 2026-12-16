@@ -16,7 +16,7 @@ export const FLAGS: Record<Language, FlagComponent> = {
 };
 
 export type SpeechLevel = components["schemas"]["SpeechLevel"];
-export type Conjugations = components["schemas"]["ConjugationsResponse"];
+export type SpeechForms = components["schemas"]["SpeechFormsResponse"];
 
 export const PRONUNCIATION_LABELS: Record<Language, string> = {
   en: "Pronúncia (IPA)",
@@ -29,11 +29,13 @@ export const SPEECH_LEVEL_LABELS: Record<SpeechLevel, string> = {
   honorific: "Honorífico",
 };
 
-export const CONJUGATION_LABELS: Record<keyof Conjugations, string> = {
-  dictionary: "Dicionário",
-  present_polite: "Presente polido",
-  past_polite: "Passado polido",
-  formal: "Formal",
+export const SPEECH_FORM_LEVELS = ["informal", "polite", "formal"] as const;
+export type SpeechFormLevel = (typeof SPEECH_FORM_LEVELS)[number];
+
+export const SPEECH_FORM_LABELS: Record<SpeechFormLevel, string> = {
+  informal: "Informal (해)",
+  polite: "Polido (해요)",
+  formal: "Formal (합니다)",
 };
 
 // Usado enquanto /languages não carregou, para não exibir o código ("ko") na tela.

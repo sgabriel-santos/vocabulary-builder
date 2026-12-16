@@ -105,14 +105,36 @@ async def test_english_and_korean_payload_fields(
 
     assert en["pronunciation"] == "/ɡɪv ʌp/"  # noqa: RUF001
     assert (
-        en["inflections"] is not None and en["conjugations"] is None and en["speech_level"] is None
+        en["inflections"] is not None and en["speech_forms"] is None and en["speech_level"] is None
     )
     assert (ko["pronunciation"], ko["inflections"], ko["speech_level"]) == (
         "meokda",
         None,
         "polite",
     )
-    assert ko["conjugations"]["formal"] == "먹습니다"
+    assert ko["speech_forms"]["formal"] == "먹습니다"
+    assert ko["speech_forms"]["formal_past"] == "먹었습니다"
+
+
+async def test_korean_payload_from_before_speech_forms_has_none(
+    auth_client: AsyncClient, db_session: AsyncSession, user: User
+) -> None:
+    await make_user_language(db_session, user, Language.KO, active=False)
+    korean = await _term(db_session, user, "먹다", speech_forms=None)
+    enrichment = await db_session.scalar(
+        select(TermEnrichment).where(TermEnrichment.term_id == korean.id)
+    )
+    assert enrichment is not None
+    enrichment.payload = {
+        **enrichment.payload,
+        "conjugations": {"dictionary": "먹다", "present_polite": "먹어요"},
+    }
+    await db_session.flush()
+
+    ko = (await _detail(auth_client, korean))["enrichment"]["payload"]
+
+    assert ko["speech_forms"] is None
+    assert "conjugations" not in ko
 
 
 async def test_review_card_of_a_korean_term_has_romanization_and_speech_level(
@@ -132,6 +154,11 @@ async def test_review_card_of_a_korean_term_has_romanization_and_speech_level(
     assert card["term"]["language"] == "ko"
     assert card["term"]["pronunciation"] == "meokda"
     assert card["term"]["speech_level"] == "honorific"
+    assert card["term"]["speech_forms"] == {
+        "informal": "먹어",
+        "polite": "먹어요",
+        "formal": "먹습니다",
+    }
     assert card["front"] is None or "pronunciation" not in card["front"]
     assert card["back"]["senses"][0]["definition"] == "pôr comida na boca e engolir"
 

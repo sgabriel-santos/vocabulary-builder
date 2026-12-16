@@ -377,7 +377,7 @@ async def test_detail_of_ready_term_has_enrichment_sentences_and_senses(
         "pronunciation",
         "senses",
         "inflections",
-        "conjugations",
+        "speech_forms",
         "speech_level",
         "register",
         "cefr_level",

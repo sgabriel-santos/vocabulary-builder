@@ -89,11 +89,14 @@ def korean_enrichment_response(canonical: str = "먹다", **overrides: Any) -> d
         for i in range(1, 4)
     ]
     response["romanization"] = "meokda"
-    response["conjugations"] = {
-        "dictionary": canonical,
-        "present_polite": f"{canonical[:-1]}어요",
-        "past_polite": f"{canonical[:-1]}었어요",
-        "formal": f"{canonical[:-1]}습니다",
+    stem = canonical[:-1]
+    response["speech_forms"] = {
+        "informal": f"{stem}어",
+        "polite": f"{stem}어요",
+        "formal": f"{stem}습니다",
+        "informal_past": f"{stem}었어",
+        "polite_past": f"{stem}었어요",
+        "formal_past": f"{stem}었습니다",
     }
     return response | overrides
 

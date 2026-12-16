@@ -70,7 +70,7 @@ describe("EnrichmentView", () => {
     expect(screen.getByText("Sentidos")).toBeInTheDocument();
   });
 
-  it("coreano mostra romanização, conjugações e nível de fala", () => {
+  it("coreano mostra romanização, formas por nível de fala e nível de fala", () => {
     render(
       <EnrichmentView
         language="ko"
@@ -78,11 +78,13 @@ describe("EnrichmentView", () => {
           pronunciation: "meogda",
           inflections: null,
           speech_level: "polite",
-          conjugations: {
-            dictionary: "먹다",
-            present_polite: "먹어요",
-            past_polite: "먹었어요",
+          speech_forms: {
+            informal: "먹어",
+            polite: "먹어요",
             formal: "먹습니다",
+            informal_past: "먹었어",
+            polite_past: "먹었어요",
+            formal_past: "먹었습니다",
           },
         })}
       />,
@@ -90,22 +92,38 @@ describe("EnrichmentView", () => {
 
     expect(screen.getByText("Romanização:")).toBeInTheDocument();
     expect(screen.getByText("Polido (존댓말)")).toBeInTheDocument();
-    expect(screen.getByText("Conjugações")).toBeInTheDocument();
-    for (const text of ["Dicionário", "먹어요", "Passado polido", "먹습니다"]) {
-      expect(screen.getByText(text)).toBeInTheDocument();
-    }
+    expect(screen.getByText("Formas por nível de fala")).toBeInTheDocument();
+    const formal = screen.getByRole("row", { name: /Formal \(합니다\)/ });
+    expect(formal).toHaveTextContent("먹습니다");
+    expect(formal).toHaveTextContent("먹었습니다");
+    expect(screen.getByRole("columnheader", { name: "Passado" })).toBeInTheDocument();
     expect(screen.queryByText("Formas")).not.toBeInTheDocument();
   });
 
-  it("coreano sem conjugações omite a seção", () => {
+  it("expressão coreana mostra só o presente de cada nível", () => {
     render(
       <EnrichmentView
         language="ko"
-        payload={payload({ inflections: null, conjugations: null, speech_level: null })}
+        payload={payload({
+          inflections: null,
+          speech_forms: { informal: "고마워", polite: "고마워요", formal: "감사합니다" },
+        })}
       />,
     );
 
-    expect(screen.queryByText("Conjugações")).not.toBeInTheDocument();
+    expect(screen.getByRole("row", { name: /Informal \(해\)/ })).toHaveTextContent("고마워");
+    expect(screen.queryByRole("columnheader", { name: "Passado" })).not.toBeInTheDocument();
+  });
+
+  it("coreano sem formas por nível de fala omite a seção", () => {
+    render(
+      <EnrichmentView
+        language="ko"
+        payload={payload({ inflections: null, speech_forms: null, speech_level: null })}
+      />,
+    );
+
+    expect(screen.queryByText("Formas por nível de fala")).not.toBeInTheDocument();
   });
 
   it("mostra a definição exibida do sentido", () => {

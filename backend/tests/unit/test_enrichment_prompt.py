@@ -23,7 +23,7 @@ def _occurrence(sentence: str | None, minutes: int, text: str = "gave up") -> Oc
 
 
 def test_system_prompt_is_loaded_from_versioned_file() -> None:
-    assert prompt_version(Language.KO) == "enrich_term.v3.ko"
+    assert prompt_version(Language.KO) == "enrich_term.v4.ko"
     assert "occurrence_senses" in system_prompt(Language.EN)
     assert 'Each example sentence has "sense"' in system_prompt(Language.EN)
     assert "{language_name}" not in system_prompt(Language.EN)
@@ -37,6 +37,15 @@ def test_system_prompt_has_only_the_section_of_the_language() -> None:
     assert "## Korean" in korean and "romanization" in korean
     assert "## English" not in korean and "ipa_us" not in korean
     assert "learning Korean" in korean
+
+
+def test_system_prompt_has_the_portuguese_rules_and_korean_speech_forms() -> None:
+    english, korean = system_prompt(Language.EN), system_prompt(Language.KO)
+
+    assert "## Brazilian Portuguese" in english and "## Brazilian Portuguese" in korean
+    assert '"speech_forms"' in korean and "conjugations" not in korean
+    assert "speech_forms" not in english
+    assert "leaves out the subject" in korean
 
 
 def test_system_prompt_file_is_read_once_per_language() -> None:

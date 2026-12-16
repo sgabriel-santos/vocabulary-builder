@@ -25,6 +25,7 @@ const NEXT = reviewCard({
     language: "en",
     pronunciation: null,
     speech_level: null,
+    speech_forms: null,
     audio: NO_AUDIO,
   },
   front: { text: "I went to the bank.", highlight: [14, 18], kind: "occurrence", audio: NO_AUDIO },
@@ -269,6 +270,7 @@ describe("ReviewSession", () => {
         language: "en",
         pronunciation: null,
         speech_level: null,
+        speech_forms: null,
         audio: NO_AUDIO,
       },
       front: null,
@@ -427,6 +429,7 @@ describe("ReviewSession — áudio", () => {
       language: "en",
       pronunciation: "/ɡɪv ʌp/",
       speech_level: null,
+      speech_forms: null,
       audio: ready("term"),
     },
     front: {
@@ -459,6 +462,7 @@ describe("ReviewSession — áudio", () => {
       language: "en",
       pronunciation: null,
       speech_level: null,
+      speech_forms: null,
       audio: ready("t2"),
     },
     front: {

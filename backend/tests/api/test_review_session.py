@@ -131,6 +131,7 @@ async def test_new_card_with_front_back_and_intervals(
         "language": "en",
         "pronunciation": IPA,
         "speech_level": None,
+        "speech_forms": None,
         "audio": NO_AUDIO,
     }
     assert shown["front"] == {
