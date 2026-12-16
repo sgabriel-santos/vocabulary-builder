@@ -2,7 +2,7 @@
 
 > Bloco **em espera** do [plano de entregas](../delivery-plan.md#em-espera--lacuna-múltipla-escolha-e-progressão-de-exercício) (lacuna, múltipla escolha e progressão). Funcionalidade: **F-08** (tipos de exercício e progressão), sem a produção escrita. Resolve a **q9** do overview (regra de progressão entre tipos de exercício). Fluxo completo: este FRD é seguido de `feature-blueprint`.
 > Depende da E2 ([FRD do enriquecimento](../term-enrichment/frd-term-enrichment.md)), da E3 ([FRD da revisão](../spaced-repetition/frd-spaced-repetition.md)), da E4 ([FRD do áudio](../term-audio/frd-term-audio.md)) e da F-21 ([FRD de vários idiomas](../multi-language/frd-multi-language.md)); referências como "RN-001 da E3" apontam para esses documentos.
-> **Versão 1.0 (2026-12-15).**
+> **Versão 1.1 (2026-12-16).** Ajustes do blueprint: a escuta respeita a reprodução automática (RF-007, RN-015) e o desfazer mantém a frase de lacuna já gerada (RN-010, §6.3).
 
 ## 1. Visão Geral
 
@@ -50,7 +50,7 @@ O objetivo é levar cada termo do reconhecimento passivo à produção ativa, de
 
 ### Escuta
 
-**RF-007 — Frente da escuta.** A frente mostra só o controle de áudio da frase da frente (RN-001 da E3), sem o termo nem o texto da frase. O áudio toca sozinho quando o cartão aparece, mesmo com a reprodução automática desligada (RF-010 da E4), e pode ser repetido, inclusive a 0,75× (RF-008 da E4).
+**RF-007 — Frente da escuta.** A frente mostra só o controle de áudio da frase da frente (RN-001 da E3), sem o termo nem o texto da frase. O áudio toca sozinho quando o cartão aparece se a reprodução automática de frases estiver ligada (RF-010 da E4); desligada, a frente mostra o botão de tocar em destaque e nada toca sem um toque do usuário. O áudio pode ser repetido, inclusive a 0,75× (RF-008 da E4).
 
 **RF-008 — Revelar a escuta.** Revelar a escuta mostra o termo e a frase escrita, como na frente do reconhecimento, seguidos do verso. O usuário se autoavalia, como no reconhecimento.
 
@@ -132,7 +132,7 @@ O acerto vale Hard em revisão porque escolher entre opções é mais fácil que
 
 **RN-009 — Quando gerar distratores.** Só são gerados distratores para termos com cartão **não suspenso** no degrau 1 e sem distratores válidos. Termos com cartão nos degraus 2 e 3 não geram distratores; se o cartão descer depois, eles são gerados nesse momento (até lá, RN-003).
 
-**RN-010 — Quando gerar a frase de lacuna.** Só é gerada frase de lacuna para cartão **não suspenso** no degrau 3 sem frase guardada. Cada cartão guarda **no máximo uma** frase não usada. A frase é usada quando uma nota é registrada com ela; desfazer essa nota a devolve como não usada (RF-014).
+**RN-010 — Quando gerar a frase de lacuna.** Só é gerada frase de lacuna para cartão **não suspenso** no degrau 3 sem frase guardada. Só se gera frase para cartão **sem nenhuma** frase não usada; com mais de uma (depois de um desfazer), a lacuna usa a mais antiga. A frase é usada quando uma nota é registrada com ela; desfazer essa nota a devolve como não usada (RF-014), e a frase seguinte, se já gerada, continua guardada para a próxima lacuna.
 
 **RN-011 — Material guardado.** Distratores e frase de lacuna ficam guardados até serem usados (frase) ou invalidados, inclusive quando o cartão muda de degrau ou o exercício é trocado (RF-003). São **descartados** quando o enriquecimento do termo muda (reprocessamento, edição do enriquecimento ou do texto do termo, RF-003, RF-004 e RF-007 da E2), e então gerados de novo se o cartão ainda estiver no degrau. Excluir ou fundir o termo apaga o material junto com o cartão.
 
@@ -151,7 +151,7 @@ O acerto vale Hard em revisão porque escolher entre opções é mais fácil que
 | Exercício | Na frente |
 |---|---|
 | Múltipla escolha e reconhecimento | Como hoje (RF-010 da E4) |
-| Escuta | Só a frase, sempre (RF-007) |
+| Escuta | Só a frase, se a reprodução automática de frases estiver ligada (RF-007) |
 | Lacuna | Nenhum áudio; o da frase completa vem depois do envio (RF-011) |
 
 **RN-016 — Isolamento por usuário.** Distratores, frases de lacuna, áudios e registros pertencem ao usuário dono do termo e só são servidos para a sessão dele.
@@ -236,7 +236,7 @@ O acerto vale Hard em revisão porque escolher entre opções é mais fácil que
 | Gerando | IA ok + áudio pronto | Pronta |
 | Gerando | Falha, limite de custo ou trava do TTS | Continua pendente; cartão cai para reconhecimento até ficar pronta |
 | Pronta | Nota registrada na lacuna | Usada; nova frase pedida se o cartão continuar no degrau 3 |
-| Usada | Desfazer a nota | Pronta de novo |
+| Usada | Desfazer a nota | Pronta de novo, e é a próxima apresentada; a frase seguinte, se já gerada, continua guardada |
 | Pronta | Enriquecimento muda | Descartada; nova frase pedida se o cartão estiver no degrau 3 |
 | Pronta | Cartão sai do degrau, é suspenso ou o exercício é trocado | Continua pronta |
 
@@ -284,7 +284,7 @@ O acerto vale Hard em revisão porque escolher entre opções é mais fácil que
 1. Um cartão novo aparece como múltipla escolha; com a estabilidade entre 7 e 21 dias, alterna escuta e reconhecimento, começando pela escuta; com 21 dias ou mais, aparece como lacuna. Mudar um limiar muda o exercício na hora.
 2. A múltipla escolha mostra 4 opções em pt-BR, com a certa correspondendo ao sentido em destaque no verso, e nenhum distrator é tradução de outro sentido do termo.
 3. Acertar a múltipla escolha num cartão novo sugere Good e o cartão se forma pelos passos normais; acertar em revisão sugere Hard; errar sugere Again.
-4. A escuta toca a frase sozinha, sem mostrar texto, e revelar mostra a frase e o verso.
+4. A escuta toca a frase sozinha quando a reprodução automática de frases está ligada (desligada, espera o toque), sem mostrar texto, e revelar mostra a frase e o verso.
 5. A lacuna aceita a forma exata (Good), outra forma ou um erro de digitação (Hard), acerto com dica (Hard) e recusa o resto (Again); com termo separável, aparecem frases com a forma separada (*give it up*) em várias gerações.
 6. No coreano, a lacuna aceita a forma de dicionário como "quase", recusa romanização e mantém as partículas visíveis.
 7. "Trocar para reconhecimento" funciona nos três exercícios, sem penalidade, e a mesma frase de lacuna reaparece na próxima vez.
