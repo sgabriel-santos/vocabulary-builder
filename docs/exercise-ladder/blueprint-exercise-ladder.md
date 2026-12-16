@@ -771,6 +771,7 @@ A F-08 vai num único PR (`feat/F-08-exercise-ladder`). Cada sessão roda numa c
   - `hint_mask`: `gave` → `g___`; `up` → `u_`; `포기했어요` → `포____`; parte com espaço mantém o espaço.
   - `gap_segments`/`expected_display`: 1, 2 e 3 partes; parte no início e no fim da frase.
 - **Complexidade**: Alta.
+- **Ajuste na implementação**: `hint_mask("안 들어요")` devolve `안 ___` (primeira sílaba visível e um `_` por sílaba restante, 3), e não `안 __` como no exemplo da §6.4, que contradizia a própria regra. Um teste a mais: duas edições (`gaex`) → `wrong`.
 
 #### T-002 — Schemas e validação das respostas da IA
 

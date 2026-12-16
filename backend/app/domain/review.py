@@ -44,7 +44,10 @@ class FrontKind(StrEnum):
 
 
 class ExerciseType(StrEnum):
+    MULTIPLE_CHOICE = "multiple_choice"
+    LISTENING = "listening"
     RECOGNITION = "recognition"
+    GAP = "gap"
 
 
 class RatingSource(StrEnum):
@@ -591,8 +594,11 @@ def back_layout(
     senses: Sequence[SenseContent],
     choice: FrontChoice | None,
     ai_sentences: Sequence[AiSentenceSource],
+    highlight_sense: int | None = None,
 ) -> BackLayout:
-    sense = None if choice is None else choice.sense_index
+    sense = highlight_sense
+    if sense is None and choice is not None:
+        sense = choice.sense_index
     highlighted = sense if sense is not None and 0 <= sense < len(senses) else None
     order = list(range(len(senses)))
     if highlighted is not None:
