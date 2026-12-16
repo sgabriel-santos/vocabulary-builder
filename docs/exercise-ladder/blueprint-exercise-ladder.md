@@ -589,7 +589,8 @@ linhas com revisão antiga de termos não desejados (status != generating) → D
 -- frases de lacuna (por cartão)
 DELETE não usadas (used_at IS NULL) com revisão antiga e status != generating      (RN-011)
 DELETE pending de cartões não (elegível AND tier3)
-UPDATE failed (revisão atual, não usadas) com updated_at < início do dia → pending, attempts = 0
+UPDATE failed (revisão atual, não usadas, de cartões elegíveis tier3) com updated_at < início do dia → pending, attempts = 0
+   (nota da sessão 3: sem o filtro de cartão desejado, um `failed` de cartão que saiu do degrau virava `pending` e podia ser gerado antes do próximo DELETE)
 cartões elegíveis tier3 sem nenhuma não usada com revisão atual (qualquer status) → INSERT pending
 ```
 
