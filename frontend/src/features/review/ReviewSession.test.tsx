@@ -140,6 +140,8 @@ describe("ReviewSession", () => {
     await user.keyboard(" ");
 
     expect(screen.getByText("to stop doing something")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Good/ })).toHaveAttribute("data-filled", "true");
+    expect(screen.getByRole("button", { name: /Hard/ })).not.toHaveAttribute("data-filled");
   });
 
   it("frase da IA sem sentido: tradução da frase, todos os sentidos e a dica", async () => {

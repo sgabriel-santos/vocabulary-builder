@@ -110,6 +110,21 @@ describe("múltipla escolha", () => {
     );
   });
 
+  it("com sugestão, só a sugerida fica preenchida", async () => {
+    serveSession(session(multipleChoiceCard()));
+    captureReveal(ok({ correct_index: 0, suggested_rating: "hard" }));
+    const { user } = await render();
+
+    await user.click(screen.getByRole("button", { name: "desistir" }));
+
+    await screen.findByText("to stop doing something");
+    expect(screen.getByRole("button", { name: /Hard.*sugerida/ })).toHaveAttribute(
+      "data-filled",
+      "true",
+    );
+    expect(screen.getByRole("button", { name: /Good/ })).not.toHaveAttribute("data-filled");
+  });
+
   it("erro: escolhida vermelha, certa verde e sugerida Again", async () => {
     serveSession(session(multipleChoiceCard()));
     captureReveal(ok({ correct_index: 0, suggested_rating: "again" }));

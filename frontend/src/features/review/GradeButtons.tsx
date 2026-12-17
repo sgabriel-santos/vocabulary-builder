@@ -21,16 +21,20 @@ export function GradeButtons({ intervals, disabled, suggested, onGrade }: GradeB
         {RATINGS.map(({ value, label }) => {
           const interval = formatInterval(intervals[value]);
           const isSuggested = value === suggested;
+          // Com sugestão, só ela fica preenchida: o Good preenchido de sempre puxava o olho
+          // para longe da nota sugerida.
+          const filled = suggested ? isSuggested : value === "good";
           return (
             <Button
               key={value}
-              variant={value === "again" ? "destructive" : value === "good" ? "default" : "outline"}
+              variant={value === "again" ? "destructive" : filled ? "default" : "outline"}
               aria-label={`${label} · ${interval}${isSuggested ? ` · ${SUGGESTED_LABEL}` : ""}`}
               disabled={disabled}
               data-suggested={isSuggested || undefined}
+              data-filled={filled || undefined}
               className={cn(
                 "h-14 flex-col gap-0.5",
-                isSuggested && "ring-primary ring-2 ring-offset-2",
+                filled && value === "again" && "bg-destructive hover:bg-destructive/80 text-white",
               )}
               onClick={() => {
                 onGrade(value);
