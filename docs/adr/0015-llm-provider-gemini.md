@@ -44,3 +44,12 @@ Com vários idiomas de estudo ([ADR 0019](0019-study-languages-as-courses.md)), 
 - **Definição em pt-BR:** cada sentido traz `definition` no idioma estudado e `definition_pt`; quem está em A1/A2 vê a de pt-BR.
 - **Avaliação do coreano:** a seção do coreano exige Hangul e o registro polido (해요체); uma frase romanizada recebe o pedido para reescrever em Hangul.
 - **Qualidade conferida antes de fechar o prompt:** 4 termos coreanos reais (`안녕하세요`, `남자친구`, `친구`, `친절`) avaliados pela usuária do coreano (critério 2 do FRD), sem ajuste no prompt. Custo medido: ~US$ 0,0015 por termo coreano (2,5 s), contra ~US$ 0,0018 do inglês.
+
+## Atualização (F-08, 2026-12-16)
+
+O material da escada de exercícios usa o mesmo provedor e o mesmo modelo, chamado pelo worker (ADR 0014):
+
+- **Operações** `distractors`, `distractors_repair`, `gap_sentence` e `gap_sentence_repair` em `provider_call_logs`. O custo entra no mesmo limite diário; uma resposta inválida recebe uma chamada de correção com o erro, como no enriquecimento.
+- **Prompts por idioma** (`distractors_v1.md`, `gap_sentence_v1.md` + `.en.md` / `.ko.md`), com versão gravada no material (`distractors.v1.en`, `gap_sentence.v1.ko`).
+- **Validação local** além do schema: distratores distintos, curtos (uma alternativa, sem vírgula) e que não são tradução do termo; frase de lacuna com as partes localizadas em ordem na frase, sem cobrir a frase inteira, sem repetir frases do cartão, com a forma de dicionário igual ao termo. No coreano, cada palavra das partes precisa começar pela consoante inicial de uma palavra do termo (barra sinônimos e advérbios dentro da lacuna, aceita radicais irregulares); no inglês, a última palavra de uma expressão precisa estar nas partes.
+- **Qualidade conferida com amostras** (11 termos, 6 em inglês e 5 em coreano, 3 frases cada), com dois ajustes de prompt antes de fechar. Custo medido: ~US$ 0,0002 por conjunto de distratores e ~US$ 0,0005 por frase de lacuna.

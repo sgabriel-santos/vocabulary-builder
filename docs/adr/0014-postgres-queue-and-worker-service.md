@@ -52,3 +52,13 @@ Limitações aceitas:
 - **Deploy durante uma avaliação** a perde: nada é salvo, como numa falha; o usuário envia de novo.
 - **Reinício do worker durante uma síntese da `api`:** o `reset_interrupted_audio` da partida devolve para `pending` também o clip que a `api` está sintetizando, e o worker pode sintetizá-lo de novo (custo de um áudio a mais, zero dentro da franquia). É raro. Para não perder o arquivo, o descarte do resultado só apaga o arquivo quando o clip não existe mais; se ele existe com outro `processing_id`, a outra reserva grava a mesma chave.
 - **Queda só da `api` durante uma síntese:** o clip fica `generating` até a próxima partida do worker, que é quem devolve clips interrompidos para a fila. Num deploy os dois reiniciam; numa queda isolada da `api`, `dc restart worker` resolve (runbook, seção 10.4).
+
+## Atualização (F-08, 2026-12-16)
+
+A escada de exercícios ([FRD](../exercise-ladder/frd-exercise-ladder.md), [blueprint](../exercise-ladder/blueprint-exercise-ladder.md)) gera material com a IA antes da revisão: distratores da múltipla escolha e frases da lacuna. Seguiu o padrão do áudio:
+
+- **O material é o item da fila.** `term_distractors` (um por termo) e `gap_sentences` (várias por cartão) têm `pending → generating → ready | failed`, `queued_at` e `processing_id`, com reserva por `FOR UPDATE SKIP LOCKED` e gravação só se o `processing_id` bater. Cada linha guarda a `terms.enrichment_revision` de origem, que sobe a cada mudança do enriquecimento, e só vale se for igual à atual.
+- **Reconciliação, sem gatilhos nos casos de uso:** a cada `WORKER_POLL_SECONDS`, junto com a do áudio, o worker cria os itens pendentes dos cartões no degrau certo (distratores no degrau 1, frase de lacuna no 3) e apaga os que não servem mais (degrau mudou, enriquecimento novo). Material `failed` volta à fila no dia seguinte (horário de Brasília), sem retentativa em laço; até lá o cartão cai no reconhecimento.
+- **Ordem do laço:** enriquecimento → reconciliação → um item de material → um áudio. O enriquecimento continua com prioridade; o material vem antes do áudio porque o áudio da frase de lacuna depende dela. O limite diário de custo vale para o material como para o enriquecimento.
+- **Frases usadas ficam guardadas** (o histórico as referencia e o prompt recebe as últimas 5 do cartão para variar); o áudio só é mantido para as não usadas e a última usada de cada cartão.
+- Continua sem tabela genérica de jobs.
