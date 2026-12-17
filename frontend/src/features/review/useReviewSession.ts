@@ -30,6 +30,8 @@ interface CardState {
   reveal: ExerciseReveal | null;
   switched: boolean;
   chosenIndex: number | null;
+  hints: string[] | null;
+  gapParts: string[] | null;
 }
 
 /**
@@ -107,6 +109,8 @@ export function useReviewSession(extend: boolean) {
       reveal: null,
       switched: false,
       chosenIndex: null,
+      hints: null,
+      gapParts: null,
       ...(previous?.key === cardKey ? previous : {}),
       ...patch,
     }));
@@ -140,6 +144,31 @@ export function useReviewSession(extend: boolean) {
     });
   }
 
+  function requestHint() {
+    const t = target();
+    if (!t || busy || answered || exercise?.type !== "gap") return;
+    actions.hint(t, exercise.gap_sentence_id, (hints) => {
+      update({ hints });
+    });
+  }
+
+  function submitGap(parts: string[]) {
+    const t = target();
+    if (!t || busy || answered || exercise?.type !== "gap") return;
+    actions.reveal(
+      t,
+      {
+        kind: "gap",
+        gap_sentence_id: exercise.gap_sentence_id,
+        parts,
+        hint_used: current?.hints != null,
+      },
+      (data) => {
+        update({ answered: true, reveal: data, gapParts: parts });
+      },
+    );
+  }
+
   function switchToRecognition() {
     const t = target();
     if (!t || busy || answered) return;
@@ -171,7 +200,8 @@ export function useReviewSession(extend: boolean) {
                       ? current?.chosenIndex
                       : undefined,
                   gap_sentence_id: presented.type === "gap" ? presented.gap_sentence_id : undefined,
-                  hint_used: false,
+                  parts: presented.type === "gap" && !switched ? current?.gapParts : undefined,
+                  hint_used: current?.hints != null,
                 },
         },
       },
@@ -237,10 +267,14 @@ export function useReviewSession(extend: boolean) {
     recognition,
     exerciseReveal: current?.reveal ?? null,
     chosenIndex: current?.chosenIndex ?? null,
+    hints: current?.hints ?? null,
+    gapParts: current?.gapParts ?? null,
     revealFailed: cardKey !== null && actions.failedKey === cardKey,
     reveal,
     choose,
     switchToRecognition,
+    requestHint,
+    submitGap,
     submit,
     submitting: busy,
     saveFailed: cardKey !== null && failedKey === cardKey && !grade.isPending,

@@ -1,21 +1,28 @@
 import { Undo2Icon } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 
 import { $api } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { audioPlayer } from "@/features/audio/audio-player";
 import { prefetchAudio } from "@/features/audio/prefetch";
-import { type AutoplayMode, useAutoplay } from "@/features/audio/useAutoplay";
+import {
+  type AutoplayMode,
+  useAutoplay,
+  useAutoplayAfterAnswer,
+} from "@/features/audio/useAutoplay";
 
 import { CardBack } from "./CardBack";
 import { CardFront } from "./CardFront";
 import { CardMenu } from "./CardMenu";
 import { GradeButtons } from "./GradeButtons";
 import { GradeHelp } from "./GradeHelp";
+import { languagesQueryOptions } from "@/features/languages/useLanguages";
+import { GapFront } from "./exercises/GapFront";
+import { GapResult } from "./exercises/GapResult";
 import { ListeningFront } from "./exercises/ListeningFront";
 import { MultipleChoiceFront } from "./exercises/MultipleChoiceFront";
-import { SwitchButton } from "./exercises/SwitchButton";
-import { NON_RECOGNITION_NOTICE, REVEAL_ERROR_MESSAGE, SAVE_ERROR_MESSAGE } from "./labels";
+import { REVEAL_ERROR_MESSAGE, SAVE_ERROR_MESSAGE } from "./labels";
 import { SessionSummary } from "./SessionSummary";
 import { useReviewHotkeys } from "./useReviewHotkeys";
 import type { ReviewCard } from "./session-query";
@@ -50,6 +57,10 @@ export function ReviewSession({ extend }: { extend: boolean }) {
     reveal,
     choose,
     switchToRecognition,
+    requestHint,
+    submitGap,
+    hints,
+    gapParts,
     submit,
     submitting,
     saveFailed,
@@ -77,6 +88,13 @@ export function ReviewSession({ extend }: { extend: boolean }) {
     front: frontAudios(card).front,
     settings: settings.data,
   });
+  useAutoplayAfterAnswer({
+    cardKey,
+    answered: answered && exercise?.type === "gap" && !switched,
+    audio: exerciseReveal?.gap_audio,
+    settings: settings.data,
+  });
+  const languages = useQuery(languagesQueryOptions());
   // Cada resposta traz a sessão nova: aquece o cartão atual e o próximo provável (RF-009).
   const data = session.data;
   useEffect(() => {
@@ -211,12 +229,36 @@ export function ReviewSession({ extend }: { extend: boolean }) {
         </>
       );
     }
+    if (exercise.type !== "gap") return null;
+    if (!answered || !exerciseReveal) {
+      return (
+        <GapFront
+          key={cardKey}
+          exercise={exercise}
+          language={languages.data?.active}
+          hints={hints}
+          disabled={submitting}
+          onHint={requestHint}
+          onSubmit={submitGap}
+          onSwitch={switchToRecognition}
+        />
+      );
+    }
     return (
       <>
-        <p role="status" className="text-muted-foreground">
-          {NON_RECOGNITION_NOTICE}
-        </p>
-        <SwitchButton disabled={submitting} onSwitch={switchToRecognition} />
+        <GapResult
+          exercise={exercise}
+          reveal={exerciseReveal}
+          parts={gapParts ?? []}
+          language={languages.data?.active}
+        />
+        <CardBack
+          term={exerciseReveal.term}
+          back={exerciseReveal.back}
+          leech={card.leech}
+          busy={submitting}
+          onSuspend={suspend}
+        />
       </>
     );
   }

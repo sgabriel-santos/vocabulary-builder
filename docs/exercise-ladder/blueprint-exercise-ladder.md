@@ -892,6 +892,7 @@ A F-08 vai num único PR (`feat/F-08-exercise-ladder`). Cada sessão roda numa c
 - **Critério de aceite**: RF-009, RF-010, RF-011, RF-012 (Enter), RN-014 (sem romanização na frente), RN-015, critérios 5, 6, 11, 12 (parte automatizável).
 - **Testes**: 2 partes → 2 campos; Enter no 1º foca o 2º, no 2º envia; Enter durante composição (`isComposing`) não avança; "Dica" mostra `g___`/`u_` e a nota envia `hint_used: true`; resultado `close_form` mostra "Certo! Na frase, a forma é *gave up*"; `wrong` mostra "A resposta era …"; sem áudio antes do envio e áudio depois; Enter depois do envio registra a sugerida (foco fora dos campos); desfazer reapresenta a mesma frase; trocar mantém a frase para a próxima vez (nota com `switched`).
 - **Complexidade**: Alta.
+- **Ajuste na implementação (sessão 8)**: `useExerciseActions` ganhou `hint` (máscaras mostradas como `placeholder` dos campos; o uso da dica vai no `reveal` e na nota); `GapFront` guarda o texto digitado e `GapResult` marca cada parte comparando com `expected_parts` no cliente (igual = certo; diferente = "quase" se o resultado geral não for `wrong`, senão errado), pois o servidor devolve só o resultado geral; as partes enviadas ficam no estado do cartão (`gapParts`) para a nota; o `lang` dos campos vem do idioma ativo (`/languages`), já que `GapExercise` não traz o idioma; os textos da lacuna ficaram em `labels.ts` (`GAP_*`, `expectedLabel`) e o aviso provisório `NON_RECOGNITION_NOTICE` foi removido. Testes em `ReviewGap.test.tsx`.
 
 ### 7.7 Fase F — Validação, documentação e produção
 

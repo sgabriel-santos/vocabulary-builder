@@ -8,7 +8,10 @@ import { DELETED_MESSAGE, EXERCISE_STALE_MESSAGE, STALE_MESSAGE } from "../label
 import type { ExerciseReveal } from "../session-query";
 
 export type RevealInput =
-  { kind: "choice"; choice_index: number } | { kind: "listening" } | { kind: "switch" };
+  | { kind: "choice"; choice_index: number }
+  | { kind: "listening" }
+  | { kind: "switch" }
+  | { kind: "gap"; gap_sentence_id: string; parts: string[]; hint_used: boolean };
 
 interface Target {
   cardId: string;
@@ -22,32 +25,50 @@ interface Target {
  */
 export function useExerciseActions(refetch: () => void) {
   const mutation = $api.useMutation("post", "/api/v1/cards/{card_id}/exercise/reveal");
+  const hintMutation = $api.useMutation("post", "/api/v1/cards/{card_id}/exercise/hint");
   const [failedKey, setFailedKey] = useState<string | null>(null);
+
+  function handleError(target: Target) {
+    return (error: unknown) => {
+      const code = extractApiError(error)?.code;
+      if (code === "card_stale" || code === "exercise_stale" || code === "card_not_found") {
+        toast(
+          code === "card_stale"
+            ? STALE_MESSAGE
+            : code === "exercise_stale"
+              ? EXERCISE_STALE_MESSAGE
+              : DELETED_MESSAGE,
+        );
+        refetch();
+      } else {
+        setFailedKey(target.cardKey);
+      }
+    };
+  }
 
   function reveal(target: Target, input: RevealInput, onSuccess: (data: ExerciseReveal) => void) {
     setFailedKey(null);
     mutation.mutate(
       { params: { path: { card_id: target.cardId } }, body: { ...input, version: target.version } },
+      { onSuccess, onError: handleError(target) },
+    );
+  }
+
+  function hint(target: Target, gapSentenceId: string, onSuccess: (hints: string[]) => void) {
+    setFailedKey(null);
+    hintMutation.mutate(
       {
-        onSuccess,
-        onError: (error) => {
-          const code = extractApiError(error)?.code;
-          if (code === "card_stale" || code === "exercise_stale" || code === "card_not_found") {
-            toast(
-              code === "card_stale"
-                ? STALE_MESSAGE
-                : code === "exercise_stale"
-                  ? EXERCISE_STALE_MESSAGE
-                  : DELETED_MESSAGE,
-            );
-            refetch();
-          } else {
-            setFailedKey(target.cardKey);
-          }
+        params: { path: { card_id: target.cardId } },
+        body: { version: target.version, gap_sentence_id: gapSentenceId },
+      },
+      {
+        onSuccess: (data) => {
+          onSuccess(data.hints);
         },
+        onError: handleError(target),
       },
     );
   }
 
-  return { reveal, pending: mutation.isPending, failedKey };
+  return { reveal, hint, pending: mutation.isPending || hintMutation.isPending, failedKey };
 }

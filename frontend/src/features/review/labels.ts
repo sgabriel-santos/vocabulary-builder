@@ -34,7 +34,6 @@ export function leechMessage(lapses: number): string {
 }
 
 export const SWITCH_TO_RECOGNITION = "Trocar para reconhecimento";
-export const NON_RECOGNITION_NOTICE = "Este exercício ainda não está disponível nesta tela.";
 
 export const MC_QUESTION = "Qual é o significado?";
 export const LISTENING_TITLE = "Ouça a frase";
@@ -43,3 +42,11 @@ export const LISTENING_REVEAL_HINT = "Toque para revelar";
 export const SUGGESTED_LABEL = "sugerida";
 export const EXERCISE_STALE_MESSAGE = "O cartão mudou. Carregando de novo.";
 export const REVEAL_ERROR_MESSAGE = "Não foi possível conferir a resposta. Tente de novo.";
+export const GAP_HINT = "Dica";
+export const GAP_SUBMIT = "Enviar";
+export const GAP_CORRECT = "Certo!";
+
+/** `{esperado}`: partes unidas por " … " (gave … up) ou a parte única. */
+export function expectedLabel(parts: readonly string[]): string {
+  return parts.join(" … ");
+}

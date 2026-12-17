@@ -127,3 +127,33 @@ export function revealResponse(
     ...overrides,
   };
 }
+
+const GAP_SENTENCE_ID = "66666666-6666-4666-8666-666666666666";
+
+/** Frase "Don't give it up now" com a lacuna de `blank_count` partes (1 ou 2). */
+export function gapCard(blankCount = 2): ReviewCard {
+  const segments =
+    blankCount === 2
+      ? [
+          { text: "Don't ", blank: null },
+          { text: null, blank: 0 },
+          { text: " it ", blank: null },
+          { text: null, blank: 1 },
+          { text: " now", blank: null },
+        ]
+      : [
+          { text: "She ", blank: null },
+          { text: null, blank: 0 },
+          { text: " smoking.", blank: null },
+        ];
+  return cardWith({
+    type: "gap",
+    gap_sentence_id: GAP_SENTENCE_ID,
+    segments,
+    blank_count: blankCount,
+    translation_pt: "Não desista agora.",
+    translation_highlight: [0, 7],
+  });
+}
+
+export const GAP_ID = GAP_SENTENCE_ID;
