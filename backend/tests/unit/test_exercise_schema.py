@@ -39,6 +39,8 @@ def test_distractors_valid() -> None:
         "not json",
         dist("a", "b", "c", extra=1),
         dist("a", "b", ""),
+        dist("tristeza, mágoa", "orgulho", "raiva"),
+        dist("tristeza", "orgulho; vaidade", "raiva"),
     ],
 )
 def test_distractors_invalid(raw: str) -> None:
@@ -107,6 +109,72 @@ def test_gap_korean_substring() -> None:
         existing_sentences=[],
     )
     assert v.parts == ((3, 8),)
+
+
+def check_ko(sentence: str, parts: list[str], term: str) -> object:
+    raw = gap(sentence, parts, dictionary_form=term, translation_pt="x", translation_term="x")
+    return validate_gap_sentence(
+        raw, language=KO, term_text=term, canonical_form=term, existing_sentences=[]
+    )
+
+
+@pytest.mark.parametrize(
+    ("sentence", "parts", "term"),
+    [
+        ("이 가방이 제 마음에 쏙 들어요.", ["마음에", "들어요"], "마음에 들다"),
+        ("음악을 들어요.", ["들어요"], "듣다"),  # irregular: 듣 → 들
+        ("오늘은 정말 더워요.", ["더워요"], "덥다"),  # irregular: 덥 → 더
+        ("저는 잘 몰라요.", ["몰라요"], "모르다"),
+    ],
+)
+def test_gap_korean_forms_of_the_term(sentence: str, parts: list[str], term: str) -> None:
+    check_ko(sentence, parts, term)
+
+
+@pytest.mark.parametrize(
+    ("sentence", "parts", "term", "foreign"),
+    [
+        ("이 가방이 제 마음에 쏙 들어요.", ["마음에 쏙 들어요"], "마음에 들다", "쏙"),
+        ("할 일이 많아서 정신이 없어요.", ["정신이 없어요"], "바쁘다", "정신이"),
+    ],
+)
+def test_gap_korean_word_outside_the_term(
+    sentence: str, parts: list[str], term: str, foreign: str
+) -> None:
+    with pytest.raises(ExerciseValidationError, match=foreign):
+        check_ko(sentence, parts, term)
+
+
+def check_en(sentence: str, parts: list[str], term: str) -> object:
+    raw = gap(sentence, parts, dictionary_form=term, translation_pt="x", translation_term="x")
+    return validate_gap_sentence(
+        raw, language=EN, term_text=term, canonical_form=term, existing_sentences=[]
+    )
+
+
+@pytest.mark.parametrize(
+    ("sentence", "parts", "term"),
+    [
+        ("Just go with the flow.", ["go with the flow"], "go with the flow"),
+        ("She went with the flow.", ["went with the flow"], "go with the flow"),
+        ("Make your mind up soon.", ["Make", "mind", "up"], "make up one's mind"),
+        ("He made up his mind.", ["made up", "mind"], "make up one's mind"),
+        ("We drank tea.", ["drank"], "drink"),
+    ],
+)
+def test_gap_english_hides_the_whole_term(sentence: str, parts: list[str], term: str) -> None:
+    check_en(sentence, parts, term)
+
+
+def test_gap_english_missing_last_word() -> None:
+    with pytest.raises(ExerciseValidationError, match="'flow'"):
+        check_en("Just go with the flow.", ["go", "with", "the"], "go with the flow")
+
+
+def test_gap_highlight_keeps_original_offsets() -> None:
+    v = check_g(gap(translation_pt="Straße: não DESISTA", translation_term="desista"))
+    s, e = v.translation_highlight
+    assert v.translation_pt[s:e] == "DESISTA"
 
 
 def test_gap_whole_sentence() -> None:

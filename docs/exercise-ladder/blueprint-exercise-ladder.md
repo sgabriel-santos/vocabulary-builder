@@ -904,6 +904,13 @@ A F-08 vai num único PR (`feat/F-08-exercise-ladder`). Cada sessão roda numa c
 - **Critério de aceite**: RN-005, RN-006 (variação junta/separada em várias gerações — critério 5), RN-014; custo próximo da estimativa do FRD.
 - **Testes**: os da T-004 e da T-006 continuam verdes.
 - **Complexidade**: Média.
+- **Resultado (2026-12-16)**: 11 termos (6 em inglês, 5 em coreano), 3 rodadas de lacuna por termo, avaliadas pelo agente a pedido do usuário. Problemas da 1ª rodada e ajustes (prompts editados na própria v1, que nunca foi para produção):
+  - opção certa da MC se entregava pelo formato ("esperar, aguardar" contra opções curtas): `correct_option` passa a usar a primeira alternativa da tradução (`short_translation`); o prompt pede distratores no mesmo formato e a validação recusa distrator com vírgula ou ponto e vírgula; distratores seguem o tipo do primeiro sentido (`drink` vinha com substantivos);
+  - lacuna com sinônimo no lugar do termo (`바쁘다` → `정신이 없어요`) e palavra de fora dentro da parte (`마음에 쏙 들어요`): o prompt pede só formas do termo e palavras de fora visíveis; no coreano, a validação recusa a parte com palavra cuja consoante inicial não está no termo (aceita radical irregular: 듣다 → 들어요);
+  - expressão partida demais (`go | with | the`, sem `flow`): o prompt mantém juntas as palavras que estão juntas, e no inglês a validação exige a última palavra da expressão em alguma parte (exceto marcadores como `one's`);
+  - coreano: frases cotidianas e coerentes, tradução fiel ao tempo verbal; destaque da tradução sem `casefold`.
+  - Ficam deslizes pontuais do modelo no português da tradução (erro de digitação, "Tome seu tempo"), visíveis só depois da resposta.
+  - Custo médio: distratores US$ 0,0002, frase de lacuna US$ 0,0005 (estimativa do FRD: 0,0005 e 0,0007). Nenhuma falha nas chamadas.
 
 #### T-014 — Documentação, ADRs e PR (manual)
 

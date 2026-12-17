@@ -1,6 +1,7 @@
 """Regras puras da escada de exercícios: degrau, escolha, múltipla escolha e lacuna. Sem I/O."""
 
 import random
+import re
 import unicodedata
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass
@@ -95,9 +96,19 @@ def in_steps(reps: int, phase: Phase) -> bool:
 # --- Múltipla escolha (RN-004, RN-007) ---
 
 
+def short_translation(translation: str) -> str:
+    """Primeira alternativa da tradução ("esperar, aguardar" → "esperar").
+
+    A opção certa com várias alternativas ficava mais longa que os distratores e se entregava
+    pelo formato.
+    """
+    first = re.split(r"[,;]", translation, maxsplit=1)[0].strip()
+    return first or translation.strip()
+
+
 def correct_option(senses: Sequence[SenseContent], highlighted: int | None) -> str:
     index = highlighted if highlighted is not None and 0 <= highlighted < len(senses) else 0
-    return senses[index].translation_pt
+    return short_translation(senses[index].translation_pt)
 
 
 def shuffled_options(correct: str, distractors: Sequence[str], seed: str) -> tuple[list[str], int]:

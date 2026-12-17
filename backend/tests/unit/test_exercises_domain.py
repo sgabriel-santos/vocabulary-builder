@@ -86,6 +86,20 @@ def test_correct_option() -> None:
     assert correct_option(SENSES, None) == "desistir"
 
 
+@pytest.mark.parametrize(
+    ("translation", "expected"),
+    [
+        ("esperar, aguardar", "esperar"),
+        ("agradar; cair no agrado de", "agradar"),
+        ("seguir o fluxo, deixar as coisas acontecerem", "seguir o fluxo"),
+        ("beber", "beber"),
+        (", estranho", ", estranho"),
+    ],
+)
+def test_correct_option_uses_first_alternative(translation: str, expected: str) -> None:
+    assert correct_option([SenseContent("v", "d", translation)], None) == expected
+
+
 def test_shuffled_options() -> None:
     d = ["a", "b", "c"]
     first, idx = shuffled_options("certa", d, "seed")

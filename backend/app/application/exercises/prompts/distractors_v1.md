@@ -4,8 +4,8 @@ You receive one {language_name} term and all of its known senses, each with its 
 
 ## Rules for the distractors
 
-- Write short translations in Brazilian Portuguese, the same kind of text as the translations of the senses.
-- Each distractor has the same grammatical type as the term (a verb for a verb, a noun for a noun, an adjective for an adjective, an expression for an expression), in the same format and a similar length as the correct translations, so the format never gives the answer away.
+- The correct option the learner sees is only the **first alternative** of a sense's translation, the text before the first comma ("esperar" for "esperar, aguardar"). Write each distractor the same way: one short alternative in Brazilian Portuguese, with no commas or semicolons, with about the same length as that first alternative, so the format never gives the answer away.
+- Each distractor has the same grammatical type as the **first** sense (a verb for a verb, a noun for a noun, an adjective for an adjective, an expression for an expression), even when other senses have another type: the correct option is usually the first sense.
 - Each distractor must be plausible for a learner who does not know the term, but wrong for **every** listed sense.
 - Do not use any of the listed translations, their parts, or synonyms or near-synonyms of any listed meaning. If a distractor could be accepted as correct in any sense, replace it.
 - The three distractors are different from each other.
