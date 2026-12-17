@@ -81,6 +81,9 @@ export function useReviewSession(extend: boolean) {
   });
   const suspendCard = useSuspendCard();
   const actions = useExerciseActions(() => {
+    // `exercise_stale` vem de edição do enriquecimento, que não muda a versão do cartão:
+    // sem zerar, o estado do exercício antigo continuaria valendo para o novo.
+    setState(null);
     void session.refetch();
   });
   const busy = grade.isPending || undoReview.isPending || suspendCard.isPending || actions.pending;

@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.adapters.db.models import Card, GapSentence
 from app.application.audio.lookup import AudioRef, audio_refs
 from app.application.exercises.errors import ExerciseStale
+from app.application.exercises.gap import evaluate_gap, gap_spans
 from app.application.exercises.view import CurrentExercise
 from app.application.review.cards import card_state, load_owned_card
 from app.application.review.dto import RecognitionExerciseView
@@ -20,7 +21,6 @@ from app.domain.exercises import (
     GAP_PARTS_MIN,
     ExerciseConfig,
     GapResult,
-    check_gap,
     expected_display,
     hint_mask,
     in_steps,
@@ -106,10 +106,6 @@ def _gap_of(exercise: CurrentExercise, gap_sentence_id: uuid.UUID) -> GapSentenc
     return exercise.gap
 
 
-def _spans(gap: GapSentence) -> list[tuple[int, int]]:
-    return [(int(a), int(b)) for a, b in gap.parts or []]
-
-
 async def reveal_exercise(
     db: AsyncSession,
     *,
@@ -151,25 +147,12 @@ async def reveal_exercise(
             return RevealView(recognition=await recognition_view(db, card, parts, audio_config))
         case RevealGap(gap_sentence_id, answer, hint_used):
             gap = _gap_of(exercise, gap_sentence_id)
-            spans = _spans(gap)
+            spans = gap_spans(gap)
             if not GAP_PARTS_MIN <= len(answer) <= GAP_PARTS_MAX or len(answer) != len(spans):
                 raise ReviewInputError(ReviewErrorCode.INVALID_GAP_PARTS, "parts")
             text = gap.text or ""
-            expected = expected_display(text, spans)
-            payload = parts.content.payload
-            others = {
-                *(gap.other_forms or []),
-                payload.get("canonical_form") or "",
-                *(payload.get("inflections") or []),
-                parts.content.term.text,
-            }
-            check = check_gap(
-                expected,
-                {o for o in others if o},
-                answer,
-                hint_used=hint_used,
-                steps=resolved.steps,
-                language=parts.language,
+            expected, check = evaluate_gap(
+                gap, parts, answer, hint_used=hint_used, steps=resolved.steps
             )
             layout = _gap_layout(parts, gap)
             voice = voice_for(audio_config, parts.language)
@@ -211,5 +194,5 @@ async def gap_hint(
         exercise_config=exercise_config,
     )
     gap = _gap_of(resolved.exercise, gap_sentence_id)
-    expected = expected_display(gap.text or "", _spans(gap))
+    expected = expected_display(gap.text or "", gap_spans(gap))
     return [hint_mask(p, resolved.card_parts.language) for p in expected]

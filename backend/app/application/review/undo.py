@@ -50,7 +50,12 @@ async def undo_review(
     if log.gap_sentence_id is not None and not log.switched:
         await db.execute(
             update(GapSentence)
-            .where(GapSentence.id == log.gap_sentence_id, GapSentence.card_id == card.id)
+            .where(
+                GapSentence.id == log.gap_sentence_id,
+                GapSentence.card_id == card.id,
+                # Só a frase que esta nota marcou (mesmo instante): uma já usada antes fica usada.
+                GapSentence.used_at == log.reviewed_at,
+            )
             .values(used_at=None)
         )
     await db.delete(log)

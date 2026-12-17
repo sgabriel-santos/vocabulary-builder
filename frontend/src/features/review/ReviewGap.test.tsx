@@ -103,6 +103,7 @@ describe("lacuna", () => {
     expect(screen.getByText("u_")).toBeVisible();
     expect(screen.getByLabelText("Lacuna 1")).toHaveAccessibleDescription("g___");
     expect(hints[0]).toEqual({ version: 3, gap_sentence_id: GAP_ID });
+    expect(screen.getByRole("button", { name: "Dica" })).toBeDisabled();
 
     await user.click(screen.getByRole("button", { name: "Enviar" }));
     await screen.findByText(/A resposta era/);

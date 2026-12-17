@@ -2,7 +2,7 @@ import type { components } from "@/api/schema";
 import { SentenceAudio } from "@/features/audio/SentenceAudio";
 import { cn } from "@/lib/utils";
 
-import { expectedLabel, GAP_CORRECT } from "../labels";
+import { expectedLabel, GAP_CLOSE_FORM, GAP_CLOSE_TYPO, GAP_CORRECT, GAP_WRONG } from "../labels";
 import type { ExerciseReveal, GapExercise } from "../session-query";
 import { GapTranslation } from "./GapFront";
 
@@ -36,9 +36,23 @@ function partState(
 function Message({ result, expected }: { result: GapResultValue; expected: string[] }) {
   const em = <em>{expectedLabel(expected)}</em>;
   if (result === "correct") return <>{GAP_CORRECT}</>;
-  if (result === "close_form") return <>Certo! Na frase, a forma é {em}</>;
-  if (result === "close_typo") return <>Quase! Era {em}</>;
-  return <>A resposta era {em}</>;
+  if (result === "close_form")
+    return (
+      <>
+        {GAP_CLOSE_FORM} {em}
+      </>
+    );
+  if (result === "close_typo")
+    return (
+      <>
+        {GAP_CLOSE_TYPO} {em}
+      </>
+    );
+  return (
+    <>
+      {GAP_WRONG} {em}
+    </>
+  );
 }
 
 const STATE_CLASS: Record<PartState, string> = {

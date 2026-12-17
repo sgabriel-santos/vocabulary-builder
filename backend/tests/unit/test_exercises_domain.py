@@ -225,6 +225,9 @@ def test_hint_mask() -> None:
     assert hint_mask("up", EN) == "u_"
     assert hint_mask("포기했어요", KO) == "포____"
     assert hint_mask("안 들어요", KO) == "안 ___"
+    assert hint_mask("don't", EN) == "d__'_"
+    assert hint_mask("well-known", EN) == "w___-_____"
+    assert hint_mask(unicodedata.normalize("NFD", "포기"), KO) == "포_"
 
 
 def test_segments() -> None:

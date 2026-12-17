@@ -85,7 +85,8 @@ export function GapFront({
                   aria-describedby={mask ? `gap-hint-${String(blank)}` : undefined}
                   lang={language}
                   maxLength={PART_MAX}
-                  disabled={disabled}
+                  // readOnly, não disabled: o campo desabilitado perde o foco durante a dica.
+                  readOnly={disabled}
                   autoCapitalize="off"
                   autoCorrect="off"
                   autoComplete="off"
@@ -121,7 +122,12 @@ export function GapFront({
         </p>
         <GapTranslation exercise={exercise} />
         <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" disabled={disabled} onClick={onHint}>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={disabled || hints !== null}
+            onClick={onHint}
+          >
             {GAP_HINT}
           </Button>
           <Button type="submit" disabled={disabled}>

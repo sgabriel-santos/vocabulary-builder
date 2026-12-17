@@ -12,6 +12,7 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.db.models import Card, GapSentence, ReviewLog
+from app.application.exercises.gap import evaluate_gap, gap_spans
 from app.application.exercises.view import mc_material
 from app.application.review.cards import (
     apply_state,
@@ -28,8 +29,6 @@ from app.domain.audio import AudioConfig
 from app.domain.exercises import (
     ExerciseConfig,
     MaterialStatus,
-    check_gap,
-    expected_display,
     in_steps,
     suggest_choice,
 )
@@ -182,23 +181,10 @@ async def _evaluate(
         return _Outcome(gap_sentence_id=gap.id)
 
     suggested = None
-    spans = [(int(a), int(b)) for a, b in gap.parts or []]
-    if len(ex.parts) == len(spans):
-        payload = parts.content.payload
-        others = {
-            *(gap.other_forms or []),
-            payload.get("canonical_form") or "",
-            *(payload.get("inflections") or []),
-            parts.content.term.text,
-        }
-        suggested = check_gap(
-            expected_display(gap.text or "", spans),
-            {o for o in others if o},
-            ex.parts,
-            hint_used=ex.hint_used,
-            steps=steps,
-            language=parts.language,
-        ).suggested
+    if len(ex.parts) == len(gap_spans(gap)):
+        suggested = evaluate_gap(gap, parts, ex.parts, hint_used=ex.hint_used, steps=steps)[
+            1
+        ].suggested
     await db.execute(
         update(GapSentence)
         .where(

@@ -18,6 +18,8 @@ function isTyping(target: EventTarget | null): boolean {
 
 // Com um botão ou link focado (Tab), o espaço é dele: num botão de áudio, toca sem revelar (RF-007).
 function isControl(target: EventTarget | null): boolean {
+  // Botão desabilitado (a opção da MC depois da resposta) não reage ao Enter: o atalho vale.
+  if (target instanceof HTMLButtonElement && target.disabled) return false;
   return target instanceof HTMLElement && ["BUTTON", "A"].includes(target.tagName);
 }
 

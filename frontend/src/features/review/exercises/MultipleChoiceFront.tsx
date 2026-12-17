@@ -41,7 +41,7 @@ export function MultipleChoiceFront({
           const state = optionState(index, chosenIndex, correctIndex);
           return (
             <Button
-              key={option}
+              key={`${String(index)}:${option}`}
               variant="outline"
               disabled={disabled || answered}
               data-result={state ?? undefined}

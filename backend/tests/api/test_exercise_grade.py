@@ -3,6 +3,7 @@
 from datetime import UTC, datetime
 from typing import Any
 
+import pytest
 from httpx import AsyncClient, Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -223,6 +224,44 @@ async def test_undo_gap_frees_the_sentence_even_with_a_newer_ready_one(
     assert exercise["gap_sentence_id"] == str(gap.id)
     assert (await _gap(db_session, gap)).used_at is None
     assert (await _gap(db_session, newer)).used_at is None
+
+
+async def test_undo_keeps_a_sentence_used_by_an_earlier_review(
+    auth_client: AsyncClient, db_session: AsyncSession, user: User
+) -> None:
+    card, gap = await _gap_card(db_session, user)
+    earlier = datetime(2026, 1, 1, tzinfo=UTC)
+    gap.used_at = earlier
+    await db_session.flush()
+    await _grade(
+        auth_client,
+        card,
+        {"presented": "gap", "gap_sentence_id": str(gap.id), "parts": ["give up"]},
+    )
+    log = await _log(db_session, card)
+
+    await auth_client.post(f"/api/v1/reviews/{log.id}/undo", json={})
+
+    assert (await _gap(db_session, gap)).used_at == earlier
+
+
+@pytest.mark.parametrize(
+    "exercise",
+    [
+        {"presented": "recognition", "switched": True},
+        {"presented": "listening", "choice_index": 0},
+        {"presented": "multiple_choice", "choice_index": 0, "hint_used": True},
+        {"presented": "multiple_choice", "parts": ["x"]},
+    ],
+)
+async def test_exercise_fields_that_do_not_match_presented_are_422(
+    auth_client: AsyncClient, db_session: AsyncSession, user: User, exercise: dict[str, Any]
+) -> None:
+    card = await make_card(db_session, await _term(db_session, user))
+
+    response = await _grade(auth_client, card, exercise)
+
+    assert response.status_code == 422
 
 
 async def test_undo_multiple_choice_restores_the_same_options(

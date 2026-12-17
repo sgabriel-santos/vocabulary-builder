@@ -45,6 +45,9 @@ export const REVEAL_ERROR_MESSAGE = "Não foi possível conferir a resposta. Ten
 export const GAP_HINT = "Dica";
 export const GAP_SUBMIT = "Enviar";
 export const GAP_CORRECT = "Certo!";
+export const GAP_CLOSE_FORM = "Certo! Na frase, a forma é";
+export const GAP_CLOSE_TYPO = "Quase! Era";
+export const GAP_WRONG = "A resposta era";
 
 /** `{esperado}`: partes unidas por " … " (gave … up) ou a parte única. */
 export function expectedLabel(parts: readonly string[]): string {

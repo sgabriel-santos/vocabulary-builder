@@ -5,9 +5,10 @@ from typing import Any
 
 from fastapi import FastAPI
 from httpx import AsyncClient
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.adapters.db.models import Term, User
+from app.adapters.db.models import Occurrence, Term, User
 from app.api.deps import exercise_config
 from app.domain.exercises import ExerciseConfig, MaterialStatus
 from app.domain.review import ExerciseType
@@ -65,6 +66,23 @@ async def test_new_card_with_distractors_is_multiple_choice(
     body = (await auth_client.get(SESSION)).json()
     assert "correct_index" not in str(body)
     assert body["card"]["card_id"] == str(card.id)
+
+
+async def test_correct_option_is_the_highlighted_sense(
+    auth_client: AsyncClient, db_session: AsyncSession, user: User
+) -> None:
+    term = await _term(db_session, user)
+    occurrence = (
+        await db_session.scalars(select(Occurrence).where(Occurrence.term_id == term.id))
+    ).one()
+    occurrence.sense_index = 1
+    await make_card(db_session, term)
+    await make_term_distractors(db_session, term)
+
+    exercise = await _exercise(auth_client)
+
+    assert "largar" in exercise["options"]
+    assert "desistir" not in exercise["options"]
 
 
 async def test_options_keep_their_order_between_reads(

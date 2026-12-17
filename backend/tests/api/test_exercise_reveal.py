@@ -370,6 +370,7 @@ async def test_hint_for_other_gap_is_exercise_stale(
     )
 
     assert response.status_code == 409
+    assert response.json()["detail"]["code"] == "exercise_stale"
 
 
 async def test_reveal_and_hint_write_nothing(
@@ -378,10 +379,11 @@ async def test_reveal_and_hint_write_nothing(
     card, gap = await _gap_card(db_session, user)
     before = await _counts(db_session)
 
-    await auth_client.post(_reveal(card), json=_gap_body(card, gap, ["give up"]))
-    await auth_client.post(
+    revealed = await auth_client.post(_reveal(card), json=_gap_body(card, gap, ["give up"]))
+    hinted = await auth_client.post(
         f"/api/v1/cards/{card.id}/exercise/hint",
         json={"version": card.version, "gap_sentence_id": str(gap.id)},
     )
 
+    assert (revealed.status_code, hinted.status_code) == (200, 200)
     assert await _counts(db_session) == before

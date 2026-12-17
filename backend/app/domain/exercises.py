@@ -201,11 +201,14 @@ def check_gap(
 
 
 def hint_mask(part: str, language: Language) -> str:
-    """Primeira letra (ou sílaba) visível, o resto `_`; espaços mantidos."""
+    """Primeira letra (ou sílaba) visível, o resto `_`; espaços e pontuação mantidos.
+
+    NFC antes, para uma sílaba coreana em jamo (NFD) contar como uma só.
+    """
     out: list[str] = []
     shown = False
-    for c in part:
-        if c.isspace():
+    for c in nfc(part):
+        if c.isspace() or (shown and not c.isalnum()):
             out.append(c)
         elif not shown:
             out.append(c)

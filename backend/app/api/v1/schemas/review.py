@@ -1,7 +1,7 @@
 import uuid
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from app.api.v1.schemas.audio import AudioRefOut
 from app.domain.enrichment_schema import SpeechLevel
@@ -109,6 +109,12 @@ class GapSegment(BaseModel):
     text: str | None
     blank: int | None
 
+    @model_validator(mode="after")
+    def _one_of(self) -> Self:
+        if (self.text is None) == (self.blank is None):
+            raise ValueError("exactly one of text or blank")
+        return self
+
 
 class GapExercise(BaseModel):
     type: Literal["gap"]
@@ -156,6 +162,17 @@ class ExerciseGrade(BaseModel):
     gap_sentence_id: uuid.UUID | None = None
     parts: GapParts | None = None
     hint_used: bool = False
+
+    @model_validator(mode="after")
+    def _fields_match_presented(self) -> Self:
+        if self.presented == ExerciseType.RECOGNITION and self.switched:
+            raise ValueError("recognition cannot be switched")
+        if self.presented != ExerciseType.MULTIPLE_CHOICE and self.choice_index is not None:
+            raise ValueError("choice_index is only for multiple_choice")
+        is_gap = self.presented == ExerciseType.GAP
+        if not is_gap and (self.gap_sentence_id or self.parts is not None or self.hint_used):
+            raise ValueError("gap_sentence_id, parts and hint_used are only for gap")
+        return self
 
 
 class GradeRequest(BaseModel):
