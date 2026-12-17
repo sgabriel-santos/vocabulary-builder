@@ -13,8 +13,24 @@ import {
   UNDO_ERROR_MESSAGE,
   UNDO_UNAVAILABLE_MESSAGE,
 } from "./labels";
-import { type ReviewSessionData, reviewSessionQueryOptions, SESSION_KEY } from "./session-query";
+import { useExerciseActions } from "./exercises/useExerciseActions";
+import {
+  type ExerciseReveal,
+  type RecognitionCard,
+  type ReviewSessionData,
+  reviewSessionQueryOptions,
+  SESSION_KEY,
+} from "./session-query";
 import { useSuspendCard } from "./useCardMutations";
+
+/** Fase do cartão atual: `front` até responder, `answered` com o verso e a nota à mostra. */
+interface CardState {
+  key: string;
+  answered: boolean;
+  reveal: ExerciseReveal | null;
+  switched: boolean;
+  chosenIndex: number | null;
+}
 
 /**
  * Sessão sem estado no servidor: cada nota devolve a sessão recalculada, que substitui a do cache
@@ -29,7 +45,7 @@ export function useReviewSession(extend: boolean) {
   // Versão no par: o mesmo cartão volta com outra versão (passo de minutos, recarga após 409).
   const cardKey = card ? `${card.card_id}:${String(card.version)}` : null;
 
-  const [revealedKey, setRevealedKey] = useState<string | null>(null);
+  const [state, setState] = useState<CardState | null>(null);
   const [failedKey, setFailedKey] = useState<string | null>(null);
   const [lastReviewId, setLastReviewId] = useState<string | null>(null);
   const shownAt = useRef(0);
@@ -50,27 +66,92 @@ export function useReviewSession(extend: boolean) {
   const grade = $api.useMutation("post", "/api/v1/cards/{card_id}/reviews", {
     onSuccess: (data) => {
       replaceSession(data.session);
+      setState(null);
       setLastReviewId(data.review_id);
     },
   });
   const undoReview = $api.useMutation("post", "/api/v1/reviews/{review_id}/undo", {
     onSuccess: (data) => {
       replaceSession(data);
+      setState(null);
       setLastReviewId(null);
     },
   });
   const suspendCard = useSuspendCard();
-  const busy = grade.isPending || undoReview.isPending || suspendCard.isPending;
+  const actions = useExerciseActions(() => {
+    void session.refetch();
+  });
+  const busy = grade.isPending || undoReview.isPending || suspendCard.isPending || actions.pending;
 
-  const revealed = cardKey !== null && revealedKey === cardKey;
+  const current = state !== null && state.key === cardKey ? state : null;
+  const answered = current?.answered ?? false;
+  const switched = current?.switched ?? false;
+  const exercise = card?.exercise;
 
+  let recognition: RecognitionCard | null = null;
+  if (card && exercise?.type === "recognition") {
+    const { card_id, version, leech, intervals } = card;
+    const { term, front, back } = exercise;
+    recognition = { card_id, version, leech, intervals, term, front, back };
+  } else if (card && switched && current?.reveal) {
+    const { card_id, version, leech, intervals } = card;
+    const { term, front, back } = current.reveal;
+    recognition = { card_id, version, leech, intervals, term, front, back };
+  }
+
+  function update(patch: Partial<CardState>) {
+    if (cardKey === null) return;
+    setState((previous) => ({
+      key: cardKey,
+      answered: false,
+      reveal: null,
+      switched: false,
+      chosenIndex: null,
+      ...(previous?.key === cardKey ? previous : {}),
+      ...patch,
+    }));
+  }
+
+  function target() {
+    if (!card || cardKey === null) return null;
+    return { cardId: card.card_id, version: card.version, cardKey };
+  }
+
+  /** Reconhecimento (ou trocado): local. Escuta: pede o verso ao servidor. Os demais não revelam. */
   function reveal() {
-    if (cardKey !== null) setRevealedKey(cardKey);
+    if (!card || busy || answered) return;
+    if (recognition) {
+      update({ answered: true });
+    } else if (exercise?.type === "listening") {
+      const t = target();
+      if (t)
+        actions.reveal(t, { kind: "listening" }, (data) => {
+          update({ answered: true, reveal: data });
+        });
+    }
+  }
+
+  function choose(index: number) {
+    const t = target();
+    if (!t || busy || answered || exercise?.type !== "multiple_choice") return;
+    update({ chosenIndex: index });
+    actions.reveal(t, { kind: "choice", choice_index: index }, (data) => {
+      update({ answered: true, reveal: data, chosenIndex: index });
+    });
+  }
+
+  function switchToRecognition() {
+    const t = target();
+    if (!t || busy || answered) return;
+    actions.reveal(t, { kind: "switch" }, (data) => {
+      update({ switched: true, reveal: data, chosenIndex: null });
+    });
   }
 
   function submit(rating: Rating) {
-    if (!card || !revealed || busy) return;
+    if (!card || !answered || busy) return;
     const key = cardKey;
+    const presented = card.exercise;
     grade.mutate(
       {
         params: { path: { card_id: card.card_id } },
@@ -79,6 +160,19 @@ export function useReviewSession(extend: boolean) {
           duration_ms: Math.max(0, Math.round(performance.now() - shownAt.current)),
           version: card.version,
           extend,
+          exercise:
+            presented.type === "recognition"
+              ? undefined
+              : {
+                  presented: presented.type,
+                  switched,
+                  choice_index:
+                    presented.type === "multiple_choice" && !switched
+                      ? current?.chosenIndex
+                      : undefined,
+                  gap_sentence_id: presented.type === "gap" ? presented.gap_sentence_id : undefined,
+                  hint_used: false,
+                },
         },
       },
       {
@@ -138,8 +232,15 @@ export function useReviewSession(extend: boolean) {
     session,
     card,
     cardKey,
-    revealed,
+    answered,
+    switched,
+    recognition,
+    exerciseReveal: current?.reveal ?? null,
+    chosenIndex: current?.chosenIndex ?? null,
+    revealFailed: cardKey !== null && actions.failedKey === cardKey,
     reveal,
+    choose,
+    switchToRecognition,
     submit,
     submitting: busy,
     saveFailed: cardKey !== null && failedKey === cardKey && !grade.isPending,

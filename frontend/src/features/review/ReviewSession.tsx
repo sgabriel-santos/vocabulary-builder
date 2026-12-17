@@ -5,17 +5,20 @@ import { $api } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { audioPlayer } from "@/features/audio/audio-player";
 import { prefetchAudio } from "@/features/audio/prefetch";
-import { useAutoplay } from "@/features/audio/useAutoplay";
+import { type AutoplayMode, useAutoplay } from "@/features/audio/useAutoplay";
 
 import { CardBack } from "./CardBack";
 import { CardFront } from "./CardFront";
 import { CardMenu } from "./CardMenu";
 import { GradeButtons } from "./GradeButtons";
 import { GradeHelp } from "./GradeHelp";
-import { NON_RECOGNITION_NOTICE, SAVE_ERROR_MESSAGE, SWITCH_TO_RECOGNITION } from "./labels";
+import { ListeningFront } from "./exercises/ListeningFront";
+import { MultipleChoiceFront } from "./exercises/MultipleChoiceFront";
+import { SwitchButton } from "./exercises/SwitchButton";
+import { NON_RECOGNITION_NOTICE, REVEAL_ERROR_MESSAGE, SAVE_ERROR_MESSAGE } from "./labels";
 import { SessionSummary } from "./SessionSummary";
 import { useReviewHotkeys } from "./useReviewHotkeys";
-import type { RecognitionCard, ReviewCard } from "./session-query";
+import type { ReviewCard } from "./session-query";
 import { useReviewSession } from "./useReviewSession";
 
 function frontAudios(card: ReviewCard | null) {
@@ -27,10 +30,10 @@ function frontAudios(card: ReviewCard | null) {
   return { term: undefined, front: undefined };
 }
 
-function flatten(card: ReviewCard): RecognitionCard | null {
-  const { exercise, ...rest } = card;
-  if (exercise.type !== "recognition") return null;
-  return { ...rest, term: exercise.term, front: exercise.front, back: exercise.back };
+function autoplayMode(card: ReviewCard | null, switched: boolean): AutoplayMode {
+  if (card?.exercise.type === "listening") return "front_only";
+  if (card?.exercise.type === "gap") return "none";
+  return switched ? "none" : "term_and_front";
 }
 
 export function ReviewSession({ extend }: { extend: boolean }) {
@@ -38,8 +41,15 @@ export function ReviewSession({ extend }: { extend: boolean }) {
     session,
     card,
     cardKey,
-    revealed,
+    answered,
+    switched,
+    recognition,
+    exerciseReveal,
+    chosenIndex,
+    revealFailed,
     reveal,
+    choose,
+    switchToRecognition,
     submit,
     submitting,
     saveFailed,
@@ -48,17 +58,25 @@ export function ReviewSession({ extend }: { extend: boolean }) {
     suspend,
   } = useReviewSession(extend);
 
-  useReviewHotkeys({ revealed, onReveal: reveal, onGrade: submit });
+  const exercise = card?.exercise;
+  const canSpaceReveal = recognition !== null || exercise?.type === "listening";
+  const suggested = exerciseReveal?.suggested_rating ?? null;
+  useReviewHotkeys({
+    answered,
+    onReveal: canSpaceReveal ? reveal : null,
+    suggested,
+    onGrade: submit,
+  });
 
   const settings = $api.useQuery("get", "/api/v1/settings");
   useAutoplay({
     cardKey,
-    revealed,
+    revealed: answered,
+    mode: autoplayMode(card, switched),
     term: frontAudios(card).term,
     front: frontAudios(card).front,
     settings: settings.data,
   });
-
   // Cada resposta traz a sessão nova: aquece o cartão atual e o próximo provável (RF-009).
   const data = session.data;
   useEffect(() => {
@@ -119,17 +137,87 @@ export function ReviewSession({ extend }: { extend: boolean }) {
     );
   }
 
-  const recognition = flatten(card);
-  if (!recognition) {
+  const errorMessage = (saveFailed || revealFailed) && (
+    <p role="alert" className="text-destructive text-sm">
+      {saveFailed ? SAVE_ERROR_MESSAGE : REVEAL_ERROR_MESSAGE}
+    </p>
+  );
+
+  function content() {
+    if (!card || !exercise) return null;
+    if (recognition) {
+      return answered ? (
+        <>
+          <CardFront term={recognition.term} front={recognition.front} />
+          <CardBack
+            term={recognition.term}
+            back={recognition.back}
+            leech={recognition.leech}
+            busy={submitting}
+            onSuspend={suspend}
+          />
+        </>
+      ) : (
+        <>
+          <CardFront term={recognition.term} front={recognition.front} onReveal={reveal} />
+          {switched && <p className="text-muted-foreground text-sm">Reconhecimento</p>}
+        </>
+      );
+    }
+    if (exercise.type === "multiple_choice") {
+      return (
+        <>
+          <MultipleChoiceFront
+            exercise={exercise}
+            chosenIndex={chosenIndex}
+            correctIndex={exerciseReveal?.correct_index ?? null}
+            disabled={submitting}
+            onChoose={choose}
+            onSwitch={switchToRecognition}
+          />
+          {answered && exerciseReveal && (
+            <CardBack
+              term={exerciseReveal.term}
+              back={exerciseReveal.back}
+              leech={card.leech}
+              busy={submitting}
+              onSuspend={suspend}
+            />
+          )}
+        </>
+      );
+    }
+    if (exercise.type === "listening") {
+      if (!answered || !exerciseReveal) {
+        return (
+          <ListeningFront
+            exercise={exercise}
+            disabled={submitting}
+            onReveal={reveal}
+            onSwitch={switchToRecognition}
+          />
+        );
+      }
+      return (
+        <>
+          <CardFront term={exerciseReveal.term} front={exerciseReveal.front} />
+          <CardBack
+            term={exerciseReveal.term}
+            back={exerciseReveal.back}
+            leech={card.leech}
+            busy={submitting}
+            onSuspend={suspend}
+          />
+        </>
+      );
+    }
     return (
-      <section className="space-y-6">
+      <>
         <p role="status" className="text-muted-foreground">
           {NON_RECOGNITION_NOTICE}
         </p>
-        <Button variant="outline" disabled>
-          {SWITCH_TO_RECOGNITION}
-        </Button>
-      </section>
+        <SwitchButton disabled={submitting} onSwitch={switchToRecognition} />
+      </>
     );
   }
 
@@ -139,19 +227,15 @@ export function ReviewSession({ extend }: { extend: boolean }) {
         <div>{undoButton}</div>
         <CardMenu disabled={submitting} onSuspend={suspend} />
       </div>
-      {revealed ? (
-        <>
-          <CardFront card={recognition} />
-          <CardBack card={recognition} busy={submitting} onSuspend={suspend} />
-          {saveFailed && (
-            <p role="alert" className="text-destructive text-sm">
-              {SAVE_ERROR_MESSAGE}
-            </p>
-          )}
-          <GradeButtons intervals={card.intervals} disabled={submitting} onGrade={submit} />
-        </>
-      ) : (
-        <CardFront card={recognition} onReveal={reveal} />
+      {content()}
+      {errorMessage}
+      {answered && (
+        <GradeButtons
+          intervals={card.intervals}
+          disabled={submitting}
+          suggested={suggested}
+          onGrade={submit}
+        />
       )}
       <GradeHelp />
     </section>

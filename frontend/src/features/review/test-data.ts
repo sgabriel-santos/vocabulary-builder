@@ -89,3 +89,41 @@ export function session(card: ReviewCard | null, summary: Partial<Summary> = {})
     upcoming_audio: [] as AudioRef[],
   };
 }
+
+type ReviewExercise = ReviewCard["exercise"];
+
+function cardWith(exercise: ReviewExercise): ReviewCard {
+  const { card_id, version, leech, intervals } = recognitionCard();
+  return { card_id, version, leech, intervals, exercise };
+}
+
+export function multipleChoiceCard(): ReviewCard {
+  const { term, front } = recognitionCard();
+  return cardWith({
+    type: "multiple_choice",
+    term,
+    front,
+    options: ["desistir", "render-se", "levantar", "esperar"],
+  });
+}
+
+export function listeningCard(audio: AudioRef = NO_AUDIO): ReviewCard {
+  return cardWith({ type: "listening", front_audio: audio });
+}
+
+export function revealResponse(
+  overrides: Partial<components["schemas"]["ExerciseRevealResponse"]> = {},
+): components["schemas"]["ExerciseRevealResponse"] {
+  const { term, front, back } = recognitionCard();
+  return {
+    term,
+    front,
+    back,
+    correct_index: null,
+    result: null,
+    expected_parts: null,
+    suggested_rating: null,
+    gap_audio: null,
+    ...overrides,
+  };
+}

@@ -20,6 +20,11 @@ export type ReviewExercise =
 
 export type ReviewCard = Omit<Schemas["ReviewCard"], "exercise"> & { exercise: ReviewExercise };
 
+/** Resposta do `reveal`: verso do cartão e, conforme o exercício, o resultado e a sugerida. */
+export type ExerciseReveal = Omit<Schemas["ExerciseRevealResponse"], "front"> & {
+  front: LooseFront;
+};
+
 /** Cartão de reconhecimento achatado: o formato que `CardFront` e `CardBack` consomem. */
 export type RecognitionCard = Omit<ReviewCard, "exercise"> & Omit<RecognitionExercise, "type">;
 

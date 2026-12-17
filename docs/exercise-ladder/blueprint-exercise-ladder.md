@@ -871,6 +871,7 @@ A F-08 vai num único PR (`feat/F-08-exercise-ladder`). Cada sessão roda numa c
 - **Dependências**: T-009.
 - **Critério de aceite**: RF-003, RF-004, RF-005, RF-006, RF-012, RF-013 (envio), critérios 2, 3, 7, 8 (MC).
 - **Testes** (Vitest + MSW): MC mostra termo, frase e 4 opções; tocar a certa → verde, verso e "sugerida" no Good; errada → vermelha + certa verde + sugerida Again; Enter registra a sugerida e envia `exercise` com `choice_index`; teclas 1–4 continuam; trocar → reconhecimento e a nota envia `switched: true`; `exercise_stale` → toast e recarga; erro de rede no `reveal` → mensagem e nova tentativa; reconhecimento continua como antes (espaço revela); desfazer reapresenta a MC.
+- **Ajuste na implementação (sessão 7)**: `useExerciseActions` cobre só o `reveal` (a mutação `hint` entra na T-012, onde é usada); o estado por cartão (`CardState`) é zerado após a nota e o desfazer; `CardBack` recebe `term`/`back`/`leech` e `CardFront` `term`/`front`; no cartão de lacuna (até a T-012) o botão "Trocar para reconhecimento" já funciona e a nota envia `gap_sentence_id`; o rótulo "sugerida" aparece junto do intervalo no botão; opção da MC marcada com `data-result`.
 - **Complexidade**: Alta.
 
 #### T-011 — Escuta e autoplay por exercício
@@ -880,6 +881,7 @@ A F-08 vai num único PR (`feat/F-08-exercise-ladder`). Cada sessão roda numa c
 - **Dependências**: T-010.
 - **Critério de aceite**: RF-007, RF-008, RN-015, critério 4.
 - **Testes**: escuta sem texto na frente; com `autoplay_sentence` ligado toca só a frase (não o termo); desligado, não toca; espaço e "Revelar" chamam o `reveal` e mostram termo, frase e verso, sem sugerida; trocar → reconhecimento; `useAutoplay` em cada modo; `useAutoplayAfterAnswer` toca só com `autoplay_sentence` e uma vez por cartão.
+- **Ajuste na implementação (sessão 7)**: `useAutoplay` ganhou `mode` (`term_and_front` padrão, `front_only`, `none`) e `useAutoplayAfterAnswer` (uma vez por cartão, só com `autoplay_sentence`); a escuta usa `SentenceAudio` ampliado (sem variante nova de botão); depois de trocar, o autoplay não toca de novo.
 - **Complexidade**: Média.
 
 #### T-012 — Lacuna
