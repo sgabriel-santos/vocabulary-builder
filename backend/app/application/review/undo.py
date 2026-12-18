@@ -3,15 +3,16 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.adapters.db.models import ReviewLog
+from app.adapters.db.models import GapSentence, ReviewLog
 from app.application.review.cards import apply_state, card_language, load_owned_card
 from app.application.review.dto import ReviewSessionView
 from app.application.review.errors import ReviewNotFound, UndoUnavailable
 from app.application.review.session import get_session
 from app.domain.audio import AudioConfig
+from app.domain.exercises import ExerciseConfig
 from app.domain.review import CardState
 from app.ports.scheduler import Scheduler
 
@@ -24,6 +25,7 @@ async def undo_review(
     user_id: uuid.UUID,
     review_id: uuid.UUID,
     audio_config: AudioConfig,
+    exercise_config: ExerciseConfig,
     extend: bool = False,
 ) -> ReviewSessionView:
     """Restaura o estado anterior, apaga o log e devolve a sessão com este cartão na frente."""
@@ -45,6 +47,17 @@ async def undo_review(
     language = await card_language(db, card)
     apply_state(card, CardState.from_snapshot(log.state_before))
     card.version += 1
+    if log.gap_sentence_id is not None and not log.switched:
+        await db.execute(
+            update(GapSentence)
+            .where(
+                GapSentence.id == log.gap_sentence_id,
+                GapSentence.card_id == card.id,
+                # Só a frase que esta nota marcou (mesmo instante): uma já usada antes fica usada.
+                GapSentence.used_at == log.reviewed_at,
+            )
+            .values(used_at=None)
+        )
     await db.delete(log)
     await db.commit()
     return await get_session(
@@ -54,6 +67,7 @@ async def undo_review(
         user_id=user_id,
         language=language,
         audio_config=audio_config,
+        exercise_config=exercise_config,
         extend=extend,
         force_card_id=card.id,
     )

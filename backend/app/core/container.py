@@ -21,6 +21,7 @@ from app.application.practice.config import PracticeConfig
 from app.application.session import SessionFactory
 from app.core.config import Settings
 from app.domain.audio import AudioConfig
+from app.domain.exercises import ExerciseConfig
 from app.domain.languages import Language
 from app.ports.audio_storage import AudioStorage
 from app.ports.clock import Clock
@@ -111,6 +112,12 @@ def get_practice_config(settings: Settings) -> PracticeConfig:
         output_usd_per_mtok=settings.llm_output_usd_per_mtok,
         retry_delay_seconds=settings.practice_retry_delay_seconds,
         recording_max_bytes=settings.practice_recording_max_bytes,
+    )
+
+
+def get_exercise_config(settings: Settings) -> ExerciseConfig:
+    return ExerciseConfig(
+        tier2_days=settings.exercise_tier2_days, tier3_days=settings.exercise_tier3_days
     )
 
 

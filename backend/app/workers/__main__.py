@@ -12,6 +12,7 @@ from app.core.config import Settings, get_settings
 from app.core.container import (
     get_audio_config,
     get_audio_storage,
+    get_exercise_config,
     get_llm_provider,
     get_tts_provider,
 )
@@ -51,6 +52,7 @@ async def _main(settings: Settings) -> None:
             stop=stop,
             poll_seconds=settings.worker_poll_seconds,
             heartbeat_path=settings.worker_heartbeat_path,
+            exercise_config=get_exercise_config(settings),
         )
     finally:
         await engine.dispose()

@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 
 import { REPROCESS_HINT } from "./labels";
 import { LeechNotice } from "./LeechNotice";
-import type { ReviewCard } from "./session-query";
+import type { RecognitionCard } from "./session-query";
 
 type BackSense = components["schemas"]["BackSense"];
 
@@ -41,13 +41,14 @@ function Sense({ sense, highlighted = false }: { sense: BackSense; highlighted?:
 
 /** Verso na ordem do RF-006; os sentidos já vêm com o da frase primeiro (RN-002). */
 interface CardBackProps {
-  card: ReviewCard;
+  term: RecognitionCard["term"];
+  back: RecognitionCard["back"];
+  leech: RecognitionCard["leech"];
   busy: boolean;
   onSuspend: () => void;
 }
 
-export function CardBack({ card, busy, onSuspend }: CardBackProps) {
-  const { back, term } = card;
+export function CardBack({ term, back, leech, busy, onSuspend }: CardBackProps) {
   const hasHighlight = back.highlighted_sense !== null && back.senses.length > 0;
   const [first, ...rest] = back.senses;
   const others = hasHighlight ? rest : back.senses;
@@ -96,13 +97,8 @@ export function CardBack({ card, busy, onSuspend }: CardBackProps) {
           ))}
         </section>
       )}
-      {card.leech && (
-        <LeechNotice
-          termId={term.id}
-          lapses={card.leech.lapses}
-          disabled={busy}
-          onSuspend={onSuspend}
-        />
+      {leech && (
+        <LeechNotice termId={term.id} lapses={leech.lapses} disabled={busy} onSuspend={onSuspend} />
       )}
       <Link
         to="/terms/$termId"

@@ -33,6 +33,7 @@ async def edit_enrichment(
         raise NoEnrichment
     enrichment.payload = apply_enrichment_patch(enrichment.payload, patch, Language(term.language))
     enrichment.edited_by_user = True
+    term.enrichment_revision += 1
     if patch.term_type is not None:
         term.term_type = patch.term_type
     await db.commit()

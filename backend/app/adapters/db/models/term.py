@@ -53,4 +53,6 @@ class Term(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         ForeignKey("terms.id", ondelete="SET NULL")
     )
     new_context_pending: Mapped[bool] = mapped_column(default=False, server_default=false())
+    # Sobe a cada mudança do conteúdo do termo; invalida o material de exercícios (RN-011).
+    enrichment_revision: Mapped[int] = mapped_column(default=0, server_default="0")
     spelling_corrected_from: Mapped[str | None] = mapped_column(String(TERM_MAX))

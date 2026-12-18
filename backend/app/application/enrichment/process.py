@@ -311,6 +311,7 @@ async def apply_result(
         term.merge_target_id = None
         outcome = ProcessingOutcome.UNRECOGNIZED
 
+    term.enrichment_revision += 1
     term.new_context_pending = False
     await _finish(db, term, claimed, outcome, clock)
     await db.commit()

@@ -3,8 +3,11 @@ import { useEffect } from "react";
 import { RATINGS, type Rating } from "./labels";
 
 interface Hotkeys {
-  revealed: boolean;
-  onReveal: () => void;
+  answered: boolean;
+  /** `null`: o espaço não revela (múltipla escolha e lacuna). */
+  onReveal: (() => void) | null;
+  /** Nota sugerida, registrada pelo Enter. */
+  suggested: Rating | null;
   onGrade: (rating: Rating) => void;
 }
 
@@ -15,19 +18,28 @@ function isTyping(target: EventTarget | null): boolean {
 
 // Com um botão ou link focado (Tab), o espaço é dele: num botão de áudio, toca sem revelar (RF-007).
 function isControl(target: EventTarget | null): boolean {
+  // Botão desabilitado (a opção da MC depois da resposta) não reage ao Enter: o atalho vale.
+  if (target instanceof HTMLButtonElement && target.disabled) return false;
   return target instanceof HTMLElement && ["BUTTON", "A"].includes(target.tagName);
 }
 
-/** Desktop: espaço revela o verso; 1 a 4 dão a nota (RF-006, RF-007). */
-export function useReviewHotkeys({ revealed, onReveal, onGrade }: Hotkeys) {
+/** Desktop: espaço revela (reconhecimento e escuta); 1 a 4 dão a nota; Enter, a sugerida (RF-012). */
+export function useReviewHotkeys({ answered, onReveal, suggested, onGrade }: Hotkeys) {
   useEffect(() => {
     function handle(event: KeyboardEvent) {
       if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
       if (isTyping(event.target)) return;
-      if (!revealed) {
-        if (event.key === " " && !isControl(event.target)) {
+      if (!answered) {
+        if (onReveal && event.key === " " && !isControl(event.target)) {
           event.preventDefault(); // senão a página rola
           onReveal();
+        }
+        return;
+      }
+      if (event.key === "Enter") {
+        if (suggested && !isControl(event.target)) {
+          event.preventDefault();
+          onGrade(suggested);
         }
         return;
       }
@@ -42,5 +54,5 @@ export function useReviewHotkeys({ revealed, onReveal, onGrade }: Hotkeys) {
     return () => {
       window.removeEventListener("keydown", handle);
     };
-  }, [revealed, onReveal, onGrade]);
+  }, [answered, onReveal, suggested, onGrade]);
 }

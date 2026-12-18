@@ -24,6 +24,7 @@
 | E4 | Ouvir termos e frases | Volume de áudio na VPS, TTS | provedor TTS, storage (resolvidas no blueprint; q7 resolvida) |
 | E5 | Usar os termos em frases próprias | Gravação de áudio do usuário | N, critério do sorteio (no FRD) |
 | F-21 | Estudar outros idiomas (coreano primeiro), cada um como um curso | Voz coreana no TTS (mesma franquia) | Modelagem por idioma, voz, migração (no blueprint) |
+| F-08 | Exercícios que acompanham a memória (múltipla escolha, escuta, lacuna) | — (material na fila do worker) | q9 (resolvida no FRD) |
 | E6 | Ponto de partida sem lista própria | Listas de frequência | q14, q8 |
 
 Ao final da E6, o **critério de pronto do MVP** (seção 14) é atingido.
@@ -185,19 +186,26 @@ Ao final da E6, o **critério de pronto do MVP** (seção 14) é atingido.
 
 ---
 
-## Em espera — Lacuna, múltipla escolha e progressão de exercício
+## F-08 — Escada de exercícios na revisão (lacuna, múltipla escolha e progressão)
 
-Retirada da E4 original. Volta à discussão depois da E5, com o uso real dos cartões (faz diferença quando houver cartões estáveis).
+**Status:** implementada na branch `feat/F-08-exercise-ladder`; falta a validação em produção (T-015 do [blueprint](exercise-ladder/blueprint-exercise-ladder.md): backlog de material, critérios 1 a 12 do FRD e o celular Android). [FRD](exercise-ladder/frd-exercise-ladder.md).
 
-- F-08: **cloze** (lacuna) com frase gerada sob demanda, correção automática tolerante a flexões e nota automática (seção 10.4 do overview).
-- F-08: **múltipla escolha** (incluída em 2026-12-08): o termo e algumas opções de significado, em português ou em inglês conforme a dificuldade escolhida. A decidir: origem dos distratores (significados de outros termos do usuário ou gerados pela IA), que precisam ser plausíveis, mas claramente errados, sem sinônimos de algum sentido do termo; e o peso do acerto no FSRS, já que escolher entre opções é mais fácil que lembrar sem ajuda.
-- Regra de progressão de exercício por estabilidade do cartão (q9), com a posição da múltipla escolha na escada (reconhecimento, múltipla escolha, lacuna, produção).
+Retirada da E4 original e especificada depois da F-21, já considerando o inglês e o coreano.
+
+**Escopo:**
+- F-08: escada **dentro da revisão diária**, no mesmo cartão e agendamento, com o degrau derivado da estabilidade (q9): **múltipla escolha** (abaixo de 7 dias), **escuta** alternando com **reconhecimento** (7 a 21 dias) e **lacuna** (21 dias ou mais), com limiares configuráveis.
+- Distratores e frases de lacuna gerados pela IA **antes**, no worker, só para os cartões no degrau certo, com reconciliação, retentativa no dia seguinte e limite diário de custo; frase de lacuna com áudio.
+- Lacuna com até 3 partes (termo separável), correção tolerante (outra forma do termo ou um erro de digitação → Hard), dica e tradução da frase; nota sugerida destacada e trocável; troca para reconhecimento sem penalidade; resposta só no servidor.
+
+**Fora do escopo:** produção escrita de um termo (a F-20 cobre a escrita), treino livre fora da revisão (I-08), Easy automático por rapidez.
+
+**Pronto quando:** os cartões aparecem no exercício do degrau certo no celular, com material pronto sem espera e custo dentro da estimativa, e a revisão segue funcionando quando falta material.
 
 ---
 
 ## Depois — Repaginação de layout e identidade visual
 
-Fora das entregas numeradas. Vem depois da E5 e do bloco em espera acima; o usuário pratica com esses exercícios enquanto a repaginação é feita. Só depois de concluída vem a E6.
+Fora das entregas numeradas. Vem depois da E5 e da F-08 acima; o usuário pratica com esses exercícios enquanto a repaginação é feita. Só depois de concluída vem a E6.
 
 ---
 

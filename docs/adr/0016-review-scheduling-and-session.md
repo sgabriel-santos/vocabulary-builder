@@ -35,3 +35,12 @@ A E3 ([FRD](../spaced-repetition/frd-spaced-repetition.md), [blueprint](../space
 - Os testes usam o `FsrsScheduler` real (lib pura e determinística com a semente), sem fake; o `FakeClock` controla o tempo.
 - O histórico (`review_logs`) permite otimizar os parâmetros do FSRS no futuro.
 - O mesmo cartão (`skill = meaning`) e o mesmo port servirão aos próximos tipos de exercício e à habilidade de pronúncia; os enums de `skill`, `exercise_type` e `rating_source` já preveem a ampliação.
+
+## Atualização (F-08, 2026-12-16)
+
+A escada de exercícios ([FRD](../exercise-ladder/frd-exercise-ladder.md)) põe outros exercícios no mesmo cartão (`skill = meaning`) e no mesmo agendamento, sem estado novo de sessão:
+
+- **Exercício recalculado na leitura, nunca gravado:** o degrau vem da estabilidade atual (abaixo de `EXERCISE_TIER2_DAYS` = 7 d, múltipla escolha; até `EXERCISE_TIER3_DAYS` = 21 d, escuta alternando com reconhecimento; acima, lacuna), do material pronto e do último log do cartão. Sem material, o cartão cai no reconhecimento. Mudar os limiares reclassifica na hora, como o domínio.
+- **Resposta só no servidor:** a sessão entrega só a frente do exercício. A resposta, o verso, o resultado e a nota sugerida vêm de `POST /cards/{id}/exercise/reveal`; a dica da lacuna, de `POST /cards/{id}/exercise/hint`. Nenhum dos dois grava nada. Se o exercício recalculado não for o que o cliente respondeu (enriquecimento editado, material trocado), a resposta é `409 exercise_stale`.
+- **A nota sugerida é recalculada ao gravar** (a mesma correção do `reveal`), e a nota do usuário prevalece. A nota **nunca é recusada por causa do material**: se ele sumiu entre a resposta e a nota, ela é gravada sem sugestão. `review_logs` passa a guardar o exercício apresentado, a troca para reconhecimento, a resposta, a sugestão, a dica e a frase de lacuna.
+- **Desfazer reapresenta o mesmo exercício:** as opções da múltipla escolha são embaralhadas com a semente do fuzz, e a frase de lacuna usada volta a ser não usada (a lacuna usa sempre a mais antiga pronta).

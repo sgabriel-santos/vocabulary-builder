@@ -1,3 +1,4 @@
+import uuid
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
@@ -5,6 +6,8 @@ import pytest
 
 from app.domain.review import (
     CardState,
+    FrontChoice,
+    FrontKind,
     Mastery,
     Phase,
     Rating,
@@ -12,7 +15,9 @@ from app.domain.review import (
     ReviewInputError,
     ReviewSettings,
     SchedulingState,
+    SenseContent,
     apply_grade,
+    back_layout,
     business_date,
     mastery,
     strength,
@@ -268,3 +273,23 @@ def test_business_date_turns_at_midnight_in_brasilia() -> None:
 def test_business_date_requires_aware_datetime() -> None:
     with pytest.raises(ValueError, match="timezone-aware"):
         business_date(datetime(2026, 12, 7))
+
+
+def _senses() -> list[SenseContent]:
+    return [SenseContent("n", f"d{i}", f"t{i}") for i in range(3)]
+
+
+def _choice(sense_index: int | None) -> FrontChoice:
+    return FrontChoice(FrontKind.OCCURRENCE, uuid.uuid4(), "x", sense_index, None, ())
+
+
+def test_back_layout_highlight_sense_takes_precedence_over_choice() -> None:
+    layout = back_layout(_senses(), _choice(1), [], highlight_sense=2)
+    assert layout.highlighted_sense == 2
+    assert next(s.index for s in layout.senses) == 2
+
+
+def test_back_layout_out_of_range_highlight_sense_has_no_highlight() -> None:
+    layout = back_layout(_senses(), _choice(1), [], highlight_sense=7)
+    assert layout.highlighted_sense is None
+    assert [s.index for s in layout.senses] == [0, 1, 2]

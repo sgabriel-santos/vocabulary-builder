@@ -12,7 +12,7 @@ import { server } from "@/test/server";
 
 import { REPROCESS_HINT } from "./labels";
 import { ReviewSession } from "./ReviewSession";
-import { CARD_ID, NO_AUDIO, reviewCard, session, TERM_ID } from "./test-data";
+import { CARD_ID, NO_AUDIO, recognitionCard, reviewCard, session, TERM_ID } from "./test-data";
 
 type GradeBody = components["schemas"]["GradeRequest"];
 
@@ -140,13 +140,15 @@ describe("ReviewSession", () => {
     await user.keyboard(" ");
 
     expect(screen.getByText("to stop doing something")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Good/ })).toHaveAttribute("data-filled", "true");
+    expect(screen.getByRole("button", { name: /Hard/ })).not.toHaveAttribute("data-filled");
   });
 
   it("frase da IA sem sentido: tradução da frase, todos os sentidos e a dica", async () => {
     const card = reviewCard({
       front: { text: "Never give up.", highlight: [6, 13], kind: "ai_sentence", audio: NO_AUDIO },
       back: {
-        ...reviewCard().back,
+        ...recognitionCard().back,
         highlighted_sense: null,
         sentence_translation: "Nunca desista.",
         reprocess_hint: true,
@@ -419,7 +421,7 @@ describe("ReviewSession — áudio", () => {
   type AudioRef = components["schemas"]["AudioRefOut"];
   const ready = (clipId: string): AudioRef => ({ status: "ready", clip_id: clipId });
 
-  const [firstSense, secondSense] = reviewCard().back.senses;
+  const [firstSense, secondSense] = recognitionCard().back.senses;
   if (!firstSense || !secondSense) throw new Error("sentidos ausentes");
 
   const AUDIO_CARD = reviewCard({
@@ -439,7 +441,7 @@ describe("ReviewSession — áudio", () => {
       audio: ready("front"),
     },
     back: {
-      ...reviewCard().back,
+      ...recognitionCard().back,
       senses: [
         firstSense,
         {

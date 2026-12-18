@@ -111,6 +111,19 @@ async def test_empty_ipa_is_allowed(
     assert response.json()["enrichment"]["payload"]["pronunciation"] == ""
 
 
+async def test_edit_raises_the_enrichment_revision(
+    auth_client: AsyncClient, db_session: AsyncSession, user: User
+) -> None:
+    term = await _enriched(db_session, user)
+    before = term.enrichment_revision
+
+    response = await auth_client.patch(_edit_url(term.id), json={"pronunciation": "/ɡɪv ʌp/"})  # noqa: RUF001
+
+    assert response.status_code == 200
+    await db_session.refresh(term)
+    assert term.enrichment_revision == before + 1
+
+
 @pytest.mark.parametrize(
     ("body", "error"),
     [

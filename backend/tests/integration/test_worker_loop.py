@@ -12,10 +12,11 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.adapters.db.models import AudioClip, Term, User
+from app.adapters.db.models import AudioClip, Term, TermDistractors, User
 from app.application.audio import process as audio_process
 from app.application.enrichment.process import ProcessingConfig
 from app.domain.audio import AudioConfig, AudioStatus
+from app.domain.exercises import MaterialStatus
 from app.domain.languages import Language
 from app.domain.terms import TermStatus
 from app.ports.tts import TTSConfigError
@@ -23,14 +24,16 @@ from app.workers import enrichment as enrichment_worker
 from app.workers import loop
 from tests.factories import (
     make_call_log,
+    make_card,
     make_enrichment,
     make_term,
+    make_term_distractors,
     set_daily_limit,
     single_session_factory,
 )
 from tests.fakes.audio_storage import InMemoryAudioStorage
 from tests.fakes.clock import FakeClock
-from tests.fakes.llm import FakeCall, FakeLLMProvider, enrichment_result
+from tests.fakes.llm import FakeCall, FakeLLMProvider, enrichment_result, fake_result
 from tests.fakes.tts import FakeTTSProvider
 
 VOICE = "en-US-Chirp3-HD-Achird"
@@ -256,6 +259,63 @@ async def test_enrichment_runs_before_audio_and_new_term_gets_audio(
     )
     assert {clip.status for clip in clips.values()} == {AudioStatus.READY}
     assert len(storage.files) == len(clips) == 6
+
+
+async def test_enrichment_then_material_then_audio(
+    db_session: AsyncSession, fake_clock: FakeClock, tmp_path: Path
+) -> None:
+    term = await make_term(db_session, await _user(db_session), "look after")
+    term.status = TermStatus.READY
+    await make_enrichment(db_session, term)
+    await make_card(db_session, term)
+    await db_session.commit()
+    await _pending_term(db_session, "give up")
+    recorder = Recorder()
+    distractors = fake_result('{"distractors": ["inveja", "vergonha", "raiva"]}')
+    llm = FakeLLMProvider([enrichment_result("give up"), distractors], on_call=recorder.llm)
+    tts = FakeTTSProvider(on_call=recorder.tts)
+    stop = asyncio.Event()
+
+    task = _start(
+        db_session, llm=llm, tts=tts, clock=fake_clock, stop=stop, heartbeat_path=tmp_path / "hb"
+    )
+    await _wait_until(lambda: len(tts.calls) >= 1)
+    await _finish(stop, task)
+
+    assert "Term: give up" in llm.calls[0].user
+    assert "Senses (do not use" in llm.calls[1].user
+    assert recorder.events[:2] == ["llm", "llm"]
+    row = await db_session.scalar(
+        select(TermDistractors)
+        .where(TermDistractors.term_id == term.id)
+        .execution_options(populate_existing=True)
+    )
+    assert row is not None and row.status == "ready"
+
+
+async def test_start_returns_interrupted_material_to_pending(
+    db_session: AsyncSession, fake_clock: FakeClock, tmp_path: Path
+) -> None:
+    term = await make_term(db_session, await _user(db_session), "look after")
+    term.status = TermStatus.READY
+    await make_enrichment(db_session, term)
+    await make_card(db_session, term)
+    await make_term_distractors(
+        db_session,
+        term,
+        status=MaterialStatus.GENERATING,
+        processing_id=uuid.uuid4(),
+    )
+    await db_session.commit()
+    distractors = fake_result('{"distractors": ["inveja", "vergonha", "raiva"]}')
+    llm = FakeLLMProvider([distractors])
+    stop = asyncio.Event()
+
+    task = _start(db_session, llm=llm, clock=fake_clock, stop=stop, heartbeat_path=tmp_path / "hb")
+    await _wait_until(lambda: len(llm.calls) == 1)
+    await _finish(stop, task)
+
+    assert "Term: look after" in llm.calls[0].user
 
 
 async def test_term_captured_between_two_audios_goes_first(

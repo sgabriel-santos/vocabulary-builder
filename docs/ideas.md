@@ -15,6 +15,7 @@ Caderno de ideias que surgiram durante o desenvolvimento e que **ainda não faze
 | [I-05](#i-05--outros-idiomas-além-do-inglês) | Outros idiomas além do inglês | Em incubação |
 | [I-06](#i-06--troca-da-voz-do-áudio) | Troca da voz do áudio | Em incubação |
 | [I-07](#i-07--detecção-do-idioma-na-captura) | Detecção do idioma na captura | Em incubação |
+| [I-08](#i-08--treino-livre-de-exercícios) | Treino livre de exercícios | Em incubação |
 
 ---
 
@@ -230,3 +231,22 @@ Ao capturar um termo, detectar se ele pertence a outro idioma em estudo e sugeri
 
 - A detecção é local (pelo sistema de escrita, ex.: Hangul) ou feita pela IA no enriquecimento?
 - O app move o termo sozinho ou só sugere?
+
+## I-08 — Treino livre de exercícios
+
+**Registrada em:** 2026-12-15 · **Status:** em incubação
+
+### Ideia
+
+Na aba "Praticar", oferecer os exercícios da escada da revisão (múltipla escolha, escuta e lacuna) como treino livre: o usuário escolhe o exercício e pratica termos sorteados quando quiser, além da revisão do dia.
+
+### Motivação
+
+- Na escada (F-08, [FRD](exercise-ladder/frd-exercise-ladder.md)), cada exercício aparece só quando o cartão vence e está no degrau certo. Quem quer treinar mais um tipo (ex.: escuta) não tem como.
+- Foi a alternativa comparada à escada no brainstorming de 2026-12-15 e ficou fora para manter o esforço do usuário ligado ao agendamento.
+
+### Para discutir ao retomar
+
+- O treino livre afeta o FSRS ou é só prática (como a F-20)?
+- O sorteio reaproveita o da F-20 (pesos por estado de domínio)?
+- Reaproveita o material gerado para a revisão ou gera material próprio (custo)?

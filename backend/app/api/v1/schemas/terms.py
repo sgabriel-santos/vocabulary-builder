@@ -49,6 +49,8 @@ ErrorCode = Literal[
     "invalid_reviews_per_day",
     "invalid_mastered_threshold",
     "invalid_leech_threshold",
+    "invalid_gap_parts",
+    "exercise_stale",
     "card_not_found",
     "card_stale",
     "review_not_found",

@@ -57,6 +57,9 @@ async def _session(client: AsyncClient) -> dict[str, Any]:
     response = await client.get(SESSION)
     assert response.status_code == 200
     body: dict[str, Any] = response.json()
+    card = body["card"]
+    if card is not None:
+        body["card"] = card | card["exercise"]  # campos do exercício ao lado dos do cartão
     return body
 
 
@@ -184,7 +187,7 @@ async def test_grade_returns_audio_and_upcoming(
 
     assert response.status_code == 200
     session = response.json()["session"]
-    assert session["card"]["term"]["audio"] == _ref("ready", second_term)
+    assert session["card"]["exercise"]["term"]["audio"] == _ref("ready", second_term)
     # O cartão respondido volta em 10 minutos: é o seguinte provável (passo antecipado).
     assert session["upcoming_audio"] == [_ref("ready", first_term), _ref("ready", first_front)]
 
@@ -207,6 +210,6 @@ async def test_undo_returns_audio_and_the_planned_card_as_upcoming(
     assert response.status_code == 200
     body = response.json()
     assert body["card"]["card_id"] == str(older.id)
-    assert body["card"]["term"]["audio"] == _ref("ready", older_term)
+    assert body["card"]["exercise"]["term"]["audio"] == _ref("ready", older_term)
     # O desfazer força o cartão restaurado; o escolhido pelo plano vem em seguida.
     assert body["upcoming_audio"] == [_ref("ready", newer_term)]

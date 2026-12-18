@@ -1,7 +1,7 @@
 import { renderHook } from "@testing-library/react";
 
 import type { AudioPlayer, PlayOptions } from "./audio-player";
-import { type AutoplaySettings, useAutoplay } from "./useAutoplay";
+import { type AutoplaySettings, useAutoplay, useAutoplayAfterAnswer } from "./useAutoplay";
 
 const TERM = { status: "ready", clip_id: "term" } as const;
 const FRONT = { status: "ready", clip_id: "front" } as const;
@@ -147,5 +147,76 @@ describe("useAutoplay", () => {
     window.dispatchEvent(new Event("click"));
 
     expect(unlock).not.toHaveBeenCalled();
+  });
+});
+
+describe("useAutoplay — modos", () => {
+  it("front_only toca só a frase, mesmo com autoplay_term ligado", () => {
+    const { urls } = setup({ mode: "front_only" });
+    expect(urls()).toEqual(["/api/v1/audio/front"]);
+  });
+
+  it("front_only com autoplay_sentence desligado não toca", () => {
+    const { urls } = setup({
+      mode: "front_only",
+      settings: { autoplay_term: true, autoplay_sentence: false },
+    });
+    expect(urls()).toEqual([]);
+  });
+
+  it("none não toca nada", () => {
+    const { urls } = setup({ mode: "none" });
+    expect(urls()).toEqual([]);
+  });
+});
+
+describe("useAutoplayAfterAnswer", () => {
+  type AfterProps = Parameters<typeof useAutoplayAfterAnswer>[0];
+
+  function setupAfter(props: Partial<AfterProps> = {}) {
+    const fake = fakePlayer();
+    const initialProps: AfterProps = {
+      cardKey: "card-1:1",
+      answered: false,
+      audio: FRONT,
+      settings: BOTH,
+      player: fake.player,
+      ...props,
+    };
+    const hook = renderHook(
+      (p: AfterProps) => {
+        useAutoplayAfterAnswer(p);
+      },
+      { initialProps },
+    );
+    return { ...fake, ...hook, initialProps };
+  }
+
+  it("não toca antes da resposta; toca a frase quando responde", () => {
+    const { urls, rerender, initialProps } = setupAfter();
+    expect(urls()).toEqual([]);
+    rerender({ ...initialProps, answered: true });
+    expect(urls()).toEqual(["/api/v1/audio/front"]);
+  });
+
+  it("toca uma vez por cartão", () => {
+    const { urls, rerender, initialProps } = setupAfter({ answered: true });
+    rerender({ ...initialProps, answered: true, settings: { ...BOTH } });
+    expect(urls()).toHaveLength(1);
+  });
+
+  it("toca de novo em outro cartão", () => {
+    const { urls, rerender, initialProps } = setupAfter({ answered: true });
+    rerender({ ...initialProps, answered: false, cardKey: "card-2:1" });
+    rerender({ ...initialProps, answered: true, cardKey: "card-2:1" });
+    expect(urls()).toHaveLength(2);
+  });
+
+  it("só com autoplay_sentence ligado", () => {
+    const { urls } = setupAfter({
+      answered: true,
+      settings: { autoplay_term: true, autoplay_sentence: false },
+    });
+    expect(urls()).toEqual([]);
   });
 });

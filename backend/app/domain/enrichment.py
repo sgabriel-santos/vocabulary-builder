@@ -78,6 +78,10 @@ class ProviderOperation(StrEnum):
     SYNTHESIZE_SPEECH = "synthesize_speech"
     EVALUATE_SENTENCE = "evaluate_sentence"
     EVALUATE_SENTENCE_REPAIR = "evaluate_sentence_repair"
+    DISTRACTORS = "distractors"
+    DISTRACTORS_REPAIR = "distractors_repair"
+    GAP_SENTENCE = "gap_sentence"
+    GAP_SENTENCE_REPAIR = "gap_sentence_repair"
 
 
 class ProcessingOutcome(StrEnum):

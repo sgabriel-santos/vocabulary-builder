@@ -149,7 +149,7 @@ async def test_review_card_of_a_korean_term_has_romanization_and_speech_level(
     korean = await _term(db_session, user, "먹다", speech_level="honorific")
     await make_card(db_session, korean)
 
-    card = (await auth_client.get(SESSION)).json()["card"]
+    card = (await auth_client.get(SESSION)).json()["card"]["exercise"]
 
     assert card["term"]["language"] == "ko"
     assert card["term"]["pronunciation"] == "meokda"

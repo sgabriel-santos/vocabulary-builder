@@ -1,6 +1,6 @@
-"""Laço único do worker: enriquecimento, reconciliação do áudio e geração do áudio (RN-005).
+"""Laço único do worker: enriquecimento, material dos exercícios e áudio (RN-005, RN-012).
 
-O enriquecimento tem prioridade: o áudio só anda quando não há termo processável.
+Prioridade: enriquecimento, depois material dos exercícios, depois áudio.
 """
 
 import asyncio
@@ -19,8 +19,11 @@ from app.application.audio.process import (
 )
 from app.application.audio.reconcile import reconcile_audio
 from app.application.enrichment.process import ProcessingConfig
+from app.application.exercises.process import process_next_material, reset_interrupted_material
+from app.application.exercises.reconcile import reconcile_material
 from app.application.session import SessionFactory
 from app.domain.audio import AudioConfig
+from app.domain.exercises import ExerciseConfig
 from app.ports.audio_storage import AudioStorage
 from app.ports.clock import Clock
 from app.ports.llm import LLMProvider
@@ -41,8 +44,14 @@ async def _heartbeat(path: Path, interval: float) -> None:
 
 
 async def _reconcile(
-    session_factory: SessionFactory, storage: AudioStorage, config: AudioConfig, now: datetime
+    session_factory: SessionFactory,
+    storage: AudioStorage,
+    config: AudioConfig,
+    exercise_config: ExerciseConfig,
+    now: datetime,
 ) -> None:
+    async with session_factory() as db:
+        await reconcile_material(db, exercise_config, now)
     async with session_factory() as db:
         keys = await reconcile_audio(db, config, now)
     for key in keys:
@@ -66,15 +75,19 @@ async def run_worker(
     poll_seconds: float,
     heartbeat_path: Path,
     heartbeat_seconds: float = HEARTBEAT_SECONDS,
+    exercise_config: ExerciseConfig | None = None,
     monotonic: Callable[[], float] = time.monotonic,
 ) -> None:
     """Roda até `stop` ser ligado; o item em curso termina antes de sair."""
+    exercise_config = exercise_config or ExerciseConfig()
     async with session_factory() as db:
         reset_terms = await reset_interrupted(db)
         reset_clips = await reset_interrupted_audio(db)
+        reset_material = await reset_interrupted_material(db)
     logger.info(
         "worker_started",
         reset_terms=reset_terms,
+        reset_material=reset_material,
         reset_clips=reset_clips,
         model=llm.model,
         voices={language.value: voice for language, voice in audio_config.voices.items()},
@@ -90,8 +103,12 @@ async def run_worker(
                 if await process_next(session_factory, llm, clock, processing_config):
                     continue
                 if last_reconcile is None or monotonic() - last_reconcile >= poll_seconds:
-                    await _reconcile(session_factory, storage, audio_config, clock.now())
+                    await _reconcile(
+                        session_factory, storage, audio_config, exercise_config, clock.now()
+                    )
                     last_reconcile = monotonic()
+                if await process_next_material(session_factory, llm, clock, processing_config):
+                    continue
                 if audio_paused_until is None or clock.now() >= audio_paused_until:
                     audio_paused_until = None
                     outcome = await process_next_audio(

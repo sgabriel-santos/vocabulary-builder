@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, String
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, String, false
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -17,6 +17,7 @@ class ReviewLog(UUIDPrimaryKeyMixin, Base):
         CheckConstraint(in_list("rating_source", RatingSource), name="rating_source"),
         CheckConstraint(in_list("exercise_type", ExerciseType), name="exercise_type"),
         CheckConstraint(in_list("front_kind", FrontKind), name="front_kind"),
+        CheckConstraint(in_list("suggested_rating", Rating), name="suggested_rating"),
         CheckConstraint("duration_ms >= 0", name="duration_ms_non_negative"),
         Index("ix_review_logs_user_id_reviewed_at", "user_id", "reviewed_at"),
         Index("ix_review_logs_card_id_reviewed_at", "card_id", "reviewed_at"),
@@ -36,3 +37,10 @@ class ReviewLog(UUIDPrimaryKeyMixin, Base):
     state_before: Mapped[dict[str, Any]] = mapped_column(JSONB)
     state_after: Mapped[dict[str, Any]] = mapped_column(JSONB)
     card_version_after: Mapped[int]
+    switched: Mapped[bool] = mapped_column(default=False, server_default=false())
+    suggested_rating: Mapped[str | None] = mapped_column(String(8))
+    answer: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    hint_used: Mapped[bool | None]
+    gap_sentence_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("gap_sentences.id", ondelete="SET NULL")
+    )

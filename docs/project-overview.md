@@ -3,7 +3,7 @@
 > **Propósito deste documento:** servir como fonte única de contexto de alto nível para agentes de IA (e humanos) que vão participar do desenvolvimento. Ele descreve o problema, os objetivos, o escopo funcional, as decisões técnicas já tomadas, o modelo de domínio proposto, o roadmap e as questões em aberto.
 >
 > **Status:** ideia inicial / pré-desenvolvimento.
-> **Versão do documento:** 1.8 — registra a F-21 (vários idiomas de estudo, coreano primeiro): visão "aprender idiomas, inglês primeiro" e segunda usuária (§1 a §3), F-21 no escopo (§5) e no roadmap (§14), `UserLanguage` e idioma no termo e na rodada (§9.2), schema de enriquecimento por idioma (§11.2) e rotas de idiomas (§13); decisão no [ADR 0019](adr/0019-study-languages-as-courses.md). Versão 1.7 registra a E5 como implementada: F-20 primeira etapa (§5), `PracticeRound`, `PracticeRoundTerm` e `PracticeAttempt` (§9), avaliação de frases (§11.3), gravação verificada por navegador (§12.1), rotas da prática (§13) e q11 resolvida em parte (§15); a API passa a chamar o LLM e o TTS na requisição da prática (§8.1, atualizações dos ADRs [0014](adr/0014-postgres-queue-and-worker-service.md), [0015](adr/0015-llm-provider-gemini.md), [0017](adr/0017-tts-google-cloud-chirp3.md) e [0018](adr/0018-audio-storage-vps-volume.md)). Versão 1.6 adiciona F-20 (frases com termos sorteados, §5 e §14), planejada como E5 antes da descoberta de palavras, e a múltipla escolha aos tipos de exercício da F-08. Versão 1.5 registra a E4 como implementada: F-11 com Google Cloud TTS ([ADR 0017](adr/0017-tts-google-cloud-chirp3.md)), áudios no volume da VPS em vez de object storage (§7.2, §8.1, [ADR 0018](adr/0018-audio-storage-vps-volume.md)), `AudioClip` e configurações de autoplay (§9.2), q3 (storage do áudio) e q7 resolvidas (§15). Versão 1.4 registra a E3 como implementada: `Card`, `ReviewLog` e campos de revisão (§9.2), limiares de domínio (§10.3), montagem da sessão (§10.5), rotas de revisão (§13) e q10 resolvida em parte (§15); decisão no [ADR 0016](adr/0016-review-scheduling-and-session.md). Versão 1.3 registra que é um projeto pessoal, não acadêmico (§3). Versão 1.2 resolve q2 (autenticação) e q3 (hospedagem), consolida a stack escolhida no scaffolding (ver [`scaffolding-specification.md`](scaffolding-specification.md) e [`adr/`](adr/README.md)). Versão 1.1 adicionou F-16 (gerador de palavras frequentes), F-17 (estúdio de vídeo), F-18 (diário) e F-19 (modelo do aprendiz).
+> **Versão do documento:** 1.9 — registra a F-08 (escada de exercícios na revisão): múltipla escolha, escuta e lacuna por estabilidade do cartão, com material gerado antes pelo worker (§5 F-08, §10.4, §14); q9 resolvida (§15); decisões nos ADRs [0014](adr/0014-postgres-queue-and-worker-service.md), [0015](adr/0015-llm-provider-gemini.md) e [0016](adr/0016-review-scheduling-and-session.md).
 > **Nome do projeto:** provisório ("Vocabulary Builder"). Pode ser alterado.
 > **Idioma do código:** inglês (nomes de variáveis, classes, tabelas, endpoints, commits). **Idioma da documentação e da interface:** português (pt-BR), com o conteúdo de estudo no idioma estudado (inglês ou coreano, F-21).
 
@@ -138,7 +138,7 @@ O usuário pode editar qualquer campo e pedir para reprocessar o enriquecimento.
   - preferência por temas de interesse do usuário (configurável em perfil, ex.: tecnologia, desenvolvimento de software);
   - variedade de usos (sentidos e estruturas diferentes);
   - tradução opcional para pt-BR (oculta por padrão na revisão).
-- Frases são armazenadas e reaproveitadas, mas exercícios de lacuna (F-08) podem gerar **frases novas sob demanda** para evitar que o usuário decore a frase em vez da palavra.
+- Frases são armazenadas e reaproveitadas, mas exercícios de lacuna (F-08) podem gerar **frases novas sob demanda** (na F-08, geradas antes pelo worker, quando o cartão chega à lacuna) para evitar que o usuário decore a frase em vez da palavra.
 - Cada frase deve ter áudio gerado via TTS (ver F-11).
 
 ### F-04 — Imagens e mnemônicas
@@ -198,6 +198,14 @@ Exercícios de **significado**, em ordem de dificuldade:
 Tipo adicional, **múltipla escolha** (incluído em 2026-12-08; posição na escada a definir com q9): vê o termo e escolhe o significado entre opções, em português ou em inglês conforme a dificuldade; nota automática, com peso menor que lembrar sem ajuda. Os distratores precisam ser plausíveis, mas claramente errados.
 
 Regra de progressão (proposta inicial, ajustável): o tipo de exercício apresentado depende da estabilidade do cartão. Cartões novos começam em reconhecimento; à medida que a estabilidade cresce, passam a receber exercícios de níveis mais altos.
+
+**Implementado (2026-12-16)**, sem a produção escrita, que a F-20 cobre ([FRD](exercise-ladder/frd-exercise-ladder.md)): a escada fica **dentro da revisão diária**, no mesmo cartão e no mesmo agendamento, e o degrau vem da estabilidade atual:
+
+- **Degrau 1** (abaixo de 7 dias, e cartão novo): **múltipla escolha** com 4 opções em pt-BR (a primeira alternativa da tradução do sentido da frente e 3 distratores gerados pela IA). Nota sugerida: errou → Again; acertou → Hard (Good nos passos de aprendizado).
+- **Degrau 2** (7 a 21 dias): **escuta** alternando com **reconhecimento**; autoavaliação.
+- **Degrau 3** (21 dias ou mais): **lacuna** numa frase nova, com até 3 partes (o termo pode vir separado: *give it up*), tradução da frase, dica (primeira letra ou sílaba) e áudio da frase depois da resposta. Forma exata → Good; outra forma do termo ou um erro de digitação → Hard; com dica → Hard; errado → Again.
+- Sem material pronto, o cartão cai no reconhecimento; um botão troca qualquer exercício para o reconhecimento, sem penalidade. A nota sugerida vem destacada e pode ser trocada.
+- Distratores e frases de lacuna são gerados **antes, pelo worker**, só para os cartões no degrau certo; a resposta fica no servidor até o usuário responder. Limiares em `EXERCISE_TIER2_DAYS` e `EXERCISE_TIER3_DAYS`.
 
 ### F-09 — Prática de pronúncia com avaliação por IA
 
@@ -916,7 +924,7 @@ Implementada na E3 (RN-013 e RN-014 do [FRD](spaced-repetition/frd-spaced-repeti
 
 ### 10.4 Ratings automáticos
 
-- **Cloze:** errado → Again; certo após dica → Hard; certo → Good; certo muito rápido (limiar de tempo) → Easy. Valores a calibrar.
+- **Cloze:** errado → Again; certo após dica → Hard; certo → Good; certo muito rápido (limiar de tempo) → Easy. Valores a calibrar. **Implementado na F-08** sem o Easy por rapidez: outra forma do termo ou um erro de digitação → Hard; nos passos de aprendizado, Hard sugerido vira Good. Múltipla escolha: errou → Again; acertou → Hard (Good nos passos). A nota é sugerida, não gravada sozinha.
 - **Escrita:** mapeamento a partir da avaliação da IA (uso correto do termo é o critério principal; erros gramaticais alheios ao termo penalizam menos).
 - **Pronúncia:** ver seção 12.4.
 - O usuário pode sempre sobrescrever o rating automático.
@@ -1135,7 +1143,7 @@ Limiares configuráveis e a calibrar com uso real.
 - F-03 frases de exemplo.
 - F-06 FSRS com cartão de **significado**.
 - F-07 classificação de domínio.
-- F-08 exercícios de **reconhecimento** e **lacuna**.
+- F-08 exercícios de **reconhecimento** e **lacuna**, e também **múltipla escolha** e **escuta**, numa escada por estabilidade (implementada em 2026-12-16).
 - F-11 TTS para termo e frases.
 - F-13 lista e detalhe de termos.
 - F-14 exportação JSON.
@@ -1156,7 +1164,7 @@ Limiares configuráveis e a calibrar com uso real.
 ### Fase 3 — Enriquecimento visual e contexto
 - F-04 imagens e mnemônicas.
 - F-05 vídeo de origem com timestamp + links externos.
-- F-08 exercícios de **escuta** e **produção escrita**.
+- F-08 exercício de **produção escrita** de um termo (a escuta foi antecipada para a escada do MVP; a F-20 já cobre a escrita com vários termos).
 - F-10 modo shadowing.
 - F-12 painel de estatísticas.
 - F-18 diário em **áudio**, padrões de erro, cartões de correção e relatório de evolução.
@@ -1187,7 +1195,7 @@ Limiares configuráveis e a calibrar com uso real.
 6. **Provedor de avaliação de pronúncia:** confirmar Azure (verificar limites da camada gratuita e suporte a prosódia) ou alternativa.
 7. ~~**Sotaque de referência:** americano apenas, ou permitir britânico?~~ **Resolvida (E4):** americano apenas, sem opção de troca; voz única definida pelo operador ([ADR 0017](adr/0017-tts-google-cloud-chirp3.md)).
 8. **Nível do usuário:** autodeclarado nas configurações, ou estimado a partir dos termos e do desempenho?
-9. **Regra exata de progressão** entre tipos de exercício (limiares de estabilidade).
+9. ~~**Regra exata de progressão** entre tipos de exercício (limiares de estabilidade).~~ **Resolvida (F-08):** degrau derivado da estabilidade atual, sem histerese: abaixo de 7 dias, múltipla escolha; de 7 a 21, escuta alternando com reconhecimento; 21 ou mais, lacuna. Limiares configuráveis ([ADR 0016](adr/0016-review-scheduling-and-session.md)).
 10. ~~**Limiares** de `mastered`, `leech`~~ e de mapeamento de notas de pronúncia → rating. **Resolvida em parte (E3):** `mastered` = estabilidade ≥ 60 dias e `leech` = 5 lapsos, ambos configuráveis (§10.3). O mapeamento de pronúncia → rating segue aberto (Fase 2, §12.4).
 11. **Retenção de gravações:** quantas manter por termo e por quanto tempo. **Resolvida em parte (E5):** na prática de frases, uma gravação por tentativa (regravar substitui), sem limpeza automática e fora do backup ([ADR 0018](adr/0018-audio-storage-vps-volume.md)). Gravações de pronúncia (F-09/F-10) e do diário reavaliam quando chegarem.
 12. **Offline:** necessário revisar sem internet? (Impacta fortemente a arquitetura; por padrão, **não** no escopo.)

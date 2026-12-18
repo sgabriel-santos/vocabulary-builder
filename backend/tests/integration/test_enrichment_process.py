@@ -428,6 +428,23 @@ async def test_reprocessing_keeps_the_card_progress(
     assert card.version == 5
 
 
+async def test_revision_rises_when_the_result_is_applied(
+    db_session: AsyncSession, fake_clock: FakeClock
+) -> None:
+    user = await _user(db_session)
+    recognized = await _pending(db_session, user, "give up")
+    unrecognized = await _pending(db_session, user, "asdf")
+    assert recognized.enrichment_revision == 0
+
+    await _process(db_session, FakeLLMProvider([enrichment_result()]), fake_clock)
+    await _process(db_session, FakeLLMProvider([fake_result('{"recognized": false}')]), fake_clock)
+
+    for term in (recognized, unrecognized):
+        stored = await _reload(db_session, term.id)
+        assert stored is not None
+        assert stored.enrichment_revision == 1
+
+
 async def test_unrecognized_does_not_create_a_card(
     db_session: AsyncSession, fake_clock: FakeClock
 ) -> None:

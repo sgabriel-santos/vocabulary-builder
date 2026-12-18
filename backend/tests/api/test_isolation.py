@@ -176,6 +176,12 @@ PROBES: list[Probe] = [
     ),
     Probe("POST", "/terms/{term}/merge/dismiss"),
     Probe("POST", "/cards/{card}/reviews", {"rating": "good", "duration_ms": 1000, "version": 1}),
+    Probe("POST", "/cards/{card}/exercise/reveal", {"kind": "switch", "version": 1}),
+    Probe(
+        "POST",
+        "/cards/{card}/exercise/hint",
+        {"version": 1, "gap_sentence_id": "00000000-0000-7000-8000-000000000000"},
+    ),
     Probe("PATCH", "/cards/{card}", {"suspended": True}),
     Probe("POST", "/reviews/{review}/undo", {"extend": False}),
     Probe("GET", "/practice/rounds/{round}"),

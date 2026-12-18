@@ -11,6 +11,7 @@ from app.core.config import Settings
 from app.core.container import (
     get_audio_config,
     get_audio_storage,
+    get_exercise_config,
     get_llm_provider,
     get_practice_config,
     get_practice_llm_provider,
@@ -196,3 +197,24 @@ def test_empty_ko_voice_means_not_configured() -> None:
 
     assert settings.tts_voice_ko is None
     assert get_audio_config(settings).voices[Language.KO] is None
+
+
+def test_exercise_tiers_default_and_accept_valid_values(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert Settings(_secrets_dir=None).exercise_tier2_days == 7
+    monkeypatch.setenv("EXERCISE_TIER2_DAYS", "3")
+    monkeypatch.setenv("EXERCISE_TIER3_DAYS", "10")
+
+    config = get_exercise_config(Settings(_secrets_dir=None))
+
+    assert (config.tier2_days, config.tier3_days) == (3, 10)
+
+
+@pytest.mark.parametrize(("tier2", "tier3"), [("21", "7"), ("0", "21"), ("7", "7")])
+def test_invalid_exercise_tiers_fail_at_boot(
+    monkeypatch: pytest.MonkeyPatch, tier2: str, tier3: str
+) -> None:
+    monkeypatch.setenv("EXERCISE_TIER2_DAYS", tier2)
+    monkeypatch.setenv("EXERCISE_TIER3_DAYS", tier3)
+
+    with pytest.raises(ValueError, match="EXERCISE_TIER"):
+        Settings(_secrets_dir=None)

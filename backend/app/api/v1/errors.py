@@ -17,6 +17,7 @@ from app.application.enrichment.errors import (
     SentenceNotFound,
     TermProcessing,
 )
+from app.application.exercises.errors import ExerciseStale
 from app.application.languages.errors import LanguageAlreadyStudied, LanguageNotStudied
 from app.application.practice.errors import (
     EvaluationUnavailable,
@@ -105,6 +106,7 @@ _SIMPLE_ERRORS = {
     SentenceNotFound: (status.HTTP_404_NOT_FOUND, "sentence_not_found"),
     CardNotFound: (status.HTTP_404_NOT_FOUND, "card_not_found"),
     CardStale: (status.HTTP_409_CONFLICT, "card_stale"),
+    ExerciseStale: (status.HTTP_409_CONFLICT, "exercise_stale"),
     ReviewNotFound: (status.HTTP_404_NOT_FOUND, "review_not_found"),
     UndoUnavailable: (status.HTTP_409_CONFLICT, "undo_unavailable"),
     AudioNotFound: (status.HTTP_404_NOT_FOUND, "audio_not_found"),

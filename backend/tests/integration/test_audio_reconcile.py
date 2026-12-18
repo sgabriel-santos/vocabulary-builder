@@ -1,7 +1,7 @@
 """Reconciliação da fila de áudio (RF-001 a RF-003, RF-011, RN-001, RN-002)."""
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 import pytest
@@ -20,11 +20,14 @@ from app.application.audio.reconcile import reconcile_audio
 from app.application.enrichment.merge import merge_terms
 from app.domain.audio import AudioConfig, AudioStatus, storage_key
 from app.domain.enrichment import SentenceOrigin
+from app.domain.exercises import MaterialStatus
 from app.domain.languages import Language
 from app.domain.terms import TermStatus
 from tests.factories import (
     make_audio_clip,
+    make_card_in_tier,
     make_enrichment,
+    make_gap_sentence,
     make_practice_attempt,
     make_practice_round,
     make_term,
@@ -446,3 +449,17 @@ async def test_language_without_voice_gets_no_clips(db_session: AsyncSession) ->
     await _reconcile(db_session, _config(ko=None))
 
     assert {t for _, t in await _clips(db_session)} == {"give up"}
+
+
+async def test_gap_sentences_audio_unused_ready_and_last_used(db_session: AsyncSession) -> None:
+    user = await _user(db_session)
+    term = await _enriched(db_session, user, "give up")
+    card = await make_card_in_tier(db_session, term, 3)
+    await make_gap_sentence(db_session, card, text="Old used.", used_at=NOW - timedelta(days=9))
+    await make_gap_sentence(db_session, card, text="Last used.", used_at=NOW - timedelta(days=2))
+    await make_gap_sentence(db_session, card, text="Unused ready.")
+    await make_gap_sentence(db_session, card, status=MaterialStatus.PENDING)
+
+    await _reconcile(db_session)
+
+    assert await _texts(db_session, user) == {"give up", "Last used.", "Unused ready."}

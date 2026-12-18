@@ -620,6 +620,8 @@ PRACTICE_TTS_TIMEOUT_SECONDS=8
 PRACTICE_RECORDING_MAX_BYTES=2000000
 ```
 
+Escada de exercícios (F-08), também com padrão no código: `EXERCISE_TIER2_DAYS=7` e `EXERCISE_TIER3_DAYS=21` (estabilidade que abre os degraus 2 e 3; `0 < TIER2 < TIER3`, senão a API e o worker não sobem). Recrie `api` e `worker` ao mudar.
+
 ### 10.2 Gravações
 
 - Ficam em `/data/audio/recordings/{user_id}/{recording_id}.{m4a|webm|ogg}`, no formato em que o navegador gravou (MP4/AAC no iPhone, WebM/Opus no Chrome), até 30 s (~240 KB).

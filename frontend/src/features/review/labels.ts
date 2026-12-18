@@ -32,3 +32,24 @@ export const SUSPEND_ERROR_MESSAGE = "Não foi possível suspender o cartão. Te
 export function leechMessage(lapses: number): string {
   return `Você esqueceu este termo ${String(lapses)} vezes. Que tal rever a definição, adicionar contexto ou suspender?`;
 }
+
+export const SWITCH_TO_RECOGNITION = "Trocar para reconhecimento";
+
+export const MC_QUESTION = "Qual é o significado?";
+export const LISTENING_TITLE = "Ouça a frase";
+export const LISTENING_REVEAL = "Revelar";
+export const LISTENING_REVEAL_HINT = "Toque para revelar";
+export const SUGGESTED_LABEL = "sugerida";
+export const EXERCISE_STALE_MESSAGE = "O cartão mudou. Carregando de novo.";
+export const REVEAL_ERROR_MESSAGE = "Não foi possível conferir a resposta. Tente de novo.";
+export const GAP_HINT = "Dica";
+export const GAP_SUBMIT = "Enviar";
+export const GAP_CORRECT = "Certo!";
+export const GAP_CLOSE_FORM = "Certo! Na frase, a forma é";
+export const GAP_CLOSE_TYPO = "Quase! Era";
+export const GAP_WRONG = "A resposta era";
+
+/** `{esperado}`: partes unidas por " … " (gave … up) ou a parte única. */
+export function expectedLabel(parts: readonly string[]): string {
+  return parts.join(" … ");
+}

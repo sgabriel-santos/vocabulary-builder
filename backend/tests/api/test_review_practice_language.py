@@ -54,12 +54,14 @@ async def test_session_has_only_cards_of_the_active_language(
 ) -> None:
     english = await _term(db_session, user, "give up")
     korean = await _term(db_session, user, "사과", Language.KO)
-    assert (await auth_client.get(SESSION)).json()["card"]["term"]["id"] == str(english.id)
+    assert (await auth_client.get(SESSION)).json()["card"]["exercise"]["term"]["id"] == str(
+        english.id
+    )
 
     await _go_korean(db_session, fake_clock, user)
     body = (await auth_client.get(SESSION)).json()
 
-    assert body["card"]["term"]["id"] == str(korean.id)
+    assert body["card"]["exercise"]["term"]["id"] == str(korean.id)
     assert body["summary"]["total"] == 1
 
 
@@ -107,7 +109,7 @@ async def test_grade_returns_session_of_the_cards_language(
 
     assert response.status_code == 200
     session = response.json()["session"]
-    assert session["card"]["term"]["id"] in {str(english.id), str(other_english.id)}
+    assert session["card"]["exercise"]["term"]["id"] in {str(english.id), str(other_english.id)}
 
 
 async def test_undo_returns_session_of_the_cards_language(
