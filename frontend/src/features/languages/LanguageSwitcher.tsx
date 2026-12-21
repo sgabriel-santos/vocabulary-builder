@@ -72,7 +72,7 @@ export function LanguageSwitcher() {
       {open && (
         <div
           role="menu"
-          className="bg-popover text-popover-foreground ring-foreground/10 absolute top-full left-0 z-20 mt-1 min-w-56 rounded-lg p-1 shadow-md ring-1"
+          className="bg-popover text-popover-foreground ring-foreground/10 absolute top-full right-0 z-20 mt-1 min-w-56 rounded-lg p-1 shadow-md ring-1 sm:right-auto sm:left-0"
         >
           {languages.studying.map((item) => (
             <button

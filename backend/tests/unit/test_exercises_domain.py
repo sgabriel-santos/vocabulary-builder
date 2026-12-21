@@ -92,6 +92,7 @@ def test_correct_option() -> None:
         ("esperar, aguardar", "esperar"),
         ("agradar; cair no agrado de", "agradar"),
         ("seguir o fluxo, deixar as coisas acontecerem", "seguir o fluxo"),
+        ("poder se dar ao luxo de / poder arcar com", "poder se dar ao luxo de"),
         ("beber", "beber"),
         (", estranho", ", estranho"),
     ],
