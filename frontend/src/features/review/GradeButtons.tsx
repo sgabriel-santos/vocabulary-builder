@@ -33,17 +33,24 @@ export function GradeButtons({ intervals, disabled, suggested, onGrade }: GradeB
               data-suggested={isSuggested || undefined}
               data-filled={filled || undefined}
               className={cn(
-                "h-14 flex-col gap-0.5",
+                "relative h-14 flex-col gap-0.5",
                 filled && value === "again" && "bg-destructive hover:bg-destructive/80 text-white",
               )}
               onClick={() => {
                 onGrade(value);
               }}
             >
+              {/* Selo fora da linha do intervalo: no celular "10 min · sugerida" não cabia. */}
+              {isSuggested && (
+                <span
+                  aria-hidden
+                  className="bg-foreground text-background ring-background absolute -top-2 left-1/2 -translate-x-1/2 rounded-full px-1.5 text-[10px] leading-4 font-medium ring-2"
+                >
+                  {SUGGESTED_LABEL}
+                </span>
+              )}
               <span className="font-medium">{label}</span>
-              <span className="text-xs opacity-80">
-                {isSuggested ? `${interval} · ${SUGGESTED_LABEL}` : interval}
-              </span>
+              <span className="text-xs opacity-80">{interval}</span>
             </Button>
           );
         })}
