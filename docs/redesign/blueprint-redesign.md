@@ -578,6 +578,7 @@ O primeiro lote tem regra de negócio sensível, por isso o `--fix-medium`. O se
 - **Dependências:** T-001, T-002. **Complexidade:** Baixa.
 - **Aceite:** RF-008, RF-009, RN-003.
 - **Testes (api):** cada situação; hoje pelo `FakeClock` às 23:59 e 00:01 de Brasília; trocar o idioma não muda; mês com, sem e futuro; `month` inválido 422; 401; isolamento em `test_isolation.py`.
+- **Ajuste na implementação:** a leitura da ofensiva ficou em `get_progress` (não `get_streak`), que devolve também o `today` do servidor. Os limites do mês são calculados dentro de `get_calendar`, sem `month_bounds` no domínio.
 
 #### T-006 — Contagens, busca pela tradução e próxima revisão
 - **O que:** §2.6, §4.3, §4.4. `application/terms/counts.py` com `count() FILTER` reutilizando `_STATUS_FILTERS` e `_mastery_filter` (tornados públicos), sem repetir as regras. `just gen-client`.

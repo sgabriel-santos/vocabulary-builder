@@ -25,6 +25,7 @@
 | E5 | Usar os termos em frases próprias | Gravação de áudio do usuário | N, critério do sorteio (no FRD) |
 | F-21 | Estudar outros idiomas (coreano primeiro), cada um como um curso | Voz coreana no TTS (mesma franquia) | Modelagem por idioma, voz, migração (no blueprint) |
 | F-08 | Exercícios que acompanham a memória (múltipla escolha, escuta, lacuna) | — (material na fila do worker) | q9 (resolvida no FRD) |
+| Repaginação | Identidade própria, telas melhores e progresso visível (ofensiva, meta do dia) | — (tabela de dias estudados) | Nome, identidade, escopo da F-12 inicial (no FRD) |
 | E6 | Ponto de partida sem lista própria | Listas de frequência | q14, q8 |
 
 Ao final da E6, o **critério de pronto do MVP** (seção 14) é atingido.
@@ -205,7 +206,17 @@ Retirada da E4 original e especificada depois da F-21, já considerando o inglê
 
 ## Depois — Repaginação de layout e identidade visual
 
+**Status:** em andamento. [FRD](redesign/frd-redesign.md), [blueprint](redesign/blueprint-redesign.md), [identidade](redesign/identity.md), [mockups](redesign/mockups.md), [ADR 0020](adr/0020-study-days-recorded.md).
+
 Fora das entregas numeradas. Vem depois da E5 e da F-08 acima; o usuário pratica com esses exercícios enquanto a repaginação é feita. Só depois de concluída vem a E6.
+
+**Escopo:** marca Nexo (nome provisório) em todas as telas, navegação nova no celular e no desktop, estados vazios, de carregamento e de erro, e a parte inicial da F-12: ofensiva com recorde e calendário, meta do dia, contagens por estado e % de acertos.
+
+**Dois PRs:**
+1. **Base** (branch `feat/redesign`): dias estudados, meta e contagens no backend, compatível com a interface atual. Vai primeiro para começar logo a guardar os dias.
+2. **Telas** (branch `feat/F-12-redesign`, criada da `main` depois do primeiro merge): toda a interface.
+
+**Pronto quando:** os critérios de aceite do FRD valem em produção, no celular e no desktop, em inglês e coreano.
 
 ---
 
