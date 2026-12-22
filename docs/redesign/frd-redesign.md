@@ -2,7 +2,8 @@
 
 > Funcionalidades: repaginação de todas as telas e a parte inicial da **F-12** (ofensiva, meta do dia, contagens e % de acertos), puxada da Fase 3 do [overview](../project-overview.md).
 > Parte do [levantamento](audit-current-ui.md), da [identidade](identity.md) e dos [mockups](mockups.md). **O visual está nos mockups; este documento define o comportamento.** Se os dois divergirem, vale este documento.
-> Referências como "RN-007 da E3" apontam para os FRDs da [E2](../term-enrichment/frd-term-enrichment.md), da [E3](../spaced-repetition/frd-spaced-repetition.md), da [E5](../sentence-production/frd-sentence-production.md) e da [F-08](../exercise-ladder/frd-exercise-ladder.md). O próximo passo é o `feature-blueprint`.
+> Referências como "RN-007 da E3" apontam para os FRDs da [E2](../term-enrichment/frd-term-enrichment.md), da [E3](../spaced-repetition/frd-spaced-repetition.md), da [E5](../sentence-production/frd-sentence-production.md) e da [F-08](../exercise-ladder/frd-exercise-ladder.md).
+> **Versão 1.1 (2026-12-22):** decisões tomadas no [blueprint](blueprint-redesign.md): cartões novos depois de "Continuar revisando" ficam fora da meta (RN-005), filtros "Suspensos" e "Fusão pendente" (RF-015) e IBM Plex Sans para o português (§9.3).
 
 ## 1. Visão Geral
 
@@ -81,7 +82,7 @@ Na semana, os dias estudados ficam marcados, o dia de hoje fica em destaque e, s
 
 **RF-014 — Lista de termos.** Mostra termo, tradução principal e barras de força. O desktop usa uma tabela, com a próxima revisão e a data de captura, e um painel lateral com o termo selecionado. Os selos aparecem só em situações especiais: "Na fila", "Preparando…", "Falhou", "Não reconhecido", "Fusão pendente" e "Suspenso".
 
-**RF-015 — Filtros.** Os estados viram botões com contagem: Todos, Novos, Aprendendo, Em revisão, Dominados e Problemáticos. "Em preparo", "Falhou" e "Não reconhecido" aparecem no fim da fila só quando houver termos nessas situações. As contagens são do idioma ativo e não mudam com a busca. As opções de ordenação atuais continuam.
+**RF-015 — Filtros.** Os estados viram botões com contagem: Todos, Novos, Aprendendo, Em revisão, Dominados e Problemáticos. "Em preparo", "Falhou", "Não reconhecido", "Suspensos" e "Fusão pendente" aparecem no fim da fila só quando houver termos nessas situações. As contagens são do idioma ativo e não mudam com a busca. As opções de ordenação atuais continuam.
 
 **RF-016 — Busca pela tradução.** A busca passa a procurar também na tradução principal, além do termo, das notas e das frases de contexto.
 
@@ -127,6 +128,7 @@ Na semana, os dias estudados ficam marcados, o dia de hoje fica em destaque e, s
 - um cartão conta **uma vez**, mesmo que volte em minutos;
 - ele só conta como feito quando não volta mais hoje, então `feitos = total − restantes`;
 - cartões de "Continuar revisando" não entram nem nos feitos nem no total;
+- depois de revisar algum cartão extra, os novos que ainda não tinham entrado na fila do dia só aparecem em "Continuar revisando", também como extras; a sessão normal volta a oferecê-los no dia seguinte;
 - o total pode mudar durante o dia, se termos novos ficarem prontos, um cartão for suspenso ou os limites mudarem.
 
 **RN-006 — % de acertos.** Respostas de hoje com nota diferente de Again, divididas por todas as respostas de hoje no idioma ativo, em número inteiro arredondado. Inclui as repetições do mesmo cartão, todos os exercícios e "Continuar revisando". Notas desfeitas não contam. Sem respostas, não aparece.
@@ -261,10 +263,11 @@ Se não havia nenhum cartão para hoje (total zero), aparece "Tudo em dia", sem 
 | E1: prévia da importação só por botão | automática no desktop (RF-019) |
 | E3: legenda das notas abaixo de cada cartão | no menu "⋯" (RF-011) |
 | E3: resumo da sessão só com quantidades | inclui % de acertos e ofensiva (RF-010) |
+| E3 (RN-009): novos liberados na sessão normal quando os vencidos acima do limite são zerados | depois de um cartão extra, novos só em "Continuar revisando" até o dia seguinte (RN-005) |
 
 ### 9.3 Dependências
 
-- Fontes da identidade com cobertura de latim e Hangul, servidas pelo próprio app.
+- Fontes da identidade servidas pelo próprio app: IBM Plex Sans para o latim (a versão KR não tem as letras acentuadas do português) e IBM Plex Sans KR para o Hangul.
 - O overview e o plano de entregas precisam registrar o nome Nexo e a parte da F-12 antecipada.
 
 ## 10. Critérios de Aceite

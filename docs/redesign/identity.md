@@ -83,10 +83,12 @@ Cores que precisam ser distinguidas (acerto × erro, níveis das barras de forç
 | Papel | Fonte | Por quê |
 |---|---|---|
 | Títulos, logotipo, números (contadores, ofensiva) | **Space Grotesk** (500, 700) | geométrica e moderna, dá a personalidade da marca |
-| Texto, formulários, termos e frases | **IBM Plex Sans KR** (400, 600, 700) | cobre latim e Hangul na mesma família, o que resolve o problema da Geist (levantamento, item 7) |
+| Texto, formulários, termos e frases | **IBM Plex Sans** (400 a 700) no latim e **IBM Plex Sans KR** (400, 700) no Hangul | mesma família e mesmo desenho nos dois alfabetos, o que resolve o problema da Geist (levantamento, item 7) |
 
-- As duas são da Google Fonts (licença OFL). No app, servir localmente pelo `@fontsource`, como hoje com a Geist, sem chamada externa.
-- A Space Grotesk não tem Hangul: um título com texto coreano cai na IBM Plex Sans KR (`font-family: 'Space Grotesk', 'IBM Plex Sans KR', sans-serif`).
+- A IBM Plex Sans KR sozinha não serve para a interface: não tem nenhuma letra acentuada do português. Por isso a IBM Plex Sans vem antes na pilha (decisão de 2026-12-22).
+- Nenhuma delas tem os símbolos fonéticos: a pronúncia (IPA) usa a fonte do sistema.
+- Todas são da Google Fonts (licença OFL). No app, servir localmente pelo `@fontsource`, como hoje com a Geist, sem chamada externa.
+- A Space Grotesk não tem Hangul: um título com texto coreano cai na IBM Plex Sans KR (`font-family: 'Space Grotesk', 'IBM Plex Sans', 'IBM Plex Sans KR', sans-serif`).
 
 ## Forma
 
