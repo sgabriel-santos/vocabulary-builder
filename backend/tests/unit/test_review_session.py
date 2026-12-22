@@ -7,8 +7,11 @@ from app.domain.enrichment import CefrLevel, Frequency
 from app.domain.review import (
     CardCandidate,
     DayCounters,
+    DayGoal,
     Phase,
     ReviewSettings,
+    day_goal,
+    goal_queue_ids,
     order_new,
     plan_session,
     tomorrow_forecast,
@@ -375,3 +378,96 @@ def test_upcoming_may_be_an_anticipated_step() -> None:
     assert (result.next_card_id, result.upcoming_card_id) == (_id(1), _id(2))
     # O resumo continua sem contar o passo antecipado.
     assert result.summary.total == 1
+
+
+# --- meta do dia (RN-005, §6.4) ---
+
+GOAL_SETTINGS = replace(SETTINGS, reviews_per_day=10, new_cards_per_day=5)
+
+
+def graded(*ids: int, extras: tuple[int, ...] = (), reviews_done: int = 0) -> DayCounters:
+    return DayCounters(
+        reviews_done=reviews_done,
+        graded_ids=frozenset(_id(n) for n in (*ids, *extras)),
+        extra_ids=frozenset(_id(n) for n in extras),
+    )
+
+
+def goal(cards: list[CardCandidate], counters: DayCounters) -> DayGoal:
+    return day_goal(cards, counters, GOAL_SETTINGS, NOW)
+
+
+def done_card(n: int) -> CardCandidate:
+    return review_card(n, due=NOW + timedelta(days=3))
+
+
+def test_goal_counts_done_and_remaining_cards() -> None:
+    settings = replace(GOAL_SETTINGS, reviews_per_day=12)
+    cards = [done_card(n) for n in range(1, 9)] + due_reviews(4)
+    result = day_goal(cards, graded(*range(1, 9), reviews_done=8), settings, NOW)
+    assert result == DayGoal(done=8, total=12, remaining=4, beyond=0)
+
+
+def test_goal_card_returning_in_minutes_is_not_done_yet() -> None:
+    again = step_card(1, due=NOW + timedelta(minutes=10), phase=Phase.RELEARNING)
+    cards = [again, *due_reviews(2)]
+    counters = graded(1, reviews_done=1)
+    assert goal(cards, counters) == DayGoal(done=0, total=3, remaining=3, beyond=0)
+
+    back = [done_card(1), *due_reviews(2)]
+    assert goal(back, counters) == DayGoal(done=1, total=3, remaining=2, beyond=0)
+
+
+def test_goal_with_the_review_limit_reached_and_extras() -> None:
+    done = [done_card(n) for n in range(1, 11)]
+    over = due_reviews(18)
+    base = graded(*range(1, 11), reviews_done=10)
+    assert goal(done + over, base) == DayGoal(done=10, total=10, remaining=0, beyond=18)
+
+    one_extra = graded(*range(1, 11), extras=(100,), reviews_done=11)
+    good = [done_card(100), *over[1:]]
+    assert goal(done + good, one_extra) == DayGoal(10, 10, 0, 17)
+
+    again = [step_card(100, due=NOW + timedelta(minutes=10), phase=Phase.RELEARNING), *over[1:]]
+    assert goal(done + again, one_extra) == DayGoal(10, 10, 0, 18)
+
+
+def test_goal_with_all_extras_done_does_not_reopen_for_new_cards() -> None:
+    cards = [done_card(n) for n in (*range(1, 11), *range(100, 118))]
+    cards += [new_card(n) for n in range(200, 205)]
+    counters = graded(*range(1, 11), extras=tuple(range(100, 118)), reviews_done=28)
+    assert goal(cards, counters) == DayGoal(done=10, total=10, remaining=0, beyond=0)
+
+
+def test_goal_keeps_a_card_done_today_and_then_suspended() -> None:
+    # Suspenso: sai dos candidatos, mas continua em feitos.
+    assert goal(due_reviews(1), graded(1, reviews_done=1)) == DayGoal(1, 2, 1, 0)
+
+
+def test_new_cards_blocked_after_an_extra_only_in_normal_mode() -> None:
+    cards = [done_card(1), new_card(2)]
+    counters = graded(extras=(1,), reviews_done=1)
+
+    normal = plan(cards, counters)
+    assert (normal.summary.new, normal.next_card_id) == (0, None)
+    assert goal_queue_ids(cards, counters, SETTINGS, NOW) == frozenset()
+
+    extended = plan(cards, counters, extend=True)
+    assert (extended.summary.new, extended.next_card_id) == (1, _id(2))
+
+    # Desfazer o único extra libera os novos de novo.
+    assert plan(cards).next_card_id == _id(2)
+
+
+def test_goal_queue_includes_steps_that_can_be_anticipated() -> None:
+    cards = [review_card(1, due=NOW), step_card(2, due=NOW + timedelta(minutes=5))]
+    assert goal_queue_ids(cards, DayCounters(), SETTINGS, NOW) == {_id(1), _id(2)}
+
+
+def test_summary_goal_and_answers_are_the_same_with_and_without_extend() -> None:
+    cards = [*due_reviews(15), new_card(1)]
+    counters = replace(graded(2, reviews_done=1), answers=3, correct=2)
+    normal = plan(cards, counters, GOAL_SETTINGS).summary
+    extended = plan(cards, counters, GOAL_SETTINGS, extend=True).summary
+    assert normal.goal == extended.goal == DayGoal(done=1, total=10, remaining=9, beyond=6)
+    assert (normal.answers_today, normal.correct_today) == (3, 2)

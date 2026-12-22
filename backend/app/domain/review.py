@@ -297,6 +297,18 @@ class CardCandidate:
 class DayCounters:
     new_done: int = 0
     reviews_done: int = 0
+    graded_ids: frozenset[uuid.UUID] = frozenset()  # cartões com nota hoje
+    extra_ids: frozenset[uuid.UUID] = frozenset()  # os que têm algum log beyond_goal hoje
+    answers: int = 0
+    correct: int = 0  # nota != again
+
+
+@dataclass(frozen=True)
+class DayGoal:
+    done: int
+    total: int
+    remaining: int
+    beyond: int  # extras ainda disponíveis em "Continuar revisando"
 
 
 @dataclass(frozen=True)
@@ -310,6 +322,9 @@ class SessionSummary:
     tomorrow_reviews: int
     tomorrow_new: int
     has_any_card: bool
+    goal: DayGoal
+    answers_today: int
+    correct_today: int
 
 
 @dataclass(frozen=True)
@@ -394,8 +409,10 @@ def _queues(
     )
     reviews = day_due[:review_room]
     new_room = max(0, settings.new_cards_per_day - counters.new_done)
-    # RN-009: com revisões vencidas acima do saldo do dia, novos não entram.
-    new_today = new[:new_room] if len(day_due) <= review_room else []
+    # RN-009: com revisões vencidas acima do saldo do dia, novos não entram. Depois de um extra,
+    # só em "Continuar revisando": senão zerar as vencidas reabriria a meta cumprida (RN-005).
+    new_allowed = extend or (not counters.extra_ids and len(day_due) <= review_room)
+    new_today = new[:new_room] if new_allowed else []
     return _Queues(minute_due, minute_ahead, reviews, new_today, len(day_due) - len(reviews))
 
 
@@ -422,6 +439,37 @@ def _pick_next(
     extend: bool,
 ) -> CardCandidate | None:
     return _choose(_queues(candidates, counters, settings, now, extend), counters)
+
+
+def _queue_ids(queues: _Queues) -> frozenset[uuid.UUID]:
+    """Cartões que ainda voltam hoje, incluídos os passos de minutos (mesmo os antecipáveis)."""
+    cards = (*queues.minute_due, *queues.minute_ahead, *queues.reviews, *queues.new_today)
+    return frozenset(c.id for c in cards)
+
+
+def goal_queue_ids(
+    candidates: Sequence[CardCandidate],
+    counters: DayCounters,
+    settings: ReviewSettings,
+    now: datetime,
+) -> frozenset[uuid.UUID]:
+    """Fila do modo normal: o que não está nela só aparece em "Continuar revisando"."""
+    return _queue_ids(_queues(candidates, counters, settings, now, extend=False))
+
+
+def day_goal(
+    candidates: Sequence[CardCandidate],
+    counters: DayCounters,
+    settings: ReviewSettings,
+    now: datetime,
+) -> DayGoal:
+    """RN-005: cartões distintos da fila do dia, sem os extras."""
+    queues = _queues(candidates, counters, settings, now, extend=False)
+    queue = _queue_ids(queues)
+    remaining = queue - counters.extra_ids
+    done = counters.graded_ids - counters.extra_ids - remaining
+    beyond = queues.beyond_limit + len(queue & counters.extra_ids)
+    return DayGoal(len(done), len(done) + len(remaining), len(remaining), beyond)
 
 
 def plan_session(
@@ -455,6 +503,9 @@ def plan_session(
         tomorrow_reviews=tomorrow_reviews,
         tomorrow_new=tomorrow_new,
         has_any_card=bool(candidates),
+        goal=day_goal(candidates, counters, settings, now),
+        answers_today=counters.answers,
+        correct_today=counters.correct,
     )
     return SessionPlan(
         None if next_card is None else next_card.id,
