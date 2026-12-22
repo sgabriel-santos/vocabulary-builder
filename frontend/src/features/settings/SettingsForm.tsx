@@ -337,7 +337,7 @@ export function SettingsForm() {
             void query.refetch();
           }}
         >
-          Tentar novamente
+          Tentar de novo
         </Button>
       </div>
     );

@@ -79,7 +79,7 @@ export function TermList({ q, sort, status, mastery }: TermListProps) {
             void query.refetch();
           }}
         >
-          Tentar novamente
+          Tentar de novo
         </Button>
       </div>
     );

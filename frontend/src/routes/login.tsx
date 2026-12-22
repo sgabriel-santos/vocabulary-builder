@@ -1,6 +1,7 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 
 import { meQueryOptions } from "@/api/client";
+import { Logo } from "@/components/brand/Logo";
 import { LoginForm } from "@/features/auth/LoginForm";
 import { isSafeRedirect } from "@/features/auth/safe-redirect";
 
@@ -28,8 +29,19 @@ function LoginPage() {
   const navigate = Route.useNavigate();
 
   return (
-    <main className="flex min-h-dvh items-center justify-center p-4">
-      <LoginForm onLoggedIn={() => void navigate({ href: target ?? "/" })} />
+    <main className="bg-primary flex min-h-dvh flex-col lg:flex-row">
+      <div className="text-primary-foreground flex flex-1 flex-col items-center justify-center gap-1 px-5 py-10">
+        <Logo decorative className="size-33 lg:size-55" />
+        <p className="font-heading text-[2.75rem] leading-tight font-bold tracking-[-0.03em] lg:text-7xl">
+          nexo
+        </p>
+        <p className="text-sm lg:text-lg">
+          nexus · <span lang="ko">넥소</span>
+        </p>
+      </div>
+      <div className="bg-card flex justify-center rounded-t-[1.75rem] px-5 pt-7 pb-[calc(2rem+env(safe-area-inset-bottom))] lg:flex-1 lg:items-center lg:rounded-none lg:py-10">
+        <LoginForm onLoggedIn={() => void navigate({ href: target ?? "/" })} />
+      </div>
     </main>
   );
 }

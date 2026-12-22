@@ -120,7 +120,7 @@ describe("TermDetail", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Não foi possível carregar o termo.",
     );
-    expect(screen.getByRole("button", { name: "Tentar novamente" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
   });
 
   it("exclui o termo após confirmar com nome e contagem e volta para a lista", async () => {

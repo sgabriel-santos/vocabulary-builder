@@ -24,7 +24,7 @@ export function ReviewHome() {
             void session.refetch();
           }}
         >
-          Tentar novamente
+          Tentar de novo
         </Button>
       </div>
     );

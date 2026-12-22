@@ -208,7 +208,7 @@ describe("PracticeScreen", () => {
       );
       const { user } = await renderScreen();
 
-      await user.click(await screen.findByRole("button", { name: "Tentar novamente" }));
+      await user.click(await screen.findByRole("button", { name: "Tentar de novo" }));
 
       expect(await screen.findByText("term 1")).toBeInTheDocument();
     });

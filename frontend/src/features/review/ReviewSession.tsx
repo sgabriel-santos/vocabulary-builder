@@ -133,7 +133,7 @@ export function ReviewSession({ extend }: { extend: boolean }) {
             void session.refetch();
           }}
         >
-          Tentar novamente
+          Tentar de novo
         </Button>
       </div>
     );

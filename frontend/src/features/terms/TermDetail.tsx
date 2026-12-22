@@ -99,7 +99,7 @@ export function TermDetail({ termId }: { termId: string }) {
             void query.refetch();
           }}
         >
-          Tentar novamente
+          Tentar de novo
         </Button>
       </div>
     );

@@ -59,7 +59,7 @@ export function RoundList({ page, onPageChange }: RoundListProps) {
             void query.refetch();
           }}
         >
-          Tentar novamente
+          Tentar de novo
         </Button>
       </div>
     );

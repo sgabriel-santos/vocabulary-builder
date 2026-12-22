@@ -112,7 +112,7 @@ export function RoundDetail({ roundId }: { roundId: string }) {
             void query.refetch();
           }}
         >
-          Tentar novamente
+          Tentar de novo
         </Button>
       </div>
     );

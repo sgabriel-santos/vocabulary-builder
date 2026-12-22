@@ -292,7 +292,7 @@ describe("TermList", () => {
       "Não foi possível carregar os termos.",
     );
     serveTerms([item(1)]);
-    await userEvent.setup().click(screen.getByRole("button", { name: "Tentar novamente" }));
+    await userEvent.setup().click(screen.getByRole("button", { name: "Tentar de novo" }));
     expect(await screen.findByRole("link", { name: "term 1" })).toBeInTheDocument();
   });
 });

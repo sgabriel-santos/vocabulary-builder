@@ -616,12 +616,14 @@ O primeiro lote tem regra de negócio sensível, por isso o `--fix-medium`. O se
 - **Quadros:** `Avisos`, `Carregando`, `ErroCarregar`, `TermosVazio`. **Dependências:** T-009. **Complexidade:** Média.
 - **Aceite:** RF-024 a RF-026.
 - **Testes:** papéis (`alert`, `status`), ação de nova tentativa, título como cabeçalho.
+- **Ajuste na implementação:** o `ConfirmDialog` já aceitava `description` e `confirmLabel` e não mudou. `ui/skeleton` ganhou `motion-reduce:animate-none`; a ilustração dos balões fica em `components/feedback/BalloonArt.tsx`, com "+" no segundo balão do estado vazio e "x" no de erro. A frase "Nada do que você salvou foi perdido" do quadro `ErroCarregar` não entrou (o §6.6 define o texto).
 
 #### T-012 — Login
 - **O que:** RF-005: layouts dos quadros, mostrar/esconder senha (`aria-pressed`, "Mostrar senha"/"Esconder senha", sem perder o foco nem enviar), avisos de 401 e 429 com os textos do FRD.
 - **Quadros:** `Login`, `LoginErro`, `DesktopLogin`. **Dependências:** T-010, T-011. **Complexidade:** Baixa.
 - **Aceite:** RF-005; critério 12.
 - **Testes:** alternar a senha; e-mail mantido no 401; 429; ausência dos dois itens da I-13; `redirect` preservado.
+- **Ajuste na implementação:** o 401 mostra "E-mail ou senha inválidos" (sem ponto, como no FRD) com "Confira os dois e tente de novo." do quadro, e marca o campo de senha como inválido; o erro genérico passa a "Não foi possível entrar" + "Tente de novo.". O layout em duas partes fica em `routes/login.tsx`; a troca para lado a lado é em 1024 px.
 
 #### T-013 — Peças do progresso
 - **O que:** `features/progress/`: consultas e `invalidateProgress`; `streak-text.ts` (tabela do RF-008, singular com 1); `WeekStrip`, `StreakCard`, `StreakMiniCard`, `GoalBar`. Ligar as invalidações do §5.3 em `useReviewSession`, `useSubmitAttempt` e nas mutações de termos. Handlers padrão do MSW para as três rotas novas.

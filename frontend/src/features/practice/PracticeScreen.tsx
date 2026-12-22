@@ -221,7 +221,7 @@ export function PracticeScreen() {
             requestDraw(count);
           }}
         >
-          Tentar novamente
+          Tentar de novo
         </Button>
       </div>
     );
