@@ -217,7 +217,7 @@ describe("HomeScreen", () => {
     const user = userEvent.setup();
 
     const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("Não foi possível carregar seu progresso.");
+    expect(alert).toHaveTextContent("Não foi possível carregar seu progresso");
     expect(await screen.findByRole("link", { name: "Revisar · 4 cartões" })).toBeInTheDocument();
     await user.click(within(alert).getByRole("button", { name: "Tentar de novo" }));
     expect(await screen.findByText("Comece sua ofensiva")).toBeInTheDocument();
@@ -233,7 +233,7 @@ describe("HomeScreen", () => {
     await renderWithRouter(<HomeScreen />);
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Não foi possível carregar seu progresso.",
+      "Não foi possível carregar seu progresso",
     );
     expect(screen.getByRole("link", { name: "Revisar · 4 cartões" })).toBeInTheDocument();
     expect(await screen.findByText("Comece sua ofensiva")).toBeInTheDocument();

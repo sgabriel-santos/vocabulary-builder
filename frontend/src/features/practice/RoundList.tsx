@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { HistoryIcon } from "lucide-react";
+import { ClockIcon } from "lucide-react";
 
 import { $api } from "@/api/client";
 import type { components } from "@/api/schema";
@@ -25,7 +25,7 @@ function RoundItem({ round }: { round: RoundSummary }) {
     <Link
       to="/practice/rounds/$roundId"
       params={{ roundId: round.id }}
-      className="bg-card hover:bg-muted/50 flex flex-col gap-1.5 rounded-xl border px-4 py-3.5"
+      className="bg-card hover:bg-muted/50 flex flex-col gap-1.5 rounded-xl border px-4 py-3.5 lg:px-5 lg:py-4.5"
     >
       <span className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-muted-foreground text-[0.8125rem]">
@@ -33,7 +33,7 @@ function RoundItem({ round }: { round: RoundSummary }) {
         </span>
         <NaturalnessPill naturalness={round.last_attempt.naturalness} />
       </span>
-      <span className="font-bold break-words">
+      <span className="font-bold break-words lg:text-lg">
         {round.terms.map((term) => term.text).join(" · ")}
       </span>
       <span className="text-muted-foreground line-clamp-2 text-[0.9375rem] leading-normal break-words">
@@ -75,7 +75,7 @@ export function RoundList({ page, onPageChange }: RoundListProps) {
     return (
       <EmptyState
         icon={PencilIcon}
-        badge={HistoryIcon}
+        badge={ClockIcon}
         title="Você ainda não praticou"
         description="As frases que você escrever ficam guardadas aqui, com a avaliação de cada uma."
         actions={
@@ -93,7 +93,7 @@ export function RoundList({ page, onPageChange }: RoundListProps) {
       {items.length === 0 ? (
         <p className="text-muted-foreground">Nenhuma rodada nesta página.</p>
       ) : (
-        <ul className="flex flex-col gap-3.5">
+        <ul className="flex flex-col gap-3.5 lg:gap-3">
           {items.map((round) => (
             <li key={round.id}>
               <RoundItem round={round} />

@@ -20,3 +20,14 @@ export const CardsIcon = createLucideIcon("nexo-cards", [
 export const PencilIcon = createLucideIcon("nexo-pencil", [
   ["path", { d: "M4 20l4-1 11-11-3-3L5 16z", key: "pencil" }],
 ]);
+
+/** Só a interrogação, sem o círculo do Lucide. */
+export const QuestionIcon = createLucideIcon("nexo-question", [
+  [
+    "path",
+    {
+      d: "M8.5 8.5a3.5 3.5 0 1 1 5 3.2c-1 .5-1.5 1.2-1.5 2.3M12 18.5h.01",
+      key: "question",
+    },
+  ],
+]);

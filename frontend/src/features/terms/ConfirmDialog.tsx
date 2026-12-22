@@ -40,10 +40,12 @@ export function ConfirmDialog({
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent
-        overlayClassName={cn(sheet && "bg-foreground/55")}
+        overlayClassName={cn(
+          sheet && "bg-foreground/55 supports-backdrop-filter:backdrop-blur-none",
+        )}
         className={cn(
           sheet &&
-            "top-auto bottom-0 translate-y-0 gap-3 rounded-t-3xl rounded-b-none px-5 py-6 data-[size=default]:max-w-full sm:top-1/2 sm:bottom-auto sm:-translate-y-1/2 sm:rounded-3xl data-[size=default]:sm:max-w-105",
+            "top-auto bottom-0 translate-y-0 gap-3 rounded-t-3xl rounded-b-none px-5 pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] data-[size=default]:max-w-full sm:top-1/2 sm:bottom-auto sm:-translate-y-1/2 sm:rounded-3xl sm:pb-6 data-[size=default]:sm:max-w-105",
         )}
       >
         <AlertDialogHeader className={cn(sheet && "place-items-start gap-3 text-left")}>

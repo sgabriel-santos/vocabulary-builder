@@ -7,6 +7,7 @@ import { POLL_INTERVAL_MS } from "@/features/enrichment/polling";
 import { http } from "@/test/handlers";
 import { renderWithRouter } from "@/test/render";
 import { server } from "@/test/server";
+import { mockDesktop } from "@/test/viewport";
 
 import { DELETE_ROUND_TITLE, RoundDetail } from "./RoundDetail";
 import { attempt, roundDetail, ROUND_ID, termId } from "./test-data";
@@ -84,6 +85,21 @@ describe("RoundDetail", () => {
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Enviar" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Gravar|Regravar/ })).not.toBeInTheDocument();
+  });
+
+  it("no desktop, a frase e a versão sugerida vêm antes do resultado por termo", async () => {
+    mockDesktop();
+    serveRound(twoAttempts());
+    await renderDetail();
+
+    const panel = await screen.findByRole("tabpanel");
+    const blocks = within(panel)
+      .getAllByRole("region")
+      .map(
+        (region) => region.getAttribute("aria-label") ?? region.querySelector("h2")?.textContent,
+      );
+    expect(blocks).toEqual(["Versão sugerida", "Correções", "Resumo", "Por termo"]);
+    expect(screen.getByText(/· 2 tentativas$/)).toBeInTheDocument();
   });
 
   it("muitas tentativas: as abas não encolhem e a rolagem começa na que abre", async () => {

@@ -14,7 +14,12 @@ function pills(item: Item): ReactNode[] {
   const list: ReactNode[] = [];
   if (item.status === "pending") {
     list.push(
-      <StatusPill key="pending" tone="neutral" icon={ClockIcon} className={PILL}>
+      <StatusPill
+        key="pending"
+        tone="neutral"
+        icon={ClockIcon}
+        className={`${PILL} text-muted-foreground`}
+      >
         Na fila
       </StatusPill>,
     );

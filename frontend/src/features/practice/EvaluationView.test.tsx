@@ -83,4 +83,11 @@ describe("EvaluationView", () => {
       "Naturalidade: compreensível, mas estranho. Boa ideia, só ajuste o passado.",
     );
   });
+
+  it("sem comentário, a naturalidade fica sem ponto final", async () => {
+    const base = attempt();
+    await renderView({ evaluation: { ...base.evaluation, comment_pt: "" } });
+
+    expect(screen.getByText("Naturalidade: compreensível, mas estranho")).toBeInTheDocument();
+  });
 });

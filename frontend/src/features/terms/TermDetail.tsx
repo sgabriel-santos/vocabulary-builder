@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ChevronLeftIcon, PencilIcon, SearchIcon, XIcon } from "lucide-react";
+import { ChevronLeftIcon, SearchIcon, XIcon } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
@@ -10,6 +10,7 @@ import { BalloonArt } from "@/components/feedback/BalloonArt";
 import { ErrorState } from "@/components/feedback/ErrorState";
 import { DetailSkeleton } from "@/components/feedback/skeletons";
 import { StatePanel } from "@/components/feedback/StatePanel";
+import { PencilIcon, QuestionIcon } from "@/components/icons";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AudioButton } from "@/features/audio/AudioButton";
@@ -52,6 +53,18 @@ function generatingSignature(term: Detail): string | null {
   ].filter((audio) => audio?.status === "generating");
   if (generating.length === 0) return null;
   return generating.map((audio) => audio?.clip_id ?? "new").join(",");
+}
+
+/** A frase única já está em "Onde você viu"; no não reconhecido, o vazio não informa nada. */
+function redundantOrigin(term: Detail, preparing: boolean, unrecognized: boolean): boolean {
+  if (term.notes) return false;
+  if (unrecognized) return term.occurrences.length === 0;
+  const [only, ...others] = term.occurrences;
+  return (
+    preparing &&
+    others.length === 0 &&
+    (only === undefined || (only.context_sentence !== null && only.source_url === null))
+  );
 }
 
 export function TermDetail({ termId }: { termId: string }) {
@@ -178,7 +191,7 @@ export function TermDetail({ termId }: { termId: string }) {
         <TermTabs term={term} enrichment={term.enrichment} />
       ) : (
         <>
-          <TermOrigin term={term} />
+          {!redundantOrigin(term, preparing, unrecognized) && <TermOrigin term={term} />}
           <TermPracticeSection rounds={term.practice_rounds} />
         </>
       )}
@@ -208,19 +221,21 @@ interface TermHeaderProps {
 function TermHeader({ term, compact, menu, form }: TermHeaderProps) {
   const isDesktop = useIsDesktop();
   const refresh = useRefreshTerm(term.id);
+  // Ao lado do título só cabe a seta; acima dele, no desktop, vai com o nome da lista.
+  const named = isDesktop && !(compact && !form);
   const back = (
     <Link
       to="/terms"
-      aria-label={isDesktop ? undefined : "Voltar para Termos"}
+      aria-label={named ? undefined : "Voltar para Termos"}
       className={cn(
         "flex h-11 shrink-0 items-center",
-        isDesktop
+        named
           ? "text-primary gap-1 text-[0.9375rem] font-semibold"
-          : "-ml-2 w-11 justify-center",
+          : "-ml-2 w-11 justify-center lg:-ml-3",
       )}
     >
-      <ChevronLeftIcon aria-hidden="true" className={isDesktop ? "size-5" : "size-6"} />
-      {isDesktop && "Termos"}
+      <ChevronLeftIcon aria-hidden="true" className={named ? "size-5" : "size-6"} />
+      {named && "Termos"}
     </Link>
   );
 
@@ -228,7 +243,7 @@ function TermHeader({ term, compact, menu, form }: TermHeaderProps) {
     return (
       <div className="flex items-center gap-1">
         {back}
-        <h1 className="font-heading min-w-0 flex-1 text-[1.375rem] font-bold break-words">
+        <h1 className="font-heading min-w-0 flex-1 text-[1.375rem] font-bold break-words lg:text-[1.75rem]">
           {term.text}
         </h1>
         {menu}
@@ -282,7 +297,7 @@ function Unrecognized({
   if (editing) return null;
   return (
     <StatePanel
-      art={<BalloonArt icon={SearchIcon} badge={XIcon} tone="muted" />}
+      art={<BalloonArt icon={SearchIcon} badge={QuestionIcon} tone="muted" />}
       title={`Não reconhecemos “${term.text}” em ${languageName(term.language, languages).toLowerCase()}`}
       description="Se foi erro de digitação, corrija o texto. Se for de outro idioma, troque o idioma ativo e adicione de novo."
       actions={
@@ -366,7 +381,7 @@ function TermTabs({
             footer={
               <Button
                 variant="link"
-                className="h-11 px-0 font-semibold"
+                className="h-11 px-0 font-semibold underline underline-offset-2"
                 onClick={() => {
                   setEditing(true);
                 }}

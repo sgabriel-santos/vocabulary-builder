@@ -132,9 +132,7 @@ describe("TermDetail", () => {
     );
     await renderWithRouter(<TermDetail termId={TERM_ID} />, { path: PATH });
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Não foi possível carregar o termo.",
-    );
+    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível carregar o termo");
     expect(screen.getByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
   });
 
@@ -350,6 +348,34 @@ describe("TermDetail", () => {
       for (const name of ["Tradução", "Definição", "Frases de exemplo"]) {
         expect(screen.getByRole("region", { name: `${name}: em preparo` })).toBeInTheDocument();
       }
+      expect(screen.queryByRole("tab")).not.toBeInTheDocument();
+      // A frase já está em "Onde você viu": a ocorrência não a repete.
+      expect(screen.queryByRole("heading", { name: "Ocorrências" })).not.toBeInTheDocument();
+    });
+
+    it("em preparo, a ocorrência com link continua visível", async () => {
+      serveDetail({
+        status: "pending",
+        occurrences: [
+          occurrence(1, {
+            context_sentence: "Never give up.",
+            source_url: "https://example.com/ep1",
+          }),
+        ],
+      });
+      await renderWithRouter(<TermDetail termId={TERM_ID} />, { path: PATH });
+
+      expect(
+        await screen.findByRole("link", { name: "https://example.com/ep1" }),
+      ).toBeInTheDocument();
+    });
+
+    it("falhou: oferece reprocessar e mostra as notas sem abas", async () => {
+      serveDetail({ status: "failed", notes: "vi numa série" });
+      await renderWithRouter(<TermDetail termId={TERM_ID} />, { path: PATH });
+
+      expect(await screen.findByRole("button", { name: "Reprocessar" })).toBeInTheDocument();
+      expect(screen.getByText("vi numa série")).toBeInTheDocument();
       expect(screen.queryByRole("tab")).not.toBeInTheDocument();
     });
 

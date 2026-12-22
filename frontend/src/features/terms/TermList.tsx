@@ -99,6 +99,8 @@ export function TermList({
     (summary?.daily_limit_reached ?? false) && items.some((item) => isProcessing(item.status));
   const filtered = status !== "all" || mastery !== "all";
   const noTerms = summary !== undefined && items.length === 0 && q === "" && !filtered;
+  // Só o título: sem termos ou com falha na lista inteira. Com busca ou filtro, os controles ficam.
+  const bare = noTerms || (query.isError && q === "" && !filtered);
   // Excluído ou fora do filtro: o painel volta para o primeiro da lista.
   const current = items.some((item) => item.id === selected) ? selected : items[0]?.id;
 
@@ -164,6 +166,7 @@ export function TermList({
       return (
         <ErrorState
           what="os termos"
+          inline={!bare}
           onRetry={() => {
             void query.refetch();
           }}
@@ -198,6 +201,7 @@ export function TermList({
             icon={SearchIcon}
             badge={XIcon}
             tone="muted"
+            inline
             title="Nenhum termo neste filtro"
             actions={
               <Button size="lg" variant="outline" onClick={clearFilters}>
@@ -214,7 +218,8 @@ export function TermList({
             icon={SearchIcon}
             badge={XIcon}
             tone="muted"
-            title={<span className="break-all">Nenhum termo com “{q}” neste filtro</span>}
+            inline
+            title={<span className="wrap-anywhere">Nenhum termo com “{q}” neste filtro</span>}
             description="A busca está restrita ao filtro escolhido."
             actions={
               <>
@@ -240,7 +245,8 @@ export function TermList({
           icon={SearchIcon}
           badge={XIcon}
           tone="muted"
-          title={<span className="break-all">Nenhum termo com “{q}”</span>}
+          inline
+          title={<span className="wrap-anywhere">Nenhum termo com “{q}”</span>}
           description="Confira a grafia, limpe a busca ou adicione esse termo agora."
           actions={
             <>
@@ -253,7 +259,7 @@ export function TermList({
                 })}
               >
                 <PlusIcon aria-hidden="true" />
-                <span className="min-w-0 break-all">Adicionar “{q}”</span>
+                <span className="min-w-0 wrap-anywhere">Adicionar “{q}”</span>
               </Link>
               <Button
                 size="lg"
@@ -296,14 +302,14 @@ export function TermList({
         <>
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="font-heading text-[1.75rem] font-bold">Termos</h1>
-            {!noTerms && (
+            {!bare && (
               <>
                 <span className="text-muted-foreground">{total}</span>
                 {search}
               </>
             )}
           </div>
-          {!noTerms && (
+          {!bare && (
             <div className="flex flex-wrap items-center gap-2">
               {chips}
               {showAll}
@@ -315,7 +321,7 @@ export function TermList({
         <>
           <div className="flex min-h-11 items-center justify-between gap-2">
             <h1 className="font-heading text-[1.625rem] font-bold">Termos</h1>
-            {!noTerms && (
+            {!bare && (
               <Link
                 to="/import"
                 className={buttonVariants({
@@ -329,7 +335,7 @@ export function TermList({
               </Link>
             )}
           </div>
-          {!noTerms && (
+          {!bare && (
             <div className="mt-3 mb-1 flex flex-col gap-2.5">
               {search}
               <div className="-my-1 -mr-4 flex [scrollbar-width:none] gap-2 overflow-x-auto py-1 pr-4">

@@ -382,5 +382,28 @@ describe("BulkImport no desktop", () => {
 
     expect(bodies).toEqual([]);
     expect(screen.getByRole("button", { name: "Importar" })).toBeDisabled();
+    expect(
+      screen.getByText("A prévia aparece aqui quando a lista tiver até 1.000 linhas."),
+    ).toBeInTheDocument();
+  });
+
+  it("falha na prévia automática avisa no painel e mantém o texto", async () => {
+    server.use(
+      http.post("/api/v1/terms/bulk/preview", ({ response }) =>
+        response.untyped(HttpResponse.json({ detail: "boom" }, { status: 500 })),
+      ),
+    );
+    await renderWithRouter(<BulkImport />);
+    typeList("give up");
+
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+
+    const panel = screen.getByRole("region", { name: "Prévia da importação" });
+    expect(await within(panel).findByRole("alert")).toHaveTextContent(
+      "Não foi possível gerar a prévia.",
+    );
+    expect(within(panel).getByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
+    expect(within(panel).getByRole("button", { name: "Importar" })).toBeDisabled();
+    expect(screen.getByLabelText("Termos, um por linha")).toHaveValue("give up");
   });
 });

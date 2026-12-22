@@ -115,7 +115,7 @@ export function TermPreview({ termId }: { termId: string }) {
       className="bg-card sticky top-0 flex h-dvh w-75 shrink-0 flex-col gap-3.5 overflow-y-auto border-l px-5 py-6 2xl:w-90"
     >
       {query.isPending && <DetailSkeleton />}
-      {query.isError && (
+      {query.isError && !query.data && (
         <ErrorState
           what="o termo"
           onRetry={() => {

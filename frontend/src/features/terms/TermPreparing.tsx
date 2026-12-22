@@ -10,11 +10,16 @@ type TermDetail = components["schemas"]["TermDetailResponse"];
 const CARD = "bg-card flex flex-col rounded-xl border px-4.5 py-4";
 const LABEL = "text-muted-foreground text-xs font-bold tracking-[0.06em] uppercase";
 
-const PLACEHOLDERS = [
-  { title: "Tradução", widths: ["w-[52%]"] },
-  { title: "Definição", widths: ["w-[94%]", "w-[70%]"] },
-  { title: "Frases de exemplo", widths: ["w-[90%]", "w-[64%]", "w-[84%]", "w-[58%]"] },
-];
+function Placeholder({ title, widths }: { title: string; widths: string[] }) {
+  return (
+    <section aria-label={`${title}: em preparo`} className={`${CARD} gap-3`}>
+      <h2 className={LABEL}>{title}</h2>
+      {widths.map((width) => (
+        <Skeleton key={width} aria-hidden="true" className={`h-3.5 ${width}`} />
+      ))}
+    </section>
+  );
+}
 
 /** Termo ainda na fila: a frase de contexto e o formato do que vem (FRD §7.2). */
 export function TermPreparing({ term }: { term: TermDetail }) {
@@ -31,22 +36,27 @@ export function TermPreparing({ term }: { term: TermDetail }) {
           <p>Leva alguns segundos. Pode sair daqui: ele aparece pronto na lista.</p>
         </div>
       </div>
-      {context && (
-        <section className={`${CARD} gap-1.5`}>
-          <h2 className={LABEL}>Onde você viu</h2>
-          <p className="leading-[1.55] break-words">
-            <MarkedTerm text={context} forms={[term.text]} />
-          </p>
-        </section>
-      )}
-      {PLACEHOLDERS.map(({ title, widths }) => (
-        <section key={title} aria-label={`${title}: em preparo`} className={`${CARD} gap-3`}>
-          <h2 className={LABEL}>{title}</h2>
-          {widths.map((width) => (
-            <Skeleton key={width} aria-hidden="true" className={`h-3.5 ${width}`} />
-          ))}
-        </section>
-      ))}
+      {/* No desktop são duas colunas, com a frase por último; no celular ela vem primeiro. */}
+      <div className="flex flex-col gap-3.5 lg:flex-row lg:items-start lg:gap-6">
+        <div className="contents lg:flex lg:min-w-0 lg:flex-[1_1_23.75rem] lg:flex-col lg:gap-4">
+          <Placeholder title="Tradução" widths={["w-[52%]"]} />
+          <Placeholder title="Definição" widths={["w-[94%]", "w-[70%]"]} />
+          {context && (
+            <section className={`${CARD} order-first gap-1.5 lg:order-last`}>
+              <h2 className={LABEL}>Onde você viu</h2>
+              <p className="leading-[1.55] break-words">
+                <MarkedTerm text={context} forms={[term.text]} />
+              </p>
+            </section>
+          )}
+        </div>
+        <div className="lg:min-w-0 lg:flex-[1_1_21.25rem]">
+          <Placeholder
+            title="Frases de exemplo"
+            widths={["w-[90%]", "w-[64%]", "w-[84%]", "w-[58%]"]}
+          />
+        </div>
+      </div>
     </>
   );
 }

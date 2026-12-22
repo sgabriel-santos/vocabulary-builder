@@ -135,7 +135,7 @@ describe("RoundList", () => {
     await renderList();
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Não foi possível carregar o histórico.",
+      "Não foi possível carregar o histórico",
     );
   });
 });

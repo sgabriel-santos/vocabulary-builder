@@ -54,12 +54,12 @@ describe("OccurrenceItem (no detalhe)", () => {
     const user = userEvent.setup();
 
     await user.click(screen.getByRole("button", { name: "Editar ocorrência" }));
-    expect(screen.getByLabelText("Frase de contexto")).toHaveValue("Never give up.");
-    expect(screen.getByLabelText("URL da fonte")).toHaveValue("https://example.com/a");
-    expect(screen.getByLabelText("Timestamp")).toHaveValue("1:02:05");
-    await user.clear(screen.getByLabelText("Frase de contexto"));
-    await user.clear(screen.getByLabelText("Timestamp"));
-    await user.type(screen.getByLabelText("Timestamp"), "1:30");
+    expect(screen.getByLabelText("Frase em que apareceu")).toHaveValue("Never give up.");
+    expect(screen.getByLabelText("Link da fonte")).toHaveValue("https://example.com/a");
+    expect(screen.getByLabelText("Minuto")).toHaveValue("1:02:05");
+    await user.clear(screen.getByLabelText("Frase em que apareceu"));
+    await user.clear(screen.getByLabelText("Minuto"));
+    await user.type(screen.getByLabelText("Minuto"), "1:30");
     await user.click(screen.getByRole("button", { name: "Salvar" }));
 
     expect(await screen.findByText("Ocorrência atualizada.")).toBeInTheDocument();
@@ -69,7 +69,7 @@ describe("OccurrenceItem (no detalhe)", () => {
       source_url: "https://example.com/a",
       source_timestamp: "1:30",
     });
-    expect(screen.queryByLabelText("Timestamp")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Minuto")).not.toBeInTheDocument();
   });
 
   it("mostra o erro 422 no campo da ocorrência", async () => {
@@ -91,7 +91,7 @@ describe("OccurrenceItem (no detalhe)", () => {
 
     const message = "Use o formato ss, mm:ss ou h:mm:ss.";
     await screen.findByText(message);
-    expect(screen.getByLabelText("Timestamp")).toHaveAccessibleDescription(message);
+    expect(screen.getByLabelText("Minuto")).toHaveAccessibleDescription(message);
   });
 
   it("no 404 da edição avisa e recarrega o detalhe", async () => {

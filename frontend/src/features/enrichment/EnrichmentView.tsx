@@ -25,7 +25,10 @@ function WordList({ title, words }: { title: string; words: string[] }) {
     <Section title={title}>
       <ul aria-label={title} className="flex flex-wrap gap-1.5">
         {words.map((word) => (
-          <li key={word} className="bg-card rounded-[10px] border px-2.5 py-1.5 break-words">
+          <li
+            key={word}
+            className="bg-card rounded-[10px] border px-2.5 py-1.5 text-sm break-words"
+          >
             {word}
           </li>
         ))}

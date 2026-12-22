@@ -129,7 +129,7 @@ export function SortSelect({
         size="sm"
         // Discreta como no quadro: sem caixa nem a seta do componente.
         className={cn(
-          "shrink-0 gap-1 border-0 bg-transparent px-0 font-semibold [&>svg:last-child]:hidden",
+          "text-foreground shrink-0 gap-1 border-0 bg-transparent px-0 font-semibold [&>svg:last-child]:hidden",
           className,
         )}
       >

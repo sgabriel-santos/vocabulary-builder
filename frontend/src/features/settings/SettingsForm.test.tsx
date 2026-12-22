@@ -133,6 +133,7 @@ describe("SettingsForm", () => {
     await user.click(screen.getByRole("button", { name: "Salvar" }));
 
     expect(screen.getByText("Informe um valor entre US$ 0,00 e US$ 10,00.")).toBeInTheDocument();
+    expect(limit).toHaveFocus();
     expect(sent).toEqual([]);
   });
 
@@ -150,6 +151,7 @@ describe("SettingsForm", () => {
     await user.click(save());
 
     expect(await screen.findByText("Interesses aceita até 500 caracteres.")).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Interesses" })).toHaveFocus();
   });
 
   describe("seção do idioma", () => {
@@ -273,7 +275,7 @@ describe("SettingsForm", () => {
   });
 
   describe("seção Áudio", () => {
-    it("carrega os interruptores desligados por padrão, com a explicação", async () => {
+    it("carrega os interruptores desligados por padrão", async () => {
       serveSettings();
       await renderWithRouter(<SettingsForm />);
 

@@ -17,6 +17,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useIsDesktop } from "@/lib/useIsDesktop";
 import { ConfirmDialog } from "@/features/terms/ConfirmDialog";
 import {
   extractApiError,
@@ -78,6 +79,7 @@ function AttemptPanel({
   return (
     <EvaluationView
       termsCard
+      columns
       evaluation={attempt.evaluation}
       suggestedAudio={suggested.audio}
       onAudioRefresh={suggested.refresh}
@@ -106,29 +108,34 @@ function scrollToEnd(list: HTMLElement | null) {
 
 function Attempts({
   roundId,
+  terms,
   attempts,
   roundDate,
 }: {
   roundId: string;
+  terms: RoundTerm[];
   attempts: Attempt[];
   roundDate: string;
 }) {
   return (
-    <Tabs defaultValue={attempts.at(-1)?.id} className="gap-3.5">
-      <TabsList
-        ref={scrollToEnd}
-        className="grid h-auto w-full auto-cols-[minmax(max-content,1fr)] grid-flow-col justify-start overflow-x-auto rounded-[0.875rem] p-1"
-      >
-        {attempts.map((attempt, index) => (
-          <TabsTrigger
-            key={attempt.id}
-            value={attempt.id}
-            className="data-active:bg-card rounded-[10px] px-3 text-[0.9375rem] font-bold"
-          >
-            Tentativa {index + 1}
-          </TabsTrigger>
-        ))}
-      </TabsList>
+    <Tabs defaultValue={attempts.at(-1)?.id} className="gap-3.5 lg:gap-4.5">
+      <div className="flex flex-col gap-3.5 lg:flex-row lg:items-center lg:justify-between lg:gap-4">
+        <RoundTerms terms={terms} />
+        <TabsList
+          ref={scrollToEnd}
+          className="grid h-auto w-full auto-cols-[minmax(max-content,1fr)] grid-flow-col justify-start overflow-x-auto rounded-[0.875rem] p-1 lg:w-fit lg:max-w-1/2 lg:shrink-0"
+        >
+          {attempts.map((attempt, index) => (
+            <TabsTrigger
+              key={attempt.id}
+              value={attempt.id}
+              className="data-active:bg-card rounded-[10px] px-3 text-[0.9375rem] font-bold lg:min-w-36.5"
+            >
+              Tentativa {index + 1}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </div>
       {attempts.map((attempt) => (
         // Só o painel aberto é montado: o áudio pendente das outras tentativas não é consultado.
         <TabsContent key={attempt.id} value={attempt.id} className="text-base">
@@ -145,6 +152,7 @@ export function RoundDetail({ roundId }: { roundId: string }) {
     params: { path: { round_id: roundId } },
   });
   const [confirming, setConfirming] = useState(false);
+  const isDesktop = useIsDesktop();
   const remove = useDeleteRound(roundId);
 
   if (query.isPending) return <DetailSkeleton />;
@@ -176,6 +184,7 @@ export function RoundDetail({ roundId }: { roundId: string }) {
   const round = query.data;
   const roundDate = formatDate(round.created_at);
   const count = round.attempts.length;
+  const when = `${roundDate} · ${count === 1 ? "1 tentativa" : `${String(count)} tentativas`}`;
 
   function handleDelete() {
     remove.mutate(
@@ -191,9 +200,10 @@ export function RoundDetail({ roundId }: { roundId: string }) {
   }
 
   return (
-    <div className="flex flex-col gap-3.5">
+    <div className="flex flex-col gap-3.5 lg:gap-4.5">
       <PageHeader
         title="Rodada"
+        note={isDesktop ? when : undefined}
         backTo="/practice/history"
         desktopBack
         actions={
@@ -218,11 +228,13 @@ export function RoundDetail({ roundId }: { roundId: string }) {
           </DropdownMenu>
         }
       />
-      <p className="text-muted-foreground text-sm">
-        {roundDate} · {count === 1 ? "1 tentativa" : `${String(count)} tentativas`}
-      </p>
-      <RoundTerms terms={round.terms} />
-      <Attempts roundId={roundId} attempts={round.attempts} roundDate={roundDate} />
+      {!isDesktop && <p className="text-muted-foreground text-sm">{when}</p>}
+      <Attempts
+        roundId={roundId}
+        terms={round.terms}
+        attempts={round.attempts}
+        roundDate={roundDate}
+      />
 
       <ConfirmDialog
         open={confirming}

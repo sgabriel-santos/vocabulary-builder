@@ -12,6 +12,7 @@ export function PageHeader({
   backTo,
   desktopBack = false,
   close = false,
+  note,
   actions,
 }: {
   title: string;
@@ -19,6 +20,8 @@ export function PageHeader({
   desktopBack?: boolean;
   /** Voltar desenhado como "Fechar", nas telas de entrada de dados. */
   close?: boolean;
+  /** Texto curto na linha do título. */
+  note?: ReactNode;
   actions?: ReactNode;
 }) {
   const isDesktop = useIsDesktop();
@@ -35,12 +38,14 @@ export function PageHeader({
       )}
       <h1
         className={cn(
-          "font-heading min-w-0 flex-1 text-[1.375rem] font-bold lg:text-[1.75rem]",
+          "font-heading min-w-0 text-[1.375rem] font-bold lg:text-[1.75rem]",
+          !note && "flex-1",
           close && "text-xl",
         )}
       >
         {title}
       </h1>
+      {note && <p className="text-muted-foreground mt-1.5 ml-3 flex-1 text-sm">{note}</p>}
       {actions}
     </div>
   );

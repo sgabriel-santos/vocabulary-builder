@@ -544,6 +544,8 @@ O primeiro lote tem regra de negócio sensível, por isso o `--fix-medium`. O se
 
 > **Ajuste depois das sessões 5 a 9 (2026-12-22):** as telas prontas foram comparadas com os quadros no navegador e corrigidas. Valem para as próximas sessões: `StatePanel` (base de `EmptyState` e `ErrorState`, em cartão no desktop), `EmptyState` com `tone="success"`, `StreakBadge` (chama apagada sem ofensiva), `components/icons.tsx`, `PageHeader` com `desktopBack` e `buttonVariants` com merge de classes (nos links, o contorno perdia a borda). Diferenças que ficam: intervalos em "1 d" (RN-017 da E3), 0,75× também no verso do celular (RF-008 da E4), sem "Ver o verso do cartão" (§6.8), texto do limite sem o número de revisões (T-018), sem "Meta de hoje" com total zero (FRD §6.2), IPA em `font-ipa` e dias futuros em `muted-foreground` (§6.6).
 
+> **Ajuste depois das sessões 10 a 14 (2026-12-22):** as telas novas também foram comparadas com os quadros no navegador (celular e desktop) e corrigidas. `StatePanel`, `EmptyState` e `ErrorState` ganharam `inline`, para caber abaixo de busca e filtros; `PageHeader` ganhou `note`. Com falha na lista inteira, Termos mostra só o título e o erro; com busca ou filtro, os controles ficam. O campo de importação tem altura fixa e rola por dentro. Em preparo, a ocorrência só aparece quando traz algo além da frase de "Onde você viu" (link, notas ou outra ocorrência). Em Configurações, qualquer erro ao salvar leva o foco ao campo, e o erro geral aparece na barra. Diferenças que ficam: tabela também com avisos no desktop (T-021), contagem em todos os chips (RF-015), sem "Gravar" antes de enviar (T-026) e barra inferior na captura, na avaliação e em Configurações.
+
 **Checagens manuais (pendências para o usuário):**
 - **1**: `just migrate` com os dados locais; conferir `study_days`.
 - **5**: ícones em 16 px, 192 px e recorte circular; acentos e Hangul com a fonte certa.
@@ -748,7 +750,7 @@ O primeiro lote tem regra de negócio sensível, por isso o `--fix-medium`. O se
 - **Quadros:** `Historico`, `HistoricoVazio`, `Rodada`. **Dependências:** T-026. **Complexidade:** Baixa.
 - **Aceite:** RF-021.
 - **Testes:** última tentativa aberta; trocar de aba; áudio pendente só da tentativa visível; exclusão com a confirmação atual; paginação mantida.
-- **Ajuste na implementação:** sem quadro de desktop, histórico e rodada seguem o do celular. A paginação mostra "1 de 3", como no quadro. A data da tentativa só aparece no título do cartão quando difere do dia da rodada. "Rodada não encontrada", sem quadro, usa o `EmptyState`.
+- **Ajuste na implementação:** histórico e rodada seguem `DesktopHistorico` e `DesktopRodada` no desktop (título "Histórico da prática"; rodada em duas colunas, com a data na linha do título e as abas ao lado dos termos). A paginação mostra "1 de 3", como no quadro. A data da tentativa só aparece no título do cartão quando difere do dia da rodada. "Rodada não encontrada", sem quadro, usa o `EmptyState`.
 
 #### T-028 — Configurações
 - **O que:** §6.10. "Sair" e e-mail no bloco "Conta".

@@ -41,6 +41,20 @@ const BAR_BUTTON_CLASS = "font-heading h-11.5 text-[0.9375rem]";
 
 const fieldId = (field: ReviewField) => field.replaceAll("_", "-");
 
+/** Campos na ordem da tela, para levar o foco ao primeiro com erro. */
+const reviewTargets = (scope: "language" | "global") =>
+  REVIEW_FIELDS.filter((spec) => spec.scope === scope).map((spec) => ({
+    field: spec.field,
+    id: fieldId(spec.field),
+    advanced: scope === "global",
+  }));
+const FOCUS_ORDER = [
+  ...reviewTargets("language"),
+  { field: "interests", id: "interests", advanced: false },
+  { field: "daily_cost_limit_usd", id: "daily-cost-limit", advanced: false },
+  ...reviewTargets("global"),
+];
+
 // Ir para o login é sair ou sessão expirada: não há o que manter.
 function shouldBlock({
   current,
@@ -236,16 +250,16 @@ function SettingsFields({ settings }: { settings: Settings }) {
     setValues((current) => ({ ...current, [key]: value }));
   }
 
-  /** Abre "Avançado" e leva o foco ao primeiro dos campos com erro que esteja nele. */
-  function revealAdvanced(fields: readonly (string | null | undefined)[]) {
-    const spec = REVIEW_FIELDS.find(
-      (item) => item.scope === "global" && fields.includes(item.field),
-    );
-    if (!spec) return;
-    flushSync(() => {
-      setAdvancedOpen(true);
-    });
-    document.getElementById(fieldId(spec.field))?.focus();
+  /** Leva o foco ao primeiro campo com erro: com a barra fixa, ele pode estar fora da tela. */
+  function revealError(fields: readonly (string | null | undefined)[]) {
+    const first = FOCUS_ORDER.find((item) => fields.includes(item.field));
+    if (!first) return;
+    if (first.advanced) {
+      flushSync(() => {
+        setAdvancedOpen(true);
+      });
+    }
+    document.getElementById(first.id)?.focus();
   }
 
   function discard() {
@@ -270,7 +284,10 @@ function SettingsFields({ settings }: { settings: Settings }) {
         ]),
       ),
     );
-    revealAdvanced(Object.keys(parsedReview.errors ?? {}));
+    revealError([
+      ...Object.keys(parsedReview.errors ?? {}),
+      ...(parsedLimit === undefined ? ["daily_cost_limit_usd"] : []),
+    ]);
     if (parsedLimit === undefined || parsedReview.values === undefined) return;
     const { new_cards_per_day, reviews_per_day, ...globalReview } = parsedReview.values;
     save.mutate(
@@ -298,7 +315,7 @@ function SettingsFields({ settings }: { settings: Settings }) {
           toast.success("Configurações salvas.");
         },
         onError: (error) => {
-          revealAdvanced([extractApiError(error)?.field]);
+          revealError([extractApiError(error)?.field]);
         },
       },
     );
@@ -375,6 +392,7 @@ function SettingsFields({ settings }: { settings: Settings }) {
                 A IA usa estes temas nas frases de exemplo.
               </span>
               <Textarea
+                id="interests"
                 aria-labelledby="interests-title"
                 aria-describedby={
                   interestsError ? "interests-help interests-error" : "interests-help"
@@ -465,17 +483,16 @@ function SettingsFields({ settings }: { settings: Settings }) {
         </div>
       </div>
 
-      {generalError && (
-        <p role="alert" className="text-destructive text-sm">
-          {generalError}
-        </p>
-      )}
-
       {dirty && (
         <>
           {/* Reserva no celular a altura da barra fixa. */}
           <div aria-hidden="true" className="h-16 lg:hidden" />
-          <div className="bg-card fixed inset-x-0 bottom-[calc(72px+env(safe-area-inset-bottom))] z-10 flex items-center gap-2 border-t px-4 py-3 lg:sticky lg:bottom-6 lg:mt-auto lg:gap-2.5 lg:rounded-xl lg:border">
+          <div className="bg-card fixed inset-x-0 bottom-[calc(72px+env(safe-area-inset-bottom))] z-10 flex flex-wrap items-center gap-2 border-t px-4 py-3 lg:sticky lg:bottom-6 lg:mt-auto lg:gap-2.5 lg:rounded-xl lg:border">
+            {generalError && (
+              <p role="alert" className="text-danger-text w-full text-sm font-semibold">
+                {generalError}
+              </p>
+            )}
             <p role="status" className="min-w-0 flex-1 text-sm font-semibold">
               Alterações não salvas
             </p>

@@ -63,7 +63,7 @@ export function TermTable({
               </td>
               <td className="text-muted-foreground px-2 py-3">{secondaryText(item)}</td>
               <td className="px-2 py-3">
-                <span className="flex justify-start">
+                <span className="in-data-selected:**:data-[slot=status-pill]:bg-card flex justify-start">
                   <TermState item={item} />
                 </span>
               </td>

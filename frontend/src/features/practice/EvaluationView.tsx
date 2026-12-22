@@ -21,7 +21,7 @@ interface EvaluationViewProps {
   sentence?: ReactNode;
   /** Gravação da tentativa exibida (só na tela de prática). */
   recordingSlot?: ReactNode;
-  /** Tela "Avaliação": no desktop, frase e correções ao lado do resultado por termo. */
+  /** No desktop, frase e correções ao lado do resultado por termo. */
   columns?: boolean;
   /** Tela "Rodada": "Por termo" em cartão também no celular. */
   termsCard?: boolean;
@@ -52,7 +52,7 @@ function Summary({ evaluation }: { evaluation: Evaluation }) {
   return (
     <section
       aria-label="Resumo"
-      className="bg-success-soft flex items-center gap-3 rounded-2xl px-4 py-3.5"
+      className="bg-success-soft flex items-center gap-3 rounded-[1rem] px-4 py-3.5"
     >
       <p className="font-heading text-success-text text-[1.75rem] font-bold">
         {good}/{evaluation.terms.length}
@@ -60,8 +60,8 @@ function Summary({ evaluation }: { evaluation: Evaluation }) {
       <div className="min-w-0 text-sm leading-[1.45]">
         <p className="font-bold">termos bem usados</p>
         <p className="text-muted-foreground break-words">
-          Naturalidade: {NATURALNESS_LABELS[evaluation.naturalness].toLowerCase()}.{" "}
-          {evaluation.comment_pt}
+          Naturalidade: {NATURALNESS_LABELS[evaluation.naturalness].toLowerCase()}
+          {evaluation.comment_pt && `. ${evaluation.comment_pt}`}
         </p>
       </div>
     </section>
@@ -151,7 +151,7 @@ export function EvaluationView({
   const buttonClass = termsCard ? "bg-card size-11 lg:size-11" : "size-10";
   const suggested = (
     <Block title="Versão sugerida">
-      <div className="bg-secondary flex flex-col gap-2.5 rounded-2xl px-4 py-3.5">
+      <div className="bg-secondary flex flex-col gap-2.5 rounded-[1rem] px-4 py-3.5">
         <p className="text-base leading-[1.55] break-words">{evaluation.suggested_text}</p>
         <div className="flex flex-wrap items-center gap-2">
           <AudioButton

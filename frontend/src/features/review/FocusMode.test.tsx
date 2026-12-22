@@ -208,7 +208,7 @@ describe("revisão em modo foco", () => {
     await renderWithRouter(<ReviewSession extend={false} />, { path: "/review" });
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Não foi possível carregar a revisão.",
+      "Não foi possível carregar a revisão",
     );
     expect(nav()).toBeInTheDocument();
     await new Promise((resolve) => setTimeout(resolve, 100));

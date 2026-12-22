@@ -34,7 +34,7 @@ describe("ErrorState", () => {
 
     expect(screen.getByRole("alert")).toHaveTextContent("Verifique sua conexão e tente de novo.");
     expect(
-      screen.getByRole("heading", { name: "Não foi possível carregar os termos." }),
+      screen.getByRole("heading", { name: "Não foi possível carregar os termos" }),
     ).toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole("button", { name: "Tentar de novo" }));
     expect(onRetry).toHaveBeenCalledOnce();

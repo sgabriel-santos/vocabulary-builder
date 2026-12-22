@@ -1,10 +1,11 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { TriangleAlertIcon } from "lucide-react";
+import { ListIcon, TriangleAlertIcon, UploadIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { $api } from "@/api/client";
 import type { components } from "@/api/schema";
+import { BalloonArt } from "@/components/feedback/BalloonArt";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -200,7 +201,9 @@ export function BulkImport() {
               disabled={confirm.isPending}
               className={cn(
                 "text-[0.9375rem] leading-[1.6] aria-invalid:border-2 aria-invalid:ring-0 md:text-[0.9375rem]",
-                isDesktop ? "min-h-84" : "min-h-60",
+                // Altura fixa: uma lista longa rola dentro do campo em vez de esticar a página.
+                "field-sizing-fixed",
+                isDesktop ? "h-84" : "h-60",
               )}
               onChange={(event) => {
                 setText(event.target.value);
@@ -247,7 +250,34 @@ export function BulkImport() {
           {!isDesktop && errorBlock}
         </div>
 
-        {(isDesktop || result) && (
+        {isDesktop && !result && (
+          <section
+            aria-label="Prévia da importação"
+            className="flex min-w-0 flex-[1_1_340px] flex-col gap-3.5"
+          >
+            <h2 className="text-sm font-bold">Prévia</h2>
+            <div className="flex min-h-75 flex-col items-center justify-center gap-2.5 rounded-xl border-2 border-dashed border-[#C9C5DE] p-6 text-center">
+              <BalloonArt
+                icon={ListIcon}
+                badge={UploadIcon}
+                tone="muted"
+                className="size-30 lg:size-30"
+              />
+              <div className="text-muted-foreground max-w-70 text-[0.9375rem] leading-normal">
+                {generalError
+                  ? errorBlock
+                  : loading
+                    ? "Gerando prévia…"
+                    : overLimit
+                      ? `A prévia aparece aqui quando a lista tiver até ${MAX_LINES.toLocaleString("pt-BR")} linhas.`
+                      : "A prévia aparece aqui."}
+              </div>
+            </div>
+            {confirmError}
+            {importButton}
+          </section>
+        )}
+        {result && (
           <section
             aria-label="Prévia da importação"
             className={cn(
@@ -255,20 +285,10 @@ export function BulkImport() {
               isDesktop && "flex-[1_1_340px]",
             )}
           >
-            <PreviewHeader totals={result?.totals} />
+            <PreviewHeader totals={result.totals} />
             <div className="flex-1">
-              {result ? (
-                <PreviewLines preview={result} typedUrl={requested?.source_url} />
-              ) : (
-                <div className="text-muted-foreground p-3.5 text-sm">
-                  {generalError
-                    ? errorBlock
-                    : loading
-                      ? "Gerando prévia…"
-                      : "A prévia aparece aqui."}
-                </div>
-              )}
-              {result && validCount === 0 && (
+              <PreviewLines preview={result} typedUrl={requested?.source_url} />
+              {validCount === 0 && (
                 <p className="text-muted-foreground p-3.5 text-sm">
                   Nenhuma linha válida para importar.
                 </p>
@@ -320,21 +340,19 @@ function FieldError({ id, children }: { id: string; children: ReactNode }) {
   );
 }
 
-function PreviewHeader({ totals }: { totals: Preview["totals"] | undefined }) {
+function PreviewHeader({ totals }: { totals: Preview["totals"] }) {
   return (
     <div className="flex flex-wrap items-center gap-2 border-b p-3.5">
       <h2 className="text-[0.9375rem] font-bold">Prévia</h2>
-      {totals && (
-        <p className="ml-auto flex flex-wrap gap-1.5">
-          <span className={cn(CHIP, CHIP_NEW)}>{plural(totals.new, "novo", "novos")}</span>
-          <span className={cn(CHIP, CHIP_EXISTING)}>
-            {plural(totals.existing, "já existe", "já existem")}
-          </span>
-          <span className={cn(CHIP, CHIP_INVALID)}>
-            {plural(totals.invalid, "inválida", "inválidas")}
-          </span>
-        </p>
-      )}
+      <p className="ml-auto flex flex-wrap gap-1.5">
+        <span className={cn(CHIP, CHIP_NEW)}>{plural(totals.new, "novo", "novos")}</span>
+        <span className={cn(CHIP, CHIP_EXISTING)}>
+          {plural(totals.existing, "já existe", "já existem")}
+        </span>
+        <span className={cn(CHIP, CHIP_INVALID)}>
+          {plural(totals.invalid, "inválida", "inválidas")}
+        </span>
+      </p>
     </div>
   );
 }

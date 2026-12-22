@@ -47,9 +47,9 @@ function createAppQueryClient() {
 }
 
 async function expectErrorAndNavigation() {
-  expect((await screen.findAllByRole("button", { name: "Tentar de novo" })).length).toBeGreaterThan(
-    0,
-  );
+  // Prazo maior: a primeira montagem de cada rota passa de 1 s com a máquina ocupada.
+  const retry = await screen.findAllByRole("button", { name: "Tentar de novo" }, { timeout: 8000 });
+  expect(retry.length).toBeGreaterThan(0);
   expect(screen.getByRole("navigation", { name: "Navegação principal" })).toBeInTheDocument();
 }
 

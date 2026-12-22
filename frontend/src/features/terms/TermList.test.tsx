@@ -348,7 +348,7 @@ describe("TermList", () => {
     await renderList();
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Não foi possível carregar os termos.",
+      "Não foi possível carregar os termos",
     );
     serveTerms([item(1)]);
     await userEvent.setup().click(screen.getByRole("button", { name: "Tentar de novo" }));

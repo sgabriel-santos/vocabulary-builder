@@ -46,9 +46,9 @@ export function EnrichmentFacts({ payload }: { payload: Payload }) {
       {facts.map(([label, value]) => (
         <div
           key={label}
-          className="bg-card flex min-w-0 flex-col gap-0.5 rounded-[0.75rem] border px-2.5 py-2"
+          className="bg-card flex min-w-0 flex-col gap-0.5 rounded-[0.75rem] border px-2 py-2 lg:px-2.5"
         >
-          <dt className="text-muted-foreground text-[0.6875rem] font-bold tracking-[0.05em] uppercase">
+          <dt className="text-muted-foreground text-[0.6875rem] font-bold tracking-normal whitespace-nowrap uppercase lg:tracking-[0.05em]">
             {label}
           </dt>
           <dd className="text-sm font-semibold break-words">{value}</dd>

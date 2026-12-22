@@ -131,9 +131,7 @@ describe("TermPreview", () => {
     );
     await renderWithRouter(<TermPreview termId={TERM_ID} />);
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Não foi possível carregar o termo.",
-    );
+    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível carregar o termo");
     expect(screen.getByRole("link", { name: "Abrir termo completo" })).toHaveAttribute(
       "href",
       `/terms/${TERM_ID}`,
