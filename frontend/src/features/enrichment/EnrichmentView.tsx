@@ -1,25 +1,19 @@
 import type { ReactNode } from "react";
 
 import type { components } from "@/api/schema";
-import { Badge } from "@/components/ui/badge";
 import {
-  PRONUNCIATION_LABELS,
   SPEECH_FORM_LABELS,
   SPEECH_FORM_LEVELS,
-  SPEECH_LEVEL_LABELS,
   type Language,
   type SpeechForms,
 } from "@/features/languages/languages";
-
-import { FREQUENCY_LABELS, REGISTER_LABELS, TERM_TYPE_LABELS } from "./labels";
-import { Reveal } from "./Reveal";
 
 type Payload = components["schemas"]["EnrichmentPayloadResponse"];
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="space-y-2">
-      <h3 className="text-muted-foreground text-sm font-medium">{title}</h3>
+    <section className="flex flex-col gap-2">
+      <h3 className="text-muted-foreground text-sm font-bold">{title}</h3>
       {children}
     </section>
   );
@@ -29,13 +23,15 @@ function WordList({ title, words }: { title: string; words: string[] }) {
   if (words.length === 0) return null;
   return (
     <Section title={title}>
-      <p className="break-words">{words.join(", ")}</p>
+      <ul aria-label={title} className="flex flex-wrap gap-1.5">
+        {words.map((word) => (
+          <li key={word} className="bg-card rounded-[10px] border px-2.5 py-1.5 break-words">
+            {word}
+          </li>
+        ))}
+      </ul>
     </Section>
   );
-}
-
-function EnglishFields({ payload }: { payload: Payload }) {
-  return <WordList title="Formas" words={payload.inflections ?? []} />;
 }
 
 function KoreanFields({ forms }: { forms: SpeechForms | null | undefined }) {
@@ -43,8 +39,8 @@ function KoreanFields({ forms }: { forms: SpeechForms | null | undefined }) {
   const hasPast = SPEECH_FORM_LEVELS.some((level) => forms[`${level}_past`]);
   return (
     <Section title="Formas por nível de fala">
-      <table className="w-full text-left">
-        <thead className="text-muted-foreground text-sm">
+      <table className="bg-card w-full border-separate border-spacing-x-3 border-spacing-y-1 rounded-[0.875rem] border py-1.5 text-left">
+        <thead className="text-muted-foreground">
           <tr>
             <th scope="col" className="sr-only">
               Nível
@@ -62,10 +58,10 @@ function KoreanFields({ forms }: { forms: SpeechForms | null | undefined }) {
         <tbody>
           {SPEECH_FORM_LEVELS.map((level) => (
             <tr key={level}>
-              <th scope="row" className="text-muted-foreground pr-4 text-sm font-normal">
+              <th scope="row" className="text-muted-foreground font-normal">
                 {SPEECH_FORM_LABELS[level]}
               </th>
-              <td className="pr-4 break-words">{forms[level]}</td>
+              <td className="break-words">{forms[level]}</td>
               {hasPast && <td className="break-words">{forms[`${level}_past`]}</td>}
             </tr>
           ))}
@@ -75,67 +71,63 @@ function KoreanFields({ forms }: { forms: SpeechForms | null | undefined }) {
   );
 }
 
-export function EnrichmentView({ payload, language }: { payload: Payload; language: Language }) {
-  return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center gap-2">
-        {payload.pronunciation && (
-          <span className="text-sm">
-            <span className="text-muted-foreground">{PRONUNCIATION_LABELS[language]}: </span>
-            <span className="font-mono">{payload.pronunciation}</span>
-          </span>
-        )}
-        {payload.speech_level && (
-          <Badge variant="outline" title="Nível de fala">
-            {SPEECH_LEVEL_LABELS[payload.speech_level]}
-          </Badge>
-        )}
-        <Badge variant="secondary">{TERM_TYPE_LABELS[payload.term_type]}</Badge>
-        <Badge variant="outline" title="Nível CEFR">
-          {payload.cefr_level}
-        </Badge>
-        <Badge variant="outline" title="Registro">
-          {REGISTER_LABELS[payload.register]}
-        </Badge>
-        <Badge variant="outline" title="Frequência">
-          {FREQUENCY_LABELS[payload.frequency]}
-        </Badge>
-      </div>
+interface EnrichmentViewProps {
+  payload: Payload;
+  language: Language;
+  /** Frase de exemplo, no cartão do primeiro sentido. */
+  example?: ReactNode;
+  /** Ação de edição, ao fim do conteúdo. */
+  footer?: ReactNode;
+}
 
-      <Section title="Sentidos">
-        <ol className="space-y-3">
+/** Aba "Sentidos". No desktop são duas colunas; no celular, `order` intercala as duas. */
+export function EnrichmentView({ payload, language, example, footer }: EnrichmentViewProps) {
+  return (
+    <div className="flex flex-col gap-3.5 lg:flex-row lg:flex-wrap lg:items-start lg:gap-6">
+      <div className="contents lg:flex lg:min-w-0 lg:flex-[1.5_1_25rem] lg:flex-col lg:gap-4">
+        <ol aria-label="Sentidos" className="order-1 flex flex-col gap-3.5">
           {payload.senses.map((sense, index) => (
-            <li key={index} className="space-y-1">
-              <p className="text-muted-foreground text-xs">
+            <li key={index} className="bg-card flex flex-col gap-1.5 rounded-xl border p-4">
+              <p className="text-muted-foreground text-xs font-bold tracking-[0.05em] uppercase">
                 Sentido {index + 1} · {sense.part_of_speech}
               </p>
-              <p className="break-words">{sense.display_definition}</p>
-              <Reveal>{sense.translation_pt}</Reveal>
+              <p className="text-[1.0625rem] leading-normal break-words">
+                {sense.display_definition}
+              </p>
+              <p className="text-muted-foreground text-[0.9375rem] break-words">
+                {sense.translation_pt}
+              </p>
+              {index === 0 && example}
             </li>
           ))}
         </ol>
-      </Section>
 
-      {language === "ko" ? (
-        <KoreanFields forms={payload.speech_forms} />
-      ) : (
-        <EnglishFields payload={payload} />
-      )}
-      <WordList title="Colocações" words={payload.collocations} />
-      <WordList title="Sinônimos" words={payload.synonyms} />
-      <WordList title="Antônimos" words={payload.antonyms} />
+        {payload.common_confusions.length > 0 && (
+          <section className="bg-warning-soft order-3 flex flex-col gap-1 rounded-[0.875rem] px-4 py-3.5">
+            <h3 className="text-warning-text text-sm font-bold">Cuidado com a confusão</h3>
+            <ul className="flex flex-col gap-2 text-[0.9375rem] leading-normal">
+              {payload.common_confusions.map((confusion) => (
+                <li key={confusion.term} className="break-words">
+                  <b>{confusion.term}:</b> {confusion.explanation_pt}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
-      {payload.common_confusions.length > 0 && (
-        <Section title="Confusões comuns">
-          <ul className="space-y-2">
-            {payload.common_confusions.map((confusion) => (
-              <li key={confusion.term} className="break-words">
-                <span className="font-medium">{confusion.term}</span>: {confusion.explanation_pt}
-              </li>
-            ))}
-          </ul>
-        </Section>
-      )}
+        {footer && <div className="order-4">{footer}</div>}
+      </div>
+
+      <div className="order-2 flex flex-col gap-3.5 empty:hidden lg:min-w-0 lg:flex-[1_1_17.5rem] lg:gap-4">
+        {language === "ko" ? (
+          <KoreanFields forms={payload.speech_forms} />
+        ) : (
+          <WordList title="Formas" words={payload.inflections ?? []} />
+        )}
+        <WordList title="Colocações" words={payload.collocations} />
+        <WordList title="Sinônimos" words={payload.synonyms} />
+        <WordList title="Antônimos" words={payload.antonyms} />
+      </div>
     </div>
   );
 }

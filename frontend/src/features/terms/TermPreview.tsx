@@ -12,6 +12,8 @@ import { formatDue } from "@/features/review/format-due";
 import { MASTERY_LABELS, SUSPENDED_LABEL } from "@/features/review/labels";
 import { StrengthBars } from "@/features/review/StrengthBars";
 
+import { MarkedTerm } from "./MarkedTerm";
+
 type Detail = components["schemas"]["TermDetailResponse"];
 
 function reviewText({ suspended, due_in_days }: NonNullable<Detail["review"]>): string {
@@ -26,34 +28,6 @@ const STATUS_TEXT: Partial<Record<Detail["status"], string>> = {
   failed: "Não foi possível preparar.",
   unrecognized: "Não reconhecido. Confira a grafia.",
 };
-
-/** Marca no exemplo a primeira forma do termo que aparecer nele. */
-function Example({ text, forms }: { text: string; forms: string[] }) {
-  const pattern = forms
-    .filter(Boolean)
-    .sort((a, b) => b.length - a.length)
-    .map((form) => {
-      const escaped = form.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      // Sem a fronteira, "ring" marcaria dentro de "bring"; o coreano cola partículas no termo.
-      return /^\p{Script=Latin}/u.test(form) ? `(?<!\\p{L})${escaped}` : escaped;
-    })
-    .join("|");
-  const match = new RegExp(pattern || "(?!)", "iu").exec(text);
-
-  return (
-    <p className="text-sm leading-normal italic">
-      {match ? (
-        <>
-          {text.slice(0, match.index)}
-          <mark className="bg-highlight rounded-[4px] px-[3px] text-inherit">{match[0]}</mark>
-          {text.slice(match.index + match[0].length)}
-        </>
-      ) : (
-        text
-      )}
-    </p>
-  );
-}
 
 function PreviewBody({ term }: { term: Detail }) {
   const payload = term.enrichment?.payload;
@@ -112,10 +86,12 @@ function PreviewBody({ term }: { term: Detail }) {
         </div>
       )}
       {example && (
-        <Example
-          text={example}
-          forms={[term.text, payload?.canonical_form ?? "", ...(payload?.inflections ?? [])]}
-        />
+        <p className="text-sm leading-normal italic">
+          <MarkedTerm
+            text={example}
+            forms={[term.text, payload?.canonical_form ?? "", ...(payload?.inflections ?? [])]}
+          />
+        </p>
       )}
     </>
   );

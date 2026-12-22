@@ -1,7 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { audioRef, occurrence, sentence, TERM_ID } from "@/features/terms/test-data";
+import { audioRef, sentence, TERM_ID } from "@/features/terms/test-data";
 import { http } from "@/test/handlers";
 import { renderWithRouter } from "@/test/render";
 import { server } from "@/test/server";
@@ -11,30 +11,20 @@ import { SentenceList } from "./SentenceList";
 const AI = sentence(1, { text: "She gave up smoking." });
 const OWN = sentence(2, { text: "I won't give up.", origin: "user_written", translation_pt: null });
 
-function renderList(sentences = [AI, OWN], occurrences = [occurrence(1)]) {
-  return renderWithRouter(
-    <SentenceList termId={TERM_ID} sentences={sentences} occurrences={occurrences} />,
-  );
+function renderList(sentences = [AI, OWN]) {
+  return renderWithRouter(<SentenceList termId={TERM_ID} sentences={sentences} />);
 }
 
 describe("SentenceList", () => {
-  it("mostra frases da IA, próprias e de contexto, identificadas", async () => {
-    await renderList(
-      [AI, OWN],
-      [occurrence(1, { context_sentence: "Never give up on your dreams." }), occurrence(2)],
-    );
+  it("mostra frases da IA e próprias, identificadas, com a tradução visível", async () => {
+    await renderList();
 
     const items = screen.getAllByRole("listitem");
-    expect(items).toHaveLength(3);
-    expect(items[0]).toHaveTextContent("She gave up smoking.");
+    expect(items).toHaveLength(2);
+    expect(items[0]).toHaveTextContent("She gave up smoking.Frase 1.");
     expect(items[0]).not.toHaveTextContent("sua frase");
     expect(items[1]).toHaveTextContent("I won't give up.sua frase");
-    expect(items[2]).toHaveTextContent("Never give up on your dreams.sua frase de contexto");
-
-    // Só a frase da IA tem tradução, revelada ao toque.
-    expect(screen.getAllByRole("button", { name: "Mostrar tradução" })).toHaveLength(1);
-    await userEvent.setup().click(screen.getByRole("button", { name: "Mostrar tradução" }));
-    expect(screen.getByText("Frase 1.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Mostrar tradução" })).not.toBeInTheDocument();
   });
 
   it("frase da IA só pode ser excluída; a própria pode ser editada e excluída", async () => {
@@ -52,7 +42,6 @@ describe("SentenceList", () => {
     expect(
       screen.getByRole("button", { name: "Excluir frase: I won't give up." }),
     ).toBeInTheDocument();
-    // Frase de contexto não tem ações aqui: é editada na ocorrência.
     expect(screen.getAllByRole("button", { name: /^Excluir frase/ })).toHaveLength(2);
   });
 
@@ -160,25 +149,17 @@ describe("SentenceList", () => {
   });
 
   it("cada frase tem ouvir e ouvir devagar; a que falhou oferece gerar de novo", async () => {
-    await renderList(
-      [
-        sentence(1, { text: "She gave up smoking.", audio: audioRef(1) }),
-        sentence(2, {
-          text: "I won't give up.",
-          origin: "user_written",
-          audio: audioRef(2, "failed"),
-        }),
-      ],
-      [
-        occurrence(1, {
-          context_sentence: "Never give up.",
-          context_audio: audioRef(3, "generating"),
-        }),
-      ],
-    );
+    await renderList([
+      sentence(1, { text: "She gave up smoking.", audio: audioRef(1) }),
+      sentence(2, {
+        text: "I won't give up.",
+        origin: "user_written",
+        audio: audioRef(2, "failed"),
+      }),
+    ]);
 
-    const [ai, own, context] = screen.getAllByRole("listitem").map((item) => within(item));
-    if (!ai || !own || !context) throw new Error("itens ausentes");
+    const [ai, own] = screen.getAllByRole("listitem").map((item) => within(item));
+    if (!ai || !own) throw new Error("itens ausentes");
     expect(ai.getByRole("button", { name: "Ouvir: She gave up smoking." })).not.toHaveAttribute(
       "aria-disabled",
     );
@@ -191,8 +172,5 @@ describe("SentenceList", () => {
       "true",
     );
     expect(own.getByRole("button", { name: "Gerar áudio de novo" })).toBeInTheDocument();
-    expect(
-      context.getByRole("button", { name: "Ouvir: Never give up." }),
-    ).toHaveAccessibleDescription("Áudio sendo gerado");
   });
 });

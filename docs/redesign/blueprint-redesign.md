@@ -700,11 +700,25 @@ O primeiro lote tem regra de negócio sensível, por isso o `--fix-medium`. O se
 - **Aceite:** RF-017.
 - **Testes:** tradução visível sem toque; abas com contagem; ações do menu; frase de contexto só em "Origem"; todos os avisos e edições listados no §6.12 continuam acessíveis; coreano com níveis de fala; recarga de áudio mantida.
 
+> **Ajuste na implementação:**
+> - A faixa da revisão abre no toque e mostra os lapsos: a seta do quadro não tem destino, e o dado existia na tela anterior.
+> - As frases não têm sentido associado; o exemplo do cartão do Sentido 1 é a primeira frase da IA, só com o áudio normal (o 0,75× fica na aba "Frases").
+> - Fora dos quadros, mantidos: "Formas" (inglês), a tabela de níveis de fala e um quinto selo "Fala" (coreano).
+> - As abas "Frases", "Prática" e "Origem" não têm quadro. "Prática" mantém ✅ ⚠️ ❌ até a T-026 e, sem rodadas, diz "Você ainda não usou este termo na prática.".
+> - Sem enriquecimento (falha), não há abas: notas e ocorrências aparecem direto.
+
 #### T-023 — Estados do detalhe
 - **O que:** em preparo (frase de contexto e esqueletos), não reconhecido ("Corrigir o texto" abre a edição), falhou, exclusão com o texto do FRD, 404.
 - **Quadros:** `TermoPreparando`, `TermoNaoReconhecido`, `ExcluirTermo`. **Dependências:** T-022. **Complexidade:** Baixa.
 - **Aceite:** RF-024 a RF-026, FRD §7.2.
 - **Testes:** cada estado; reprocessamento de termo com conteúdo anterior continua mostrando o conteúdo; nome do idioma em coreano.
+
+> **Ajuste na implementação:**
+> - "Não reconhecido" mantém o menu "⋯" (o quadro não o tem), para não perder o "Reprocessar". O texto do aviso passou a ser o do quadro.
+> - "Falhou" não tem quadro: aviso vermelho com "Reprocessar".
+> - Em preparo, a faixa da revisão, a fusão pendente e os avisos continuam aparecendo quando existem.
+> - Em preparo e em "Não reconhecido", as notas, as ocorrências (com editar e excluir) e as frases da prática aparecem abaixo do conteúdo do quadro, para não ficarem inacessíveis (§6.12); em preparo, a primeira frase de contexto se repete. Em "Não reconhecido", a faixa da revisão e os avisos também continuam quando existem.
+> - A folha de exclusão no rodapé (`ConfirmDialog sheet`) vale só para excluir o termo; no desktop fica centralizada.
 
 #### T-024 — Captura
 - **O que:** abas no celular com os dois painéis montados (o texto não se perde ao trocar), "Mais detalhes" recolhido no celular e aberto no desktop, `?term`, redirecionamentos do §6.7. Erro num campo recolhido abre o bloco.

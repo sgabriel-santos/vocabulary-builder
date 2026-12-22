@@ -11,9 +11,9 @@ type TermPractice = components["schemas"]["TermPracticeOut"];
 export function TermPracticeSection({ rounds }: { rounds: TermPractice[] }) {
   if (rounds.length === 0) return null;
   return (
-    <section className="space-y-3">
-      <h2 className="text-lg font-semibold">Frases que você escreveu</h2>
-      <ul className="divide-y">
+    <section className="flex flex-col gap-3">
+      <h2 className="text-muted-foreground text-sm font-bold">Frases que você escreveu</h2>
+      <ul className="bg-card divide-y rounded-xl border px-2">
         {rounds.map((round) => (
           <li key={round.round_id}>
             <Link

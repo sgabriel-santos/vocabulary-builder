@@ -6,9 +6,9 @@ import type { ReactNode } from "react";
 
 import { useMergeTerm, useReprocessFailed } from "@/features/enrichment/useEnrichmentMutations";
 import { useSubmitAttempt } from "@/features/practice/useSubmitAttempt";
-import { ReviewBlock } from "@/features/review/ReviewBlock";
 import { CARD_ID, reviewCard, session, TERM_ID } from "@/features/review/test-data";
 import { useReviewSession } from "@/features/review/useReviewSession";
+import { useSuspendTerm } from "@/features/review/useSuspendTerm";
 import { SettingsForm } from "@/features/settings/SettingsForm";
 import { BulkImport } from "@/features/terms/BulkImport";
 import { useCaptureTerm } from "@/features/terms/useCaptureTerm";
@@ -210,12 +210,14 @@ describe("invalidações", () => {
       due_in_days: 2,
     };
     succeed("patch", "/api/v1/cards/:id", { ...review, suspended: true });
-    const cache = await mountUi(<ReviewBlock termId={TERM_ID} review={review} />);
+    const probe = await mount(() => useSuspendTerm(TERM_ID));
 
-    await userEvent.setup().click(screen.getByRole("button", { name: "Suspender" }));
+    act(() => {
+      probe.hook().toggle(review);
+    });
 
     await waitFor(() => {
-      expect(cache.invalidated()).toEqual(["list", "counts", "extended"]);
+      expect(probe.invalidated()).toEqual(["list", "counts", "extended"]);
     });
   });
 
