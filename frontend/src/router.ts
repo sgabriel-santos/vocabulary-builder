@@ -20,8 +20,12 @@ declare module "@tanstack/react-router" {
 // Sessão expirada no meio do uso: esquece o usuário e volta ao login.
 setUnauthorizedHandler(() => {
   queryClient.removeQueries({ queryKey: meQueryOptions().queryKey });
+  // Várias requisições recebem 401 juntas: só a primeira sabe de onde o usuário saiu.
+  // O `history` muda na hora; `router.state` só depois que a navegação carrega.
+  const { pathname, href } = router.history.location;
+  if (pathname === "/login") return;
   void router.navigate({
     to: "/login",
-    search: { redirect: router.state.location.href },
+    search: { redirect: href },
   });
 });

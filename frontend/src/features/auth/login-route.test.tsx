@@ -8,7 +8,11 @@ import { http } from "@/test/handlers";
 import { server } from "@/test/server";
 
 describe("rota /login", () => {
-  it("volta para o destino de redirect depois de entrar", async () => {
+  it.each([
+    ["%2Fterms", "/terms"],
+    ["%2Flogin%3Fredirect%3D%252Fterms", "/"],
+    ["https%3A%2F%2Fevil.example%2Fterms", "/"],
+  ])("com redirect=%s, vai para %s depois de entrar", async (redirect, expected) => {
     server.use(
       http.post("/api/v1/auth/login", ({ response }) => response(204).empty()),
       http.get("/api/v1/auth/me", ({ response }) =>
@@ -16,7 +20,7 @@ describe("rota /login", () => {
       ),
     );
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const history = createMemoryHistory({ initialEntries: ["/login?redirect=%2Fterms"] });
+    const history = createMemoryHistory({ initialEntries: [`/login?redirect=${redirect}`] });
     const router = createRouter({ routeTree, history, context: { queryClient } });
     render(
       <QueryClientProvider client={queryClient}>
@@ -30,7 +34,7 @@ describe("rota /login", () => {
     await user.click(screen.getByRole("button", { name: "Entrar" }));
 
     await vi.waitFor(() => {
-      expect(history.location.pathname).toBe("/terms");
+      expect(history.location.pathname).toBe(expected);
     });
   });
 });

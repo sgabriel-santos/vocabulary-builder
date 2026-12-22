@@ -6,13 +6,16 @@ import { LoginForm } from "@/features/auth/LoginForm";
 import { isSafeRedirect } from "@/features/auth/safe-redirect";
 
 interface LoginSearch {
-  redirect?: string;
+  redirect?: string | undefined;
 }
 
 export const Route = createFileRoute("/login")({
   validateSearch: (search: Record<string, unknown>): LoginSearch => {
     const target = search.redirect;
-    return typeof target === "string" && isSafeRedirect(target) ? { redirect: target } : {};
+    // `undefined` explícito: se a chave faltar, o router mantém o valor original da URL.
+    return {
+      redirect: typeof target === "string" && isSafeRedirect(target) ? target : undefined,
+    };
   },
   beforeLoad: ({ context, search }) => {
     // Já autenticado: não mostra o login de novo.
