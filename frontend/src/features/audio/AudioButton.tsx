@@ -1,9 +1,10 @@
 import { Turtle, Volume2 } from "lucide-react";
-import { useSyncExternalStore, type MouseEvent } from "react";
+import { useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import type { components } from "@/api/schema";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 import { audioPlayer, NORMAL_RATE, SLOW_RATE } from "./audio-player";
 import { audioUrl } from "./audio-url";
@@ -22,6 +23,9 @@ interface AudioButtonProps {
   variant: "term" | "sentence";
   /** Mesmo áudio a 0,75× (RF-008). */
   slow?: boolean;
+  className?: string;
+  /** Troca o ícone padrão. */
+  children?: ReactNode;
 }
 
 function unavailableReason(audio: AudioRef): string | undefined {
@@ -36,7 +40,14 @@ function unavailableReason(audio: AudioRef): string | undefined {
  * `aria-disabled` em vez de `disabled`: o `disabled` tira o clique e o hover (sem `title` no
  * desktop, e no celular o `title` nunca aparece), então o toque mostra o motivo num toast.
  */
-export function AudioButton({ audio, label, variant, slow = false }: AudioButtonProps) {
+export function AudioButton({
+  audio,
+  label,
+  variant,
+  slow = false,
+  className,
+  children,
+}: AudioButtonProps) {
   const nowPlaying = useSyncExternalStore(audioPlayer.subscribe, audioPlayer.getNowPlaying);
 
   if (audio === null) return null;
@@ -66,20 +77,25 @@ export function AudioButton({ audio, label, variant, slow = false }: AudioButton
   return (
     <Button
       type="button"
-      variant={variant === "term" ? "outline" : "ghost"}
+      variant="secondary"
       size={variant === "term" ? "icon" : "icon-xs"}
       aria-label={`${slow ? "Ouvir devagar" : "Ouvir"}: ${label}`}
       title={reason}
       aria-disabled={reason !== undefined || undefined}
       data-playing={playing || undefined}
-      className="data-playing:text-primary aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+      className={cn(
+        "data-playing:bg-primary data-playing:text-primary-foreground rounded-xl aria-disabled:cursor-not-allowed aria-disabled:opacity-50",
+        // 32 px à vista, 44 px de toque (RN-009).
+        variant === "sentence" && "relative size-8 after:absolute after:-inset-1.5",
+        className,
+      )}
       // Sem foco no clique: o espaço segue com o atalho da revisão (revelar), não com este botão.
       onMouseDown={(event) => {
         event.preventDefault();
       }}
       onClick={handleClick}
     >
-      <Icon aria-hidden="true" />
+      {children ?? <Icon aria-hidden="true" />}
     </Button>
   );
 }

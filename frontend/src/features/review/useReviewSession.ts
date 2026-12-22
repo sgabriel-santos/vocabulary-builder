@@ -52,6 +52,8 @@ export function useReviewSession(extend: boolean) {
   const [state, setState] = useState<CardState | null>(null);
   const [failedKey, setFailedKey] = useState<string | null>(null);
   const [lastReviewId, setLastReviewId] = useState<string | null>(null);
+  // Não volta a falso com o desfazer: a visita continua em foco.
+  const [graded, setGraded] = useState(false);
   const shownAt = useRef(0);
 
   useEffect(() => {
@@ -75,6 +77,7 @@ export function useReviewSession(extend: boolean) {
       replaceSession(data.session);
       setState(null);
       setLastReviewId(data.review_id);
+      setGraded(true);
     },
   });
   const undoReview = $api.useMutation("post", "/api/v1/reviews/{review_id}/undo", {
@@ -290,5 +293,6 @@ export function useReviewSession(extend: boolean) {
     canUndo: lastReviewId !== null,
     undo,
     suspend,
+    graded,
   };
 }

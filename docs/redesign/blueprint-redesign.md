@@ -646,12 +646,14 @@ O primeiro lote tem regra de negócio sensível, por isso o `--fix-medium`. O se
 - **Quadros:** `RevisaoFrente`, `RevisaoVerso`, `DesktopRevisaoFrente`, `DesktopRevisaoVerso`. **Dependências:** T-014. **Complexidade:** Alta.
 - **Aceite:** RF-004, RF-011, RF-012; critério 13.
 - **Testes:** fechar leva a `/`; progresso da meta e modo extras, inclusive um novo com `goal.beyond` em 0; faixa em cada fase; atalhos inalterados, inclusive com o menu ou o diálogo aberto (não dão nota); `<kbd>` só no desktop. Os casos de `ReviewSession.test.tsx` sobre nota, desfazer, áudio e teclado **mantêm o comportamento testado**; só mudam os seletores.
+- **Ajuste na implementação:** sem cartão logo ao abrir, a moldura já é a `NavFrame`, mas o conteúdo continua o `SessionSummary` até os estados vazios da T-018. `Sidebar` e `StreakMiniCard` consultam a sessão com `retryOnMount: false`: sem isso, a `NavFrame` do estado de erro refazia a consulta ao montar e a tela alternava de moldura sem parar. Os atalhos também ignoram teclas vindas de menu ou diálogo. A barra de progresso é própria do `FocusFrame` (a `GoalBar` tem rótulo).
 
 #### T-016 — Exercícios e verso
 - **O que:** `CardFront`, `CardBack`, múltipla escolha, escuta, lacuna e resultado no visual novo. Resultado sempre com ícone e texto; termo com `highlight`; IPA com `font-ipa`.
 - **Quadros:** `MultiplaEscolha`, `Escuta`, `Lacuna`, `DesktopLacuna`. **Dependências:** T-015. **Complexidade:** Média.
 - **Aceite:** RF-013, RN-009.
 - **Testes:** suítes `ReviewExercises`, `ReviewGap` e `CardBack` com seletores novos; nenhuma tradução antes da resposta, exceto a da frase da lacuna, que é o próprio enunciado (F-08).
+- **Ajuste na implementação:** `AudioButton` ganhou `className` e `children` (botões grandes da escuta) e, em todas as telas, o visual `secondary` com 32 px e área de toque de 44 px nas frases (§6.6); o `SentenceAudio` afastou os dois botões para as áreas não se sobreporem. A múltipla escolha respondida ganhou a linha de resultado ("Certo!" ou "Resposta errada. A certa está marcada."). Na lacuna, "Dica" e "Enviar" ficam na faixa fixa, dentro do formulário. O link do verso continua "Ver detalhe do termo".
 
 #### T-017 — Início
 - **O que:** `HomeScreen` com os casos do §5.4, contagens com link para o filtro, "Problemáticos" só se > 0, atalho da prática com a quantidade lembrada (`loadTermCount`). Remove `ReviewHome`.

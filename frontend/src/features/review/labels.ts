@@ -37,8 +37,13 @@ export const SWITCH_TO_RECOGNITION = "Trocar para reconhecimento";
 
 export const MC_QUESTION = "Qual é o significado?";
 export const LISTENING_TITLE = "Ouça a frase";
-export const LISTENING_REVEAL = "Revelar";
-export const LISTENING_REVEAL_HINT = "Toque para revelar";
+export const LISTENING_EYEBROW = "Escuta";
+export const LISTENING_HELP = "Entendeu o termo e a frase? Veja a resposta para conferir.";
+export const REVEAL_ANSWER = "Mostrar resposta";
+export const RECALL_HINT = "Lembre o significado antes de ver a resposta.";
+export const GRADE_HELP_TITLE = "O que significa cada nota";
+export const GAP_TITLE = "Complete a frase";
+export const MC_WRONG = "Resposta errada. A certa está marcada.";
 export const SUGGESTED_LABEL = "sugerida";
 export const EXERCISE_STALE_MESSAGE = "O cartão mudou. Carregando de novo.";
 export const REVEAL_ERROR_MESSAGE = "Não foi possível conferir a resposta. Tente de novo.";

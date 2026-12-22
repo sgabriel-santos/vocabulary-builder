@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { ChevronRightIcon } from "lucide-react";
 
 import type { components } from "@/api/schema";
 import { SentenceAudio } from "@/features/audio/SentenceAudio";
@@ -18,13 +19,28 @@ type BackSense = components["schemas"]["BackSense"];
 
 function Sense({ sense, highlighted = false }: { sense: BackSense; highlighted?: boolean }) {
   return (
-    <div className={cn("space-y-1", highlighted && "bg-primary/5 rounded-lg border p-4")}>
-      <p className="text-muted-foreground text-xs">{sense.part_of_speech}</p>
-      <p className={cn(highlighted && "text-lg font-medium")}>{sense.definition}</p>
-      <p className="text-muted-foreground">{sense.translation_pt}</p>
+    <div
+      className={cn("space-y-1.5 rounded-xl p-4", highlighted ? "bg-secondary" : "bg-card border")}
+    >
+      <p
+        className={cn(
+          "text-xs font-bold tracking-wider uppercase",
+          highlighted ? "text-primary-strong" : "text-muted-foreground",
+        )}
+      >
+        {sense.part_of_speech}
+        {highlighted && " · sentido da frase"}
+      </p>
+      {highlighted && (
+        <p className="font-heading text-[1.375rem] leading-tight font-bold">
+          {sense.translation_pt}
+        </p>
+      )}
+      <p className="text-[0.9375rem] leading-normal">{sense.definition}</p>
+      {!highlighted && <p className="text-muted-foreground text-sm">{sense.translation_pt}</p>}
       {sense.example && (
-        <div className="flex items-start gap-2 pt-1">
-          <p className="text-sm italic">
+        <div className="flex items-start gap-3 pt-1">
+          <p className="min-w-0 flex-1 text-sm italic">
             {sense.example.text}
             {sense.example.translation_pt && (
               <span className="text-muted-foreground block not-italic">
@@ -61,7 +77,7 @@ export function CardBack({ term, back, leech, busy, onSuspend }: CardBackProps) 
           {term.pronunciation && (
             <span>
               <span className="text-muted-foreground">{PRONUNCIATION_LABELS[term.language]}: </span>
-              <span className="font-mono">{term.pronunciation}</span>
+              <span className="font-ipa text-[0.9375rem]">{term.pronunciation}</span>
             </span>
           )}
           {term.speech_level && (
@@ -83,13 +99,13 @@ export function CardBack({ term, back, leech, busy, onSuspend }: CardBackProps) 
         <p className="text-muted-foreground">{back.sentence_translation}</p>
       )}
       {back.reprocess_hint && (
-        <p className="text-muted-foreground rounded-md border border-dashed p-3 text-sm">
+        <p className="text-muted-foreground rounded-xl border border-dashed p-3 text-sm">
           {REPROCESS_HINT}
         </p>
       )}
       {others.length > 0 && (
         <section className="space-y-3">
-          <h2 className="text-sm font-medium">
+          <h2 className="text-sm font-bold">
             {hasHighlight ? `Outros sentidos de ${term.text}` : `Sentidos de ${term.text}`}
           </h2>
           {others.map((sense) => (
@@ -103,9 +119,10 @@ export function CardBack({ term, back, leech, busy, onSuspend }: CardBackProps) 
       <Link
         to="/terms/$termId"
         params={{ termId: term.id }}
-        className="text-primary inline-block text-sm underline-offset-4 hover:underline"
+        className="bg-card focus-visible:ring-ring/50 flex min-h-13 items-center justify-between gap-2 rounded-xl border px-4 text-[0.9375rem] font-semibold outline-none focus-visible:ring-3"
       >
         Ver detalhe do termo
+        <ChevronRightIcon aria-hidden="true" className="text-muted-foreground size-5" />
       </Link>
     </div>
   );

@@ -97,7 +97,8 @@ describe("ReviewSession", () => {
     expect(screen.queryByText("/ɡɪv ʌp/")).not.toBeInTheDocument();
     expect(screen.queryByText("to stop doing something")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Good/ })).not.toBeInTheDocument();
-    expect(screen.getByText("Lembrei na hora, sem esforço.")).toBeInTheDocument();
+    // A legenda das notas fica no menu (RF-011).
+    expect(screen.queryByText("Lembrei na hora, sem esforço.")).not.toBeInTheDocument();
   });
 
   it("toque na frente revela o verso na ordem do RF-006", async () => {
@@ -336,10 +337,10 @@ describe("ReviewSession", () => {
     const calls = serveSession(session(reviewCard()), session(NEXT));
     const patched = captureSuspend();
     const { user } = await renderSession();
-    expect(screen.queryByRole("button", { name: "Suspender cartão" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Suspender cartão" })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Mais opções" }));
-    await user.click(screen.getByRole("button", { name: "Suspender cartão" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Suspender cartão" }));
 
     expect(await findTerm("bank")).toBeInTheDocument();
     expect(patched).toEqual([{ cardId: CARD_ID, suspended: true }]);

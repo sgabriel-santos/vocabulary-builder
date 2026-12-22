@@ -48,7 +48,9 @@ function Item({
 /** Menu lateral do desktop (RF-003). */
 export function Sidebar() {
   const pathname = useLocation({ select: (location) => location.pathname });
-  const remaining = useQuery(reviewSessionQueryOptions()).data?.summary.goal.remaining ?? 0;
+  const remaining =
+    useQuery({ ...reviewSessionQueryOptions(), retryOnMount: false }).data?.summary.goal
+      .remaining ?? 0;
 
   return (
     <aside className="bg-card sticky top-0 flex h-dvh w-62 shrink-0 flex-col gap-1.5 overflow-y-auto border-r px-3.5 py-5">

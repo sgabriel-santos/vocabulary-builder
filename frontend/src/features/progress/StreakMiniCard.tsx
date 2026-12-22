@@ -11,7 +11,7 @@ import { days } from "./streak-text";
 /** Resumo da ofensiva e da meta no menu do desktop (RF-003); sem dados, não aparece. */
 export function StreakMiniCard() {
   const progress = useQuery(progressQueryOptions()).data;
-  const goal = useQuery(reviewSessionQueryOptions()).data?.summary.goal;
+  const goal = useQuery({ ...reviewSessionQueryOptions(), retryOnMount: false }).data?.summary.goal;
   if (!progress) return null;
 
   const streak = days(progress.current_streak);

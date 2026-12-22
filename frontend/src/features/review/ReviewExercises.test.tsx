@@ -289,7 +289,7 @@ describe("escuta", () => {
     serveSession(session(listeningCard(NO_AUDIO)));
     await render("Ouça a frase");
 
-    expect(screen.getByRole("button", { name: "Revelar" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Mostrar resposta" })).toBeInTheDocument();
     expect(screen.queryByText("give up")).not.toBeInTheDocument();
     expect(screen.queryByText(/She gave up/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Good/ })).not.toBeInTheDocument();
@@ -297,9 +297,9 @@ describe("escuta", () => {
 
   it.each([
     [
-      "clique em Revelar",
+      "clique em Mostrar resposta",
       async (user: ReturnType<typeof userEvent.setup>) => {
-        await user.click(screen.getByRole("button", { name: "Revelar" }));
+        await user.click(screen.getByRole("button", { name: "Mostrar resposta" }));
       },
     ],
     [

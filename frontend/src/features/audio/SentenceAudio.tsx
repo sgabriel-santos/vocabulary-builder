@@ -8,7 +8,7 @@ type AudioRef = components["schemas"]["AudioRefOut"];
 export function SentenceAudio({ audio, label }: { audio: AudioRef | null; label: string }) {
   if (audio === null) return null;
   return (
-    <span className="inline-flex items-center gap-0.5">
+    <span className="inline-flex items-center gap-3">
       <AudioButton audio={audio} label={label} variant="sentence" />
       <AudioButton audio={audio} label={label} variant="sentence" slow />
     </span>

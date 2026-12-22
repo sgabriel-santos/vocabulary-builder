@@ -1,8 +1,10 @@
+import { CheckIcon, XIcon } from "lucide-react";
+
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 import { CardFront } from "../CardFront";
-import { MC_QUESTION } from "../labels";
+import { GAP_CORRECT, MC_QUESTION, MC_WRONG } from "../labels";
 import type { MultipleChoiceExercise } from "../session-query";
 import { SwitchButton } from "./SwitchButton";
 
@@ -35,7 +37,24 @@ export function MultipleChoiceFront({
   return (
     <div className="space-y-4">
       <CardFront term={exercise.term} front={exercise.front} />
-      <p className="text-muted-foreground text-sm">{MC_QUESTION}</p>
+      {answered ? (
+        <p
+          role="status"
+          className={cn(
+            "flex items-center gap-2 font-bold",
+            chosenIndex === correctIndex ? "text-success-text" : "text-danger-text",
+          )}
+        >
+          {chosenIndex === correctIndex ? (
+            <CheckIcon aria-hidden="true" className="size-5" />
+          ) : (
+            <XIcon aria-hidden="true" className="size-5" />
+          )}
+          {chosenIndex === correctIndex ? GAP_CORRECT : MC_WRONG}
+        </p>
+      ) : (
+        <p className="text-muted-foreground text-sm">{MC_QUESTION}</p>
+      )}
       <div className="grid gap-2">
         {exercise.options.map((option, index) => {
           const state = optionState(index, chosenIndex, correctIndex);
@@ -46,17 +65,19 @@ export function MultipleChoiceFront({
               disabled={disabled || answered}
               data-result={state ?? undefined}
               className={cn(
-                "h-auto justify-start px-4 py-3 text-left whitespace-normal",
+                "h-auto min-h-13 justify-between border-2 px-4 py-3 text-left text-base font-semibold whitespace-normal",
                 state === "correct" &&
-                  "border-green-600 bg-green-100 text-green-900 disabled:opacity-100 dark:bg-green-900/40 dark:text-green-100",
+                  "border-success bg-success-soft text-success-text disabled:opacity-100",
                 state === "wrong" &&
-                  "border-red-600 bg-red-100 text-red-900 disabled:opacity-100 dark:bg-red-900/40 dark:text-red-100",
+                  "border-danger bg-danger-soft text-danger-text disabled:opacity-100",
               )}
               onClick={() => {
                 onChoose(index);
               }}
             >
               {option}
+              {state === "correct" && <CheckIcon aria-hidden="true" className="size-5" />}
+              {state === "wrong" && <XIcon aria-hidden="true" className="size-5" />}
             </Button>
           );
         })}
