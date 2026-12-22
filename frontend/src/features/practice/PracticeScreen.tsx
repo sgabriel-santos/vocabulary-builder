@@ -300,12 +300,26 @@ export function PracticeScreen({ language = "en" }: { language?: Language }) {
     );
   }
 
+  const historyLink = (
+    <Link
+      to="/practice/history"
+      className={buttonVariants({
+        variant: "ghost",
+        className: "h-10 gap-1.5 px-2.5 lg:h-11 lg:gap-2 lg:px-3 lg:text-[0.9375rem]",
+      })}
+    >
+      <HistoryIcon aria-hidden="true" className="text-muted-foreground size-4.5" />
+      Histórico
+    </Link>
+  );
+
   if (state.phase === "empty") {
     return (
       <section className="flex flex-col gap-3.5">
-        <h1 className="font-heading min-h-10 text-[1.625rem] font-bold lg:text-[1.75rem]">
-          Praticar
-        </h1>
+        <div className="flex items-center justify-between gap-2">
+          <h1 className="font-heading text-[1.625rem] font-bold lg:text-[1.75rem]">Praticar</h1>
+          {historyLink}
+        </div>
         <EmptyState
           icon={PencilIcon}
           badge={CardsIcon}
@@ -419,16 +433,7 @@ export function PracticeScreen({ language = "en" }: { language?: Language }) {
           <h1 className="font-heading text-[1.625rem] font-bold lg:text-[1.75rem]">Praticar</h1>
           {isDesktop && <p className="text-muted-foreground">Use estes termos em até 2 frases.</p>}
         </div>
-        <Link
-          to="/practice/history"
-          className={buttonVariants({
-            variant: "ghost",
-            className: "h-10 gap-1.5 px-2.5 lg:h-11 lg:gap-2 lg:px-3 lg:text-[0.9375rem]",
-          })}
-        >
-          <HistoryIcon aria-hidden="true" className="text-muted-foreground size-4.5" />
-          Histórico
-        </Link>
+        {historyLink}
       </div>
       {body}
     </section>

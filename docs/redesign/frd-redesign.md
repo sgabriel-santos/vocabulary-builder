@@ -96,7 +96,7 @@ Na semana, os dias estudados ficam marcados, o dia de hoje fica em destaque e, s
 
 ### Prática e histórico
 
-**RF-020 — Avaliação da prática.** O topo mostra "*X*/*Y* termos bem usados" e a naturalidade. Os vereditos usam selo com ícone e texto, sem emoji.
+**RF-020 — Avaliação da prática.** O topo mostra "*X*/*Y* termos bem usados" e a naturalidade, em verde quando metade ou mais dos termos foi bem usada e em amarelo abaixo disso. O link "Histórico" aparece em Praticar também quando não há termo elegível. Os vereditos usam selo com ícone e texto, sem emoji.
 
 **RF-021 — Histórico e detalhe da rodada.** O histórico mostra a naturalidade em selo. O detalhe mostra uma tentativa por vez, em abas, com a mais recente aberta. Excluir a rodada fica no menu "⋯", com a confirmação atual.
 
