@@ -28,4 +28,9 @@ describe("validateTermListSearch", () => {
       mastery: "all",
     });
   });
+
+  it("mantém o termo selecionado", () => {
+    expect(validate({ selected: "abc" }).selected).toBe("abc");
+    expect(validate({ selected: 1 })).not.toHaveProperty("selected");
+  });
 });

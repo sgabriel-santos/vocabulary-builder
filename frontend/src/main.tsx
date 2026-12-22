@@ -8,6 +8,8 @@ import { router } from "@/router";
 
 import "./index.css";
 
+void import("./fonts-ko.css");
+
 const rootElement = document.getElementById("root");
 if (!rootElement) throw new Error("Elemento #root não encontrado");
 

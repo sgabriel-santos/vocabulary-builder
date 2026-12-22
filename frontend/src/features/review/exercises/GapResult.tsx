@@ -1,3 +1,5 @@
+import { CheckIcon, TriangleAlertIcon, XIcon } from "lucide-react";
+
 import type { components } from "@/api/schema";
 import { SentenceAudio } from "@/features/audio/SentenceAudio";
 import { cn } from "@/lib/utils";
@@ -56,10 +58,18 @@ function Message({ result, expected }: { result: GapResultValue; expected: strin
 }
 
 const STATE_CLASS: Record<PartState, string> = {
-  correct: "border-green-600 bg-green-100 text-green-900 dark:bg-green-900/40 dark:text-green-100",
-  close:
-    "border-yellow-600 bg-yellow-100 text-yellow-900 dark:bg-yellow-900/40 dark:text-yellow-100",
-  wrong: "border-red-600 bg-red-100 text-red-900 dark:bg-red-900/40 dark:text-red-100",
+  correct: "border-success bg-success-soft text-success-text",
+  close: "border-warning bg-warning-soft text-warning-text",
+  wrong: "border-danger bg-danger-soft text-danger-text",
+};
+
+const STATE_ICON = { correct: CheckIcon, close: TriangleAlertIcon, wrong: XIcon };
+
+const RESULT_STATE: Record<GapResultValue, PartState> = {
+  correct: "correct",
+  close_form: "correct",
+  close_typo: "close",
+  wrong: "wrong",
 };
 
 interface GapResultProps {
@@ -74,20 +84,27 @@ interface GapResultProps {
 export function GapResult({ exercise, reveal, parts, language }: GapResultProps) {
   const result = reveal.result ?? "wrong";
   const expected = reveal.expected_parts ?? [];
+  const overall = RESULT_STATE[result];
+  const OverallIcon = STATE_ICON[overall];
   return (
-    <div className="bg-card space-y-4 rounded-xl border p-6">
+    <div className="bg-card space-y-3.5 rounded-xl border p-5 lg:space-y-5 lg:px-10 lg:py-9">
       <div className="flex items-start gap-2">
-        <p className="text-lg leading-10">
+        <p className="text-lg leading-10 lg:text-[1.4375rem] lg:leading-[2]">
           {exercise.segments.map((segment, position) => {
             if (segment.blank === null) return segment.text;
             const given = parts[segment.blank] ?? "";
             const state = partState(given, expected[segment.blank] ?? "", result, language);
+            const Icon = STATE_ICON[state];
             return (
               <span
                 key={position}
                 data-result={state}
-                className={cn("mx-1 inline-block rounded border px-2", STATE_CLASS[state])}
+                className={cn(
+                  "mx-1 inline-flex items-center gap-1 rounded-[10px] border-2 px-2 align-middle leading-8",
+                  STATE_CLASS[state],
+                )}
               >
+                <Icon aria-hidden="true" className="size-4" />
                 {given === "" ? "—" : given}
               </span>
             );
@@ -96,8 +113,19 @@ export function GapResult({ exercise, reveal, parts, language }: GapResultProps)
         {reveal.gap_audio && <SentenceAudio audio={reveal.gap_audio} label="a frase" />}
       </div>
       <GapTranslation exercise={exercise} />
-      <p role="status" className="font-medium">
-        <Message result={result} expected={expected} />
+      <p
+        role="status"
+        className={cn(
+          "flex items-center gap-2 font-bold",
+          overall === "correct" && "text-success-text",
+          overall === "close" && "text-warning-text",
+          overall === "wrong" && "text-danger-text",
+        )}
+      >
+        <OverallIcon aria-hidden="true" className="size-5 shrink-0" />
+        <span>
+          <Message result={result} expected={expected} />
+        </span>
       </p>
     </div>
   );

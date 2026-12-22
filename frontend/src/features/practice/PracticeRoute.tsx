@@ -8,5 +8,5 @@ import { PracticeScreen } from "./PracticeScreen";
 export function PracticeRoute() {
   const languages = useQuery(languagesQueryOptions());
   if (languages.isPending) return null;
-  return <PracticeScreen key={languages.data?.active} />;
+  return <PracticeScreen key={languages.data?.active} language={languages.data?.active} />;
 }

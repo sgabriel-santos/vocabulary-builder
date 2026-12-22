@@ -81,7 +81,7 @@ export function OccurrenceEditForm({ termId, occurrence, onDone }: OccurrenceEdi
     <form className="space-y-3" onKeyDown={preventImeEnter} onSubmit={handleSubmit} noValidate>
       <FormField
         id={id("context_sentence")}
-        label="Frase de contexto"
+        label="Frase em que apareceu"
         error={errorFor("context_sentence")}
       >
         {(props) => (
@@ -94,7 +94,7 @@ export function OccurrenceEditForm({ termId, occurrence, onDone }: OccurrenceEdi
           />
         )}
       </FormField>
-      <FormField id={id("source_url")} label="URL da fonte" error={errorFor("source_url")}>
+      <FormField id={id("source_url")} label="Link da fonte" error={errorFor("source_url")}>
         {(props) => (
           <Input
             {...props}
@@ -107,7 +107,7 @@ export function OccurrenceEditForm({ termId, occurrence, onDone }: OccurrenceEdi
           />
         )}
       </FormField>
-      <FormField id={id("source_timestamp")} label="Timestamp" error={errorFor("source_timestamp")}>
+      <FormField id={id("source_timestamp")} label="Minuto" error={errorFor("source_timestamp")}>
         {(props) => (
           <Input
             {...props}

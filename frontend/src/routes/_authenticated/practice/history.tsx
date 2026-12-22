@@ -1,8 +1,9 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 
-import { buttonVariants } from "@/components/ui/button";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { validateHistorySearch } from "@/features/practice/history-search";
 import { RoundList } from "@/features/practice/RoundList";
+import { useIsDesktop } from "@/lib/useIsDesktop";
 
 export const Route = createFileRoute("/_authenticated/practice/history")({
   validateSearch: validateHistorySearch,
@@ -11,15 +12,15 @@ export const Route = createFileRoute("/_authenticated/practice/history")({
 
 function PracticeHistoryPage() {
   const { page } = Route.useSearch();
+  const isDesktop = useIsDesktop();
   const navigate = Route.useNavigate();
   return (
-    <section className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <h1 className="mr-auto text-2xl font-semibold">Histórico</h1>
-        <Link to="/practice" className={buttonVariants({ variant: "ghost", size: "sm" })}>
-          Praticar
-        </Link>
-      </div>
+    <section className="flex flex-col gap-3.5">
+      <PageHeader
+        title={isDesktop ? "Histórico da prática" : "Histórico"}
+        backTo="/practice"
+        desktopBack
+      />
       <RoundList
         page={page}
         onPageChange={(next) => {

@@ -130,6 +130,16 @@ async def test_search_finds_only_the_main_translation(
     assert await _texts(auth_client, "no enrich") == ["no enrichment"]
 
 
+@pytest.mark.parametrize("q", ["d'água", "d\u2019água"])
+async def test_search_unifies_quotes_in_the_translation(
+    auth_client: AsyncClient, db_session: AsyncSession, user: User, q: str
+) -> None:
+    term = await _term(db_session, user, "waterfall")
+    await make_enrichment(db_session, term, senses=[_sense("queda d\u2019água")])
+
+    assert await _texts(auth_client, q) == ["waterfall"]
+
+
 @pytest.mark.parametrize(("q", "expected"), [("100%", ["literal"]), ("a_b", [])])
 async def test_search_escapes_wildcards_in_the_translation(
     auth_client: AsyncClient,

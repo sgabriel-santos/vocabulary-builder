@@ -1,61 +1,45 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { ChevronRightIcon } from "lucide-react";
 
 import type { components } from "@/api/schema";
-import { Button } from "@/components/ui/button";
-import { errorMessage } from "@/features/terms/error-messages";
-import { LIST_KEY, termDetailKey } from "@/features/terms/useTermMutations";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
 import { formatDue } from "./format-due";
-import { MasteryBadge } from "./MasteryBadge";
-import { SESSION_KEY } from "./session-query";
+import { MASTERY_LABELS, SUSPENDED_LABEL } from "./labels";
 import { StrengthBars } from "./StrengthBars";
-import { useSuspendCard } from "./useCardMutations";
 
 type CardReview = components["schemas"]["CardReviewResponse"];
-type TermDetail = components["schemas"]["TermDetailResponse"];
 
-/** Bloco "Revisão" do detalhe (RF-016) com suspender/reativar (RF-003). */
-export function ReviewBlock({ termId, review }: { termId: string; review: CardReview }) {
-  const queryClient = useQueryClient();
-  const mutation = useSuspendCard();
+function dueText({ suspended, due_in_days }: CardReview): string {
+  if (suspended) return "";
+  const due = formatDue(due_in_days, false);
+  if (due_in_days === null || due_in_days < 0) return ` · ${due}`;
+  return ` · próxima ${due}`;
+}
 
-  function toggle() {
-    const suspended = !review.suspended;
-    mutation.mutate(
-      { params: { path: { card_id: review.card_id } }, body: { suspended } },
-      {
-        onSuccess: (saved) => {
-          queryClient.setQueryData<TermDetail>(termDetailKey(termId), (current) =>
-            current ? { ...current, review: saved } : current,
-          );
-          toast.success(suspended ? "Cartão suspenso." : "Cartão reativado.");
-          void queryClient.invalidateQueries({ queryKey: LIST_KEY });
-          void queryClient.invalidateQueries({ queryKey: SESSION_KEY });
-        },
-        onError: (error) => {
-          toast.error(errorMessage(error));
-        },
-      },
-    );
-  }
-
+/** Faixa da revisão no detalhe (RF-017); o toque mostra os lapsos. */
+export function ReviewBlock({ review }: { review: CardReview }) {
   return (
-    <section className="space-y-3 rounded-md border p-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 className="text-lg font-semibold">Revisão</h2>
-        <MasteryBadge mastery={review.mastery} suspended={review.suspended} />
-        <StrengthBars strength={review.strength} />
-      </div>
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-        <dt className="text-muted-foreground">Próxima revisão</dt>
-        <dd>{formatDue(review.due_in_days, review.suspended)}</dd>
-        <dt className="text-muted-foreground">Lapsos</dt>
-        <dd>{review.lapses}</dd>
-      </dl>
-      <Button variant="outline" size="sm" disabled={mutation.isPending} onClick={toggle}>
-        {review.suspended ? "Reativar" : "Suspender"}
-      </Button>
+    <section>
+      <h2 className="sr-only">Revisão</h2>
+      <Collapsible className="bg-card rounded-[0.875rem] border">
+        <CollapsibleTrigger className="group focus-visible:ring-ring/50 flex min-h-11 w-full items-center gap-2.5 rounded-[0.875rem] px-3.5 py-3 text-left outline-none focus-visible:ring-3">
+          <StrengthBars strength={review.strength} />
+          <span className="flex-1 text-sm">
+            <b>{review.suspended ? SUSPENDED_LABEL : MASTERY_LABELS[review.mastery]}</b>
+            <span className="text-muted-foreground">{dueText(review)}</span>
+          </span>
+          <ChevronRightIcon
+            aria-hidden="true"
+            className="text-muted-foreground size-4.5 transition-transform group-data-panel-open:rotate-90"
+          />
+        </CollapsibleTrigger>
+        <CollapsibleContent className="px-3.5 pb-3 text-sm">
+          <dl className="flex gap-2">
+            <dt className="text-muted-foreground">Lapsos</dt>
+            <dd>{review.lapses}</dd>
+          </dl>
+        </CollapsibleContent>
+      </Collapsible>
     </section>
   );
 }

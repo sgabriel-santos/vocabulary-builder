@@ -1,0 +1,54 @@
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { CheckIcon, PlusIcon, UploadIcon } from "lucide-react";
+
+import { BalloonArt } from "@/components/feedback/BalloonArt";
+import { buttonVariants } from "@/components/ui/button";
+import { languagesQueryOptions } from "@/features/languages/useLanguages";
+
+const STEPS = [
+  { title: "Adicione um termo", text: "Uma palavra ou expressão que você viu por aí." },
+  { title: "A IA prepara o resto", text: "Tradução, frases de exemplo e áudio, em instantes." },
+  { title: "Revise um pouco por dia", text: "O app escolhe a hora certa de mostrar cada termo." },
+];
+
+/** Início de uma conta sem termos no idioma ativo (FRD §7.1). */
+export function FirstSteps() {
+  const languages = useQuery(languagesQueryOptions()).data;
+  const name = languages?.studying.find(({ language }) => language === languages.active)?.name;
+
+  return (
+    <section className="bg-card grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2.5 rounded-xl border p-4.5 lg:gap-x-8 lg:gap-y-3.5 lg:p-7">
+      <BalloonArt icon={PlusIcon} badge={CheckIcon} className="size-19 lg:row-span-3 lg:size-50" />
+      <h2 className="font-heading text-[1.375rem] leading-tight font-bold lg:text-[1.625rem]">
+        Vamos montar seu vocabulário{name && ` em ${name.toLowerCase()}`}
+      </h2>
+      <ol className="col-span-full divide-y lg:col-span-1 lg:col-start-2">
+        {STEPS.map(({ title, text }, index) => (
+          <li key={title} className="flex gap-3 py-3">
+            <span
+              aria-hidden="true"
+              className="bg-secondary text-primary font-heading flex size-8 shrink-0 items-center justify-center rounded-full font-bold"
+            >
+              {index + 1}
+            </span>
+            <span className="leading-[1.45]">
+              <span className="block text-[0.9375rem] font-bold">{title}</span>
+              <span className="text-muted-foreground block text-sm leading-[1.45]">{text}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+      <div className="col-span-full flex flex-col gap-2.5 sm:flex-row lg:col-span-1 lg:col-start-2">
+        <Link to="/capture" className={buttonVariants({ size: "lg" })}>
+          <PlusIcon aria-hidden="true" />
+          Adicionar primeiro termo
+        </Link>
+        <Link to="/import" className={buttonVariants({ variant: "outline", size: "lg" })}>
+          <UploadIcon aria-hidden="true" className="text-primary" />
+          Importar uma lista
+        </Link>
+      </div>
+    </section>
+  );
+}

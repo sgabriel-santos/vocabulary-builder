@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 
@@ -31,13 +31,24 @@ function serveDetail(overrides: Detail) {
   return () => calls;
 }
 
+/** Abre uma das abas do detalhe; o rótulo das três últimas leva a contagem. */
+async function openTab(name: "Sentidos" | "Frases" | "Prática" | "Origem") {
+  await userEvent.setup().click(await screen.findByRole("tab", { name: new RegExp(`^${name}`) }));
+}
+
+async function chooseAction(name: string) {
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "Ações do termo" }));
+  await user.click(await screen.findByRole("menuitem", { name }));
+}
+
 const NOTICES = [
   "Não foi possível enriquecer este termo. Tente reprocessar.",
   /Não reconhecemos/,
   "Há contexto novo. Reprocessar substituirá suas edições.",
   /Corrigido de/,
   /Forma base:/,
-  "Processando…",
+  "Preparando este termo",
   "Reprocessando…",
 ];
 
@@ -70,6 +81,10 @@ describe("TermDetail", () => {
     await renderWithRouter(<TermDetail termId={TERM_ID} />, { path: PATH });
 
     expect(await screen.findByRole("heading", { name: "give up" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Voltar para Termos" })).toHaveAttribute(
+      "href",
+      "/terms",
+    );
     expect(screen.getByText(/linha 1/)).toHaveTextContent("linha 1 linha 2");
     const items = screen.getAllByRole("listitem");
     expect(items).toHaveLength(2);
@@ -117,13 +132,11 @@ describe("TermDetail", () => {
     );
     await renderWithRouter(<TermDetail termId={TERM_ID} />, { path: PATH });
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Não foi possível carregar o termo.",
-    );
-    expect(screen.getByRole("button", { name: "Tentar novamente" })).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível carregar o termo");
+    expect(screen.getByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
   });
 
-  it("exclui o termo após confirmar com nome e contagem e volta para a lista", async () => {
+  it("exclui o termo após confirmar o aviso de perda e volta para a lista", async () => {
     let deleted = false;
     server.use(
       http.get("/api/v1/terms/{term_id}", ({ response }) =>
@@ -137,9 +150,12 @@ describe("TermDetail", () => {
     const { router } = await renderWithRouter(<TermDetail termId={TERM_ID} />, { path: PATH });
     const user = userEvent.setup();
 
-    await user.click(await screen.findByRole("button", { name: "Excluir termo" }));
+    await chooseAction("Excluir termo");
     const dialog = await screen.findByRole("alertdialog");
-    expect(dialog).toHaveTextContent("Excluir give up e suas 2 ocorrências?");
+    expect(dialog).toHaveTextContent("Excluir este termo?");
+    expect(dialog).toHaveTextContent(
+      "As frases, os áudios e o progresso dele serão apagados e não dá para desfazer. Sua ofensiva não muda.",
+    );
     expect(deleted).toBe(false);
     await user.click(within(dialog).getByRole("button", { name: "Excluir" }));
 
@@ -164,9 +180,8 @@ describe("TermDetail", () => {
     await renderWithRouter(<TermDetail termId={TERM_ID} />, { path: PATH });
     const user = userEvent.setup();
 
-    await user.click(await screen.findByRole("button", { name: "Excluir termo" }));
+    await chooseAction("Excluir termo");
     const dialog = await screen.findByRole("alertdialog");
-    expect(dialog).toHaveTextContent("Excluir give up e sua 1 ocorrência?");
     await user.click(within(dialog).getByRole("button", { name: "Cancelar" }));
 
     await vi.waitFor(() => {
@@ -187,7 +202,7 @@ describe("TermDetail", () => {
     await renderWithRouter(<TermDetail termId={TERM_ID} />, { path: PATH });
     const user = userEvent.setup();
 
-    await user.click(await screen.findByRole("button", { name: "Editar termo" }));
+    await chooseAction("Editar termo");
     const term = screen.getByLabelText("Termo");
     await user.clear(term);
     await user.type(term, "Give up");
@@ -212,16 +227,28 @@ describe("TermDetail", () => {
 
       expect(await screen.findByText("/ɡɪv ˈʌp/")).toBeInTheDocument();
       expect(screen.getByText("to stop trying to do something")).toBeInTheDocument();
-      expect(screen.getByText("She gave up smoking.")).toBeInTheDocument();
-      expect(screen.getByText("sua frase de contexto")).toBeInTheDocument();
+      expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
+        "Sentidos",
+        "Frases · 1",
+        "Prática · 0",
+        "Origem · 2",
+      ]);
+      await openTab("Frases");
+      const sentences = within(screen.getByRole("tabpanel"));
+      expect(sentences.getByText("She gave up smoking.")).toBeInTheDocument();
+      expect(sentences.getByText("Frase 1.")).toBeInTheDocument();
+      expect(sentences.queryByText("Never give up.")).not.toBeInTheDocument();
+      await openTab("Origem");
+      expect(within(screen.getByRole("tabpanel")).getByText("Never give up.")).toBeInTheDocument();
       expect(screen.getByText("Sentido 2: to stop a habit")).toBeInTheDocument();
-      const plain = within(screen.getByText("giving up").closest("li") ?? document.body);
+      const origin = within(screen.getByRole("tabpanel"));
+      const plain = within(origin.getByText("giving up").closest("li") ?? document.body);
       expect(plain.queryByText(/^Sentido/)).not.toBeInTheDocument();
       expect(visibleNotices()).toEqual([]);
     });
 
     it.each<[string, Detail, string[]]>([
-      ["pendente sem enriquecimento", { status: "pending" }, ["Processando…"]],
+      ["pendente sem enriquecimento", { status: "pending" }, ["Preparando este termo"]],
       [
         "reprocessando com enriquecimento anterior",
         { status: "enriching", enrichment: enrichment() },
@@ -274,38 +301,164 @@ describe("TermDetail", () => {
       expect(screen.getByText(/Forma base:/)).toHaveTextContent("Forma base: receipt");
     });
 
-    it("não reconhecido cita o texto do termo", async () => {
+    it.each<["en" | "ko", string]>([
+      ["en", "inglês"],
+      ["ko", "coreano"],
+    ])("não reconhecido cita o texto e o idioma do termo (%s)", async (language, name) => {
+      serveDetail({ text: "asdf", status: "unrecognized", language });
+      await renderWithRouter(<TermDetail termId={TERM_ID} />, { path: PATH });
+
+      expect(
+        await screen.findByRole("heading", { name: `Não reconhecemos “asdf” em ${name}` }),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Excluir termo" })).toBeInTheDocument();
+      expect(screen.queryByRole("tab")).not.toBeInTheDocument();
+    });
+
+    it("não reconhecido: 'Corrigir o texto' abre a edição", async () => {
       serveDetail({ text: "asdf", status: "unrecognized" });
       await renderWithRouter(<TermDetail termId={TERM_ID} />, { path: PATH });
 
-      await waitFor(() => {
-        expect(screen.getByText(/Não reconhecemos/)).toHaveTextContent(
-          "Não reconhecemos asdf como um termo em inglês. Se ele for de outro idioma, troque o idioma ativo e capture de novo; depois exclua este termo.",
-        );
-      });
+      await userEvent
+        .setup()
+        .click(await screen.findByRole("button", { name: "Corrigir o texto" }));
+
+      expect(screen.getByLabelText("Termo")).toHaveValue("asdf");
     });
 
-    it("não reconhecido em coreano cita o idioma do termo", async () => {
-      serveDetail({ text: "asdf", status: "unrecognized", language: "ko" });
-      await renderWithRouter(<TermDetail termId={TERM_ID} />, { path: PATH });
-
-      await waitFor(() => {
-        expect(screen.getByText(/Não reconhecemos/)).toHaveTextContent(
-          "Não reconhecemos asdf como um termo em coreano. Se ele for de outro idioma, troque o idioma ativo e capture de novo; depois exclua este termo.",
-        );
-      });
-    });
-
-    it("mostra os selos de status e de fusão pendente no título", async () => {
+    it("fusão pendente aparece também no termo em preparo", async () => {
       serveDetail({
         status: "pending",
         merge_proposal: { id: OTHER_TERM_ID, text: "give up", target_edited: false },
       });
       await renderWithRouter(<TermDetail termId={TERM_ID} />, { path: PATH });
 
-      await screen.findByRole("heading", { level: 1 });
-      expect(screen.getByText("Processando")).toBeInTheDocument();
-      expect(screen.getByText("Fusão pendente")).toBeInTheDocument();
+      expect(await screen.findByText(/Fundir os dois\?/)).toBeInTheDocument();
+    });
+
+    it("em preparo mostra a frase de contexto e os blocos que vêm depois", async () => {
+      serveDetail({
+        status: "pending",
+        occurrences: [occurrence(1, { context_sentence: "Never give up." })],
+      });
+      await renderWithRouter(<TermDetail termId={TERM_ID} />, { path: PATH });
+
+      expect(await screen.findByRole("heading", { name: "Onde você viu" })).toBeInTheDocument();
+      expect(screen.getByText("give up", { selector: "mark" })).toBeInTheDocument();
+      for (const name of ["Tradução", "Definição", "Frases de exemplo"]) {
+        expect(screen.getByRole("region", { name: `${name}: em preparo` })).toBeInTheDocument();
+      }
+      expect(screen.queryByRole("tab")).not.toBeInTheDocument();
+      // A frase já está em "Onde você viu": a ocorrência não a repete.
+      expect(screen.queryByRole("heading", { name: "Ocorrências" })).not.toBeInTheDocument();
+    });
+
+    it("em preparo, a ocorrência com link continua visível", async () => {
+      serveDetail({
+        status: "pending",
+        occurrences: [
+          occurrence(1, {
+            context_sentence: "Never give up.",
+            source_url: "https://example.com/ep1",
+          }),
+        ],
+      });
+      await renderWithRouter(<TermDetail termId={TERM_ID} />, { path: PATH });
+
+      expect(
+        await screen.findByRole("link", { name: "https://example.com/ep1" }),
+      ).toBeInTheDocument();
+    });
+
+    it("falhou: oferece reprocessar e mostra as notas sem abas", async () => {
+      serveDetail({ status: "failed", notes: "vi numa série" });
+      await renderWithRouter(<TermDetail termId={TERM_ID} />, { path: PATH });
+
+      expect(await screen.findByRole("button", { name: "Reprocessar" })).toBeInTheDocument();
+      expect(screen.getByText("vi numa série")).toBeInTheDocument();
+      expect(screen.queryByRole("tab")).not.toBeInTheDocument();
+    });
+
+    it.each(["pending", "unrecognized"] as const)(
+      "sem enriquecimento (%s), notas, ocorrências e prática continuam acessíveis",
+      async (status) => {
+        serveDetail({
+          status,
+          notes: "vi numa série",
+          occurrences: [
+            occurrence(1, { context_sentence: "Never give up." }),
+            occurrence(2, {
+              context_sentence: "Do not give up now.",
+              source_url: "https://example.com/ep1",
+            }),
+          ],
+          practice_rounds: [
+            {
+              round_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbb01",
+              created_at: "2026-12-09T12:00:00Z",
+              last_text: "I gave up on the project.",
+              verdict: "good",
+            },
+          ],
+        });
+        await renderWithRouter(<TermDetail termId={TERM_ID} />, { path: PATH });
+
+        const origin = within(
+          (await screen.findByRole("heading", { name: "Ocorrências" })).closest("section") ??
+            document.body,
+        );
+        expect(screen.getByText("vi numa série")).toBeInTheDocument();
+        expect(origin.getByText("Do not give up now.")).toBeInTheDocument();
+        expect(origin.getByRole("link", { name: "https://example.com/ep1" })).toBeInTheDocument();
+        expect(origin.getAllByRole("button", { name: /Editar/ })).toHaveLength(2);
+        expect(origin.getAllByRole("button", { name: /Excluir/ })).toHaveLength(2);
+        expect(screen.getByText("I gave up on the project.")).toBeInTheDocument();
+      },
+    );
+
+    it("reprocessando mantém o conteúdo anterior", async () => {
+      serveDetail({ status: "enriching", enrichment: enrichment() });
+      await renderWithRouter(<TermDetail termId={TERM_ID} />, { path: PATH });
+
+      expect(await screen.findByText("to stop trying to do something")).toBeInTheDocument();
+      expect(screen.queryByText("Preparando este termo")).not.toBeInTheDocument();
+    });
+
+    it("menu: editar, reprocessar, suspender e excluir", async () => {
+      serveDetail({
+        enrichment: enrichment(),
+        review: {
+          card_id: "11111111-1111-4111-8111-111111111111",
+          version: 2,
+          mastery: "review",
+          strength: 3,
+          suspended: false,
+          lapses: 0,
+          due_in_days: 4,
+        },
+      });
+      await renderWithRouter(<TermDetail termId={TERM_ID} />, { path: PATH });
+
+      await userEvent.setup().click(await screen.findByRole("button", { name: "Ações do termo" }));
+
+      const items = await screen.findAllByRole("menuitem");
+      expect(items.map((item) => item.textContent)).toEqual([
+        "Editar termo",
+        "Reprocessar",
+        "Suspender",
+        "Excluir termo",
+      ]);
+    });
+
+    it("menu: reprocessar termo com edições confirma antes", async () => {
+      serveDetail({ enrichment: enrichment({ edited_by_user: true }) });
+      await renderWithRouter(<TermDetail termId={TERM_ID} />, { path: PATH });
+
+      await chooseAction("Reprocessar");
+
+      expect(await screen.findByRole("alertdialog")).toHaveTextContent(
+        "Reprocessar substituirá suas edições em give up. Continuar?",
+      );
     });
 
     it("manter separados faz o banner de fusão sumir", async () => {
@@ -372,7 +525,7 @@ describe("TermDetail", () => {
       it("recarrega a cada 3 s enquanto o termo está na fila", async () => {
         const calls = serveDetail({ status: "enriching" });
         await renderWithRouter(<TermDetail termId={TERM_ID} />, { path: PATH });
-        await screen.findByText("Processando…");
+        await screen.findByText("Preparando este termo");
 
         await act(() => vi.advanceTimersByTimeAsync(3000));
 
@@ -412,24 +565,40 @@ describe("TermDetail", () => {
       expect(screen.queryByRole("heading", { name: "Revisão" })).not.toBeInTheDocument();
     });
 
-    it("mostra rótulo, barras, próxima revisão e lapsos", async () => {
+    async function reviewBlock() {
+      const section = (await screen.findByRole("heading", { name: "Revisão" })).closest("section");
+      if (!section) throw new Error("bloco Revisão ausente");
+      return within(section);
+    }
+
+    it("mostra rótulo, barras, próxima revisão e, ao toque, os lapsos", async () => {
       serveDetail({ review: REVIEW });
       await renderWithRouter(<TermDetail termId={TERM_ID} />, { path: PATH });
 
-      const section = (await screen.findByRole("heading", { name: "Revisão" })).closest("section");
-      if (!section) throw new Error("bloco Revisão ausente");
-      const block = within(section);
+      const block = await reviewBlock();
       expect(block.getByText("Em revisão")).toBeInTheDocument();
       expect(block.getByRole("img", { name: "Força 3 de 5" })).toBeInTheDocument();
-      expect(block.getByText("em 4 dias")).toBeInTheDocument();
+      expect(block.getByText("· próxima em 4 dias")).toBeInTheDocument();
+      await userEvent.setup().click(block.getByRole("button"));
       expect(block.getByText("2")).toBeInTheDocument();
+    });
+
+    it.each([
+      ["learning", "Aprendendo"],
+      ["mastered", "Dominado"],
+      ["leech", "Problemático"],
+    ] as const)("domínio %s mostra %s", async (mastery, label) => {
+      serveDetail({ review: { ...REVIEW, mastery } });
+      await renderWithRouter(<TermDetail termId={TERM_ID} />, { path: PATH });
+
+      expect((await reviewBlock()).getByText(label)).toBeInTheDocument();
     });
 
     it("cartão novo: Ainda não revisado", async () => {
       serveDetail({ review: { ...REVIEW, mastery: "new", strength: 0, due_in_days: null } });
       await renderWithRouter(<TermDetail termId={TERM_ID} />, { path: PATH });
 
-      expect(await screen.findByText("Ainda não revisado")).toBeInTheDocument();
+      expect(await screen.findByText("· Ainda não revisado")).toBeInTheDocument();
       expect(screen.getByText("Novo")).toBeInTheDocument();
     });
 
@@ -444,14 +613,14 @@ describe("TermDetail", () => {
         }),
       );
       await renderWithRouter(<TermDetail termId={TERM_ID} />, { path: PATH });
-      const user = userEvent.setup();
 
-      await user.click(await screen.findByRole("button", { name: "Suspender" }));
-      expect(await screen.findByRole("button", { name: "Reativar" })).toBeInTheDocument();
-      expect(screen.getAllByText("Suspenso").length).toBeGreaterThan(0);
+      await chooseAction("Suspender");
+      const block = await reviewBlock();
+      expect(await block.findByText("Suspenso")).toBeInTheDocument();
+      expect(block.queryByText("Em revisão")).not.toBeInTheDocument();
 
-      await user.click(screen.getByRole("button", { name: "Reativar" }));
-      expect(await screen.findByRole("button", { name: "Suspender" })).toBeInTheDocument();
+      await chooseAction("Reativar");
+      expect(await block.findByText("Em revisão")).toBeInTheDocument();
       expect(sent).toEqual([true, false]);
     });
   });
@@ -478,21 +647,24 @@ describe("TermDetail", () => {
     it("com enriquecimento: termo sem tartaruga; frases com os dois botões", async () => {
       serveDetail(WITH_AUDIO);
       await renderWithRouter(<TermDetail termId={TERM_ID} />, { path: PATH });
-      await screen.findByText("She gave up smoking.");
+      await screen.findByRole("tab", { name: "Sentidos" });
 
+      // Cabeçalho e exemplo do primeiro sentido.
+      expect(audioButtons()).toEqual(["Ouvir: give up", "Ouvir: She gave up smoking."]);
+      await openTab("Frases");
       expect(audioButtons()).toEqual([
         "Ouvir: give up",
         "Ouvir: She gave up smoking.",
         "Ouvir devagar: She gave up smoking.",
         "Ouvir: I won't give up.",
         "Ouvir devagar: I won't give up.",
-        // A frase de contexto aparece nas frases e na ocorrência.
-        "Ouvir: Never give up.",
-        "Ouvir devagar: Never give up.",
+      ]);
+      await openTab("Origem");
+      expect(audioButtons()).toEqual([
+        "Ouvir: give up",
         "Ouvir: Never give up.",
         "Ouvir devagar: Never give up.",
       ]);
-      expect(screen.queryByRole("button", { name: "Ouvir devagar: give up" })).toBeNull();
     });
 
     it("sem enriquecimento não mostra botões", async () => {
@@ -588,7 +760,8 @@ describe("TermDetail", () => {
           }),
         );
         await renderWithRouter(<TermDetail termId={TERM_ID} />, { path: PATH });
-        const button = await screen.findByRole("button", { name: "Ouvir: Sentence 1." });
+        await openTab("Frases");
+        const button = screen.getByRole("button", { name: "Ouvir: Sentence 1." });
         expect(button).toHaveAttribute("aria-disabled", "true");
 
         await act(() => vi.advanceTimersByTimeAsync(3000));
@@ -646,9 +819,10 @@ describe("TermDetail", () => {
         await renderWithRouter(<TermDetail termId={TERM_ID} />, { path: PATH });
         const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime.bind(vi) });
 
-        expect(
-          await screen.findByRole("button", { name: "Ouvir: I won't give up." }),
-        ).not.toHaveAttribute("aria-disabled");
+        await user.click(await screen.findByRole("tab", { name: /^Frases/ }));
+        expect(screen.getByRole("button", { name: "Ouvir: I won't give up." })).not.toHaveAttribute(
+          "aria-disabled",
+        );
         await user.click(screen.getByRole("button", { name: "Editar frase: I won't give up." }));
         const field = screen.getByLabelText("Frase");
         await user.clear(field);
@@ -673,6 +847,7 @@ describe("TermDetail", () => {
 
     it("lista as rodadas com texto, marca do termo e link para a rodada", async () => {
       serveDetail({
+        enrichment: enrichment(),
         practice_rounds: [
           {
             round_id: ROUND,
@@ -691,14 +866,15 @@ describe("TermDetail", () => {
       const { router } = await renderWithRouter(<TermDetail termId={TERM_ID} />, { path: PATH });
       const user = userEvent.setup();
 
-      const heading = await screen.findByRole("heading", { name: "Frases que você escreveu" });
+      await openTab("Prática");
+      const heading = screen.getByRole("heading", { name: "Frases que você escreveu" });
       const section = heading.closest("section") ?? document.body;
       const [first, second, ...rest] = within(section).getAllByRole("link");
       if (first === undefined || second === undefined) throw new Error("faltam rodadas");
       expect(rest).toHaveLength(0);
       expect(first).toHaveTextContent("I gave up on the project.");
-      expect(within(first).getByRole("img", { name: "Bem usado" })).toBeInTheDocument();
-      expect(within(second).getByRole("img", { name: "Errado ou ausente" })).toBeInTheDocument();
+      expect(within(first).getByText("Bem usado")).toBeInTheDocument();
+      expect(within(second).getByText("Errado ou ausente")).toBeInTheDocument();
 
       await user.click(first);
       expect(router.state.location.pathname).toBe(`/practice/rounds/${ROUND}`);

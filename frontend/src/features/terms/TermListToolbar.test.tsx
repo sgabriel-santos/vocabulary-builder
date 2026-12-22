@@ -1,35 +1,28 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { TermListToolbar } from "./TermListToolbar";
+import { FilterChips, SortSelect, TermSearch } from "./TermListToolbar";
 
-function renderToolbar(props: Partial<Parameters<typeof TermListToolbar>[0]> = {}) {
-  const onQChange = vi.fn();
-  const onSortChange = vi.fn();
-  const onStatusChange = vi.fn();
-  const onMasteryChange = vi.fn();
-  render(
-    <TermListToolbar
-      q=""
-      sort="recent"
-      status="all"
-      mastery="all"
-      onQChange={onQChange}
-      onSortChange={onSortChange}
-      onStatusChange={onStatusChange}
-      onMasteryChange={onMasteryChange}
-      {...props}
-    />,
-  );
-  return { onQChange, onSortChange, onStatusChange, onMasteryChange };
-}
+const counts = {
+  total: 59,
+  new: 6,
+  learning: 14,
+  review: 21,
+  mastered: 18,
+  leech: 0,
+  suspended: 0,
+  processing: 0,
+  failed: 0,
+  unrecognized: 0,
+  merge_pending: 0,
+};
 
-describe("TermListToolbar", () => {
+describe("TermSearch", () => {
   it("envia a busca uma vez, após o debounce", async () => {
-    const { onQChange } = renderToolbar();
-    const user = userEvent.setup();
+    const onQChange = vi.fn();
+    render(<TermSearch q="" onQChange={onQChange} />);
 
-    await user.type(screen.getByRole("searchbox", { name: "Buscar termos" }), "give");
+    await userEvent.setup().type(screen.getByRole("searchbox", { name: "Buscar termos" }), "give");
 
     expect(onQChange).not.toHaveBeenCalled();
     await vi.waitFor(() => {
@@ -38,8 +31,84 @@ describe("TermListToolbar", () => {
     expect(onQChange).toHaveBeenCalledWith("give");
   });
 
+  it("acompanha mudança externa da busca", () => {
+    const { rerender } = render(<TermSearch q="old" onQChange={vi.fn()} />);
+
+    rerender(<TermSearch q="new" onQChange={vi.fn()} />);
+
+    expect(screen.getByRole("searchbox", { name: "Buscar termos" })).toHaveValue("new");
+  });
+});
+
+describe("FilterChips", () => {
+  const names = () => screen.getAllByRole("button").map((button) => button.textContent);
+
+  it("mostra as contagens e esconde os condicionais zerados", () => {
+    render(<FilterChips status="all" mastery="all" counts={counts} onChange={vi.fn()} />);
+
+    expect(names()).toEqual([
+      "Todos · 59",
+      "Novos · 6",
+      "Aprendendo · 14",
+      "Em revisão · 21",
+      "Dominados · 18",
+      "Problemáticos · 0",
+    ]);
+    expect(screen.getByRole("button", { name: "Todos · 59" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
+  it("mostra os condicionais com termos, no fim da fila", () => {
+    render(
+      <FilterChips
+        status="all"
+        mastery="all"
+        counts={{
+          ...counts,
+          processing: 1,
+          failed: 2,
+          unrecognized: 3,
+          suspended: 4,
+          merge_pending: 5,
+        }}
+        onChange={vi.fn()}
+      />,
+    );
+
+    expect(names().slice(6)).toEqual([
+      "Em preparo · 1",
+      "Falhou · 2",
+      "Não reconhecido · 3",
+      "Suspensos · 4",
+      "Fusão pendente · 5",
+    ]);
+  });
+
+  it("cada chip define um filtro e zera o outro", async () => {
+    const onChange = vi.fn();
+    render(
+      <FilterChips
+        status="failed"
+        mastery="all"
+        counts={{ ...counts, failed: 1 }}
+        onChange={onChange}
+      />,
+    );
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole("button", { name: "Novos · 6" }));
+    expect(onChange).toHaveBeenLastCalledWith({ status: "all", mastery: "new" });
+    await user.click(screen.getByRole("button", { name: "Falhou · 1" }));
+    expect(onChange).toHaveBeenLastCalledWith({ status: "failed", mastery: "all" });
+  });
+});
+
+describe("SortSelect", () => {
   it("mostra a ordenação atual e envia a escolhida", async () => {
-    const { onSortChange } = renderToolbar({ sort: "last_seen" });
+    const onSortChange = vi.fn();
+    render(<SortSelect sort="last_seen" onSortChange={onSortChange} />);
     const user = userEvent.setup();
 
     const trigger = screen.getByRole("combobox", { name: "Ordenação" });
@@ -48,46 +117,5 @@ describe("TermListToolbar", () => {
     await user.click(await screen.findByRole("option", { name: "Alfabética" }));
 
     expect(onSortChange).toHaveBeenCalledWith("alpha");
-  });
-
-  it("mostra o filtro de status atual e envia o escolhido", async () => {
-    const { onStatusChange } = renderToolbar({ status: "failed" });
-    const user = userEvent.setup();
-
-    const trigger = screen.getByRole("combobox", { name: "Status" });
-    expect(trigger).toHaveTextContent("Falhou");
-    await user.click(trigger);
-    await user.click(await screen.findByRole("option", { name: "Fusão pendente" }));
-
-    expect(onStatusChange).toHaveBeenCalledWith("merge_pending");
-  });
-
-  it("mostra o filtro de domínio atual e envia o escolhido", async () => {
-    const { onMasteryChange } = renderToolbar({ mastery: "leech" });
-    const user = userEvent.setup();
-
-    const trigger = screen.getByRole("combobox", { name: "Domínio" });
-    expect(trigger).toHaveTextContent("Problemático");
-    await user.click(trigger);
-    await user.click(await screen.findByRole("option", { name: "Sem cartão" }));
-
-    expect(onMasteryChange).toHaveBeenCalledWith("no_card");
-  });
-
-  it("acompanha mudança externa da busca", () => {
-    const props = {
-      sort: "recent" as const,
-      status: "all" as const,
-      mastery: "all" as const,
-      onQChange: vi.fn(),
-      onSortChange: vi.fn(),
-      onStatusChange: vi.fn(),
-      onMasteryChange: vi.fn(),
-    };
-    const { rerender } = render(<TermListToolbar q="old" {...props} />);
-
-    rerender(<TermListToolbar q="new" {...props} />);
-
-    expect(screen.getByRole("searchbox", { name: "Buscar termos" })).toHaveValue("new");
   });
 });

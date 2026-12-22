@@ -4,19 +4,25 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { DiscardChangesDialog } from "@/features/settings/DiscardChangesDialog";
+import { useUnsavedSettings } from "@/features/settings/unsaved-settings";
 import { errorMessage } from "@/features/terms/error-messages";
+import { cn } from "@/lib/utils";
 
 import { AddLanguageDialog } from "./AddLanguageDialog";
 import { Flag } from "./Flag";
 import { languageName, type Language } from "./languages";
 import { languagesQueryOptions, useSwitchLanguage } from "./useLanguages";
 
-export function LanguageSwitcher() {
+export function LanguageSwitcher({ menuSide = "bottom" }: { menuSide?: "top" | "bottom" }) {
   const languages = useQuery(languagesQueryOptions()).data;
   const switchLanguage = useSwitchLanguage();
   const [open, setOpen] = useState(false);
   const [adding, setAdding] = useState(false);
   const container = useRef<HTMLDivElement>(null);
+  const unsaved = useUnsavedSettings();
+  // Ação que troca o idioma ativo e, portanto, descartaria as configurações não salvas.
+  const [pending, setPending] = useState<() => void>();
 
   useEffect(() => {
     if (!open) return;
@@ -40,9 +46,12 @@ export function LanguageSwitcher() {
   const { active } = languages;
   const activeName = languageName(active, languages);
 
-  function choose(language: Language) {
-    setOpen(false);
-    if (language === active) return;
+  function guard(action: () => void) {
+    if (unsaved) setPending(() => action);
+    else action();
+  }
+
+  function switchTo(language: Language) {
     switchLanguage.mutate(
       { body: { language } },
       {
@@ -53,11 +62,20 @@ export function LanguageSwitcher() {
     );
   }
 
+  function choose(language: Language) {
+    setOpen(false);
+    if (language === active) return;
+    guard(() => {
+      switchTo(language);
+    });
+  }
+
   return (
     <div ref={container} className="relative">
       <Button
         variant="outline"
         size="sm"
+        className="gap-1 rounded-full px-2.5"
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={`Idioma: ${activeName}`}
@@ -65,14 +83,16 @@ export function LanguageSwitcher() {
           setOpen((current) => !current);
         }}
       >
-        <Flag language={languages.active} />
         <span>{activeName}</span>
-        <ChevronDownIcon />
+        <ChevronDownIcon className="text-muted-foreground size-4" />
       </Button>
       {open && (
         <div
           role="menu"
-          className="bg-popover text-popover-foreground ring-foreground/10 absolute top-full right-0 z-20 mt-1 min-w-56 rounded-lg p-1 shadow-md ring-1 sm:right-auto sm:left-0"
+          className={cn(
+            "bg-popover text-popover-foreground ring-foreground/10 absolute z-20 min-w-56 rounded-lg p-1 shadow-md ring-1",
+            menuSide === "top" ? "bottom-full left-0 mb-1" : "top-full right-0 mt-1",
+          )}
         >
           {languages.studying.map((item) => (
             <button
@@ -104,7 +124,9 @@ export function LanguageSwitcher() {
               className="hover:bg-muted mt-1 w-full rounded-md border-t px-2 py-2 text-left text-sm"
               onClick={() => {
                 setOpen(false);
-                setAdding(true);
+                guard(() => {
+                  setAdding(true);
+                });
               }}
             >
               Estudar outro idioma
@@ -113,6 +135,16 @@ export function LanguageSwitcher() {
         </div>
       )}
       <AddLanguageDialog open={adding} onOpenChange={setAdding} available={languages.available} />
+      <DiscardChangesDialog
+        open={pending !== undefined}
+        onCancel={() => {
+          setPending(undefined);
+        }}
+        onConfirm={() => {
+          setPending(undefined);
+          pending?.();
+        }}
+      />
     </div>
   );
 }

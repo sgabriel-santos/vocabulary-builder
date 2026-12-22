@@ -1,53 +1,48 @@
 import { render, screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 
 import { payload } from "@/features/terms/test-data";
 
+import { EnrichmentFacts, EnrichmentHeadline } from "./EnrichmentSummary";
 import { EnrichmentView } from "./EnrichmentView";
 
 describe("EnrichmentView", () => {
   it("mostra todos os campos de um enriquecimento", () => {
-    render(<EnrichmentView payload={payload()} language="en" />);
+    render(
+      <>
+        <EnrichmentHeadline payload={payload()} language="en" />
+        <EnrichmentFacts payload={payload()} />
+        <EnrichmentView payload={payload()} language="en" />
+      </>,
+    );
 
     expect(screen.getByText("Pronúncia (IPA):")).toBeInTheDocument();
     expect(screen.getByText("/ɡɪv ˈʌp/")).toBeInTheDocument();
     for (const label of ["phrasal verb", "B1", "neutro", "muito comum"]) {
       expect(screen.getByText(label)).toBeInTheDocument();
     }
-    const senses = screen.getAllByRole("listitem").slice(0, 2);
+    const list = screen.getByRole("list", { name: "Sentidos" });
+    const senses = within(list).getAllByRole("listitem");
     expect(senses[0]).toHaveTextContent("Sentido 1 · phrasal verbto stop trying to do something");
     expect(senses[1]).toHaveTextContent("Sentido 2 · phrasal verbto stop a habit");
-    expect(screen.getByText("gives up, gave up, given up, giving up")).toBeInTheDocument();
-    expect(screen.getByText("give up hope, never give up")).toBeInTheDocument();
-    expect(screen.getByText("quit")).toBeInTheDocument();
-    expect(screen.getByText("persist")).toBeInTheDocument();
-    expect(screen.getByText("give in")).toBeInTheDocument();
+    for (const [title, words] of [
+      ["Formas", ["gives up", "gave up", "given up", "giving up"]],
+      ["Colocações", ["give up hope", "never give up"]],
+      ["Sinônimos", ["quit"]],
+      ["Antônimos", ["persist"]],
+    ] as const) {
+      const items = within(screen.getByRole("list", { name: title })).getAllByRole("listitem");
+      expect(items.map((item) => item.textContent)).toEqual(words);
+    }
+    expect(screen.getByText("give in:")).toBeInTheDocument();
     expect(screen.getByText(/Give in é ceder a uma pressão\./)).toBeInTheDocument();
   });
 
-  it("oculta a tradução de cada sentido até o toque", async () => {
+  it("mostra a tradução de cada sentido sem toque", () => {
     render(<EnrichmentView payload={payload()} language="en" />);
-    const user = userEvent.setup();
-
-    expect(screen.queryByText("desistir")).not.toBeInTheDocument();
-    const firstSense = screen.getByText("to stop trying to do something").closest("li");
-    await user.click(
-      within(firstSense ?? document.body).getByRole("button", { name: "Mostrar tradução" }),
-    );
 
     expect(screen.getByText("desistir")).toBeInTheDocument();
-    expect(screen.queryByText("largar (um hábito)")).not.toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: "Mostrar tradução" })).toHaveLength(1);
-  });
-
-  it("a tradução também é revelada pelo teclado", async () => {
-    render(<EnrichmentView payload={payload()} language="en" />);
-    const user = userEvent.setup();
-
-    await user.tab();
-    await user.keyboard("{Enter}");
-
-    expect(screen.getByText("desistir")).toBeInTheDocument();
+    expect(screen.getByText("largar (um hábito)")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Mostrar tradução" })).not.toBeInTheDocument();
   });
 
   it("omite blocos com listas vazias", () => {
@@ -64,30 +59,38 @@ describe("EnrichmentView", () => {
       />,
     );
 
-    for (const title of ["Formas", "Colocações", "Sinônimos", "Antônimos", "Confusões comuns"]) {
+    for (const title of [
+      "Formas",
+      "Colocações",
+      "Sinônimos",
+      "Antônimos",
+      "Cuidado com a confusão",
+    ]) {
       expect(screen.queryByText(title)).not.toBeInTheDocument();
     }
-    expect(screen.getByText("Sentidos")).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Sentidos" })).toBeInTheDocument();
   });
 
   it("coreano mostra romanização, formas por nível de fala e nível de fala", () => {
+    const korean = payload({
+      pronunciation: "meogda",
+      inflections: null,
+      speech_level: "polite",
+      speech_forms: {
+        informal: "먹어",
+        polite: "먹어요",
+        formal: "먹습니다",
+        informal_past: "먹었어",
+        polite_past: "먹었어요",
+        formal_past: "먹었습니다",
+      },
+    });
     render(
-      <EnrichmentView
-        language="ko"
-        payload={payload({
-          pronunciation: "meogda",
-          inflections: null,
-          speech_level: "polite",
-          speech_forms: {
-            informal: "먹어",
-            polite: "먹어요",
-            formal: "먹습니다",
-            informal_past: "먹었어",
-            polite_past: "먹었어요",
-            formal_past: "먹었습니다",
-          },
-        })}
-      />,
+      <>
+        <EnrichmentHeadline payload={korean} language="ko" />
+        <EnrichmentFacts payload={korean} />
+        <EnrichmentView payload={korean} language="ko" />
+      </>,
     );
 
     expect(screen.getByText("Romanização:")).toBeInTheDocument();

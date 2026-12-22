@@ -1,14 +1,22 @@
 import { Link } from "@tanstack/react-router";
+import { ChevronLeftIcon, HistoryIcon, RefreshCwIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useState } from "react";
 import { toast } from "sonner";
 
 import type { components } from "@/api/schema";
+import { EmptyState } from "@/components/feedback/EmptyState";
+import { ErrorState } from "@/components/feedback/ErrorState";
+import { ListSkeleton } from "@/components/feedback/skeletons";
+import { CardsIcon, PencilIcon } from "@/components/icons";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { FooterBar } from "@/features/terms/FooterBar";
+import { useIsDesktop } from "@/lib/useIsDesktop";
 
 import { AttemptForm } from "./AttemptForm";
 import { DrawnTerms } from "./DrawnTerms";
 import { EvaluationView } from "./EvaluationView";
 import { Recorder } from "./Recorder";
+import { SentenceCard } from "./SentenceCard";
 import { loadTermCount, saveTermCount, TERM_COUNTS, type TermCount } from "./term-count";
 import { usePracticeDraw } from "./usePracticeDraw";
 import { type SubmitFailure, submitFailure, useSubmitAttempt } from "./useSubmitAttempt";
@@ -16,6 +24,7 @@ import { useSuggestedAudioPolling } from "./useSuggestedAudioPolling";
 
 type DrawnTerm = components["schemas"]["DrawnTermOut"];
 type Attempt = components["schemas"]["AttemptOut"];
+type Language = components["schemas"]["Language"];
 
 // "Avaliando" não é uma fase: é o envio pendente sobre a fase anterior, que volta intacta em erro.
 type PracticeState =
@@ -28,10 +37,15 @@ type PracticeState =
       eligibleCount: number;
       unavailable: ReadonlySet<string>;
     }
-  | { phase: "evaluated"; roundId: string; terms: DrawnTerm[]; attempt: Attempt };
+  | {
+      phase: "evaluated";
+      roundId: string;
+      terms: DrawnTerm[];
+      attempt: Attempt;
+      /** Voltou da avaliação para escrever outra tentativa na mesma rodada. */
+      editing: boolean;
+    };
 
-export const NO_ELIGIBLE_MESSAGE =
-  "Revise alguns cartões primeiro: só entram na prática termos que você já começou a revisar";
 const SWAP_FAILED_MESSAGE = "Não foi possível trocar o termo. Tente de novo.";
 
 function fewTermsMessage(count: number): string {
@@ -50,16 +64,17 @@ function TermCountPicker({
   onChange: (count: TermCount) => void;
 }) {
   return (
-    <div role="group" aria-labelledby="term-count-label" className="flex items-center gap-2">
-      <span id="term-count-label" className="text-sm">
-        Termos:
-      </span>
+    <div
+      role="group"
+      aria-label="Quantidade de termos"
+      className="bg-muted flex rounded-xl p-[3px]"
+    >
       {TERM_COUNTS.map((option) => (
         <Button
           key={option}
           type="button"
-          size="sm"
-          variant={option === value ? "default" : "outline"}
+          variant="ghost"
+          className="text-muted-foreground aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:hover:bg-card h-9 w-11 rounded-[10px] px-0 text-[0.9375rem] aria-pressed:shadow-sm lg:h-9.5 lg:w-12"
           aria-pressed={option === value}
           disabled={disabled}
           onClick={() => {
@@ -74,22 +89,35 @@ function TermCountPicker({
 }
 
 /** Tentativa exibida; uma instância por tentativa (`key`), por causa da espera pelo áudio. */
-function EvaluatedAttempt({ roundId, attempt }: { roundId: string; attempt: Attempt }) {
+function EvaluatedAttempt({
+  roundId,
+  attempt,
+  language,
+  onRecordingSaved,
+}: {
+  roundId: string;
+  attempt: Attempt;
+  language: Language;
+  onRecordingSaved: (recording: NonNullable<Attempt["recording"]>, attemptId: string) => void;
+}) {
   const suggested = useSuggestedAudioPolling(roundId, attempt);
   return (
-    <section aria-label="Avaliação" className="border-t pt-4">
-      <EvaluationView
-        evaluation={attempt.evaluation}
-        suggestedAudio={suggested.audio}
-        onAudioRefresh={suggested.refresh}
-        recordingSlot={<Recorder attemptId={attempt.id} recording={attempt.recording} />}
-      />
-    </section>
+    <EvaluationView
+      columns
+      evaluation={attempt.evaluation}
+      suggestedAudio={suggested.audio}
+      onAudioRefresh={suggested.refresh}
+      sentence={<SentenceCard title="Sua frase" text={attempt.text} language={language} />}
+      recordingSlot={
+        <Recorder attemptId={attempt.id} recording={attempt.recording} onSaved={onRecordingSaved} />
+      }
+    />
   );
 }
 
 /** Tela "Praticar" (§5.1): sorteio, frase, avaliação; nada é salvo antes da 1ª avaliação. */
-export function PracticeScreen() {
+export function PracticeScreen({ language = "en" }: { language?: Language }) {
+  const isDesktop = useIsDesktop();
   const [count, setCount] = useState<TermCount>(loadTermCount);
   const [state, setState] = useState<PracticeState>({ phase: "loading" });
   const [text, setText] = useState("");
@@ -188,7 +216,13 @@ export function PracticeScreen() {
       { body },
       {
         onSuccess: (data) => {
-          setState({ phase: "evaluated", roundId: data.round_id, terms, attempt: data.attempt });
+          setState({
+            phase: "evaluated",
+            roundId: data.round_id,
+            terms,
+            attempt: data.attempt,
+            editing: false,
+          });
         },
         onError: (error) => {
           const failure = submitFailure(error);
@@ -205,82 +239,197 @@ export function PracticeScreen() {
     );
   }
 
+  function setEditing(editing: boolean) {
+    setState((current) => (current.phase === "evaluated" ? { ...current, editing } : current));
+  }
+
+  function handleRecordingSaved(recording: NonNullable<Attempt["recording"]>, attemptId: string) {
+    setState((current) =>
+      current.phase === "evaluated" && current.attempt.id === attemptId
+        ? { ...current, attempt: { ...current.attempt, recording } }
+        : current,
+    );
+  }
+
+  const showingEvaluation = state.phase === "evaluated" && !state.editing;
+  // Quem envia está no fim do formulário: a avaliação abre no começo.
+  useEffect(() => {
+    document.documentElement.scrollTop = 0;
+  }, [showingEvaluation]);
+
   const busy = draw.isPending || swap.isPending || submit.isPending;
+
+  if (state.phase === "evaluated" && !state.editing) {
+    const redrawButton = (
+      <Button
+        type="button"
+        size="lg"
+        className="w-full lg:ml-auto lg:h-11.5 lg:w-auto lg:text-base"
+        onClick={handleRedraw}
+      >
+        Praticar de novo
+      </Button>
+    );
+    return (
+      <section className="flex flex-col gap-4">
+        <div className="flex min-h-11 items-center gap-1">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="-ml-3"
+            aria-label="Voltar"
+            onClick={() => {
+              setEditing(true);
+            }}
+          >
+            <ChevronLeftIcon aria-hidden="true" className="size-6" />
+          </Button>
+          <h1 className="font-heading text-xl font-bold lg:text-[1.75rem]">Avaliação</h1>
+          {isDesktop && redrawButton}
+        </div>
+        <EvaluatedAttempt
+          key={state.attempt.id}
+          roundId={state.roundId}
+          attempt={state.attempt}
+          language={language}
+          onRecordingSaved={handleRecordingSaved}
+        />
+        {!isDesktop && <FooterBar>{redrawButton}</FooterBar>}
+      </section>
+    );
+  }
+
+  if (state.phase === "empty") {
+    return (
+      <section className="flex flex-col gap-3.5">
+        <h1 className="font-heading min-h-10 text-[1.625rem] font-bold lg:text-[1.75rem]">
+          Praticar
+        </h1>
+        <EmptyState
+          icon={PencilIcon}
+          badge={CardsIcon}
+          title="Revise alguns cartões primeiro"
+          description="A prática usa termos que você já começou a revisar. Depois da primeira revisão, eles aparecem aqui."
+          actions={
+            <Link to="/review" className={buttonVariants({ size: "lg" })}>
+              <CardsIcon aria-hidden="true" />
+              Ir para a revisão
+            </Link>
+          }
+        />
+      </section>
+    );
+  }
+
+  const pickerRow = (
+    <div className="flex items-center justify-between gap-2 lg:min-h-11">
+      {isDesktop ? (
+        <h2 className="text-[0.9375rem] font-bold">Seus termos</h2>
+      ) : (
+        <p className="text-muted-foreground text-sm">Use estes termos em até 2 frases</p>
+      )}
+      <TermCountPicker value={count} disabled={busy} onChange={handleCountChange} />
+    </div>
+  );
 
   let body;
   if (state.phase === "loading") {
-    body = <p className="text-muted-foreground">Sorteando termos…</p>;
+    body = (
+      <>
+        {pickerRow}
+        <ListSkeleton rows={count} />
+      </>
+    );
   } else if (state.phase === "load_error") {
     body = (
-      <div role="alert" className="space-y-2">
-        <p className="text-destructive">Não foi possível sortear os termos.</p>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => {
+      <>
+        {pickerRow}
+        <ErrorState
+          what="os termos"
+          onRetry={() => {
             requestDraw(count);
           }}
-        >
-          Tentar novamente
-        </Button>
-      </div>
-    );
-  } else if (state.phase === "empty") {
-    body = (
-      <div className="space-y-3">
-        <p>{NO_ELIGIBLE_MESSAGE}</p>
-        <Link to="/review" className={buttonVariants({ variant: "outline" })}>
-          Ir para a revisão
-        </Link>
-      </div>
+        />
+      </>
     );
   } else {
     const drawn = state.phase === "drawn";
     body = (
-      <div className="space-y-4">
-        {drawn && state.eligibleCount < count && (
-          <p className="text-muted-foreground text-sm">{fewTermsMessage(state.eligibleCount)}</p>
-        )}
-        <DrawnTerms
-          terms={state.terms}
-          fixed={!drawn}
-          swapDisabled={busy || !drawn || state.eligibleCount <= state.terms.length}
-          unavailable={drawn ? state.unavailable : new Set()}
-          onSwap={handleSwap}
-        />
-        <Button type="button" variant="outline" disabled={busy} onClick={handleRedraw}>
-          Sortear de novo
-        </Button>
-        <AttemptForm
-          text={text}
-          onTextChange={setText}
-          onSubmit={handleSubmit}
-          pending={submit.isPending}
-          error={submitError?.message}
-          retryable={submitError?.retryable ?? false}
-        />
-        {state.phase === "evaluated" && (
-          <EvaluatedAttempt
-            key={state.attempt.id}
-            roundId={state.roundId}
-            attempt={state.attempt}
+      <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-start lg:gap-6">
+        <div className="flex min-w-0 flex-col gap-3 lg:flex-[1_1_20rem] lg:gap-4">
+          {pickerRow}
+          {drawn && state.eligibleCount < count && (
+            <p className="text-muted-foreground text-sm">{fewTermsMessage(state.eligibleCount)}</p>
+          )}
+          <DrawnTerms
+            terms={state.terms}
+            fixed={!drawn}
+            swapDisabled={busy || !drawn || state.eligibleCount <= state.terms.length}
+            unavailable={drawn ? state.unavailable : new Set()}
+            onSwap={handleSwap}
+            language={language}
           />
-        )}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              className="text-primary hover:text-primary h-10 px-0 font-semibold hover:bg-transparent lg:h-11 lg:text-[0.9375rem]"
+              disabled={busy}
+              onClick={handleRedraw}
+            >
+              <RefreshCwIcon aria-hidden="true" className="size-4.5" />
+              Sortear outros
+            </Button>
+            {!drawn && (
+              <Button
+                type="button"
+                variant="link"
+                className="px-0"
+                disabled={busy}
+                onClick={() => {
+                  setSubmitError(undefined);
+                  setEditing(false);
+                }}
+              >
+                Ver avaliação
+              </Button>
+            )}
+          </div>
+        </div>
+        <div className="min-w-0 lg:flex-[1.4_1_23.75rem]">
+          <AttemptForm
+            text={text}
+            onTextChange={setText}
+            onSubmit={handleSubmit}
+            pending={submit.isPending}
+            error={submitError?.message}
+            retryable={submitError?.retryable ?? false}
+            language={language}
+          />
+        </div>
       </div>
     );
   }
 
   return (
-    <section className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <h1 className="mr-auto text-2xl font-semibold">Praticar</h1>
-        <Link to="/practice/history" className={buttonVariants({ variant: "ghost", size: "sm" })}>
+    <section className="flex flex-col gap-3 lg:gap-4.5">
+      <div className="flex items-center justify-between gap-2 lg:items-start">
+        <div className="flex flex-col gap-1">
+          <h1 className="font-heading text-[1.625rem] font-bold lg:text-[1.75rem]">Praticar</h1>
+          {isDesktop && <p className="text-muted-foreground">Use estes termos em até 2 frases.</p>}
+        </div>
+        <Link
+          to="/practice/history"
+          className={buttonVariants({
+            variant: "ghost",
+            className: "h-10 gap-1.5 px-2.5 lg:h-11 lg:gap-2 lg:px-3 lg:text-[0.9375rem]",
+          })}
+        >
+          <HistoryIcon aria-hidden="true" className="text-muted-foreground size-4.5" />
           Histórico
         </Link>
       </div>
-      {state.phase !== "empty" && (
-        <TermCountPicker value={count} disabled={busy} onChange={handleCountChange} />
-      )}
       {body}
     </section>
   );

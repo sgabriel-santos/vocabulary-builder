@@ -145,3 +145,23 @@ async def test_due_count_matches_session_total_per_language(
     assert (await auth_client.get(SESSION)).json()["summary"]["goal"]["remaining"] == studying["ko"]
     await auth_client.put(f"{LANGUAGES}/active", json={"language": "en"})
     assert (await auth_client.get(SESSION)).json()["summary"]["goal"]["remaining"] == studying["en"]
+
+
+async def test_due_count_includes_card_that_returns_in_minutes(
+    auth_client: AsyncClient, db_session: AsyncSession, user: User, fake_clock: FakeClock
+) -> None:
+    cards = []
+    for text in ("again", "waiting"):
+        term = await make_term(db_session, user, text)
+        await make_enrichment(db_session, term)
+        cards.append(await make_card(db_session, term, **_DUE_REVIEW))
+    fake_clock.advance(timedelta(minutes=1))
+    graded = await auth_client.post(
+        f"/api/v1/cards/{cards[0].id}/reviews",
+        json={"rating": "again", "duration_ms": 1000, "version": cards[0].version},
+    )
+    assert graded.status_code in (200, 201), graded.text
+
+    # `total` omite o passo de minutos enquanto há outro cartão; o contador não pode omitir.
+    assert (await auth_client.get(SESSION)).json()["summary"]["total"] == 1
+    assert (await auth_client.get(LANGUAGES)).json()["studying"][0]["due_count"] == 2

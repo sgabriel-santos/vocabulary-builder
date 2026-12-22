@@ -46,7 +46,9 @@ describe("LoginForm", () => {
 
     await submitLogin("dev@example.com", "senha-errada");
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("E-mail ou senha inválidos.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("E-mail ou senha inválidos");
+    expect(screen.getByLabelText("E-mail")).toHaveValue("dev@example.com");
+    expect(screen.getByLabelText("Senha")).toHaveAttribute("aria-invalid", "true");
     expect(onLoggedIn).not.toHaveBeenCalled();
   });
 
@@ -63,5 +65,45 @@ describe("LoginForm", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Muitas tentativas. Aguarde um minuto e tente de novo.",
     );
+  });
+
+  it("mostra e esconde a senha sem perder o foco nem enviar", async () => {
+    let requests = 0;
+    server.use(
+      http.post("/api/v1/auth/login", ({ response }) => {
+        requests += 1;
+        return response(204).empty();
+      }),
+    );
+    const user = userEvent.setup();
+    const onLoggedIn = vi.fn();
+    renderWithQuery(<LoginForm onLoggedIn={onLoggedIn} />);
+    // Com os dois campos preenchidos, nada além do tipo do botão impediria o envio.
+    await user.type(screen.getByLabelText("E-mail"), "dev@example.com");
+    const password = screen.getByLabelText("Senha");
+    await user.type(password, "segredo");
+
+    await user.click(screen.getByRole("button", { name: "Mostrar senha", pressed: false }));
+
+    expect(password).toHaveAttribute("type", "text");
+    expect(password).toHaveFocus();
+
+    await user.click(screen.getByRole("button", { name: "Esconder senha", pressed: true }));
+
+    expect(password).toHaveAttribute("type", "password");
+    expect(onLoggedIn).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Entrar" }));
+    await vi.waitFor(() => {
+      expect(onLoggedIn).toHaveBeenCalledOnce();
+    });
+    expect(requests).toBe(1);
+  });
+
+  it("não oferece recuperação de senha nem cadastro com o Google", () => {
+    renderWithQuery(<LoginForm onLoggedIn={vi.fn()} />);
+
+    expect(screen.queryByText(/esqueci minha senha/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/google/i)).not.toBeInTheDocument();
   });
 });

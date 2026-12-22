@@ -10,12 +10,10 @@ import { ConfirmDialog } from "@/features/terms/ConfirmDialog";
 import { errorMessage } from "@/features/terms/error-messages";
 import { useRefreshTerm } from "@/features/terms/useTermMutations";
 
-import { Reveal } from "./Reveal";
 import { SentenceForm } from "./SentenceForm";
 import { useAddSentence, useDeleteSentence, useEditSentence } from "./useEnrichmentMutations";
 
 type Sentence = components["schemas"]["SentenceResponse"];
-type Occurrence = components["schemas"]["OccurrenceResponse"];
 
 function SentenceItem({ termId, sentence }: { termId: string; sentence: Sentence }) {
   const [editing, setEditing] = useState(false);
@@ -69,8 +67,8 @@ function SentenceItem({ termId, sentence }: { termId: string; sentence: Sentence
   }
 
   return (
-    <div className="space-y-1">
-      <p className="break-words">
+    <div className="bg-card flex flex-col gap-1.5 rounded-xl border p-4">
+      <p className="text-[0.9375rem] leading-normal break-words">
         {sentence.text}
         {own && (
           <Badge variant="outline" className="ml-2 align-middle">
@@ -78,7 +76,9 @@ function SentenceItem({ termId, sentence }: { termId: string; sentence: Sentence
           </Badge>
         )}
       </p>
-      {sentence.translation_pt && <Reveal>{sentence.translation_pt}</Reveal>}
+      {sentence.translation_pt && (
+        <p className="text-muted-foreground break-words">{sentence.translation_pt}</p>
+      )}
       <div className="-ml-2 flex flex-wrap items-center gap-1">
         <SentenceAudio audio={sentence.audio} label={sentence.text} />
         <RetryAudioButton audio={sentence.audio} onRefresh={refresh} />
@@ -126,6 +126,7 @@ function AddSentence({ termId }: { termId: string }) {
       <Button
         variant="outline"
         size="sm"
+        className="self-start"
         onClick={() => {
           setAdding(true);
         }}
@@ -162,41 +163,17 @@ function AddSentence({ termId }: { termId: string }) {
 interface SentenceListProps {
   termId: string;
   sentences: Sentence[];
-  occurrences: Occurrence[];
 }
 
-/** Frases da IA, próprias e de contexto juntas (RF-008); as de contexto continuam na ocorrência. */
-export function SentenceList({ termId, sentences, occurrences }: SentenceListProps) {
-  const contexts = occurrences.filter((occurrence) => occurrence.context_sentence);
-  const refresh = useRefreshTerm(termId);
-
+/** Frases da IA e próprias; a de contexto fica só na ocorrência, em "Origem". */
+export function SentenceList({ termId, sentences }: SentenceListProps) {
   return (
-    <section className="space-y-3">
-      <h2 className="text-lg font-semibold">Frases</h2>
-      {(sentences.length > 0 || contexts.length > 0) && (
-        <ul className="space-y-3">
+    <section className="flex flex-col gap-3">
+      {sentences.length > 0 && (
+        <ul className="flex flex-col gap-3">
           {sentences.map((sentence) => (
             <li key={sentence.id}>
               <SentenceItem termId={termId} sentence={sentence} />
-            </li>
-          ))}
-          {contexts.map((occurrence) => (
-            <li key={occurrence.id} className="space-y-1">
-              <p className="break-words">
-                {occurrence.context_sentence}
-                <Badge variant="outline" className="ml-2 align-middle">
-                  sua frase de contexto
-                </Badge>
-              </p>
-              {occurrence.context_audio && (
-                <div className="-ml-2 flex flex-wrap items-center gap-1">
-                  <SentenceAudio
-                    audio={occurrence.context_audio}
-                    label={occurrence.context_sentence ?? ""}
-                  />
-                  <RetryAudioButton audio={occurrence.context_audio} onRefresh={refresh} />
-                </div>
-              )}
             </li>
           ))}
         </ul>

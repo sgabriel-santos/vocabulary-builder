@@ -3,20 +3,23 @@ import { SentenceAudio } from "@/features/audio/SentenceAudio";
 import { cn } from "@/lib/utils";
 
 import { splitHighlight } from "./highlight";
+import { RECALL_HINT } from "./labels";
 import type { RecognitionCard } from "./session-query";
 
 type Term = RecognitionCard["term"];
 type Front = RecognitionCard["front"];
 
-function FrontSentence({ front }: { front: NonNullable<Front> }) {
+function FrontSentence({ front, compact }: { front: NonNullable<Front>; compact: boolean }) {
   const parts = splitHighlight(front.text, front.highlight);
-  if (!parts) return <p className="text-lg">{front.text}</p>;
+  const className = cn(
+    "min-w-0 flex-1 leading-[1.55]",
+    compact ? "text-[0.9375rem] lg:text-lg" : "text-[1.0625rem] lg:text-[1.3125rem]",
+  );
+  if (!parts) return <p className={className}>{front.text}</p>;
   return (
-    <p className="text-lg">
+    <p className={className}>
       {parts.before}
-      <mark className="rounded bg-yellow-200 px-0.5 text-inherit dark:bg-yellow-500/40">
-        {parts.match}
-      </mark>
+      <mark className="bg-highlight rounded-[4px] px-[3px] text-inherit">{parts.match}</mark>
       {parts.after}
     </p>
   );
@@ -25,7 +28,7 @@ function FrontSentence({ front }: { front: NonNullable<Front> }) {
 interface CardFrontProps {
   term: Term;
   front: Front;
-  /** Sem `onReveal`, a frente fica estática (acima do verso). */
+  /** Sem `onReveal`, a frente fica estática e compacta (acima das opções ou do verso). */
   onReveal?: () => void;
 }
 
@@ -35,40 +38,50 @@ interface CardFrontProps {
  * cobre o cartão por baixo deles.
  */
 export function CardFront({ term, front, onReveal }: CardFrontProps) {
+  const compact = !onReveal;
   return (
-    <div
-      className={cn(
-        "bg-card relative w-full space-y-4 rounded-xl border p-6 text-left",
-        onReveal && "hover:bg-muted/50 min-h-48",
-      )}
-    >
-      {onReveal && (
-        <button
-          type="button"
-          onClick={onReveal}
-          aria-label="Toque para ver o verso"
-          className="focus-visible:ring-ring/50 absolute inset-0 rounded-xl outline-none focus-visible:ring-3"
-        />
-      )}
-      <div className="flex items-start gap-3">
-        <p className="min-w-0 text-3xl font-semibold break-words">{term.text}</p>
-        <span className="relative">
-          <AudioButton audio={term.audio} label={term.text} variant="term" />
-        </span>
-      </div>
-      {front && (
-        <div className="flex items-start gap-2">
-          <FrontSentence front={front} />
-          <span className="relative pt-1">
-            <SentenceAudio audio={front.audio} label={front.text} />
+    <>
+      <div
+        className={cn(
+          "bg-card relative w-full space-y-3 rounded-xl border text-left lg:space-y-4.5",
+          compact ? "p-4 lg:px-7 lg:py-6.5" : "p-5.5 lg:px-10 lg:py-9",
+        )}
+      >
+        {onReveal && (
+          <button
+            type="button"
+            onClick={onReveal}
+            aria-label="Toque para ver o verso"
+            className="focus-visible:ring-ring/50 absolute inset-0 rounded-xl outline-none focus-visible:ring-3"
+          />
+        )}
+        <div className="flex items-center gap-2.5 lg:gap-3.5">
+          <p
+            className={cn(
+              "font-heading min-w-0 leading-tight font-bold tracking-[-0.01em] break-words",
+              compact ? "text-[1.625rem] lg:text-[2.125rem]" : "text-[2.125rem] lg:text-5xl",
+            )}
+          >
+            {term.text}
+          </p>
+          <span className="relative">
+            <AudioButton audio={term.audio} label={term.text} variant="term" />
           </span>
         </div>
-      )}
+        {front && (
+          <div className="flex items-start gap-2.5 lg:items-center">
+            <FrontSentence front={front} compact={compact} />
+            <span className="relative">
+              <SentenceAudio audio={front.audio} label={front.text} />
+            </span>
+          </div>
+        )}
+      </div>
       {onReveal && (
-        <span aria-hidden="true" className="text-muted-foreground block text-sm">
-          Toque para ver o verso
-        </span>
+        <p className="text-muted-foreground text-center text-sm lg:text-[0.9375rem]">
+          {RECALL_HINT}
+        </p>
       )}
-    </div>
+    </>
   );
 }

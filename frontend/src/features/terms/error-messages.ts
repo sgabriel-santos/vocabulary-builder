@@ -10,9 +10,9 @@ export const SENTENCE_LENGTH_MESSAGE = "A frase precisa ter de 1 a 300 caractere
 
 const FIELD_LABELS: Record<string, string> = {
   term: "Termo",
-  context_sentence: "Frase de contexto",
-  source_url: "URL da fonte",
-  source_timestamp: "Timestamp",
+  context_sentence: "Frase em que apareceu",
+  source_url: "Link da fonte",
+  source_timestamp: "Minuto",
   notes: "Notas",
   definition: "Definição",
   definition_pt: "Definição em português",

@@ -1,16 +1,14 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
-import { BulkImport } from "@/features/terms/BulkImport";
+import { ImportScreen } from "@/features/terms/ImportScreen";
+import { isDesktopViewport } from "@/lib/useIsDesktop";
 
 export const Route = createFileRoute("/_authenticated/import")({
-  component: ImportPage,
+  beforeLoad: () => {
+    if (!isDesktopViewport()) {
+      // eslint-disable-next-line @typescript-eslint/only-throw-error -- padrão do TanStack Router
+      throw redirect({ to: "/capture", search: { tab: "list" }, replace: true });
+    }
+  },
+  component: ImportScreen,
 });
-
-function ImportPage() {
-  return (
-    <section className="space-y-4">
-      <h1 className="text-2xl font-semibold">Importar lista</h1>
-      <BulkImport />
-    </section>
-  );
-}

@@ -1,9 +1,19 @@
 import { Undo2Icon } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 import { $api } from "@/api/client";
+import { ErrorState } from "@/components/feedback/ErrorState";
+import { CardSkeleton } from "@/components/feedback/skeletons";
+import { NavFrame } from "@/components/layout/NavFrame";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { audioPlayer } from "@/features/audio/audio-player";
 import { prefetchAudio } from "@/features/audio/prefetch";
 import {
@@ -12,9 +22,11 @@ import {
   useAutoplayAfterAnswer,
 } from "@/features/audio/useAutoplay";
 
+import { ActionBand } from "./ActionBand";
 import { CardBack } from "./CardBack";
 import { CardFront } from "./CardFront";
 import { CardMenu } from "./CardMenu";
+import { FocusFrame, type FocusProgress } from "./FocusFrame";
 import { GradeButtons } from "./GradeButtons";
 import { GradeHelp } from "./GradeHelp";
 import { languagesQueryOptions } from "@/features/languages/useLanguages";
@@ -22,7 +34,14 @@ import { GapFront } from "./exercises/GapFront";
 import { GapResult } from "./exercises/GapResult";
 import { ListeningFront } from "./exercises/ListeningFront";
 import { MultipleChoiceFront } from "./exercises/MultipleChoiceFront";
-import { REVEAL_ERROR_MESSAGE, SAVE_ERROR_MESSAGE } from "./labels";
+import { Kbd } from "./Kbd";
+import {
+  GRADE_HELP_TITLE,
+  REVEAL_ANSWER,
+  REVEAL_ERROR_MESSAGE,
+  SAVE_ERROR_MESSAGE,
+} from "./labels";
+import { ReviewEmptyState } from "./ReviewEmptyState";
 import { SessionSummary } from "./SessionSummary";
 import { useReviewHotkeys } from "./useReviewHotkeys";
 import type { ReviewCard } from "./session-query";
@@ -67,7 +86,10 @@ export function ReviewSession({ extend }: { extend: boolean }) {
     canUndo,
     undo,
     suspend,
+    graded,
   } = useReviewSession(extend);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
 
   const exercise = card?.exercise;
   const canSpaceReveal = recognition !== null || exercise?.type === "listening";
@@ -77,6 +99,7 @@ export function ReviewSession({ extend }: { extend: boolean }) {
     onReveal: canSpaceReveal ? reveal : null,
     suggested,
     onGrade: submit,
+    enabled: !menuOpen && !helpOpen,
   });
 
   const settings = $api.useQuery("get", "/api/v1/settings");
@@ -120,43 +143,64 @@ export function ReviewSession({ extend }: { extend: boolean }) {
   );
 
   if (session.isPending) {
-    return <p className="text-muted-foreground">Carregando…</p>;
+    return (
+      <FocusFrame progress={null}>
+        <CardSkeleton />
+      </FocusFrame>
+    );
   }
   if (session.isError) {
     return (
-      <div role="alert" className="space-y-2">
-        <p className="text-destructive">Não foi possível carregar a revisão.</p>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => {
+      <NavFrame>
+        <ErrorState
+          what="a revisão"
+          onRetry={() => {
             void session.refetch();
           }}
-        >
-          Tentar novamente
-        </Button>
-      </div>
+        />
+      </NavFrame>
     );
   }
 
+  const { summary } = session.data;
+  // Sem cartão logo ao abrir não há sessão em foco: a navegação continua à mão.
+  if (!card && !graded) {
+    return (
+      <NavFrame>
+        <ReviewEmptyState summary={summary} />
+      </NavFrame>
+    );
+  }
+
+  const { goal } = summary;
+  const progress: FocusProgress =
+    extend || (card && goal.remaining === 0)
+      ? { kind: "extras", remaining: goal.beyond }
+      : { kind: "goal", done: goal.done, total: goal.total };
+
   const undoButton = canUndo && (
-    <Button variant="ghost" size="sm" disabled={submitting} onClick={undo}>
-      <Undo2Icon />
-      Desfazer
+    <Button
+      variant="ghost"
+      size="icon"
+      aria-label="Desfazer"
+      title="Desfazer"
+      disabled={submitting}
+      onClick={undo}
+    >
+      <Undo2Icon aria-hidden="true" className="text-muted-foreground size-5 lg:size-5.5" />
     </Button>
   );
 
   if (!card) {
     return (
-      <section className="space-y-4">
-        {undoButton}
-        <SessionSummary summary={session.data.summary} />
-      </section>
+      <FocusFrame progress={null} actions={undoButton} finished>
+        <SessionSummary summary={summary} />
+      </FocusFrame>
     );
   }
 
   const errorMessage = (saveFailed || revealFailed) && (
-    <p role="alert" className="text-destructive text-sm">
+    <p role="alert" className="text-danger-text text-sm">
       {saveFailed ? SAVE_ERROR_MESSAGE : REVEAL_ERROR_MESSAGE}
     </p>
   );
@@ -178,7 +222,7 @@ export function ReviewSession({ extend }: { extend: boolean }) {
       ) : (
         <>
           <CardFront term={recognition.term} front={recognition.front} onReveal={reveal} />
-          {switched && <p className="text-muted-foreground text-sm">Reconhecimento</p>}
+          {switched && <p className="text-muted-foreground text-center text-sm">Reconhecimento</p>}
         </>
       );
     }
@@ -211,7 +255,6 @@ export function ReviewSession({ extend }: { extend: boolean }) {
           <ListeningFront
             exercise={exercise}
             disabled={submitting}
-            onReveal={reveal}
             onSwitch={switchToRecognition}
           />
         );
@@ -263,23 +306,64 @@ export function ReviewSession({ extend }: { extend: boolean }) {
     );
   }
 
+  // Na frente da lacuna, a faixa (Dica e Enviar) é do próprio formulário.
+  const gapFront = !recognition && exercise?.type === "gap" && !answered;
+
   return (
-    <section className="space-y-6">
-      <div className="flex min-h-9 items-center justify-between gap-2">
-        <div>{undoButton}</div>
-        <CardMenu disabled={submitting} onSuspend={suspend} />
-      </div>
-      {content()}
-      {errorMessage}
-      {answered && (
+    <FocusFrame
+      progress={progress}
+      actions={
+        <>
+          {undoButton}
+          <CardMenu
+            open={menuOpen}
+            onOpenChange={setMenuOpen}
+            disabled={submitting}
+            onHelp={() => {
+              setHelpOpen(true);
+            }}
+            onSuspend={suspend}
+          />
+        </>
+      }
+    >
+      <section className="space-y-3 lg:space-y-4.5">
+        {content()}
+        {errorMessage}
+      </section>
+      {answered ? (
         <GradeButtons
           intervals={card.intervals}
           disabled={submitting}
           suggested={suggested}
           onGrade={submit}
         />
+      ) : (
+        !gapFront && (
+          <ActionBand>
+            {canSpaceReveal && (
+              <Button
+                size="lg"
+                className="w-full self-center"
+                disabled={submitting}
+                onClick={reveal}
+              >
+                {REVEAL_ANSWER}
+                <Kbd>Espaço</Kbd>
+              </Button>
+            )}
+          </ActionBand>
+        )
       )}
-      <GradeHelp />
-    </section>
+      <Dialog open={helpOpen} onOpenChange={setHelpOpen}>
+        <DialogContent showCloseButton={false}>
+          <DialogHeader>
+            <DialogTitle>{GRADE_HELP_TITLE}</DialogTitle>
+          </DialogHeader>
+          <GradeHelp />
+          <DialogFooter showCloseButton />
+        </DialogContent>
+      </Dialog>
+    </FocusFrame>
   );
 }

@@ -4,11 +4,11 @@ import { AudioButton } from "./AudioButton";
 
 type AudioRef = components["schemas"]["AudioRefOut"];
 
-/** Ouvir e ouvir devagar (RF-008); só frases têm a tartaruga. */
+/** Ouvir e ouvir devagar (RF-008); só frases têm o 0,75×. */
 export function SentenceAudio({ audio, label }: { audio: AudioRef | null; label: string }) {
   if (audio === null) return null;
   return (
-    <span className="inline-flex items-center gap-0.5">
+    <span className="inline-flex items-center gap-3">
       <AudioButton audio={audio} label={label} variant="sentence" />
       <AudioButton audio={audio} label={label} variant="sentence" slow />
     </span>

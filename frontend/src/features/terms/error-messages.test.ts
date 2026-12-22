@@ -14,11 +14,11 @@ describe("messageFor", () => {
     [{ code: "too_long", field: "term", max: 200 }, "Termo aceita até 200 caracteres."],
     [
       { code: "too_long", field: "context_sentence", max: 1000 },
-      "Frase de contexto aceita até 1000 caracteres.",
+      "Frase em que apareceu aceita até 1000 caracteres.",
     ],
     [
       { code: "too_long", field: "source_url", max: 2048 },
-      "URL da fonte aceita até 2048 caracteres.",
+      "Link da fonte aceita até 2048 caracteres.",
     ],
     [{ code: "too_long", field: "notes", max: 2000 }, "Notas aceita até 2000 caracteres."],
     [{ code: "invalid_url" }, "Informe uma URL começando com http:// ou https://."],

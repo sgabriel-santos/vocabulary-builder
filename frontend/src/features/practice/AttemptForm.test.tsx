@@ -32,9 +32,7 @@ describe("AttemptForm", () => {
   it("mostra a orientação e desativa 'Enviar' com o campo vazio, sem mensagem de erro", () => {
     render(<Harness onSubmit={vi.fn()} />);
 
-    expect(
-      screen.getByText("Escreva até 2 frases em inglês usando os termos."),
-    ).toBeInTheDocument();
+    expect(screen.getByPlaceholderText("Escreva em inglês usando os termos…")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Enviar" })).toBeDisabled();
     expect(screen.queryByText("Escreva de 1 a 400 caracteres")).not.toBeInTheDocument();
   });
@@ -98,7 +96,7 @@ describe("AttemptForm", () => {
     );
   });
 
-  it("sem `retryable`, o erro não oferece 'Tentar de novo'", () => {
+  it("sem `retryable`, o botão continua 'Enviar'", () => {
     render(
       <Harness onSubmit={vi.fn()} error="Limite diário de IA atingido. A prática volta amanhã." />,
     );
@@ -106,7 +104,7 @@ describe("AttemptForm", () => {
     expect(screen.queryByRole("button", { name: "Tentar de novo" })).not.toBeInTheDocument();
   });
 
-  it("com `retryable`, 'Tentar de novo' reenvia o texto digitado", async () => {
+  it("com `retryable`, o botão vira 'Tentar de novo' e reenvia o texto", async () => {
     const onSubmit = vi.fn();
     const user = userEvent.setup();
     render(

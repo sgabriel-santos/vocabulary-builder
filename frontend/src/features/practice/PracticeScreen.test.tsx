@@ -10,6 +10,7 @@ import { renderWithRouter } from "@/test/render";
 import { server } from "@/test/server";
 
 import { PracticeScreen } from "./PracticeScreen";
+import { RECORDING_SAVE_FAILED_MESSAGE } from "./Recorder";
 import {
   attempt,
   ATTEMPT_ID,
@@ -140,12 +141,12 @@ describe("PracticeScreen", () => {
       expect(screen.getByRole("button", { name: "Trocar: term 1" })).toBeDisabled();
     });
 
-    it("'Sortear de novo' troca todos os termos", async () => {
+    it("'Sortear outros' troca todos os termos", async () => {
       const draws = serveDraws(THREE, drawResult([drawnTerm(4), drawnTerm(5), drawnTerm(6)], 10));
       const { user } = await renderScreen();
       await screen.findByText("term 1");
 
-      await user.click(screen.getByRole("button", { name: "Sortear de novo" }));
+      await user.click(screen.getByRole("button", { name: "Sortear outros" }));
 
       expect(await screen.findByText("term 6")).toBeInTheDocument();
       expect(screen.queryByText("term 1")).not.toBeInTheDocument();
@@ -169,7 +170,7 @@ describe("PracticeScreen", () => {
 
       expect(
         await screen.findByText(
-          "Revise alguns cartões primeiro: só entram na prática termos que você já começou a revisar",
+          "A prática usa termos que você já começou a revisar. Depois da primeira revisão, eles aparecem aqui.",
         ),
       ).toBeInTheDocument();
       expect(screen.getByRole("link", { name: "Ir para a revisão" })).toHaveAttribute(
@@ -208,7 +209,7 @@ describe("PracticeScreen", () => {
       );
       const { user } = await renderScreen();
 
-      await user.click(await screen.findByRole("button", { name: "Tentar novamente" }));
+      await user.click(await screen.findByRole("button", { name: "Tentar de novo" }));
 
       expect(await screen.findByText("term 1")).toBeInTheDocument();
     });
@@ -226,8 +227,12 @@ describe("PracticeScreen", () => {
       expect(await screen.findByRole("heading", { name: "Por termo" })).toBeInTheDocument();
       expect(submits).toEqual([{ term_ids: [termId(1), termId(2), termId(3)], text: TEXT }]);
       expect(screen.getByText("I gave up because I was grumpy.")).toBeInTheDocument();
-      expect(screen.getByText("Compreensível, mas estranho")).toBeInTheDocument();
+      expect(screen.getByRole("region", { name: "Resumo" })).toHaveTextContent(
+        "compreensível, mas estranho",
+      );
+      expect(screen.getByText(TEXT)).toBeInTheDocument();
       // Termos fixos depois do envio (RN-008); o texto fica para editar e reenviar.
+      await user.click(screen.getByRole("button", { name: "Voltar" }));
       expect(screen.queryByRole("button", { name: /^Trocar/ })).not.toBeInTheDocument();
       expect(screen.getByLabelText("Sua frase")).toHaveValue(TEXT);
     });
@@ -249,7 +254,7 @@ describe("PracticeScreen", () => {
       await typeAndSubmit(user);
 
       expect(await screen.findByText("Avaliando sua frase…")).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Sortear de novo" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Sortear outros" })).toBeDisabled();
       expect(screen.getByRole("button", { name: "2" })).toBeDisabled();
       release();
       expect(await screen.findByRole("heading", { name: "Por termo" })).toBeInTheDocument();
@@ -267,11 +272,13 @@ describe("PracticeScreen", () => {
       await screen.findByText("term 1");
       await typeAndSubmit(user);
       await screen.findByRole("heading", { name: "Por termo" });
+      await user.click(screen.getByRole("button", { name: "Voltar" }));
 
       await typeAndSubmit(user, "I gave up because I was grumpy");
 
       expect(await screen.findByText("I gave up, grumpy as I was.")).toBeInTheDocument();
       expect(submits[1]).toEqual({ round_id: ROUND_ID, text: "I gave up because I was grumpy" });
+      await user.click(screen.getByRole("button", { name: "Voltar" }));
       expect(screen.queryByRole("button", { name: /^Trocar/ })).not.toBeInTheDocument();
     });
 
@@ -338,9 +345,7 @@ describe("PracticeScreen", () => {
 
       await typeAndSubmit(user);
 
-      expect(await screen.findByRole("alert")).toHaveTextContent(
-        "Não foi possível avaliar agora. Tente de novo.",
-      );
+      expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível avaliar agora");
       expect(screen.getByLabelText("Sua frase")).toHaveValue(TEXT);
 
       await user.click(screen.getByRole("button", { name: "Tentar de novo" }));
@@ -362,9 +367,7 @@ describe("PracticeScreen", () => {
 
       await typeAndSubmit(user);
 
-      expect(await screen.findByRole("alert")).toHaveTextContent(
-        "Não foi possível avaliar agora. Tente de novo.",
-      );
+      expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível avaliar agora");
       expect(screen.getByLabelText("Sua frase")).toHaveValue(TEXT);
       expect(screen.getByRole("button", { name: "Tentar de novo" })).toBeEnabled();
     });
@@ -377,16 +380,17 @@ describe("PracticeScreen", () => {
       await typeAndSubmit(user);
       await screen.findByRole("heading", { name: "Por termo" });
 
+      await user.click(screen.getByRole("button", { name: "Voltar" }));
+
       await typeAndSubmit(user, "Another try");
 
-      expect(await screen.findByRole("alert")).toHaveTextContent(
-        "Não foi possível avaliar agora. Tente de novo.",
-      );
-      expect(screen.getByText("I gave up because I was grumpy.")).toBeInTheDocument();
+      expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível avaliar agora");
       expect(screen.getByLabelText("Sua frase")).toHaveValue("Another try");
+      await user.click(screen.getByRole("button", { name: "Ver avaliação" }));
+      expect(screen.getByText("I gave up because I was grumpy.")).toBeInTheDocument();
     });
 
-    it("'Sortear de novo' depois do envio começa rodada nova e limpa texto e avaliação", async () => {
+    it("'Praticar de novo' começa rodada nova e limpa texto e avaliação", async () => {
       const draws = serveDraws(THREE, drawResult([drawnTerm(4), drawnTerm(5), drawnTerm(6)], 10));
       const submits = serveSubmit(submitResult());
       const { user } = await renderScreen();
@@ -394,7 +398,7 @@ describe("PracticeScreen", () => {
       await typeAndSubmit(user);
       await screen.findByRole("heading", { name: "Por termo" });
 
-      await user.click(screen.getByRole("button", { name: "Sortear de novo" }));
+      await user.click(screen.getByRole("button", { name: "Praticar de novo" }));
 
       expect(await screen.findByText("term 4")).toBeInTheDocument();
       expect(draws).toHaveLength(2);
@@ -418,10 +422,12 @@ describe("PracticeScreen", () => {
       await typeAndSubmit(user);
       await screen.findByRole("heading", { name: "Por termo" });
 
+      await user.click(screen.getByRole("button", { name: "Voltar" }));
       await user.click(screen.getByRole("button", { name: "4" }));
 
       expect(window.localStorage.getItem("vocab.practice.termCount")).toBe("4");
       expect(draws).toHaveLength(1);
+      await user.click(screen.getByRole("button", { name: "Ver avaliação" }));
       expect(screen.getByRole("heading", { name: "Por termo" })).toBeInTheDocument();
     });
   });
@@ -452,21 +458,83 @@ describe("PracticeScreen", () => {
       await typeAndSubmit(user);
 
       const group = await screen.findByRole("group", { name: "Sua gravação" });
-      await user.click(within(group).getByRole("button", { name: "Gravar" }));
+      await user.click(within(group).getByRole("button", { name: "Gravar e comparar" }));
       await user.click(await within(group).findByRole("button", { name: "Parar" }));
       expect(await within(group).findByRole("button", { name: "Regravar" })).toBeInTheDocument();
       expect(uploaded).toEqual([ATTEMPT_ID]);
+
+      // A gravação continua lá depois de voltar ao texto e reabrir a avaliação.
+      await user.click(screen.getByRole("button", { name: "Voltar" }));
+      await user.click(screen.getByRole("button", { name: "Ver avaliação" }));
+      expect(screen.getByRole("button", { name: "Regravar" })).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Voltar" }));
 
       await typeAndSubmit(user, "I gave up because I was grumpy");
 
       await waitFor(() => {
         expect(
           within(screen.getByRole("group", { name: "Sua gravação" })).getByRole("button", {
-            name: "Gravar",
+            name: "Gravar e comparar",
           }),
         ).toBeInTheDocument();
       });
       expect(screen.queryByRole("button", { name: "Ouvir gravação" })).not.toBeInTheDocument();
+    });
+
+    /** Envio que só termina quando o teste chama `finish`. */
+    function servePendingUpload() {
+      let release: (status: number) => void = () => undefined;
+      server.use(
+        http.put("/api/v1/practice/attempts/{attempt_id}/recording", async ({ response }) => {
+          const status = await new Promise<number>((resolve) => {
+            release = resolve;
+          });
+          if (status !== 200) return response.untyped(new Response(null, { status }));
+          return response(200).json({
+            recording_id: "77777777-7777-4777-8777-777777777777",
+            mime_type: "audio/webm",
+            recorded_at: "2026-12-09T12:01:00Z",
+          });
+        }),
+      );
+      return (status = 200) => {
+        release(status);
+      };
+    }
+
+    async function recordAndLeave() {
+      installRecording();
+      serveDraws(THREE);
+      serveSubmit(submitResult());
+      const { user } = await renderScreen();
+      await screen.findByText("term 1");
+      await typeAndSubmit(user);
+      const group = await screen.findByRole("group", { name: "Sua gravação" });
+      await user.click(within(group).getByRole("button", { name: "Gravar e comparar" }));
+      await user.click(await within(group).findByRole("button", { name: "Parar" }));
+      expect(within(group).getByText("Salvando gravação…")).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Voltar" }));
+      return user;
+    }
+
+    it("voltar durante o envio não perde a gravação", async () => {
+      const finish = servePendingUpload();
+      const user = await recordAndLeave();
+
+      await user.click(screen.getByRole("button", { name: "Ver avaliação" }));
+      finish();
+
+      expect(await screen.findByRole("button", { name: "Regravar" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Ouvir gravação" })).toBeInTheDocument();
+    });
+
+    it("falha do envio depois de voltar é avisada", async () => {
+      const finish = servePendingUpload();
+      await recordAndLeave();
+
+      finish(500);
+
+      expect(await screen.findByText(RECORDING_SAVE_FAILED_MESSAGE)).toBeInTheDocument();
     });
 
     it("antes do envio não há gravador", async () => {

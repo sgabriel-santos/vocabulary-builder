@@ -1,30 +1,34 @@
 import { Link } from "@tanstack/react-router";
+import { ListIcon, PlusIcon, SearchIcon, UploadIcon, XIcon } from "lucide-react";
 import { toast } from "sonner";
 
 import { $api } from "@/api/client";
+import { EmptyState } from "@/components/feedback/EmptyState";
+import { ErrorState } from "@/components/feedback/ErrorState";
+import { Notice } from "@/components/feedback/Notice";
+import { ListSkeleton } from "@/components/feedback/skeletons";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { TERM_TYPE_LABELS } from "@/features/enrichment/labels";
 import { isProcessing, POLL_INTERVAL_MS } from "@/features/enrichment/polling";
-import { StatusBadges } from "@/features/enrichment/StatusBadge";
 import { useReprocessFailed } from "@/features/enrichment/useEnrichmentMutations";
-import { MasteryBadge } from "@/features/review/MasteryBadge";
-import { StrengthBars } from "@/features/review/StrengthBars";
+import { useIsDesktop, useIsWide } from "@/lib/useIsDesktop";
+import { cn } from "@/lib/utils";
 
 import { extractApiError, GENERIC_ERROR_MESSAGE, messageFor } from "./error-messages";
-import { formatDate } from "./format";
-import type { MasteryFilter, TermSort, TermStatusFilter } from "./search-params";
+import { hasChip } from "./filters";
+import type { TermListSearch } from "./search-params";
+import { FilterChips, SortSelect, TermSearch } from "./TermListToolbar";
+import { TermPreview } from "./TermPreview";
+import { TermRows } from "./TermRows";
+import { TermTable } from "./TermTable";
 
 export const PAGE_SIZE = 50;
 
-interface TermListProps {
-  q: string;
-  sort: TermSort;
-  status: TermStatusFilter;
-  mastery: MasteryFilter;
-}
+type TermListProps = TermListSearch & {
+  onSearchChange: (change: Partial<TermListSearch>) => void;
+};
 
-function occurrenceLabel(count: number): string {
-  return count === 1 ? "1 ocorrência" : `${String(count)} ocorrências`;
+function termsLabel(count: number): string {
+  return count === 1 ? "1 termo" : `${String(count)} termos`;
 }
 
 function requeuedMessage(count: number): string {
@@ -33,7 +37,24 @@ function requeuedMessage(count: number): string {
     : `${String(count)} termos reenviados para processamento.`;
 }
 
-export function TermList({ q, sort, status, mastery }: TermListProps) {
+function failedTitle(count: number): string {
+  return count === 1
+    ? "1 termo não pôde ser preparado"
+    : `${String(count)} termos não puderam ser preparados`;
+}
+
+/** Tela Termos: busca, filtros, lista (celular) ou tabela com painel (desktop). */
+export function TermList({
+  q: rawQ,
+  sort,
+  status,
+  mastery,
+  selected,
+  onSearchChange,
+}: TermListProps) {
+  const q = rawQ.trim();
+  const isDesktop = useIsDesktop();
+  const isWide = useIsWide();
   const query = $api.useInfiniteQuery(
     "get",
     "/api/v1/terms",
@@ -63,35 +84,25 @@ export function TermList({ q, sort, status, mastery }: TermListProps) {
           : false,
     },
   );
+  const counts = $api.useQuery("get", "/api/v1/terms/counts", undefined, {
+    refetchInterval: (current) =>
+      (current.state.data?.processing ?? 0) > 0 ? POLL_INTERVAL_MS : false,
+  }).data;
   const reprocessFailed = useReprocessFailed();
 
-  if (query.isPending) {
-    return <p className="text-muted-foreground">Carregando…</p>;
-  }
-  if (query.isError) {
-    return (
-      <div role="alert" className="space-y-2">
-        <p className="text-destructive">Não foi possível carregar os termos.</p>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => {
-            void query.refetch();
-          }}
-        >
-          Tentar novamente
-        </Button>
-      </div>
-    );
-  }
-
-  const pages = query.data.pages;
-  const items = pages.flatMap((page) => page.items);
+  const pages = query.data?.pages;
+  const items = pages?.flatMap((page) => page.items) ?? [];
   // Contagem e limite valem para o usuário todo; a última página carregada é a mais recente.
-  const summary = pages[pages.length - 1];
+  const summary = pages?.[pages.length - 1];
   const failedCount = summary?.failed_count ?? 0;
   const limitReached =
     (summary?.daily_limit_reached ?? false) && items.some((item) => isProcessing(item.status));
+  const filtered = status !== "all" || mastery !== "all";
+  const noTerms = summary !== undefined && items.length === 0 && q === "" && !filtered;
+  // Só o título: sem termos ou com falha na lista inteira. Com busca ou filtro, os controles ficam.
+  const bare = noTerms || (query.isError && q === "" && !filtered);
+  // Excluído ou fora do filtro: o painel volta para o primeiro da lista.
+  const current = items.some((item) => item.id === selected) ? selected : items[0]?.id;
 
   function handleReprocessFailed() {
     reprocessFailed.mutate(
@@ -108,106 +119,303 @@ export function TermList({ q, sort, status, mastery }: TermListProps) {
     );
   }
 
-  const header = (limitReached || failedCount > 0) && (
-    <div className="space-y-2">
-      {limitReached && (
-        <p role="status" className="bg-muted rounded-md px-3 py-2 text-sm">
-          Limite diário atingido; os termos restantes serão processados amanhã.
-        </p>
-      )}
-      {failedCount > 0 && (
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={reprocessFailed.isPending}
-          onClick={handleReprocessFailed}
-        >
-          Reprocessar com falha ({failedCount})
-        </Button>
-      )}
-    </div>
+  function clearFilters() {
+    onSearchChange({ status: "all", mastery: "all" });
+  }
+
+  const total =
+    summary === undefined
+      ? ""
+      : summary.total === 0
+        ? "Nenhum resultado"
+        : termsLabel(summary.total);
+  const search = (
+    <TermSearch
+      q={rawQ}
+      onQChange={(next) => {
+        onSearchChange({ q: next });
+      }}
+      className={isDesktop ? "ml-auto w-75 max-w-full" : undefined}
+    />
+  );
+  const sortSelect = (
+    <SortSelect
+      sort={sort}
+      onSortChange={(next) => {
+        onSearchChange({ sort: next });
+      }}
+      className={isDesktop ? "ml-auto" : undefined}
+    />
+  );
+  const showAll = !hasChip({ status, mastery }) && (
+    <button
+      type="button"
+      className="text-primary relative h-9 shrink-0 text-sm font-bold underline underline-offset-2 after:absolute after:-inset-1"
+      onClick={clearFilters}
+    >
+      Ver todos
+    </button>
+  );
+  const chips = (
+    <FilterChips status={status} mastery={mastery} counts={counts} onChange={onSearchChange} />
   );
 
-  if (items.length === 0) {
-    const filtered = q !== "" || status !== "all" || mastery !== "all";
-    return (
-      <div className="space-y-4">
-        {header}
-        {filtered ? (
-          <p className="text-muted-foreground">Nenhum termo encontrado.</p>
-        ) : (
-          <div className="space-y-3">
-            <p className="text-muted-foreground">Você ainda não tem termos.</p>
-            <div className="flex gap-2">
-              <Link to="/capture" className={buttonVariants()}>
-                Capturar termo
+  function results() {
+    if (query.isPending) return <ListSkeleton />;
+    if (query.isError) {
+      return (
+        <ErrorState
+          what="os termos"
+          inline={!bare}
+          onRetry={() => {
+            void query.refetch();
+          }}
+        />
+      );
+    }
+    if (items.length === 0) {
+      if (noTerms) {
+        return (
+          <EmptyState
+            icon={ListIcon}
+            title="Seu vocabulário começa aqui"
+            description="Anote palavras e expressões que você encontrar em séries, músicas ou no trabalho."
+            actions={
+              <>
+                <Link to="/capture" className={buttonVariants({ size: "lg" })}>
+                  <PlusIcon aria-hidden="true" />
+                  Adicionar termo
+                </Link>
+                <Link to="/import" className={buttonVariants({ variant: "outline", size: "lg" })}>
+                  <UploadIcon aria-hidden="true" className="text-primary" />
+                  Importar uma lista
+                </Link>
+              </>
+            }
+          />
+        );
+      }
+      if (q === "") {
+        return (
+          <EmptyState
+            icon={SearchIcon}
+            badge={XIcon}
+            tone="muted"
+            inline
+            title="Nenhum termo neste filtro"
+            actions={
+              <Button size="lg" variant="outline" onClick={clearFilters}>
+                Ver todos
+              </Button>
+            }
+          />
+        );
+      }
+      if (filtered) {
+        // O termo pode existir fora do filtro: oferecer "Adicionar" aqui levaria a recapturá-lo.
+        return (
+          <EmptyState
+            icon={SearchIcon}
+            badge={XIcon}
+            tone="muted"
+            inline
+            title={<span className="wrap-anywhere">Nenhum termo com “{q}” neste filtro</span>}
+            description="A busca está restrita ao filtro escolhido."
+            actions={
+              <>
+                <Button size="lg" onClick={clearFilters}>
+                  Ver todos
+                </Button>
+                <Button
+                  size="lg"
+                  variant="outline"
+                  onClick={() => {
+                    onSearchChange({ q: "" });
+                  }}
+                >
+                  Limpar busca
+                </Button>
+              </>
+            }
+          />
+        );
+      }
+      return (
+        <EmptyState
+          icon={SearchIcon}
+          badge={XIcon}
+          tone="muted"
+          inline
+          title={<span className="wrap-anywhere">Nenhum termo com “{q}”</span>}
+          description="Confira a grafia, limpe a busca ou adicione esse termo agora."
+          actions={
+            <>
+              <Link
+                to="/capture"
+                search={{ term: q }}
+                className={buttonVariants({
+                  size: "lg",
+                  className: "h-auto min-h-13 py-2 whitespace-normal",
+                })}
+              >
+                <PlusIcon aria-hidden="true" />
+                <span className="min-w-0 wrap-anywhere">Adicionar “{q}”</span>
               </Link>
-              <Link to="/import" className={buttonVariants({ variant: "outline" })}>
-                Importar lista
-              </Link>
-            </div>
-          </div>
-        )}
-      </div>
+              <Button
+                size="lg"
+                variant="outline"
+                onClick={() => {
+                  onSearchChange({ q: "" });
+                }}
+              >
+                Limpar busca
+              </Button>
+            </>
+          }
+        />
+      );
+    }
+    return isDesktop ? (
+      <TermTable
+        items={items}
+        selected={isWide ? current : undefined}
+        linkTo={(id) =>
+          isWide
+            ? {
+                to: "/terms",
+                search: { q: rawQ, sort, status, mastery, selected: id },
+                replace: true,
+                // Sem isso o router volta ao topo e a linha clicada sai da vista.
+                resetScroll: false,
+              }
+            : { to: "/terms/$termId", params: { termId: id } }
+        }
+      />
+    ) : (
+      <TermRows items={items} />
     );
   }
 
-  return (
-    <div className="space-y-4">
-      {header}
-      <ul className="divide-y">
-        {items.map((item) => {
-          const summaryParts = [
-            item.term_type && TERM_TYPE_LABELS[item.term_type],
-            item.main_translation,
-          ].filter(Boolean);
-          return (
-            <li key={item.id} className="flex items-start justify-between gap-4 py-3">
-              <div className="min-w-0 space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Link
-                    to="/terms/$termId"
-                    params={{ termId: item.id }}
-                    className="min-w-0 font-medium break-words hover:underline"
-                  >
-                    {item.text}
-                  </Link>
-                  {item.review && (
-                    <>
-                      <MasteryBadge
-                        mastery={item.review.mastery}
-                        suspended={item.review.suspended}
-                      />
-                      <StrengthBars strength={item.review.strength} />
-                    </>
-                  )}
-                  <StatusBadges status={item.status} mergePending={item.merge_pending} />
-                </div>
-                {summaryParts.length > 0 && (
-                  <p className="text-muted-foreground text-sm break-words">
-                    {summaryParts.join(" · ")}
-                  </p>
-                )}
+  const content = (
+    <section className={cn("flex flex-col", isDesktop && "gap-3.5")}>
+      {isDesktop ? (
+        <>
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="font-heading text-[1.75rem] font-bold">Termos</h1>
+            {!bare && (
+              <>
+                <span className="text-muted-foreground">{total}</span>
+                {search}
+              </>
+            )}
+          </div>
+          {!bare && (
+            <div className="flex flex-wrap items-center gap-2">
+              {chips}
+              {showAll}
+              {sortSelect}
+            </div>
+          )}
+        </>
+      ) : (
+        <>
+          <div className="flex min-h-11 items-center justify-between gap-2">
+            <h1 className="font-heading text-[1.625rem] font-bold">Termos</h1>
+            {!bare && (
+              <Link
+                to="/import"
+                className={buttonVariants({
+                  variant: "outline",
+                  className:
+                    "relative h-10 gap-1.5 rounded-[0.75rem] px-3 after:absolute after:-inset-0.5",
+                })}
+              >
+                <UploadIcon aria-hidden="true" className="text-primary size-4.5" />
+                Importar
+              </Link>
+            )}
+          </div>
+          {!bare && (
+            <div className="mt-3 mb-1 flex flex-col gap-2.5">
+              {search}
+              <div className="-my-1 -mr-4 flex [scrollbar-width:none] gap-2 overflow-x-auto py-1 pr-4">
+                {chips}
               </div>
-              <span className="text-muted-foreground shrink-0 text-right text-sm">
-                {occurrenceLabel(item.occurrence_count)} · {formatDate(item.created_at)}
-              </span>
-            </li>
-          );
-        })}
-      </ul>
+              <div className="text-muted-foreground flex items-center justify-between gap-3 text-sm">
+                <span>{total}</span>
+                <span className="flex items-center gap-4">
+                  {showAll}
+                  {sortSelect}
+                </span>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+
+      {(limitReached || failedCount > 0) && (
+        <div className={cn("flex flex-col gap-2", !isDesktop && "my-2.5")}>
+          {limitReached && (
+            <Notice
+              tone="warning"
+              title="Limite diário atingido"
+              description="Os termos restantes serão processados amanhã."
+              action={
+                <Link
+                  to="/settings"
+                  hash="ai"
+                  className={buttonVariants({
+                    variant: "ghost",
+                    className: "bg-card rounded-[0.75rem] px-3.5",
+                  })}
+                >
+                  Ver limite
+                </Link>
+              }
+            />
+          )}
+          {failedCount > 0 && (
+            <Notice
+              tone="danger"
+              title={failedTitle(failedCount)}
+              description="Costuma ser instabilidade da IA."
+              action={
+                <Button
+                  variant="ghost"
+                  className="bg-card rounded-[0.75rem] px-3.5"
+                  disabled={reprocessFailed.isPending}
+                  onClick={handleReprocessFailed}
+                >
+                  Tentar de novo
+                </Button>
+              }
+            />
+          )}
+        </div>
+      )}
+
+      {results()}
+
       {query.hasNextPage && (
         <Button
           variant="outline"
-          className="w-full"
+          className="mt-3 w-full"
           disabled={query.isFetchingNextPage}
           onClick={() => {
             void query.fetchNextPage();
           }}
         >
-          {query.isFetchingNextPage ? "Carregando…" : "Carregar mais"}
+          Carregar mais
         </Button>
       )}
+    </section>
+  );
+
+  if (!isWide) return content;
+  return (
+    <div className="flex min-h-dvh items-stretch">
+      <div className="min-w-0 flex-1 px-7 py-6">{content}</div>
+      {current && <TermPreview key={current} termId={current} />}
     </div>
   );
 }

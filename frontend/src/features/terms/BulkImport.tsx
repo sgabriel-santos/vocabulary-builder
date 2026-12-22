@@ -1,49 +1,101 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { ListIcon, TriangleAlertIcon, UploadIcon } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { $api } from "@/api/client";
 import type { components } from "@/api/schema";
-import { Badge } from "@/components/ui/badge";
+import { BalloonArt } from "@/components/feedback/BalloonArt";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { savedInNotice } from "@/features/languages/languages";
 import { languagesQueryOptions } from "@/features/languages/useLanguages";
+import { useIsDesktop } from "@/lib/useIsDesktop";
+import { cn } from "@/lib/utils";
 
-import { extractApiError, GENERIC_ERROR_MESSAGE, messageFor } from "./error-messages";
+import { extractApiError, messageFor } from "./error-messages";
+import { FooterBar } from "./FooterBar";
+import { invalidateTerms } from "./useTermMutations";
 
 type BulkLine = components["schemas"]["BulkLineResponse"];
+type BulkBody = components["schemas"]["BulkRequest"];
+type Preview = components["schemas"]["BulkPreviewResponse"];
 
 const IMPORT_FAILED_MESSAGE = "Não foi possível importar. Nenhum termo foi salvo; tente novamente.";
+const PREVIEW_FAILED_MESSAGE = "Não foi possível gerar a prévia.";
+const MAX_LINES = 1000;
+const PREVIEW_DELAY_MS = 500;
 
-const STATUS_BADGE = {
-  new: { label: "Novo", variant: "default" },
-  existing: { label: "Já existe", variant: "secondary" },
-  invalid: { label: "Inválida", variant: "destructive" },
+const CHIP = "self-start rounded-full px-2 py-0.5 text-xs font-bold whitespace-nowrap";
+const CHIP_NEW = "bg-success-soft text-success-text";
+const CHIP_EXISTING = "bg-muted text-muted-foreground";
+const CHIP_INVALID = "bg-danger-soft text-danger-text";
+
+const STATUS_CHIP = {
+  new: { label: "Novo", className: CHIP_NEW },
+  existing: { label: "Já existe", className: CHIP_EXISTING },
+  invalid: { label: "Inválida", className: CHIP_INVALID },
 } as const;
 
-function errorMessage(error: unknown, fallback: string): string {
-  const apiError = extractApiError(error);
-  return apiError ? messageFor(apiError) : fallback;
+// Botão indisponível em cinza, sem a sombra (quadro ImportarErro).
+const ACTION_CLASS =
+  "disabled:bg-muted disabled:text-muted-foreground w-full disabled:opacity-100 disabled:shadow-none";
+
+/** Linhas não vazias, contadas como em `parse_bulk_text`. */
+function countLines(text: string): number {
+  return text.split(/\r\n|[\n\r\u2028\u2029]/).filter((line) => line.trim() !== "").length;
+}
+
+function plural(count: number, one: string, many: string): string {
+  return `${count.toLocaleString("pt-BR")} ${count === 1 ? one : many}`;
 }
 
 export function BulkImport() {
   const [text, setText] = useState("");
   const [sourceUrl, setSourceUrl] = useState("");
+  // O pedido de prévia em vigor; qualquer mudança no texto ou no link o descarta.
+  const [requested, setRequested] = useState<BulkBody | null>(null);
+  const isDesktop = useIsDesktop();
   const queryClient = useQueryClient();
   const languages = useQuery(languagesQueryOptions()).data;
-  const preview = $api.useMutation("post", "/api/v1/terms/bulk/preview");
+
+  const lineCount = countLines(text);
+  const overLimit = lineCount > MAX_LINES;
+  const canPreview = lineCount > 0 && !overLimit;
+
+  // A chave da query é o corpo do pedido: trocar de chave cancela o pedido em curso e uma
+  // resposta antiga nunca vale para o texto atual.
+  const preview = $api.useQuery(
+    "post",
+    "/api/v1/terms/bulk/preview",
+    { body: requested ?? { text: "", source_url: null } },
+    { enabled: requested !== null, retry: false, gcTime: 0, staleTime: Infinity },
+  );
   const confirm = $api.useMutation("post", "/api/v1/terms/bulk", {
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["get", "/api/v1/terms"] }),
+    onSuccess: () => invalidateTerms(queryClient),
   });
+
+  useEffect(() => {
+    if (!isDesktop || !canPreview) return;
+    const timer = setTimeout(() => {
+      setRequested({ text, source_url: sourceUrl.trim() || null });
+    }, PREVIEW_DELAY_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [isDesktop, canPreview, text, sourceUrl]);
+
+  function discardPreview() {
+    setRequested(null);
+    confirm.reset();
+  }
 
   function reset() {
     setText("");
     setSourceUrl("");
-    preview.reset();
-    confirm.reset();
+    discardPreview();
   }
 
   if (confirm.data) {
@@ -68,143 +120,294 @@ export function BulkImport() {
     );
   }
 
-  const result = preview.data;
+  // Com erro, o React Query mantém a resposta anterior (ex.: de antes da troca de idioma).
+  const result = requested === null || preview.isError ? undefined : preview.data;
+  const loading = requested !== null && preview.isFetching;
+  const failure = requested !== null && preview.isError ? preview.error : null;
+  const apiError = extractApiError(failure);
+  const linesError = overLimit
+    ? `São ${lineCount.toLocaleString("pt-BR")} linhas e o limite é ${MAX_LINES.toLocaleString("pt-BR")}. Divida a lista em partes.`
+    : apiError?.field === "text"
+      ? messageFor(apiError)
+      : undefined;
+  const linkError = apiError?.field === "source_url" ? messageFor(apiError) : undefined;
+  const generalError =
+    failure && apiError?.field !== "text" && apiError?.field !== "source_url"
+      ? PREVIEW_FAILED_MESSAGE
+      : undefined;
   const validCount = result ? result.totals.new + result.totals.existing : 0;
-  const busy = preview.isPending || confirm.isPending;
-  const body = { text, source_url: sourceUrl.trim() || null };
+  const busy = loading || confirm.isPending;
 
-  function discardPreview() {
-    // A prévia vale só para o texto e o link que a geraram.
-    preview.reset();
+  function requestPreview() {
     confirm.reset();
+    if (preview.isError && requested !== null) void preview.refetch();
+    else setRequested({ text, source_url: sourceUrl.trim() || null });
   }
 
-  return (
-    <div className="space-y-4">
-      <div className="space-y-2">
-        <Label htmlFor="bulk-text">Lista de termos</Label>
-        <p id="bulk-text-help" className="text-muted-foreground text-sm">
-          Um termo por linha, no formato <code>termo</code> ou{" "}
-          <code>termo | frase de contexto</code>.
-        </p>
-        <Textarea
-          id="bulk-text"
-          aria-describedby="bulk-text-help"
-          value={text}
-          rows={10}
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
-          disabled={confirm.isPending}
-          onChange={(event) => {
-            setText(event.target.value);
-            discardPreview();
-          }}
-        />
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor="bulk-source-url">Link de origem (opcional)</Label>
-        <p id="bulk-source-url-help" className="text-muted-foreground text-sm">
-          Vale para todas as linhas. O minuto do link do YouTube é descartado: cada termo aparece
-          num momento diferente.
-        </p>
-        <Input
-          id="bulk-source-url"
-          aria-describedby="bulk-source-url-help"
-          type="url"
-          inputMode="url"
-          maxLength={2048}
-          autoComplete="off"
-          value={sourceUrl}
-          disabled={confirm.isPending}
-          onChange={(event) => {
-            setSourceUrl(event.target.value);
-            discardPreview();
-          }}
-        />
-      </div>
-      <Button
-        variant={result ? "outline" : "default"}
-        disabled={busy || text.trim() === ""}
-        onClick={() => {
-          confirm.reset();
-          preview.mutate({ body });
-        }}
-      >
-        {preview.isPending ? "Gerando prévia…" : "Pré-visualizar"}
+  const importButton = (
+    <Button
+      size="lg"
+      className={ACTION_CLASS}
+      disabled={busy || validCount === 0}
+      onClick={() => {
+        // Envia o mesmo corpo que gerou a prévia.
+        if (requested) confirm.mutate({ body: requested });
+      }}
+    >
+      {confirm.isPending
+        ? "Importando…"
+        : result && result.totals.new > 0
+          ? `Importar ${plural(result.totals.new, "termo", "termos")}`
+          : "Importar"}
+    </Button>
+  );
+
+  const errorBlock = generalError && (
+    <div className="flex flex-wrap items-center gap-2">
+      <p role="alert" className="text-destructive text-sm font-semibold">
+        {generalError}
+      </p>
+      <Button variant="outline" size="sm" onClick={requestPreview}>
+        Tentar de novo
       </Button>
+    </div>
+  );
 
-      {preview.isError && (
-        <p role="alert" className="text-destructive text-sm">
-          {errorMessage(preview.error, GENERIC_ERROR_MESSAGE)}
-        </p>
-      )}
+  const confirmApiError = extractApiError(confirm.error);
+  const confirmError = confirm.isError && (
+    <p role="alert" className="text-destructive text-sm">
+      {confirmApiError ? messageFor(confirmApiError) : IMPORT_FAILED_MESSAGE}
+    </p>
+  );
 
-      {result && (
-        <section className="space-y-4" aria-label="Prévia da importação">
-          <p className="text-sm">
-            {result.totals.new} novos · {result.totals.existing} já existem ·{" "}
-            {result.totals.invalid} inválidas
-          </p>
-          {result.source_url && (
-            <p className="text-sm break-all">
-              Origem:{" "}
-              <a
-                href={result.source_url}
-                target="_blank"
-                rel="noreferrer"
-                className="underline underline-offset-2"
-              >
-                {result.source_url}
-              </a>
+  return (
+    <div className="flex flex-col gap-4">
+      <div className={cn("flex", isDesktop ? "flex-wrap items-stretch gap-5" : "flex-col gap-4")}>
+        <div
+          className={cn("flex min-w-0 flex-col", isDesktop ? "flex-[1_1_340px] gap-3.5" : "gap-4")}
+        >
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="bulk-text" className="font-bold">
+              Termos, um por linha
+            </Label>
+            <Textarea
+              id="bulk-text"
+              aria-describedby={linesError ? "bulk-text-error bulk-text-help" : "bulk-text-help"}
+              aria-invalid={linesError ? true : undefined}
+              value={text}
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              disabled={confirm.isPending}
+              className={cn(
+                "text-[0.9375rem] leading-[1.6] aria-invalid:border-2 aria-invalid:ring-0 md:text-[0.9375rem]",
+                // Altura fixa: uma lista longa rola dentro do campo em vez de esticar a página.
+                "field-sizing-fixed",
+                isDesktop ? "h-84" : "h-60",
+              )}
+              onChange={(event) => {
+                setText(event.target.value);
+                discardPreview();
+              }}
+            />
+            {linesError && <FieldError id="bulk-text-error">{linesError}</FieldError>}
+            <p
+              id="bulk-text-help"
+              className="text-muted-foreground text-[0.8125rem] leading-normal"
+            >
+              Use <b className="text-foreground">termo | frase</b> para incluir a frase em que o
+              termo apareceu.
             </p>
-          )}
-          <ul className="divide-y">
-            {result.lines.map((line) => (
-              <PreviewLine key={line.line_number} line={line} />
-            ))}
-          </ul>
-          {validCount === 0 && (
-            <p className="text-muted-foreground text-sm">Nenhuma linha válida para importar.</p>
-          )}
-          {confirm.isError && (
-            <p role="alert" className="text-destructive text-sm">
-              {errorMessage(confirm.error, IMPORT_FAILED_MESSAGE)}
-            </p>
-          )}
-          <Button
-            className="w-full"
-            disabled={busy || validCount === 0}
-            onClick={() => {
-              confirm.mutate({ body });
-            }}
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="bulk-source-url" className="font-bold">
+              <span>
+                Link de origem{" "}
+                <span className="text-muted-foreground font-normal">
+                  (opcional, vale para todos)
+                </span>
+              </span>
+            </Label>
+            <Input
+              id="bulk-source-url"
+              type="url"
+              inputMode="url"
+              maxLength={2048}
+              autoComplete="off"
+              placeholder="https://youtube.com/..."
+              aria-describedby={linkError ? "bulk-source-url-error" : undefined}
+              aria-invalid={linkError ? true : undefined}
+              value={sourceUrl}
+              disabled={confirm.isPending}
+              className={cn("md:text-base", isDesktop ? "h-11.5" : "h-12")}
+              onChange={(event) => {
+                setSourceUrl(event.target.value);
+                discardPreview();
+              }}
+            />
+            {linkError && <FieldError id="bulk-source-url-error">{linkError}</FieldError>}
+          </div>
+          {!isDesktop && errorBlock}
+        </div>
+
+        {isDesktop && !result && (
+          <section
+            aria-label="Prévia da importação"
+            className="flex min-w-0 flex-[1_1_340px] flex-col gap-3.5"
           >
-            {confirm.isPending ? "Importando…" : "Importar"}
-          </Button>
-        </section>
+            <h2 className="text-sm font-bold">Prévia</h2>
+            <div className="flex min-h-75 flex-col items-center justify-center gap-2.5 rounded-xl border-2 border-dashed border-[#C9C5DE] p-6 text-center">
+              <BalloonArt
+                icon={ListIcon}
+                badge={UploadIcon}
+                tone="muted"
+                className="size-30 lg:size-30"
+              />
+              <div className="text-muted-foreground max-w-70 text-[0.9375rem] leading-normal">
+                {generalError
+                  ? errorBlock
+                  : loading
+                    ? "Gerando prévia…"
+                    : overLimit
+                      ? `A prévia aparece aqui quando a lista tiver até ${MAX_LINES.toLocaleString("pt-BR")} linhas.`
+                      : "A prévia aparece aqui."}
+              </div>
+            </div>
+            {confirmError}
+            {importButton}
+          </section>
+        )}
+        {result && (
+          <section
+            aria-label="Prévia da importação"
+            className={cn(
+              "bg-card flex min-w-0 flex-col rounded-xl border",
+              isDesktop && "flex-[1_1_340px]",
+            )}
+          >
+            <PreviewHeader totals={result.totals} />
+            <div className="flex-1">
+              <PreviewLines preview={result} typedUrl={requested?.source_url} />
+              {validCount === 0 && (
+                <p className="text-muted-foreground p-3.5 text-sm">
+                  Nenhuma linha válida para importar.
+                </p>
+              )}
+            </div>
+            {(isDesktop || confirm.isError) && (
+              <div className="flex flex-col gap-2 border-t p-3.5">
+                {confirmError}
+                {isDesktop && importButton}
+              </div>
+            )}
+          </section>
+        )}
+      </div>
+      {!isDesktop && (
+        <FooterBar>
+          {result ? (
+            importButton
+          ) : (
+            <Button
+              size="lg"
+              className={ACTION_CLASS}
+              disabled={busy || !canPreview}
+              onClick={requestPreview}
+            >
+              {loading
+                ? "Gerando prévia…"
+                : canPreview
+                  ? `Pré-visualizar ${plural(lineCount, "termo", "termos")}`
+                  : "Pré-visualizar"}
+            </Button>
+          )}
+        </FooterBar>
       )}
     </div>
   );
 }
 
-function PreviewLine({ line }: { line: BulkLine }) {
-  const badge = STATUS_BADGE[line.status];
+function FieldError({ id, children }: { id: string; children: ReactNode }) {
   return (
-    <li className="flex gap-3 py-2 text-sm">
-      <span className="text-muted-foreground w-8 shrink-0 text-right tabular-nums">
-        {line.line_number}
+    <p
+      id={id}
+      role="alert"
+      className="text-danger-text flex items-start gap-1.5 text-sm leading-[1.45] font-semibold"
+    >
+      <TriangleAlertIcon aria-hidden="true" className="size-4.5 shrink-0" />
+      {children}
+    </p>
+  );
+}
+
+function PreviewHeader({ totals }: { totals: Preview["totals"] }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2 border-b p-3.5">
+      <h2 className="text-[0.9375rem] font-bold">Prévia</h2>
+      <p className="ml-auto flex flex-wrap gap-1.5">
+        <span className={cn(CHIP, CHIP_NEW)}>{plural(totals.new, "novo", "novos")}</span>
+        <span className={cn(CHIP, CHIP_EXISTING)}>
+          {plural(totals.existing, "já existe", "já existem")}
+        </span>
+        <span className={cn(CHIP, CHIP_INVALID)}>
+          {plural(totals.invalid, "inválida", "inválidas")}
+        </span>
+      </p>
+    </div>
+  );
+}
+
+function PreviewLines({
+  preview,
+  typedUrl,
+}: {
+  preview: Preview;
+  typedUrl: string | null | undefined;
+}) {
+  return (
+    <>
+      {/* Só aparece quando o link salvo difere do digitado (o minuto é descartado). */}
+      {preview.source_url && preview.source_url !== typedUrl && (
+        <p className="border-b px-3.5 py-2.5 text-[0.8125rem] break-all">
+          Origem:{" "}
+          <a
+            href={preview.source_url}
+            target="_blank"
+            rel="noreferrer"
+            className="underline underline-offset-2"
+          >
+            {preview.source_url}
+          </a>
+        </p>
+      )}
+      <ul>
+        {preview.lines.map((line) => (
+          <PreviewLine key={line.line_number} line={line} />
+        ))}
+      </ul>
+    </>
+  );
+}
+
+function PreviewLine({ line }: { line: BulkLine }) {
+  const chip = STATUS_CHIP[line.status];
+  return (
+    <li className="flex items-center gap-2.5 border-b px-3.5 py-2.5 last:border-b-0">
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        {line.term && <b className="text-[0.9375rem] break-words">{line.term}</b>}
+        {line.error && (
+          <span className="text-danger-text text-[0.9375rem]">{messageFor(line.error)}</span>
+        )}
+        {line.context_sentence && (
+          <span className="text-muted-foreground truncate text-[0.8125rem]">
+            {line.context_sentence}
+          </span>
+        )}
+        {line.duplicate_in_batch && (
+          <span className="text-muted-foreground text-[0.8125rem]">repetido no lote</span>
+        )}
       </span>
-      <div className="min-w-0 flex-1 space-y-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-medium break-words">{line.term || "—"}</span>
-          <Badge variant={badge.variant}>{badge.label}</Badge>
-          {line.duplicate_in_batch && (
-            <span className="text-muted-foreground">repetido no lote</span>
-          )}
-        </div>
-        {line.context_sentence && <p className="break-words">{line.context_sentence}</p>}
-        {line.error && <p className="text-destructive">{messageFor(line.error)}</p>}
-      </div>
+      <span className={cn(CHIP, chip.className)}>{chip.label}</span>
     </li>
   );
 }

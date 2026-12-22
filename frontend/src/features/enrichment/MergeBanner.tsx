@@ -69,7 +69,7 @@ export function MergeBanner({ term, proposal }: MergeBannerProps) {
   }
 
   return (
-    <div className="bg-muted space-y-3 rounded-md px-3 py-3 text-sm">
+    <div className="bg-secondary space-y-3 rounded-lg px-3.5 py-3 text-sm">
       <p className="break-words">
         Já existe{" "}
         <Link

@@ -540,6 +540,12 @@ O primeiro lote tem regra de negócio sensível, por isso o `--fix-medium`. O se
 
 **Mockups nas sessões 5 a 14.** Canvas "Mockups do Nexo", slug `ac7700f7-a814-4289-b085-365c0b16854d`, só leitura: `read_file` do conector `claude-artifacts` com `paths` em `project/<Quadro>.dc.html`. Cada tarefa lista os seus quadros: leia só esses. Se o conector não estiver disponível, siga este blueprint e registre a comparação visual em `manual_checks`; não é motivo para parar. O FRD vale sobre o mockup, e o §6.6 lista as correções. Os quadros trazem itens que **não** entram: "Esqueci minha senha", "Cadastrar com o Google", "Escreva em português" e os quadros `CapturarPt`.
 
+**Fidelidade aos quadros (sessões 10 a 14).** A tela pronta deve ficar igual ao quadro, no celular (360 px) e no desktop. Leia no HTML do quadro as medidas (tamanhos, espaços, raios, cores, ícones, textos e ordem dos blocos) e use-as; não aproxime pelo componente que já existe. A revisão confere o código contra o quadro do mesmo jeito. Só valem como diferença o FRD, o §6.6 e os itens que não entram; qualquer outra vai para a nota "Ajuste na implementação", com o motivo.
+
+> **Ajuste depois das sessões 5 a 9 (2026-12-22):** as telas prontas foram comparadas com os quadros no navegador e corrigidas. Valem para as próximas sessões: `StatePanel` (base de `EmptyState` e `ErrorState`, em cartão no desktop), `EmptyState` com `tone="success"`, `StreakBadge` (chama apagada sem ofensiva), `components/icons.tsx`, `PageHeader` com `desktopBack` e `buttonVariants` com merge de classes (nos links, o contorno perdia a borda). Diferenças que ficam: intervalos em "1 d" (RN-017 da E3), 0,75× também no verso do celular (RF-008 da E4), sem "Ver o verso do cartão" (§6.8), texto do limite sem o número de revisões (T-018), sem "Meta de hoje" com total zero (FRD §6.2), IPA em `font-ipa` e dias futuros em `muted-foreground` (§6.6).
+
+> **Ajuste depois das sessões 10 a 14 (2026-12-22):** as telas novas também foram comparadas com os quadros no navegador (celular e desktop) e corrigidas. `StatePanel`, `EmptyState` e `ErrorState` ganharam `inline`, para caber abaixo de busca e filtros; `PageHeader` ganhou `note`. Com falha na lista inteira, Termos mostra só o título e o erro; com busca ou filtro, os controles ficam. O campo de importação tem altura fixa e rola por dentro. Em preparo, a ocorrência só aparece quando traz algo além da frase de "Onde você viu" (link, notas ou outra ocorrência). Em Configurações, qualquer erro ao salvar leva o foco ao campo, e o erro geral aparece na barra. Diferenças que ficam: tabela também com avisos no desktop (T-021), contagem em todos os chips (RF-015), sem "Gravar" antes de enviar (T-026) e barra inferior na captura, na avaliação e em Configurações.
+
 **Checagens manuais (pendências para o usuário):**
 - **1**: `just migrate` com os dados locais; conferir `study_days`.
 - **5**: ícones em 16 px, 192 px e recorte circular; acentos e Hangul com a fonte certa.
@@ -602,24 +608,28 @@ O primeiro lote tem regra de negócio sensível, por isso o `--fix-medium`. O se
 - **Quadros:** `Main`, `Capturar`. **Dependências:** T-008. **Complexidade:** Média.
 - **Aceite:** RF-001, RN-009. `pnpm build` gera um `sw.js` sem nenhum recorte `ibm-plex-sans-kr-<número>`; nenhuma requisição a `fonts.googleapis.com`.
 - **Testes:** suíte existente verde. Teste de contraste dos pares texto/fundo dos tokens (função pura sobre os valores do CSS).
+- **Ajuste na implementação:** `build.assetsInlineLimit` não embute fontes: o Vite punha 13 recortes pequenos de Hangul em base64 no CSS. As fontes variáveis entram pelo `wght.css` do pacote, que traz também os outros alfabetos (baixados só se usados, mas pré-cacheados). `next-themes` foi removido com o `Toaster` claro. `font-ipa` só foi declarado; a aplicação fica com as telas (T-016 e T-022). Abas, itens de menu, interruptor e botão de fechar do diálogo têm área de toque de 44 px já no componente base, e a aba inativa usa `muted-foreground` (RN-009).
 
 #### T-010 — Logo, ícones e manifesto
 - **O que:** §6.11; `Logo` e `Wordmark`; `index.html`; manifesto.
 - **Quadros:** `Login` (só o logo). **Dependências:** T-009. **Complexidade:** Média.
 - **Aceite:** RF-001. Nenhum `<text>` nos SVGs finais; arquivos de `public/` com os nomes atuais e as dimensões certas; manifesto sem `id`.
 - **Testes:** `Logo` com nome acessível e modo decorativo.
+- **Ajuste na implementação:** o favicon (`favicon.svg` e `favicon.ico`) usa só o balão coral com "n", como o §6.11 previa. Os PNGs foram gerados com configurações temporárias do `assets-generator` (sem margem, `icon.svg` para os transparentes e `maskable.svg` para o maskable e o apple-touch), não versionadas.
 
 #### T-011 — Estados compartilhados
 - **O que:** componentes do §6.6 e `ConfirmDialog` ampliado. "Tentar novamente" vira "Tentar de novo" onde a tela ainda não for refeita.
 - **Quadros:** `Avisos`, `Carregando`, `ErroCarregar`, `TermosVazio`. **Dependências:** T-009. **Complexidade:** Média.
 - **Aceite:** RF-024 a RF-026.
 - **Testes:** papéis (`alert`, `status`), ação de nova tentativa, título como cabeçalho.
+- **Ajuste na implementação:** o `ConfirmDialog` já aceitava `description` e `confirmLabel` e não mudou. `ui/skeleton` ganhou `motion-reduce:animate-none`; a ilustração dos balões fica em `components/feedback/BalloonArt.tsx`, com "+" no segundo balão do estado vazio e "x" no de erro. A frase "Nada do que você salvou foi perdido" do quadro `ErroCarregar` não entrou (o §6.6 define o texto).
 
 #### T-012 — Login
 - **O que:** RF-005: layouts dos quadros, mostrar/esconder senha (`aria-pressed`, "Mostrar senha"/"Esconder senha", sem perder o foco nem enviar), avisos de 401 e 429 com os textos do FRD.
 - **Quadros:** `Login`, `LoginErro`, `DesktopLogin`. **Dependências:** T-010, T-011. **Complexidade:** Baixa.
 - **Aceite:** RF-005; critério 12.
 - **Testes:** alternar a senha; e-mail mantido no 401; 429; ausência dos dois itens da I-13; `redirect` preservado.
+- **Ajuste na implementação:** o 401 mostra "E-mail ou senha inválidos" (sem ponto, como no FRD) com "Confira os dois e tente de novo." do quadro, e marca o campo de senha como inválido; o erro genérico passa a "Não foi possível entrar" + "Tente de novo.". O layout em duas partes fica em `routes/login.tsx`; a troca para lado a lado é em 1024 px.
 
 #### T-013 — Peças do progresso
 - **O que:** `features/progress/`: consultas e `invalidateProgress`; `streak-text.ts` (tabela do RF-008, singular com 1); `WeekStrip`, `StreakCard`, `StreakMiniCard`, `GoalBar`. Ligar as invalidações do §5.3 em `useReviewSession`, `useSubmitAttempt` e nas mutações de termos. Handlers padrão do MSW para as três rotas novas.
@@ -633,6 +643,8 @@ O primeiro lote tem regra de negócio sensível, por isso o `--fix-medium`. O se
 - **Aceite:** RF-002, RF-003, RF-004 (moldura).
 - **Testes:** `mockDesktop()` em `src/test/viewport.ts`, já que o `matchMedia` do `setup.ts` devolve sempre `false` (celular); links e destinos em cada layout, um só link por destino; item ativo por rota; contagem só no desktop e só se > 0; cartão do menu ausente em `/` e `/streak`; `/review` sem navegação.
 
+> **Nota (implementação, sessão 7):** o topo do Início no celular (logo, idioma e configurações) é desenhado pelo `NavFrame` enquanto `/` ainda mostra o `ReviewHome`; a T-017 pode levá-lo para o `HomeScreen`. O "Sair" virou `features/auth/LogoutButton`, e o e-mail do usuário deixou de aparecer até o bloco de conta da T-028. O `StreakCard` recebe o progresso por prop (quem usa trata carregando e erro); o `StreakMiniCard` faz as próprias consultas e não aparece sem dados.
+
 ### 7.4 Fase C — Telas (PR 2)
 
 #### T-015 — Moldura da revisão
@@ -640,42 +652,49 @@ O primeiro lote tem regra de negócio sensível, por isso o `--fix-medium`. O se
 - **Quadros:** `RevisaoFrente`, `RevisaoVerso`, `DesktopRevisaoFrente`, `DesktopRevisaoVerso`. **Dependências:** T-014. **Complexidade:** Alta.
 - **Aceite:** RF-004, RF-011, RF-012; critério 13.
 - **Testes:** fechar leva a `/`; progresso da meta e modo extras, inclusive um novo com `goal.beyond` em 0; faixa em cada fase; atalhos inalterados, inclusive com o menu ou o diálogo aberto (não dão nota); `<kbd>` só no desktop. Os casos de `ReviewSession.test.tsx` sobre nota, desfazer, áudio e teclado **mantêm o comportamento testado**; só mudam os seletores.
+- **Ajuste na implementação:** sem cartão logo ao abrir, a moldura já é a `NavFrame`, mas o conteúdo continua o `SessionSummary` até os estados vazios da T-018. `Sidebar` e `StreakMiniCard` consultam a sessão com `retryOnMount: false`: sem isso, a `NavFrame` do estado de erro refazia a consulta ao montar e a tela alternava de moldura sem parar. Os atalhos também ignoram teclas vindas de menu ou diálogo. A barra de progresso é própria do `FocusFrame` (a `GoalBar` tem rótulo). A `ActionBand` sobe com o teclado virtual (`useKeyboardInset`), porque no Chrome do Android ele cobre o que é fixo no rodapé; `interactive-widget` no viewport foi descartado porque também ergueria a barra de navegação nas telas com formulário. Em `/review`, os avisos ficam a 108 px da borda, também no desktop, para não cobrir as notas.
 
 #### T-016 — Exercícios e verso
 - **O que:** `CardFront`, `CardBack`, múltipla escolha, escuta, lacuna e resultado no visual novo. Resultado sempre com ícone e texto; termo com `highlight`; IPA com `font-ipa`.
 - **Quadros:** `MultiplaEscolha`, `Escuta`, `Lacuna`, `DesktopLacuna`. **Dependências:** T-015. **Complexidade:** Média.
 - **Aceite:** RF-013, RN-009.
 - **Testes:** suítes `ReviewExercises`, `ReviewGap` e `CardBack` com seletores novos; nenhuma tradução antes da resposta, exceto a da frase da lacuna, que é o próprio enunciado (F-08).
+- **Ajuste na implementação:** `AudioButton` ganhou `className` e `children` (botões grandes da escuta) e, em todas as telas, o visual `secondary` com 32 px e área de toque de 44 px nas frases (§6.6); o `SentenceAudio` afastou os dois botões para as áreas não se sobreporem. A múltipla escolha respondida ganhou a linha de resultado ("Certo!" ou "Resposta errada. A certa está marcada."). Na lacuna, "Dica" e "Enviar" ficam na faixa fixa, dentro do formulário. O link do verso é "Ver termo completo", como no quadro.
 
 #### T-017 — Início
 - **O que:** `HomeScreen` com os casos do §5.4, contagens com link para o filtro, "Problemáticos" só se > 0, atalho da prática com a quantidade lembrada (`loadTermCount`). Remove `ReviewHome`.
 - **Quadros:** `Main`, `InicioEmDia`, `InicioVazio`, `DesktopInicio`. **Dependências:** T-013, T-014. **Complexidade:** Média.
 - **Aceite:** RF-006, RF-007, RN-007; critérios 3 e 10.
 - **Testes:** cada linha do §5.4; "Amanhã: cerca de *N* cartões"; falha só do progresso e só das contagens; conta vazia chega à captura; singular e plural.
+- **Ajuste na implementação:** o topo do celular continua no `NavFrame`. Como no quadro `InicioEmDia`, o atalho "Praticar" some no celular quando o dia está em dia (o botão principal já leva à prática). A falha das contagens usa a mesma mensagem do progresso (FRD §7.2). Em "Preparando", a sessão também é consultada a cada 3 s e é invalidada quando o preparo termina. `GoalBar` ganhou a variante `large` para o desktop.
 
 #### T-018 — Fim da sessão e estados de Revisar
 - **O que:** resumo no modo foco e estados vazios de `/review` (§6.8, §6.12). `ContinueButton` vira "Continuar revisando · *N*", com `goal.beyond`.
 - **Quadros:** `FimSessao`, `RevisaoVazia`, `RevisaoEmDia`, `RevisaoLimite`. **Dependências:** T-013, T-015. **Complexidade:** Média.
 - **Aceite:** RF-010, RF-024, RN-006.
 - **Testes:** resumo só depois de uma nota nesta visita; % arredondada e ausente sem respostas; falha do progresso não derruba o resumo; desfazer continua no resumo; três estados vazios com as ações do FRD §7.1.
+- **Ajuste na implementação:** o texto do limite não cita o número de revisões nem "vencidos" (`goal.beyond` pode incluir novos, D6). No fim da sessão, os cartões feitos aparecem nos blocos "revisões" e "novos", como no quadro; no celular os botões ficam na faixa fixa, e do topo só resta o "Desfazer". `EmptyState` ganhou `badge`. A ofensiva do título é sempre buscada de novo ao abrir o resumo, com esqueleto até chegar: a do cache é a de antes da nota.
 
 #### T-019 — Tela Ofensiva
 - **O que:** `StreakScreen` e `StreakCalendar` (§6.12); aritmética de mês em `month.ts`, com strings `YYYY-MM`, sem `Date` local.
 - **Quadros:** `Ofensiva`, `DesktopOfensiva`. **Dependências:** T-013, T-014. **Complexidade:** Média.
 - **Aceite:** RF-009, RN-009.
 - **Testes:** limites da navegação (primeiro mês e atual); um e dois meses; faixa que não liga domingo à segunda; `aria-label` dos dias; dia não clicável; nunca estudou; erro com nova tentativa.
+- **Ajuste na implementação:** o cartão do topo mostra só "Hoje já conta" quando o dia está marcado, como no quadro (o recorde já aparece ao lado). Dia sem estudo é anunciado como "não estudado"; dia futuro, só com a data. Cada dia é um `role="img"` com `aria-label`.
 
 #### T-020 — Lista de termos
 - **O que:** chips com contagem (`aria-pressed`, rolagem horizontal), condicionais do RF-015 e da D9, ordenação discreta, linhas com termo, tradução, barras e selos, avisos de falha e de limite, estados vazios.
 - **Quadros:** `Termos`, `TermosAvisos`, `TermosSemResultado`, `TermosVazio`. **Dependências:** T-014. **Complexidade:** Alta.
 - **Aceite:** RF-014 (celular), RF-015, RF-016, RF-024.
 - **Testes:** chip envia o filtro certo e limpa o outro; contagem não muda com a busca; condicionais só com > 0; URL antiga com `no_card`; "Adicionar "*busca*"" leva a `/capture?term=`; recarga a cada 3 s mantida; selos por situação, sem "Em revisão".
+- **Ajuste na implementação:** contagem em todos os chips também no celular (RF-015; o quadro `Termos` só a mostra em "Todos"). O estado de linha em preparo segue `TermosAvisos` ("Na fila"/"Preparando…"), não o "Processando" de `Termos`. Barras de força com 5 níveis e as cores do §6.6. Filtro sem resultado e sem busca (sem quadro) mostra "Nenhum termo neste filtro" com "Ver todos". Busca sem resultado com filtro ativo (sem quadro nem linha no FRD) mostra "Nenhum termo com “busca” neste filtro" com "Ver todos" e "Limpar busca", sem "Adicionar", porque o termo pode existir fora do filtro. Os selos substituem as barras. `TermList` passou a ser a tela inteira; `filters.ts`, `TermRows`, `TermPills` e `secondary-text.ts` são novos. O `?term` de `/capture` foi adiantado da T-024 para o botão "Adicionar" funcionar (faltam abas e redirecionamentos).
 
 #### T-021 — Termos no desktop
 - **O que:** tabela semântica (`table`) e painel lateral em 1280 px, com `?selected`. O painel reutiliza a consulta do detalhe e tem "Abrir termo completo".
 - **Quadros:** `DesktopTermos`, `DesktopTermosAvisos`. **Dependências:** T-020. **Complexidade:** Média.
 - **Aceite:** RF-014 (desktop).
 - **Testes:** colunas; `due_in_days` pelo `formatDue`; seleção na URL; termo selecionado excluído ou fora do filtro; abaixo de 1280 px sem painel.
+- **Ajuste na implementação:** a tabela aparece a partir de 1024 px (RF-014) e o painel a partir de 1280 px. `DesktopTermosAvisos` mostra linhas em cartão; mantida a tabela (RF-014), com o aviso acima, o selo na coluna "Força" e o motivo na coluna "Tradução". Sem `?selected`, ou com o termo excluído ou fora do filtro, o painel mostra o primeiro da lista. O `NavFrame` tira a largura máxima e o espaçamento em `/terms` a partir de 1280 px, para o painel ir até a borda. A frase do painel é a primeira de contexto (senão, o primeiro exemplo), com o termo marcado no cliente.
 
 #### T-022 — Detalhe do termo
 - **O que:** cabeçalho com significado, faixa da revisão, abas, menu "⋯" (editar, reprocessar, suspender ou reativar, excluir), tradução visível (remove `Reveal`), conforme o §6.12.
@@ -683,11 +702,25 @@ O primeiro lote tem regra de negócio sensível, por isso o `--fix-medium`. O se
 - **Aceite:** RF-017.
 - **Testes:** tradução visível sem toque; abas com contagem; ações do menu; frase de contexto só em "Origem"; todos os avisos e edições listados no §6.12 continuam acessíveis; coreano com níveis de fala; recarga de áudio mantida.
 
+> **Ajuste na implementação:**
+> - A faixa da revisão abre no toque e mostra os lapsos: a seta do quadro não tem destino, e o dado existia na tela anterior.
+> - As frases não têm sentido associado; o exemplo do cartão do Sentido 1 é a primeira frase da IA, só com o áudio normal (o 0,75× fica na aba "Frases").
+> - Fora dos quadros, mantidos: "Formas" (inglês), a tabela de níveis de fala e um quinto selo "Fala" (coreano).
+> - As abas "Frases", "Prática" e "Origem" não têm quadro. "Prática" mantém ✅ ⚠️ ❌ até a T-026 e, sem rodadas, diz "Você ainda não usou este termo na prática.".
+> - Sem enriquecimento (falha), não há abas: notas e ocorrências aparecem direto.
+
 #### T-023 — Estados do detalhe
 - **O que:** em preparo (frase de contexto e esqueletos), não reconhecido ("Corrigir o texto" abre a edição), falhou, exclusão com o texto do FRD, 404.
 - **Quadros:** `TermoPreparando`, `TermoNaoReconhecido`, `ExcluirTermo`. **Dependências:** T-022. **Complexidade:** Baixa.
 - **Aceite:** RF-024 a RF-026, FRD §7.2.
 - **Testes:** cada estado; reprocessamento de termo com conteúdo anterior continua mostrando o conteúdo; nome do idioma em coreano.
+
+> **Ajuste na implementação:**
+> - "Não reconhecido" mantém o menu "⋯" (o quadro não o tem), para não perder o "Reprocessar". O texto do aviso passou a ser o do quadro.
+> - "Falhou" não tem quadro: aviso vermelho com "Reprocessar".
+> - Em preparo, a faixa da revisão, a fusão pendente e os avisos continuam aparecendo quando existem.
+> - Em preparo e em "Não reconhecido", as notas, as ocorrências (com editar e excluir) e as frases da prática aparecem abaixo do conteúdo do quadro, para não ficarem inacessíveis (§6.12); em preparo, a primeira frase de contexto se repete. Em "Não reconhecido", a faixa da revisão e os avisos também continuam quando existem.
+> - A folha de exclusão no rodapé (`ConfirmDialog sheet`) vale só para excluir o termo; no desktop fica centralizada.
 
 #### T-024 — Captura
 - **O que:** abas no celular com os dois painéis montados (o texto não se perde ao trocar), "Mais detalhes" recolhido no celular e aberto no desktop, `?term`, redirecionamentos do §6.7. Erro num campo recolhido abre o bloco.
@@ -695,23 +728,29 @@ O primeiro lote tem regra de negócio sensível, por isso o `--fix-medium`. O se
 - **Aceite:** RF-018, FRD §7.1.
 - **Testes:** abas; texto preservado; `?term` preenche e não salva; redirecionamentos nos dois layouts; sem link da I-11; IME mantido.
 
+> **Ajuste na implementação:** como no quadro, o voltar do celular é o "✕" (`PageHeader close`, rótulo "Fechar", título de 20 px), em vez da seta do §6.7. A barra inferior continua na captura (o quadro não a mostra; o §6.7 marca o "+" como item atual), o botão fixo fica acima dela e os avisos sobem também acima do botão. O link "Escreva em português" não aparece (I-11). Os redirecionamentos valem na navegação (`beforeLoad`): redimensionar a janela não troca de rota nem apaga o texto. Rótulos passaram aos dos quadros ("Frase em que apareceu", "Link da fonte", "Minuto", "Salvar termo").
+
 #### T-025 — Importação
 - **O que:** §6.9; duas colunas no desktop; erro de linhas abaixo do campo; "Importar *N* termos".
 - **Quadros:** `Importar`, `ImportarErro`, `DesktopImportar`. **Dependências:** T-024. **Complexidade:** Média.
 - **Aceite:** RF-019, FRD §7.2.
 - **Testes:** com temporizador falso: um pedido depois de 500 ms; resposta antiga ignorada; importar bloqueado enquanto a prévia não corresponde; 1.000 linhas passa e 1.001 não pede; linhas em branco não contam; falha mantém o texto; celular só pelo botão.
 
+> **Ajuste na implementação:** a prévia é uma query cuja chave é o corpo do pedido (no lugar do par `AbortController` e `seq` do §6.9, com o mesmo efeito). "Importar *N* termos" conta os novos, como no quadro `DesktopImportar`; só com termos existentes, o botão diz "Importar". Fora dos quadros: "repetido no lote" continua na linha; "Origem: …" só aparece quando o link salvo difere do digitado (o minuto é descartado) e substitui a explicação fixa sob o campo; as linhas perderam o número; no celular, que não tem quadro de prévia, ela aparece abaixo dos campos e o botão fixo passa a "Importar"; o resumo depois de importar ficou como estava.
+
 #### T-026 — Prática e avaliação
 - **O que:** cartões dos termos com ícones, campo maior, avisos, "Sortear outros", resumo "*X*/*Y* termos bem usados", selos com ícone, duas colunas no desktop. Remove `VERDICT_MARKS`.
 - **Quadros:** `Praticar`, `PraticarErro`, `PraticarVazio`, `AvaliacaoPratica`, `DesktopPraticar`, `DesktopAvaliacao`. **Dependências:** T-014. **Complexidade:** Média.
 - **Aceite:** RF-020, RF-026; critério 11 (prática).
 - **Testes:** X/Y; selos por texto; frase mantida em limite, 503 e rede; os fluxos de `PracticeScreen.test.tsx` mantidos.
+- **Ajuste na implementação:** o campo de envio não tem "Gravar" (quadros `Praticar`, `PraticarErro`, `DesktopPraticar`): a gravação pertence a uma tentativa avaliada, e a regra da prática não muda; "Enviar" ocupa a largura toda e "Gravar e comparar" fica na avaliação. A avaliação é uma vista da própria rota, sem o formulário: a seta volta ao texto para reenviar na mesma rodada, e "Ver avaliação" (fora dos quadros) a reabre. No celular, a barra inferior continua na avaliação e "Praticar de novo" fica acima dela. O comentário sobre a naturalidade entra no resumo, como no quadro `Rodada`. O idioma do campo e do texto de ajuda segue o curso ativo ("Escreva em coreano…"). Carregamento e falha do sorteio, sem quadro, usam o esqueleto e o `ErrorState`. A seção "Frases que você escreveu" do detalhe do termo passou a usar os mesmos selos.
 
 #### T-027 — Histórico e rodada
 - **O que:** selo de naturalidade, data relativa ("Hoje", "Ontem"), abas de tentativa, menu "⋯".
 - **Quadros:** `Historico`, `HistoricoVazio`, `Rodada`. **Dependências:** T-026. **Complexidade:** Baixa.
 - **Aceite:** RF-021.
 - **Testes:** última tentativa aberta; trocar de aba; áudio pendente só da tentativa visível; exclusão com a confirmação atual; paginação mantida.
+- **Ajuste na implementação:** histórico e rodada seguem `DesktopHistorico` e `DesktopRodada` no desktop (título "Histórico da prática"; rodada em duas colunas, com a data na linha do título e as abas ao lado dos termos). A paginação mostra "1 de 3", como no quadro. A data da tentativa só aparece no título do cartão quando difere do dia da rodada. "Rodada não encontrada", sem quadro, usa o `EmptyState`.
 
 #### T-028 — Configurações
 - **O que:** §6.10. "Sair" e e-mail no bloco "Conta".
@@ -719,11 +758,17 @@ O primeiro lote tem regra de negócio sensível, por isso o `--fix-medium`. O se
 - **Aceite:** RF-022, RF-023.
 - **Testes:** barra aparece e some ao voltar ao valor original; descartar; salvar; erro local e 422 em "Avançado" abre o bloco; navegação bloqueada e confirmada; troca de idioma e "Sair" com pendências; `#ai`.
 
+> **Ajuste na implementação:** "Avançado" é recolhível também no desktop, como no quadro, só que começa aberto. A barra fica fixa acima da navegação no celular e `sticky` no rodapé no desktop, para continuar visível (RF-023). "Conta" aparece também durante o carregamento e na falha, para o "Sair" não sumir. Adicionar ou trocar de idioma pede a mesma confirmação. O "Ver limite" não existia na lista de termos e entrou aqui. O `Switch` passou ao desenho do quadro (48×28), com o token `--switch-off` (`#A9A4C4`). Saiu o texto "Toca quando a frente do cartão aparece na revisão", que o quadro não tem.
+
 #### T-029 — Varredura final
 - **O que:** procurar sobras (`Carregando…` visível, `Tentar novamente`, `Vocabulary Builder` na interface, cores fixas do Tailwind como `red-500`, emoji de veredito, componentes sem uso); foco visível; textos longos com quebra ou reticências; falha ao carregar em cada rota.
 - **Dependências:** T-015 a T-028. **Complexidade:** Média.
 - **Aceite:** RN-009; critérios 1 e 11.
 - **Testes:** um teste parametrizado por rota com erro 500, que espera `ErrorState` e a navegação presente.
+
+> **Ajuste na implementação:** o teste (`src/route-errors.test.tsx`) não cobre `/capture` e `/import`, que não carregam nada ao abrir. Sobras removidas: `HealthStatus` (sem rota desde a T-017) com o `ui/card` e o mock de `/health`. "Carregando…" do botão "Carregar mais" saiu (o botão fica desabilitado). Palavras longas quebram por `break-words` no `body`; a conferência visual dos textos longos fica na T-030.
+
+> **Ajuste pós-revisão (sessão 14):** para o critério 11, o `queryClient` usa `networkMode: "always"` (o padrão pausa as queries e mutações sem rede) e mantém `refetchOnReconnect`; o usuário autenticado fica em cache sem expirar. O teste das rotas ganhou o caso sem rede. Em Configurações, o que é editado durante o salvamento é mantido.
 
 #### T-030 — Conferência visual, documentação e PR 2 (manual)
 - Capturas de todas as telas em 360, 1024 e 1280 px, em inglês e coreano (Chromium do Playwright já existe na máquina; script fora do repositório), verificando `scrollWidth <= clientWidth`; comparação com os quadros junto com o usuário.

@@ -79,7 +79,7 @@ describe("Recorder", () => {
   it("sem suporte: botão desativado com o motivo", () => {
     renderRecorder();
 
-    expect(screen.getByRole("button", { name: "Gravar" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Gravar e comparar" })).toBeDisabled();
     expect(screen.getByText(RECORDING_UNSUPPORTED_MESSAGE)).toBeInTheDocument();
   });
 
@@ -89,10 +89,10 @@ describe("Recorder", () => {
     installRecording(microphone);
     const { user } = renderRecorder();
 
-    await user.click(screen.getByRole("button", { name: "Gravar" }));
+    await user.click(screen.getByRole("button", { name: "Gravar e comparar" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(MICROPHONE_DENIED_MESSAGE);
-    expect(screen.getByRole("button", { name: "Gravar" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Gravar e comparar" })).toBeEnabled();
     expect(FakeMediaRecorder.instances).toHaveLength(0);
   });
 
@@ -102,7 +102,7 @@ describe("Recorder", () => {
     installRecording(microphone);
     const { user } = renderRecorder();
 
-    await user.click(screen.getByRole("button", { name: "Gravar" }));
+    await user.click(screen.getByRole("button", { name: "Gravar e comparar" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(MICROPHONE_FAILED_MESSAGE);
   });
@@ -114,7 +114,7 @@ describe("Recorder", () => {
     const playSpy = vi.spyOn(audioPlayer, "play").mockResolvedValue(undefined);
     const { user } = renderRecorder();
 
-    await user.click(screen.getByRole("button", { name: "Gravar" }));
+    await user.click(screen.getByRole("button", { name: "Gravar e comparar" }));
 
     expect(stopSpy).toHaveBeenCalled();
     expect(await screen.findByRole("timer")).toHaveTextContent("Gravando… 0:00 / 0:30");
@@ -145,7 +145,7 @@ describe("Recorder", () => {
       userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) }),
     );
 
-    await user.click(screen.getByRole("button", { name: "Gravar" }));
+    await user.click(screen.getByRole("button", { name: "Gravar e comparar" }));
     await screen.findByRole("timer");
     await act(() => vi.advanceTimersByTimeAsync(12_000));
 
@@ -199,11 +199,11 @@ describe("Recorder", () => {
     serveUploads(HttpResponse.error());
     const { user } = renderRecorder();
 
-    await user.click(screen.getByRole("button", { name: "Gravar" }));
+    await user.click(screen.getByRole("button", { name: "Gravar e comparar" }));
     await user.click(await screen.findByRole("button", { name: "Parar" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(RECORDING_SAVE_FAILED_MESSAGE);
-    expect(screen.getByRole("button", { name: "Gravar" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Gravar e comparar" })).toBeEnabled();
   });
 
   it("erro do microfone no meio: volta ao estado anterior sem enviar", async () => {
@@ -227,7 +227,7 @@ describe("Recorder", () => {
     const uploads = serveUploads(recording(FIRST_ID));
     const { user, unmount } = renderRecorder();
 
-    await user.click(screen.getByRole("button", { name: "Gravar" }));
+    await user.click(screen.getByRole("button", { name: "Gravar e comparar" }));
     await screen.findByRole("timer");
     unmount();
 

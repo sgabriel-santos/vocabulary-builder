@@ -1,6 +1,5 @@
 import { render, screen } from "@testing-library/react";
 
-import { MasteryBadge } from "./MasteryBadge";
 import { StrengthBars } from "./StrengthBars";
 
 describe("StrengthBars", () => {
@@ -15,17 +14,4 @@ describe("StrengthBars", () => {
       expect(container.querySelectorAll('[data-filled="true"]')).toHaveLength(strength);
     },
   );
-});
-
-describe("MasteryBadge", () => {
-  it("mostra o rótulo do domínio", () => {
-    render(<MasteryBadge mastery="leech" suspended={false} />);
-    expect(screen.getByText("Problemático")).toBeInTheDocument();
-  });
-
-  it("suspenso substitui o rótulo", () => {
-    render(<MasteryBadge mastery="review" suspended />);
-    expect(screen.getByText("Suspenso")).toBeInTheDocument();
-    expect(screen.queryByText("Em revisão")).not.toBeInTheDocument();
-  });
 });

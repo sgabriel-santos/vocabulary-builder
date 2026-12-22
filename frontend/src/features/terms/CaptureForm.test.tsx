@@ -5,6 +5,7 @@ import { HttpResponse } from "msw";
 import { http } from "@/test/handlers";
 import { renderWithRouter } from "@/test/render";
 import { server } from "@/test/server";
+import { mockDesktop } from "@/test/viewport";
 
 import { CaptureForm } from "./CaptureForm";
 
@@ -24,6 +25,12 @@ function captureError(detail: { code: string; field?: string; max?: number }) {
 }
 
 describe("CaptureForm", () => {
+  it("preenche o termo recebido da busca, sem salvar", async () => {
+    await renderWithRouter(<CaptureForm initialTerm="serendipity" />);
+
+    expect(screen.getByLabelText("Termo")).toHaveValue("serendipity");
+  });
+
   it("não envia nem deixa o Enter padrão agir durante a composição IME", async () => {
     let posts = 0;
     server.use(
@@ -55,8 +62,8 @@ describe("CaptureForm", () => {
     const user = userEvent.setup();
 
     await user.type(screen.getByLabelText("Termo"), "give up");
-    await user.type(screen.getByLabelText("Frase de contexto"), "   ");
-    await user.click(screen.getByRole("button", { name: "Salvar" }));
+    await user.type(screen.getByLabelText(/Frase em que apareceu/), "   ");
+    await user.click(screen.getByRole("button", { name: "Salvar termo" }));
 
     await screen.findByText("Termo salvo.");
     expect(sentBody).toEqual({
@@ -80,11 +87,12 @@ describe("CaptureForm", () => {
     const user = userEvent.setup();
 
     await user.type(screen.getByLabelText("Termo"), "give up");
-    await user.type(screen.getByLabelText("Frase de contexto"), "Never give up.");
-    await user.type(screen.getByLabelText("URL da fonte"), "https://example.com");
-    await user.type(screen.getByLabelText("Timestamp"), "1:02");
+    await user.type(screen.getByLabelText(/Frase em que apareceu/), "Never give up.");
+    await user.click(screen.getByRole("button", { name: /Mais detalhes/ }));
+    await user.type(screen.getByLabelText("Link da fonte"), "https://example.com");
+    await user.type(screen.getByLabelText("Minuto"), "1:02");
     await user.type(screen.getByLabelText("Notas"), "desistir");
-    await user.click(screen.getByRole("button", { name: "Salvar" }));
+    await user.click(screen.getByRole("button", { name: "Salvar termo" }));
 
     expect(await screen.findByText("Termo salvo.")).toBeInTheDocument();
     expect(sentBody).toEqual({
@@ -94,7 +102,7 @@ describe("CaptureForm", () => {
       source_timestamp: "1:02",
       notes: "desistir",
     });
-    for (const label of ["Termo", "Frase de contexto", "URL da fonte", "Timestamp", "Notas"]) {
+    for (const label of ["Termo", /Frase em que apareceu/, "Link da fonte", "Minuto", "Notas"]) {
       expect(screen.getByLabelText(label)).toHaveValue("");
     }
     expect(screen.getByLabelText("Termo")).toHaveFocus();
@@ -108,7 +116,7 @@ describe("CaptureForm", () => {
     const user = userEvent.setup();
 
     await user.type(screen.getByLabelText("Termo"), "Give Up!");
-    await user.click(screen.getByRole("button", { name: "Salvar" }));
+    await user.click(screen.getByRole("button", { name: "Salvar termo" }));
 
     expect(
       await screen.findByText("Termo já existia; nova ocorrência adicionada."),
@@ -122,12 +130,12 @@ describe("CaptureForm", () => {
   it.each([
     [
       { code: "invalid_timestamp", field: "source_timestamp" },
-      "Timestamp",
+      "Minuto",
       "Use o formato ss, mm:ss ou h:mm:ss.",
     ],
     [
       { code: "invalid_url", field: "source_url" },
-      "URL da fonte",
+      "Link da fonte",
       "Informe uma URL começando com http:// ou https://.",
     ],
     [
@@ -148,8 +156,9 @@ describe("CaptureForm", () => {
     const user = userEvent.setup();
 
     await user.type(screen.getByLabelText("Termo"), "give up");
-    await user.click(screen.getByRole("button", { name: "Salvar" }));
+    await user.click(screen.getByRole("button", { name: "Salvar termo" }));
 
+    // Erro num campo recolhido abre o bloco "Mais detalhes".
     const error = await screen.findByText(message);
     const input = screen.getByLabelText(label);
     expect(input).toHaveAttribute("aria-invalid", "true");
@@ -168,7 +177,7 @@ describe("CaptureForm", () => {
     const user = userEvent.setup();
 
     await user.type(screen.getByLabelText("Termo"), "give up");
-    await user.click(screen.getByRole("button", { name: "Salvar" }));
+    await user.click(screen.getByRole("button", { name: "Salvar termo" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Não foi possível concluir a operação. Tente novamente.",
@@ -190,11 +199,11 @@ describe("CaptureForm", () => {
     const user = userEvent.setup();
 
     await user.type(screen.getByLabelText("Termo"), "give up");
-    await user.click(screen.getByRole("button", { name: "Salvar" }));
+    await user.click(screen.getByRole("button", { name: "Salvar termo" }));
 
     expect(await screen.findByRole("button", { name: "Salvando…" })).toBeDisabled();
     release();
-    expect(await screen.findByRole("button", { name: "Salvar" })).toBeEnabled();
+    expect(await screen.findByRole("button", { name: "Salvar termo" })).toBeEnabled();
   });
 
   it("avisa onde salvou quando o idioma da resposta difere do exibido", async () => {
@@ -205,7 +214,7 @@ describe("CaptureForm", () => {
     const user = userEvent.setup();
 
     await user.type(screen.getByLabelText("Termo"), "사과");
-    await user.click(screen.getByRole("button", { name: "Salvar" }));
+    await user.click(screen.getByRole("button", { name: "Salvar termo" }));
 
     expect(await screen.findByText("Salvo em Coreano.")).toBeInTheDocument();
   });
@@ -218,9 +227,26 @@ describe("CaptureForm", () => {
     const user = userEvent.setup();
 
     await user.type(screen.getByLabelText("Termo"), "give up");
-    await user.click(screen.getByRole("button", { name: "Salvar" }));
+    await user.click(screen.getByRole("button", { name: "Salvar termo" }));
 
     expect(await screen.findByText("Termo salvo.")).toBeInTheDocument();
     expect(screen.queryByText(/Salvo em/)).not.toBeInTheDocument();
+  });
+
+  it("recolhe os detalhes no celular e os mostra abertos no desktop", async () => {
+    await renderWithRouter(<CaptureForm />);
+    expect(screen.queryByLabelText("Notas")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Mais detalhes/ })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+  });
+
+  it("no desktop, não tem botão para recolher os detalhes", async () => {
+    mockDesktop();
+    await renderWithRouter(<CaptureForm />);
+
+    expect(screen.getByLabelText("Notas")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Mais detalhes/ })).not.toBeInTheDocument();
   });
 });

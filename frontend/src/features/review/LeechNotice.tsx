@@ -16,7 +16,7 @@ export function LeechNotice({ termId, lapses, disabled, onSuspend }: LeechNotice
   return (
     <div
       role="note"
-      className="space-y-3 rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-sm"
+      className="border-warning/40 bg-warning-soft space-y-3 rounded-xl border p-3 text-sm"
     >
       <p>{leechMessage(lapses)}</p>
       <div className="flex flex-wrap gap-2">

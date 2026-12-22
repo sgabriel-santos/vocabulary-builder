@@ -15,24 +15,24 @@ export const SORT_OPTIONS: readonly { value: TermSort; label: string }[] = [
   { value: "occurrences", label: "Mais ocorrências" },
 ];
 
-export const STATUS_OPTIONS: readonly { value: TermStatusFilter; label: string }[] = [
-  { value: "all", label: "Todos" },
-  { value: "ready", label: "Prontos" },
-  { value: "processing", label: "Processando" },
-  { value: "failed", label: "Falhou" },
-  { value: "unrecognized", label: "Não reconhecido" },
-  { value: "merge_pending", label: "Fusão pendente" },
+const STATUSES: readonly TermStatusFilter[] = [
+  "all",
+  "ready",
+  "processing",
+  "failed",
+  "unrecognized",
+  "merge_pending",
 ];
 
-export const MASTERY_OPTIONS: readonly { value: MasteryFilter; label: string }[] = [
-  { value: "all", label: "Todos" },
-  { value: "new", label: "Novo" },
-  { value: "learning", label: "Aprendendo" },
-  { value: "review", label: "Em revisão" },
-  { value: "mastered", label: "Dominado" },
-  { value: "leech", label: "Problemático" },
-  { value: "suspended", label: "Suspenso" },
-  { value: "no_card", label: "Sem cartão" },
+const MASTERIES: readonly MasteryFilter[] = [
+  "all",
+  "new",
+  "learning",
+  "review",
+  "mastered",
+  "leech",
+  "suspended",
+  "no_card",
 ];
 
 export interface TermListSearch {
@@ -40,6 +40,8 @@ export interface TermListSearch {
   sort: TermSort;
   status: TermStatusFilter;
   mastery: MasteryFilter;
+  /** Termo aberto no painel lateral do desktop. */
+  selected?: string;
 }
 
 function isSort(value: unknown): value is TermSort {
@@ -47,11 +49,11 @@ function isSort(value: unknown): value is TermSort {
 }
 
 function isStatus(value: unknown): value is TermStatusFilter {
-  return STATUS_OPTIONS.some((option) => option.value === value);
+  return STATUSES.some((status) => status === value);
 }
 
 function isMastery(value: unknown): value is MasteryFilter {
-  return MASTERY_OPTIONS.some((option) => option.value === value);
+  return MASTERIES.some((mastery) => mastery === value);
 }
 
 /**
@@ -66,5 +68,6 @@ export function validateTermListSearch(
     sort: isSort(search.sort) ? search.sort : "recent",
     status: isStatus(search.status) ? search.status : "all",
     mastery: isMastery(search.mastery) ? search.mastery : "all",
+    ...(typeof search.selected === "string" && { selected: search.selected }),
   };
 }

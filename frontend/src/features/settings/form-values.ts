@@ -1,0 +1,54 @@
+import type { components } from "@/api/schema";
+
+import { costLimitInput } from "./cost-limit";
+import { REVIEW_FIELDS, reviewInputs, type ReviewInputs } from "./review-settings";
+
+type Settings = components["schemas"]["SettingsResponse"];
+
+export interface FormValues {
+  level: components["schemas"]["CefrLevel"];
+  interests: string;
+  limit: string;
+  review: ReviewInputs;
+  autoplayTerm: boolean;
+  autoplaySentence: boolean;
+}
+
+export function formValues(settings: Settings): FormValues {
+  return {
+    level: settings.language.cefr_level,
+    interests: settings.interests ?? "",
+    limit: costLimitInput(settings.daily_cost_limit_usd),
+    review: reviewInputs(settings),
+    autoplayTerm: settings.autoplay_term,
+    autoplaySentence: settings.autoplay_sentence,
+  };
+}
+
+export function isDirty(values: FormValues, saved: FormValues): boolean {
+  return (
+    values.level !== saved.level ||
+    values.interests !== saved.interests ||
+    values.limit !== saved.limit ||
+    values.autoplayTerm !== saved.autoplayTerm ||
+    values.autoplaySentence !== saved.autoplaySentence ||
+    REVIEW_FIELDS.some(({ field }) => values.review[field] !== saved.review[field])
+  );
+}
+
+/** Aplica a resposta do salvamento sem desfazer o que foi editado depois do envio. */
+export function mergeSaved(current: FormValues, sent: FormValues, saved: FormValues): FormValues {
+  const pick = <T>(now: T, before: T, after: T) => (now === before ? after : now);
+  const review = { ...saved.review };
+  for (const { field } of REVIEW_FIELDS) {
+    review[field] = pick(current.review[field], sent.review[field], saved.review[field]);
+  }
+  return {
+    level: pick(current.level, sent.level, saved.level),
+    interests: pick(current.interests, sent.interests, saved.interests),
+    limit: pick(current.limit, sent.limit, saved.limit),
+    review,
+    autoplayTerm: pick(current.autoplayTerm, sent.autoplayTerm, saved.autoplayTerm),
+    autoplaySentence: pick(current.autoplaySentence, sent.autoplaySentence, saved.autoplaySentence),
+  };
+}
