@@ -476,12 +476,27 @@ async def test_list_items_show_mastery_and_strength(
     items = {i["text"]: i["review"] for i in (await auth_client.get(TERMS)).json()["items"]}
 
     assert items == {
-        "new one": {"mastery": "new", "strength": 0, "suspended": False},
-        "learning one": {"mastery": "learning", "strength": 1, "suspended": False},
-        "review one": {"mastery": "review", "strength": 3, "suspended": False},
-        "mastered one": {"mastery": "mastered", "strength": 5, "suspended": False},
-        "leech one": {"mastery": "leech", "strength": 2, "suspended": False},
-        "suspended one": {"mastery": "mastered", "strength": 5, "suspended": True},
+        "new one": {"mastery": "new", "strength": 0, "suspended": False, "due_in_days": None},
+        "learning one": {
+            "mastery": "learning",
+            "strength": 1,
+            "suspended": False,
+            "due_in_days": -31,
+        },
+        "review one": {"mastery": "review", "strength": 3, "suspended": False, "due_in_days": -31},
+        "mastered one": {
+            "mastery": "mastered",
+            "strength": 5,
+            "suspended": False,
+            "due_in_days": -31,
+        },
+        "leech one": {"mastery": "leech", "strength": 2, "suspended": False, "due_in_days": -31},
+        "suspended one": {
+            "mastery": "mastered",
+            "strength": 5,
+            "suspended": True,
+            "due_in_days": -31,
+        },
         "no card": None,
     }
 
@@ -495,7 +510,12 @@ async def test_mastered_threshold_reclassifies_filter_and_bars(
 
     assert await _texts(auth_client, mastery="mastered") == []
     items = {i["text"]: i["review"] for i in (await auth_client.get(TERMS)).json()["items"]}
-    assert items["mastered one"] == {"mastery": "review", "strength": 3, "suspended": False}
+    assert items["mastered one"] == {
+        "mastery": "review",
+        "strength": 3,
+        "suspended": False,
+        "due_in_days": -31,
+    }
 
 
 async def test_mastery_filter_never_mixes_users(

@@ -21,6 +21,9 @@ export function emptySummary() {
     tomorrow_reviews: 0,
     tomorrow_new: 0,
     has_any_card: false,
+    goal: { done: 0, total: 0, remaining: 0, beyond: 0 },
+    answers_today: 0,
+    correct_today: 0,
   };
 }
 

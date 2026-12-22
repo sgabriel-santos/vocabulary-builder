@@ -1,6 +1,6 @@
 import json
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from alembic import command
@@ -485,4 +485,112 @@ def test_migration_0009_renames_definition_and_removes_language_defaults(
         command.upgrade(cfg, "head")
         with engine.begin() as conn:
             conn.execute(text("DELETE FROM users WHERE id = :u"), {"u": user_id})
+        engine.dispose()
+
+
+def test_migration_0011_recovers_study_days_from_reviews_and_attempts(postgres_url: str) -> None:
+    cfg = alembic_config(postgres_url)
+    engine = create_engine(postgres_url)
+    first, second = uuid.uuid4(), uuid.uuid4()
+    command.downgrade(cfg, "0010")
+    try:
+        with engine.begin() as conn:
+            cards = {}
+            for user_id, email in ((first, "a0011@example.com"), (second, "b0011@example.com")):
+                conn.execute(
+                    text("INSERT INTO users (id, email, password_hash) VALUES (:id, :e, 'x')"),
+                    {"id": user_id, "e": email},
+                )
+                for language in ("en", "ko"):
+                    term_id, card_id = uuid.uuid4(), uuid.uuid4()
+                    conn.execute(
+                        text(
+                            "INSERT INTO terms (id, user_id, language, text, normalized_text,"
+                            " origin) VALUES (:id, :u, :l, 'a', 'a', 'manual')"
+                        ),
+                        {"id": term_id, "u": user_id, "l": language},
+                    )
+                    conn.execute(
+                        text(
+                            "INSERT INTO cards (id, user_id, term_id, due_at, term_ready_at)"
+                            " VALUES (:id, :u, :t, now(), now())"
+                        ),
+                        {"id": card_id, "u": user_id, "t": term_id},
+                    )
+                    cards[user_id, language] = card_id
+
+            def review(user_id: uuid.UUID, language: str, at: datetime) -> None:
+                conn.execute(
+                    text(
+                        "INSERT INTO review_logs (id, user_id, card_id, rating, rating_source,"
+                        " exercise_type, duration_ms, was_new, reviewed_at, state_before,"
+                        " state_after, card_version_after) VALUES (gen_random_uuid(), :u, :c,"
+                        " 'good', 'user', 'recognition', 1, false, :at, '{}', '{}', 1)"
+                    ),
+                    {"u": user_id, "c": cards[user_id, language], "at": at},
+                )
+
+            # 02:59 UTC ainda é o dia anterior em Brasília; 03:00 UTC já é o dia.
+            review(first, "en", datetime(2026, 12, 10, 2, 59, tzinfo=UTC))
+            review(first, "en", datetime(2026, 12, 10, 3, 0, tzinfo=UTC))
+            review(first, "en", datetime(2026, 12, 11, 15, 0, tzinfo=UTC))
+            review(first, "ko", datetime(2026, 12, 11, 16, 0, tzinfo=UTC))
+            review(second, "en", datetime(2026, 12, 11, 15, 0, tzinfo=UTC))
+
+            round_id = uuid.uuid4()
+            conn.execute(
+                text(
+                    "INSERT INTO practice_rounds (id, user_id, language, created_at)"
+                    " VALUES (:id, :u, 'en', now())"
+                ),
+                {"id": round_id, "u": first},
+            )
+            for at in (
+                datetime(2026, 12, 10, 12, 0, tzinfo=UTC),
+                datetime(2026, 12, 12, 12, 0, tzinfo=UTC),
+            ):
+                conn.execute(
+                    text(
+                        "INSERT INTO practice_attempts (id, round_id, text, evaluation,"
+                        " naturalness, suggested_text, prompt_version, created_at) VALUES"
+                        " (gen_random_uuid(), :r, 'x', '{}', 'natural', 'x', 'v', :at)"
+                    ),
+                    {"r": round_id, "at": at},
+                )
+
+        rows_query = text(
+            "SELECT day, activity_count FROM study_days WHERE user_id = :u ORDER BY day"
+        )
+        expected_first = [
+            (date(2026, 12, 9), 1),
+            (date(2026, 12, 10), 2),  # revisão e prática
+            (date(2026, 12, 11), 2),  # dois idiomas
+            (date(2026, 12, 12), 1),  # só prática
+        ]
+        # Descer e subir de novo recupera os mesmos dias.
+        for _ in range(2):
+            command.upgrade(cfg, "0011")
+            with engine.connect() as conn:
+                assert [tuple(r) for r in conn.execute(rows_query, {"u": first})] == expected_first
+                assert [tuple(r) for r in conn.execute(rows_query, {"u": second})] == [
+                    (date(2026, 12, 11), 1)
+                ]
+                assert conn.scalar(text("SELECT bool_or(beyond_goal) FROM review_logs")) is False
+            command.downgrade(cfg, "0010")
+
+        command.upgrade(cfg, "0011")
+        with (
+            pytest.raises(IntegrityError, match="ck_study_days_activity_count_positive"),
+            engine.begin() as conn,
+        ):
+            conn.execute(text("INSERT INTO study_days VALUES (:u, '2026-01-01', 0)"), {"u": first})
+        with engine.begin() as conn:
+            conn.execute(text("DELETE FROM users WHERE id = :u"), {"u": first})
+        with engine.connect() as conn:
+            assert conn.execute(rows_query, {"u": first}).all() == []
+            assert len(conn.execute(rows_query, {"u": second}).all()) == 1
+    finally:
+        command.upgrade(cfg, "head")
+        with engine.begin() as conn:
+            conn.execute(text("DELETE FROM users WHERE id IN (:a, :b)"), {"a": first, "b": second})
         engine.dispose()

@@ -37,6 +37,8 @@ class ReviewLog(UUIDPrimaryKeyMixin, Base):
     state_before: Mapped[dict[str, Any]] = mapped_column(JSONB)
     state_after: Mapped[dict[str, Any]] = mapped_column(JSONB)
     card_version_after: Mapped[int]
+    # Cartão que só apareceu por causa de "Continuar revisando": fica fora da meta (RN-005).
+    beyond_goal: Mapped[bool] = mapped_column(default=False, server_default=false())
     switched: Mapped[bool] = mapped_column(default=False, server_default=false())
     suggested_rating: Mapped[str | None] = mapped_column(String(8))
     answer: Mapped[dict[str, Any] | None] = mapped_column(JSONB)

@@ -18,6 +18,7 @@ from app.api.v1.schemas.terms import (
     ErrorResponse,
     OccurrenceResponse,
     OccurrenceUpdateRequest,
+    TermCountsResponse,
     TermDetailResponse,
     TermPageResponse,
     TermRef,
@@ -25,6 +26,7 @@ from app.api.v1.schemas.terms import (
 )
 from app.application.terms.bulk_import import confirm_bulk_import, preview_bulk_import
 from app.application.terms.capture import capture_term
+from app.application.terms.counts import count_terms
 from app.application.terms.delete_occurrence import delete_occurrence
 from app.application.terms.delete_term import delete_term
 from app.application.terms.get_term import get_term
@@ -163,6 +165,15 @@ async def search(
         now=clock.now(),
     )
     return TermPageResponse.model_validate(page, from_attributes=True)
+
+
+# Antes de "/{term_id}": depois dela, "counts" seria lido como UUID (422).
+@router.get("/counts", response_model=TermCountsResponse, responses=_UNAUTHORIZED)
+async def counts(
+    user: CurrentUser, db: DbSession, language: ActiveLanguageDep
+) -> TermCountsResponse:
+    result = await count_terms(db, user_id=user.id, language=language)
+    return TermCountsResponse.model_validate(result, from_attributes=True)
 
 
 @router.get("/{term_id}", response_model=TermDetailResponse, responses=_UNAUTHORIZED | _NOT_FOUND)

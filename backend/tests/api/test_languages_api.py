@@ -142,6 +142,6 @@ async def test_due_count_matches_session_total_per_language(
         s["language"]: s["due_count"] for s in (await auth_client.get(LANGUAGES)).json()["studying"]
     }
     assert studying == {"en": 10, "ko": 1}
-    assert (await auth_client.get(SESSION)).json()["summary"]["total"] == studying["ko"]
+    assert (await auth_client.get(SESSION)).json()["summary"]["goal"]["remaining"] == studying["ko"]
     await auth_client.put(f"{LANGUAGES}/active", json={"language": "en"})
-    assert (await auth_client.get(SESSION)).json()["summary"]["total"] == studying["en"]
+    assert (await auth_client.get(SESSION)).json()["summary"]["goal"]["remaining"] == studying["en"]

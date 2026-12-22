@@ -3,7 +3,7 @@
 import uuid
 from collections.abc import AsyncGenerator, Sequence
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any
 
@@ -19,6 +19,7 @@ from app.adapters.db.models import (
     PracticeRoundTerm,
     ProviderCallLog,
     ReviewLog,
+    StudyDay,
     Term,
     TermDistractors,
     TermEnrichment,
@@ -303,6 +304,15 @@ async def make_review_log(
     db.add(log)
     await db.flush()
     return log
+
+
+async def make_study_day(
+    db: AsyncSession, user: User, day: date, *, activity_count: int = 1
+) -> StudyDay:
+    study_day = StudyDay(user_id=user.id, day=day, activity_count=activity_count)
+    db.add(study_day)
+    await db.flush()
+    return study_day
 
 
 async def make_audio_clip(

@@ -178,6 +178,8 @@ Termos `unrecognized` não aparecem nas sessões; o cartão deles mantém o prog
 
 **RN-009 — Proteção contra avalanche.** Os cartões novos do dia só entram na sessão se as revisões vencidas ainda não feitas couberem no saldo do limite de revisões do dia (limite menos revisões já feitas hoje). Depois de dias sem estudar, a sessão fica só com revisões até o atraso caber no limite.
 
+> **Mudança de 2026-12-22 ([repaginação](../redesign/frd-redesign.md), RN-005):** depois de uma nota em cartão extra ("Continuar revisando"), a sessão normal não oferece mais novos até o dia seguinte, mesmo que as vencidas sejam zeradas. Os novos do dia seguem disponíveis em "Continuar revisando", fora da meta.
+
 **RN-010 — Virada do dia.** Os contadores do dia e o vencimento por data recomeçam à meia-noite de Brasília. Uma sessão que atravessa a meia-noite passa a contar as notas no novo dia, e os cartões que vencem no novo dia ficam disponíveis.
 
 **RN-011 — Concorrência.** Uma nota só é aceita se o cartão não mudou desde que foi apresentado (ex.: revisado em outra aba). Caso contrário, a nota é recusada, e a sessão recarrega com o estado atual.

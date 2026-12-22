@@ -19,10 +19,11 @@ Decisões arquiteturais do Vocabulary Builder. Formato curto: Status, Data, Cont
 | [0013](0013-shared-edge-caddy-on-host.md) | Caddy de borda compartilhado no host da VPS | Aceita |
 | [0014](0014-postgres-queue-and-worker-service.md) | Fila no Postgres e serviço `worker` | Aceita (atualizada na E4, na E5 e na F-08) |
 | [0015](0015-llm-provider-gemini.md) | Gemini como provedor de LLM | Aceita (atualizada na E5, na F-21 e na F-08) |
-| [0016](0016-review-scheduling-and-session.md) | Agendamento FSRS e sessão de revisão sem estado | Aceita (atualizada na F-08) |
+| [0016](0016-review-scheduling-and-session.md) | Agendamento FSRS e sessão de revisão sem estado | Aceita (atualizada na F-08 e na repaginação) |
 | [0017](0017-tts-google-cloud-chirp3.md) | Google Cloud Text-to-Speech (Chirp 3 HD) para o áudio | Aceita (atualizada na E5, na F-21 e na F-08) |
 | [0018](0018-audio-storage-vps-volume.md) | Áudios no disco da VPS, servidos pela API | Aceita (atualizada na E5) |
 | [0019](0019-study-languages-as-courses.md) | Idiomas de estudo como cursos | Aceita |
+| [0020](0020-study-days-recorded.md) | Dias estudados gravados com contador | Aceita |
 
 ## Template
 

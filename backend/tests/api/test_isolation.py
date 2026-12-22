@@ -39,6 +39,7 @@ from tests.factories import (
     make_practice_attempt,
     make_practice_round,
     make_review_log,
+    make_study_day,
     make_term,
 )
 from tests.fakes.audio_storage import InMemoryAudioStorage
@@ -112,6 +113,7 @@ async def foreign(
     attempt.recording_size_bytes = 10
     attempt.recorded_at = _AT
     clip = await make_audio_clip(db, other_user, "give up", status=AudioStatus.READY)
+    await make_study_day(db, other_user, _AT.date())
     await db.flush()
     # O arquivo existe também sob a chave do usuário que consulta: só o filtro do banco o protege.
     for owner in (other_user, user):
@@ -277,6 +279,7 @@ async def test_lists_show_nothing_of_the_other_user(
     summary = session.json()["summary"]
     assert session.json()["card"] is None
     assert summary["has_any_card"] is False
+    assert summary.pop("goal") == {"done": 0, "total": 0, "remaining": 0, "beyond": 0}
     assert {k: v for k, v in summary.items() if k != "has_any_card"} == dict.fromkeys(
         (k for k in summary if k != "has_any_card"), 0
     )
@@ -284,6 +287,20 @@ async def test_lists_show_nothing_of_the_other_user(
         assert response.status_code == 200, response.text
         for foreign_id in (foreign.term, foreign.card, foreign.round, foreign.attempt):
             assert str(foreign_id) not in response.text
+
+
+async def test_progress_and_counts_show_nothing_of_the_other_user(
+    auth_client: AsyncClient, foreign: Ids
+) -> None:
+    progress = await auth_client.get("/api/v1/progress")
+    calendar = await auth_client.get("/api/v1/progress/calendar", params={"month": f"{_AT:%Y-%m}"})
+    counts = await auth_client.get("/api/v1/terms/counts")
+
+    assert progress.json()["situation"] == "never"
+    assert progress.json()["total_days"] == 0
+    assert progress.json()["first_day"] is None
+    assert calendar.json()["days"] == []
+    assert set(counts.json().values()) == {0}
 
 
 def test_every_route_with_a_path_parameter_has_a_probe(app: FastAPI) -> None:

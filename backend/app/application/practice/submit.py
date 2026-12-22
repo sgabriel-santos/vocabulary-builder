@@ -36,6 +36,7 @@ from app.application.practice.errors import (
 from app.application.practice.evaluate import evaluate_sentence
 from app.application.practice.prompt import PromptTerm, build_evaluation_prompt, prompt_version
 from app.application.practice.suggestion_audio import ensure_suggestion_audio
+from app.application.progress.record import record_activity
 from app.application.session import SessionFactory
 from app.domain.audio import AudioConfig
 from app.domain.languages import Language
@@ -151,6 +152,7 @@ async def _submit(deps: SubmitDeps, user_id: uuid.UUID, cmd: SubmitCommand) -> S
             # A rodada foi excluída enquanto a IA avaliava: nada é gravado.
             await db.rollback()
             raise PracticeRoundNotFound from None
+        await record_activity(db, user_id, now)
         await db.commit()
 
     logger.info(

@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.adapters.db.models import Card, GapSentence, ReviewLog
 from app.application.exercises.gap import evaluate_gap, gap_spans
 from app.application.exercises.view import mc_material
+from app.application.progress.record import record_activity
 from app.application.review.cards import (
     apply_state,
     card_language,
@@ -23,8 +24,14 @@ from app.application.review.cards import (
 )
 from app.application.review.dto import ReviewSessionView
 from app.application.review.errors import CardStale
-from app.application.review.session import CardParts, card_parts, get_session
-from app.application.review.settings import get_global_review_settings
+from app.application.review.session import (
+    CardParts,
+    card_parts,
+    day_counters,
+    get_session,
+    review_candidates,
+)
+from app.application.review.settings import get_global_review_settings, get_review_settings
 from app.domain.audio import AudioConfig
 from app.domain.exercises import (
     ExerciseConfig,
@@ -32,7 +39,8 @@ from app.domain.exercises import (
     in_steps,
     suggest_choice,
 )
-from app.domain.review import ExerciseType, Rating, RatingSource, apply_grade
+from app.domain.languages import Language
+from app.domain.review import ExerciseType, Rating, RatingSource, apply_grade, goal_queue_ids
 from app.ports.scheduler import Scheduler
 
 logger = structlog.get_logger(__name__)
@@ -83,6 +91,8 @@ async def grade_card(
     language = await card_language(db, card)
     settings = await get_global_review_settings(db, user_id)
     before = card_state(card)
+    # Antes de aplicar a nota; só com `extend`, para não custar nada na sessão normal.
+    beyond_goal = extend and await _beyond_goal(db, user_id, card.id, language, now)
     parts = await card_parts(db, card)
     front = parts.content.choice
     ex = exercise or GradeExercise(presented=ExerciseType.RECOGNITION)
@@ -121,8 +131,10 @@ async def grade_card(
         state_before=before.to_snapshot(),
         state_after=after.to_snapshot(),
         card_version_after=card.version,
+        beyond_goal=beyond_goal,
     )
     db.add(log)
+    await record_activity(db, user_id, now)
     await db.commit()
 
     logger.info(
@@ -142,6 +154,16 @@ async def grade_card(
         extend=extend,
     )
     return log.id, session
+
+
+async def _beyond_goal(
+    db: AsyncSession, user_id: uuid.UUID, card_id: uuid.UUID, language: Language, now: datetime
+) -> bool:
+    """O cartão só apareceu por causa de "Continuar revisando" (RN-005)."""
+    settings = await get_review_settings(db, user_id, language)
+    cards = await review_candidates(db, user_id, language)
+    counters = await day_counters(db, user_id, now, language)
+    return card_id not in goal_queue_ids([c for _, c in cards.values()], counters, settings, now)
 
 
 async def _evaluate(

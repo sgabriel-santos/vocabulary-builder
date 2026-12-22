@@ -3,8 +3,8 @@
 > **Propósito deste documento:** servir como fonte única de contexto de alto nível para agentes de IA (e humanos) que vão participar do desenvolvimento. Ele descreve o problema, os objetivos, o escopo funcional, as decisões técnicas já tomadas, o modelo de domínio proposto, o roadmap e as questões em aberto.
 >
 > **Status:** ideia inicial / pré-desenvolvimento.
-> **Versão do documento:** 1.9 — registra a F-08 (escada de exercícios na revisão): múltipla escolha, escuta e lacuna por estabilidade do cartão, com material gerado antes pelo worker (§5 F-08, §10.4, §14); q9 resolvida (§15); decisões nos ADRs [0014](adr/0014-postgres-queue-and-worker-service.md), [0015](adr/0015-llm-provider-gemini.md) e [0016](adr/0016-review-scheduling-and-session.md).
-> **Nome do projeto:** provisório ("Vocabulary Builder"). Pode ser alterado.
+> **Versão do documento:** 1.10 — registra a repaginação e a parte inicial da F-12: ofensiva, meta do dia, contagens por estado e % de acertos (§5 F-12, §9.2, §10.5, §13, §14), com a decisão no [ADR 0020](adr/0020-study-days-recorded.md), e o nome provisório Nexo.
+> **Nome do app:** **Nexo**, provisório ([identidade](redesign/identity.md)); aparece na interface com as telas da repaginação. Repositório, pacotes, banco e domínio continuam "Vocabulary Builder".
 > **Idioma do código:** inglês (nomes de variáveis, classes, tabelas, endpoints, commits). **Idioma da documentação e da interface:** português (pt-BR), com o conteúdo de estudo no idioma estudado (inglês ou coreano, F-21).
 
 ---
@@ -244,6 +244,7 @@ Regra de progressão (proposta inicial, ajustável): o tipo de exercício aprese
 - Previsão de carga de revisões dos próximos dias.
 - Evolução das métricas do diário (F-18) e do nível estimado (F-19).
 - Progresso nos vídeos praticados (F-17).
+- **Parte inicial, na repaginação** ([FRD](redesign/frd-redesign.md)): ofensiva da conta com recorde e calendário, meta do dia, % de acertos do dia e contagem de termos por estado, estes três por idioma. O backend está pronto (2026-12-22); as telas vêm no segundo PR. O restante da lista continua na Fase 3.
 
 ### F-13 — Organização e navegação
 
@@ -725,6 +726,7 @@ erDiagram
     USER ||--o{ ERROR_PATTERN : has
     ERROR_PATTERN ||--o{ CARD : generates
     USER ||--o{ PRACTICE_ROUND : practices
+    USER ||--o{ STUDY_DAY : studied
     PRACTICE_ROUND ||--o{ PRACTICE_ROUND_TERM : draws
     TERM |o--o{ PRACTICE_ROUND_TERM : "drawn as"
     PRACTICE_ROUND ||--o{ PRACTICE_ATTEMPT : has
@@ -807,6 +809,10 @@ erDiagram
 - `reviewed_at`
 - `fsrs_snapshot_before`, `fsrs_snapshot_after` (JSON, útil para auditoria e reotimização)
 - **Implementado na E3**: `user_id`, `card_id`, `rating`, `rating_source` (sempre `user`), `exercise_type` (sempre `recognition`), `front_kind` (`occurrence`, `ai_sentence` ou nulo = só o termo) e `front_ref_id` (sem FK: as frases da IA são trocadas a cada reprocessamento), `duration_ms`, `was_new` (primeira nota do cartão), `reviewed_at`, `state_before`/`state_after` (snapshot do agendamento, `reps`, `lapses` e `front_cursor`) e `card_version_after`. O desfazer da última nota restaura `state_before` e apaga o registro (única exceção à imutabilidade). `response_payload` fica para os exercícios com resposta (E4+).
+- **Repaginação** acrescentou `beyond_goal`: a nota foi dada num cartão que só apareceu por causa de "Continuar revisando" e fica fora da meta do dia.
+
+**StudyDay** (F-12 inicial) — dia estudado da conta, em qualquer idioma (tabela `study_days`, PK `user_id, day`, [ADR 0020](adr/0020-study-days-recorded.md)).
+- `day` (data de Brasília), `activity_count` (notas e frases avaliadas; desfazer a nota subtrai, e com zero a linha é apagada). Não depende de cartões nem rodadas: excluir um termo ou uma rodada mantém o dia. Ofensiva e recorde são derivados na leitura.
 
 **PronunciationAttempt**
 - `card_id` (opcional) e/ou `video_segment_id` (opcional)
@@ -943,7 +949,8 @@ Implementada na E3 (RN-013 e RN-014 do [FRD](spaced-repetition/frd-spaced-repeti
 - **Ordem:** (1) passos de minutos vencidos, do mais antigo; (2) revisões vencidas (data de Brasília ≤ hoje), por atraso relativo ao intervalo; (3) novos intercalados uniformemente entre as revisões; (4) passos que vencem em até 20 min, antecipados quando não há outro cartão.
 - **Novos:** termos que ficaram `ready` nos últimos 7 dias primeiro (do mais recente); depois por frequência, CEFR e antiguidade. Só entram se as revisões vencidas couberem no saldo do limite de revisões do dia.
 - **Contadores do dia** (zeram à meia-noite de Brasília): novos = cartões novos com a primeira nota no dia, e as notas seguintes desse cartão no mesmo dia contam **só** no limite de novos; revisões = cartões distintos já fora de novo com nota no dia. Desfazer desconta. Passos de minutos contam no limite de revisões, mas não ficam bloqueados por ele.
-- **Avalanche:** revisões vencidas acima do limite ficam para "Continuar revisando", que ignora o limite de revisões, mas não traz novos além do limite.
+- **Avalanche:** revisões vencidas acima do limite ficam para "Continuar revisando", que ignora o limite de revisões, mas não traz novos além do limite. Desde a repaginação, depois de um cartão extra os novos só aparecem em "Continuar revisando" até o dia seguinte.
+- **Meta do dia** (repaginação): cartões distintos da fila do dia, feitos e restantes, por idioma; os extras ficam fora ([ADR 0016](adr/0016-review-scheduling-and-session.md)).
 - **Frente em rodízio:** frases de contexto das ocorrências; sem elas, frases da IA; sem nenhuma, só o termo. **Frases próprias não entram no rodízio.** O verso destaca o sentido da frase (`occurrences.sense_index` ou `example_sentences.sense_index`).
 
 ## 11. Integração com IA
@@ -1117,6 +1124,13 @@ Limiares configuráveis e a calibrar com uso real.
 - `PUT /languages/active` — troca o idioma ativo; `422 language_not_studied`.
 - Listas, captura, sessão de revisão e sorteio da prática usam o idioma ativo; `GET/PUT /settings` ganhou o bloco `language` (nível e limites do idioma ativo). O detalhe do termo traz `language`, `pronunciation`, `display_definition` e os campos específicos do idioma.
 
+**Progresso (F-12 inicial)**
+- `GET /progress` — ofensiva, recorde, total de dias e semana atual; da conta, não muda com o idioma ativo.
+- `GET /progress/calendar?month=AAAA-MM` — dias estudados do mês.
+- `GET /terms/counts` — termos do idioma ativo por filtro da lista.
+- O `summary` da sessão, da nota e do desfazer ganhou `goal` (`done`, `total`, `remaining`, `beyond`), `answers_today` e `correct_today`; em `GET /languages`, `due_count` é o `goal.remaining` de cada idioma.
+- `GET /terms`: `q` procura também na tradução principal, e `items[].review` traz `due_in_days`.
+
 **Outros**
 - `GET /stats` — dados do painel.
 - `GET/PATCH /settings`
@@ -1166,7 +1180,7 @@ Limiares configuráveis e a calibrar com uso real.
 - F-05 vídeo de origem com timestamp + links externos.
 - F-08 exercício de **produção escrita** de um termo (a escuta foi antecipada para a escada do MVP; a F-20 já cobre a escrita com vários termos).
 - F-10 modo shadowing.
-- F-12 painel de estatísticas.
+- F-12 painel de estatísticas (ofensiva, meta do dia, contagens e % de acertos foram antecipadas para a repaginação, antes da E6).
 - F-18 diário em **áudio**, padrões de erro, cartões de correção e relatório de evolução.
 - F-16 teste de nivelamento e pacotes temáticos.
 

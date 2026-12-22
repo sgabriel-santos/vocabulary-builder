@@ -133,9 +133,12 @@ describe("TermList", () => {
       item(1, {
         text: "give up",
         status: "enriching",
-        review: { mastery: "review", strength: 3, suspended: false },
+        review: { mastery: "review", strength: 3, suspended: false, due_in_days: 2 },
       }),
-      item(2, { text: "bank", review: { mastery: "leech", strength: 1, suspended: true } }),
+      item(2, {
+        text: "bank",
+        review: { mastery: "leech", strength: 1, suspended: true, due_in_days: -1 },
+      }),
       item(3, { text: "asdf" }),
     ]);
     await renderWithRouter(<TermList q="" sort="recent" status="all" mastery="all" />);

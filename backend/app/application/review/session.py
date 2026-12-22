@@ -95,7 +95,7 @@ async def get_session(
 ) -> ReviewSessionView:
     """`force_card_id`: cartão a mostrar no lugar do escolhido (desfazer), se for candidato."""
     settings = await get_review_settings(db, user_id, language)
-    cards = await _candidates(db, user_id, language)
+    cards = await review_candidates(db, user_id, language)
     counters = await day_counters(db, user_id, now, language)
     plan = plan_session(
         [candidate for _, candidate in cards.values()], counters, settings, now, extend=extend
@@ -141,7 +141,7 @@ async def _upcoming_audio(
     return tuple(r for r in ready if r is not None and r.status == AudioUiStatus.READY)
 
 
-async def _candidates(
+async def review_candidates(
     db: AsyncSession, user_id: uuid.UUID, language: Language
 ) -> dict[uuid.UUID, tuple[Card, CardCandidate]]:
     """§5.3: não suspenso, termo com enriquecimento vigente e diferente de `unrecognized`."""
@@ -189,21 +189,41 @@ async def day_counters(
     db: AsyncSession, user_id: uuid.UUID, now: datetime, language: Language
 ) -> DayCounters:
     """RN-007: cartão apresentado novo hoje conta só nos novos, inclusive nas notas seguintes."""
-    today = (
-        ReviewLog.user_id == user_id,
-        ReviewLog.reviewed_at >= day_start_utc(now),
-        ReviewLog.card_id.in_(
-            select(Card.id).join(Term, Term.id == Card.term_id).where(Term.language == language)
-        ),
-    )
-    new_today = select(ReviewLog.card_id).where(*today, ReviewLog.was_new)
-    new_done = await db.scalar(select(func.count()).select_from(new_today.subquery()))
-    reviews_done = await db.scalar(
-        select(func.count(func.distinct(ReviewLog.card_id))).where(
-            *today, ReviewLog.was_new.is_(False), ReviewLog.card_id.not_in(new_today)
+    rows = await db.execute(
+        select(
+            ReviewLog.card_id,
+            func.bool_or(ReviewLog.was_new),
+            func.bool_or(ReviewLog.beyond_goal),
+            func.count(),
+            func.count().filter(ReviewLog.rating != Rating.AGAIN.value),
         )
+        .where(
+            ReviewLog.user_id == user_id,
+            ReviewLog.reviewed_at >= day_start_utc(now),
+            ReviewLog.card_id.in_(
+                select(Card.id).join(Term, Term.id == Card.term_id).where(Term.language == language)
+            ),
+        )
+        .group_by(ReviewLog.card_id)
     )
-    return DayCounters(new_done=new_done or 0, reviews_done=reviews_done or 0)
+    graded: set[uuid.UUID] = set()
+    extra: set[uuid.UUID] = set()
+    new_done = answers = correct = 0
+    for card_id, was_new, beyond_goal, total, right in rows:
+        graded.add(card_id)
+        if beyond_goal:
+            extra.add(card_id)
+        new_done += was_new
+        answers += total
+        correct += right
+    return DayCounters(
+        new_done=new_done,
+        reviews_done=len(graded) - new_done,
+        graded_ids=frozenset(graded),
+        extra_ids=frozenset(extra),
+        answers=answers,
+        correct=correct,
+    )
 
 
 @dataclass(frozen=True)

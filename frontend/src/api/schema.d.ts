@@ -124,6 +124,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/terms/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Counts */
+        get: operations["terms-counts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/terms/{term_id}": {
         parameters: {
             query?: never;
@@ -591,6 +608,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read */
+        get: operations["progress-read"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/progress/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Calendar */
+        get: operations["progress-calendar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -719,6 +770,13 @@ export interface components {
             /** Invalid */
             invalid: number;
         };
+        /** CalendarResponse */
+        CalendarResponse: {
+            /** Month */
+            month: string;
+            /** Days */
+            days: string[];
+        };
         /** CaptureRequest */
         CaptureRequest: {
             /** Term */
@@ -814,6 +872,33 @@ export interface components {
             corrected: string;
             /** Explanation Pt */
             explanation_pt: string;
+        };
+        /**
+         * DayGoalSchema
+         * @description Cartões distintos da fila do dia, sem os extras; igual com e sem `extend` (RN-005).
+         */
+        DayGoalSchema: {
+            /** Done */
+            done: number;
+            /** Total */
+            total: number;
+            /** Remaining */
+            remaining: number;
+            /**
+             * Beyond
+             * @description Extras ainda disponíveis em "Continuar revisando"
+             */
+            beyond: number;
+        };
+        /** DayMarkOut */
+        DayMarkOut: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Studied */
+            studied: boolean;
         };
         /** DrawOut */
         DrawOut: {
@@ -1249,6 +1334,25 @@ export interface components {
             /** Source Timestamp */
             source_timestamp?: string | null;
         };
+        /** ProgressResponse */
+        ProgressResponse: {
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
+            situation: components["schemas"]["StreakSituation"];
+            /** Current Streak */
+            current_streak: number;
+            /** Best Streak */
+            best_streak: number;
+            /** Total Days */
+            total_days: number;
+            /** First Day */
+            first_day: string | null;
+            /** Week */
+            week: components["schemas"]["DayMarkOut"][];
+        };
         /**
          * Rating
          * @enum {string}
@@ -1537,6 +1641,14 @@ export interface components {
             tomorrow_new: number;
             /** Has Any Card */
             has_any_card: boolean;
+            goal: components["schemas"]["DayGoalSchema"];
+            /** Answers Today */
+            answers_today: number;
+            /**
+             * Correct Today
+             * @description Respostas de hoje com nota diferente de `again`
+             */
+            correct_today: number;
         };
         /**
          * SettingsResponse
@@ -1616,6 +1728,11 @@ export interface components {
          * @enum {string}
          */
         SpeechLevel: "informal_banmal" | "polite" | "honorific";
+        /**
+         * StreakSituation
+         * @enum {string}
+         */
+        StreakSituation: "never" | "broken" | "pending_today" | "studied_today" | "new_record";
         /** StudyingLanguageOut */
         StudyingLanguageOut: {
             language: components["schemas"]["Language"];
@@ -1661,6 +1778,31 @@ export interface components {
             sense_used: string | null;
             /** Explanation Pt */
             explanation_pt: string | null;
+        };
+        /** TermCountsResponse */
+        TermCountsResponse: {
+            /** Total */
+            total: number;
+            /** New */
+            new: number;
+            /** Learning */
+            learning: number;
+            /** Review */
+            review: number;
+            /** Mastered */
+            mastered: number;
+            /** Leech */
+            leech: number;
+            /** Suspended */
+            suspended: number;
+            /** Processing */
+            processing: number;
+            /** Failed */
+            failed: number;
+            /** Unrecognized */
+            unrecognized: number;
+            /** Merge Pending */
+            merge_pending: number;
         };
         /** TermDetailResponse */
         TermDetailResponse: {
@@ -1777,6 +1919,11 @@ export interface components {
             strength: number;
             /** Suspended */
             suspended: boolean;
+            /**
+             * Due In Days
+             * @description Dias até a próxima revisão (negativo = atrasado); nulo se nunca revisado
+             */
+            due_in_days: number | null;
         };
         /**
          * TermStatus
@@ -2112,6 +2259,33 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
+            };
+        };
+    };
+    "terms-counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TermCountsResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -3761,6 +3935,71 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "progress-read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProgressResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "progress-calendar": {
+        parameters: {
+            query: {
+                month: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

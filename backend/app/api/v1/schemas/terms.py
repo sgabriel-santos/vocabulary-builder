@@ -162,6 +162,20 @@ class TermListItemResponse(BaseModel):
     review: TermReviewBadge | None = Field(description="Nulo quando o termo não tem cartão")
 
 
+class TermCountsResponse(BaseModel):
+    total: int
+    new: int
+    learning: int
+    review: int
+    mastered: int
+    leech: int
+    suspended: int
+    processing: int
+    failed: int
+    unrecognized: int
+    merge_pending: int
+
+
 class TermPageResponse(BaseModel):
     items: list[TermListItemResponse]
     total: int

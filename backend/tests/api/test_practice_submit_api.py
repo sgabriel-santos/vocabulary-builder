@@ -19,12 +19,14 @@ from app.adapters.db.models import (
     PracticeRoundTerm,
     ProviderCallLog,
     ReviewLog,
+    StudyDay,
     Term,
     User,
 )
 from app.api.deps import audio_storage, practice_llm_provider, practice_tts_provider
 from app.domain.enrichment import ProviderOperation
 from app.domain.review import Phase
+from app.domain.terms import TermStatus
 from app.ports.llm import LLMConfigError, LLMResult
 from tests.factories import (
     make_call_log,
@@ -119,6 +121,51 @@ async def _submit(client: AsyncClient, payload: dict[str, Any]) -> dict[str, Any
 
 async def _count(db: AsyncSession, model: type) -> int:
     return await db.scalar(select(func.count()).select_from(model)) or 0
+
+
+async def _study_counts(db: AsyncSession) -> list[int]:
+    return list(await db.scalars(select(StudyDay.activity_count)))
+
+
+async def test_evaluated_sentence_marks_the_day_and_resubmitting_adds_up(
+    auth_client: AsyncClient, db_session: AsyncSession, user: User, llm: FakeLLMProvider
+) -> None:
+    term = await _eligible(db_session, user, "give up")
+    llm.add(_response(1), _response(1))
+
+    first = await _submit(auth_client, {"term_ids": [str(term.id)], "text": "I gived up."})
+    assert await _study_counts(db_session) == [1]
+    await _submit(auth_client, {"round_id": first["round_id"], "text": "I gave up."})
+    assert await _study_counts(db_session) == [2]
+
+    deleted = await auth_client.delete(f"/api/v1/practice/rounds/{first['round_id']}")
+    assert deleted.status_code == 204
+    assert await _study_counts(db_session) == [2]
+
+
+async def test_undoing_a_grade_keeps_the_day_of_an_evaluated_sentence(
+    auth_client: AsyncClient, db_session: AsyncSession, user: User, llm: FakeLLMProvider
+) -> None:
+    term = await _eligible(db_session, user, "give up")
+    term.status = TermStatus.READY
+    await make_enrichment(db_session, term)
+    card = await db_session.scalar(select(Card).where(Card.term_id == term.id))
+    assert card is not None
+    llm.add(_response(1))
+
+    graded = await auth_client.post(
+        f"/api/v1/cards/{card.id}/reviews",
+        json={"rating": "good", "duration_ms": 1000, "version": card.version},
+    )
+    assert graded.status_code == 200, graded.text
+    await _submit(auth_client, {"term_ids": [str(term.id)], "text": "I gave up."})
+    assert await _study_counts(db_session) == [2]
+
+    review_id = graded.json()["review_id"]
+    undone = await auth_client.post(f"/api/v1/reviews/{review_id}/undo", json={})
+    assert undone.status_code == 200, undone.text
+
+    assert await _study_counts(db_session) == [1]
 
 
 async def _nothing_saved(db: AsyncSession) -> bool:
@@ -370,6 +417,7 @@ async def test_evaluation_failure_saves_nothing_but_the_call_log(
     assert response.status_code == 503
     assert _error(response) == {"code": "evaluation_unavailable"}
     assert await _nothing_saved(db_session)
+    assert await _study_counts(db_session) == []
     operations = await db_session.scalars(select(ProviderCallLog.operation))
     assert list(operations) == [ProviderOperation.EVALUATE_SENTENCE]
 

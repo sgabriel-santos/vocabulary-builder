@@ -44,3 +44,12 @@ A escada de exercícios ([FRD](../exercise-ladder/frd-exercise-ladder.md)) põe 
 - **Resposta só no servidor:** a sessão entrega só a frente do exercício. A resposta, o verso, o resultado e a nota sugerida vêm de `POST /cards/{id}/exercise/reveal`; a dica da lacuna, de `POST /cards/{id}/exercise/hint`. Nenhum dos dois grava nada. Se o exercício recalculado não for o que o cliente respondeu (enriquecimento editado, material trocado), a resposta é `409 exercise_stale`.
 - **A nota sugerida é recalculada ao gravar** (a mesma correção do `reveal`), e a nota do usuário prevalece. A nota **nunca é recusada por causa do material**: se ele sumiu entre a resposta e a nota, ela é gravada sem sugestão. `review_logs` passa a guardar o exercício apresentado, a troca para reconhecimento, a resposta, a sugestão, a dica e a frase de lacuna.
 - **Desfazer reapresenta o mesmo exercício:** as opções da múltipla escolha são embaralhadas com a semente do fuzz, e a frase de lacuna usada volta a ser não usada (a lacuna usa sempre a mais antiga pronta).
+
+## Atualização (repaginação, 2026-12-22)
+
+A meta do dia ([FRD da repaginação](../redesign/frd-redesign.md), RN-005) usa a mesma sessão recalculada, sem estado novo no servidor:
+
+- **Meta derivada na leitura** (`day_goal`): cartões distintos da fila do modo normal, já feitos e restantes, por idioma. Vem em `summary.goal` e não depende de `extend`. Um cartão que ainda volta em minutos conta como restante. `summary.total` não deve ser somado aos `done_*`, porque inclui cartões que já receberam nota e ainda voltam.
+- **`review_logs.beyond_goal`** marca, ao gravar, a nota de um cartão que só apareceu por causa de "Continuar revisando"; depois da nota não há como distingui-lo de um cartão da meta. O cartão com alguma nota assim no dia fica fora da meta, inclusive quando volta em minutos. A verificação só roda com `extend`, sem custo na sessão normal.
+- **Novos depois dos extras:** se houve extra hoje, a sessão normal não oferece mais cartões novos até o dia seguinte; eles seguem em "Continuar revisando", como extras. Sem isso, zerar as vencidas liberaria os novos e reabriria uma meta já cumprida. Ajusta a RN-009 da E3. Desfazer o único extra do dia libera os novos de novo.
+- **Dias estudados** são a exceção ao "derivar na leitura": ficam gravados em `study_days` ([ADR 0020](0020-study-days-recorded.md)).

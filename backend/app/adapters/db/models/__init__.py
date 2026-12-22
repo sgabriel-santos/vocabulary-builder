@@ -9,6 +9,7 @@ from app.adapters.db.models.practice import PracticeAttempt, PracticeRound, Prac
 from app.adapters.db.models.provider_call_log import ProviderCallLog
 from app.adapters.db.models.review_log import ReviewLog
 from app.adapters.db.models.session import UserSession
+from app.adapters.db.models.study_day import StudyDay
 from app.adapters.db.models.term import Term
 from app.adapters.db.models.term_enrichment import TermEnrichment
 from app.adapters.db.models.user import User
@@ -26,6 +27,7 @@ __all__ = [
     "PracticeRoundTerm",
     "ProviderCallLog",
     "ReviewLog",
+    "StudyDay",
     "Term",
     "TermDistractors",
     "TermEnrichment",

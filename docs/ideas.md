@@ -16,6 +16,11 @@ Caderno de ideias que surgiram durante o desenvolvimento e que **ainda não faze
 | [I-06](#i-06--troca-da-voz-do-áudio) | Troca da voz do áudio | Em incubação |
 | [I-07](#i-07--detecção-do-idioma-na-captura) | Detecção do idioma na captura | Em incubação |
 | [I-08](#i-08--treino-livre-de-exercícios) | Treino livre de exercícios | Em incubação |
+| [I-09](#i-09--mascote) | Mascote | Em incubação |
+| [I-10](#i-10--fala-gravada-em-vídeo-com-feedback) | Fala gravada em vídeo com feedback | Em incubação |
+| [I-11](#i-11--captura-escrevendo-em-português) | Captura escrevendo em português | Em incubação (próximo ciclo, depois da repaginação) |
+| [I-12](#i-12--adicionar-termo-a-partir-da-frase-na-revisão) | Adicionar termo a partir da frase na revisão | Em incubação |
+| [I-13](#i-13--cadastro-com-o-google-e-recuperação-de-senha) | Cadastro com o Google e recuperação de senha | Em incubação |
 
 ---
 
@@ -250,3 +255,106 @@ Na aba "Praticar", oferecer os exercícios da escada da revisão (múltipla esco
 - O treino livre afeta o FSRS ou é só prática (como a F-20)?
 - O sorteio reaproveita o da F-20 (pesos por estado de domínio)?
 - Reaproveita o material gerado para a revisão ou gera material próprio (custo)?
+
+## I-09 — Mascote
+
+**Registrada em:** 2026-12-21 · **Status:** em incubação
+
+### Ideia
+
+Um mascote para o app, como a coruja do Duolingo: presente na tela inicial, nas comemorações ao fim da sessão e na marca (ícone, landing page, vídeos curtos).
+
+### Motivação
+
+- A repaginação busca uma identidade "meio-termo": alegre na tela inicial e nas comemorações, sóbria durante a revisão. Um mascote reforça a parte alegre e a motivação para voltar (junto com a ofensiva da F-12).
+- Ficou fora da primeira versão da identidade (2026-12-21) para não depender de ilustrações; a identidade começa só com logo, cor e tipografia, deixando espaço para o mascote.
+
+### Para discutir ao retomar
+
+- Quem produz as ilustrações e como manter a consistência entre poses e estados (comemorando, triste, dormindo)?
+- Um mascote para os dois idiomas ou uma variação por idioma?
+- Onde ele aparece sem atrapalhar a revisão, que deve continuar sóbria?
+
+## I-10 — Fala gravada em vídeo com feedback
+
+**Registrada em:** 2026-12-21 · **Status:** em incubação
+
+### Ideia
+
+O usuário se grava em vídeo falando, no idioma que estuda, sobre um assunto (proposto pelo app ou livre), anexa o vídeo na plataforma e recebe um feedback: como se expressou, vocabulário, gramática, naturalidade e pronúncia.
+
+### Motivação
+
+- Fecha o ciclo do app: os termos entram pela captura (inclusive de vídeos do YouTube, F-17) e voltam como produção do próprio usuário, por escrito (F-20 e diário, F-18) e falada.
+- Falar sobre um tema por alguns minutos treina a fluência, o que a revisão e a prática de frases curtas não cobrem.
+- Lembrada na discussão do nome e da identidade (2026-12-21): o app não deve ficar limitado ao áudio de referência.
+
+### Para discutir ao retomar
+
+- É uma variação do diário por áudio da [F-18](project-overview.md) (gravação → transcrição → avaliação) ou uma funcionalidade própria? O que o vídeo acrescenta além do áudio (linguagem corporal, apresentação) e se a avaliação usa a imagem ou só a fala.
+- Armazenamento: vídeos são arquivos grandes; o [ADR 0018](adr/0018-audio-storage-vps-volume.md) prevê R2 quando houver arquivos grandes, e as gravações hoje ficam fora do backup.
+- Custo de transcrição e avaliação por minuto de fala, e limite diário.
+- Temas sugeridos pela IA incentivando o uso dos termos em aprendizado (como na F-18).
+
+## I-11 — Captura escrevendo em português
+
+**Registrada em:** 2026-12-22 · **Status:** em incubação (próximo ciclo, depois da repaginação)
+
+### Ideia
+
+Na captura, o usuário escreve o que quer dizer em português e o app sugere como se diz no idioma ativo. Ao escolher uma sugestão, ela vira o termo capturado, com o enriquecimento normal.
+
+### Motivação
+
+- Em 2026-12-22, em produção, o usuário quis adicionar "bom dia" em coreano sem saber escrever a palavra: precisou ir ao Google Tradutor e voltar ao app.
+- Vale para qualquer idioma em que o usuário ainda não domina a escrita (Hangul para iniciantes) e para termos que ele só conhece em português.
+
+### Para discutir ao retomar
+
+- **Várias opções, não uma tradução:** "bom dia" em coreano é 안녕하세요 (o cumprimento usado a qualquer hora) ou 좋은 아침이에요 (literal, pouco usado). A IA deve devolver 2–3 candidatos com explicação curta em pt-BR, nível de fala e romanização, e o usuário escolhe.
+- **Candidatos são expressões diferentes, não níveis de fala da mesma:** no coreano o enriquecimento já mostra a tabela de formas por nível de fala, então 안녕 (forma informal de 안녕하세요) não deve aparecer como candidato separado (observação do usuário sobre o mockup, 2026-12-22).
+- A escolha preenche só o campo do termo (a frase de contexto continua opcional) ou também sugere uma frase?
+- Uma chamada síncrona à IA na captura (o usuário espera a resposta), atrás do port `LLMProvider`, com custo no limite diário; prompt por idioma.
+- Registrar que o termo veio do português (origem da captura) para métricas ou para o modelo do aprendiz?
+- Na repaginação, o mockup da captura já reserva o lugar: o link "Não sabe escrever? Escreva em português" abaixo do campo do termo.
+
+## I-12 — Adicionar termo a partir da frase na revisão
+
+**Registrada em:** 2026-12-22 · **Status:** em incubação
+
+### Ideia
+
+No verso do cartão (e talvez no detalhe do termo), tocar numa palavra das frases de exemplo para adicioná-la como termo novo, já com a frase como contexto, sem sair da revisão.
+
+### Motivação
+
+- O usuário encontra palavras novas nas frases de exemplo enquanto revisa no celular; hoje copia cada uma e depois importa a lista pela captura (por isso a captura e a importação ficam no celular na repaginação).
+
+### Para discutir ao retomar
+
+- **Foco da revisão:** parar no meio da sessão para adicionar um termo pode atrapalhar (ponto levantado pelo usuário). Só vale se a captura for quase instantânea: tocar na palavra, confirmar e voltar ao cartão, sem formulário.
+- Alternativa sem interromper: marcar palavras durante a revisão e revisar a lista ao fim da sessão (como um "carrinho" de termos).
+- Selecionar expressões de várias palavras (phrasal verbs, 마음에 들다) e não só uma palavra.
+- A frase de exemplo vira a frase de contexto do novo termo?
+
+## I-13 — Cadastro com o Google e recuperação de senha
+
+**Registrada em:** 2026-12-22 · **Status:** em incubação
+
+### Ideia
+
+Na tela de login, permitir cadastrar-se com a conta do Google e recuperar a senha pelo link "Esqueci minha senha".
+
+### Motivação
+
+- Pedido do usuário ao desenhar o login da repaginação; o mockup já reserva o lugar dos dois.
+- Hoje a conta e a troca de senha dependem da linha de comando no servidor.
+
+### Para discutir ao retomar
+
+- **Muda o [ADR 0003](adr/0003-auth-password-server-side-sessions.md)**, que decidiu por contas criadas só pela CLI, sem cadastro público, e recuperação de senha também pela CLI. Precisa de um ADR novo.
+- **Quem pode se cadastrar:** o app é pessoal e cada conta gasta IA e áudio pagos. Lista de e-mails permitidos, convite ou cadastro aberto com limites?
+- **Google na PWA:** o ADR 0003 descartou o OAuth porque, no iOS, o redirecionamento autentica o navegador e não o app instalado. Os usuários atuais usam Android; testar lá.
+- **Conta existente:** o que fazer quando o e-mail do Google já tem conta com senha.
+- **Recuperação de senha:** exige um serviço de envio de e-mail (não existe hoje), link de uso único com validade curta e resposta igual para e-mail cadastrado ou não.
+- **Texto do botão:** "Continuar com o Google" serve para cadastrar e para entrar; "Cadastrar" só cobre o primeiro acesso.

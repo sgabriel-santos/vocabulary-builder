@@ -81,6 +81,7 @@ export function session(card: ReviewCard | null, summary: Partial<Summary> = {})
     summary: {
       ...emptySummary(),
       has_any_card: true,
+      goal: { done: 0, total: card ? 1 : 0, remaining: card ? 1 : 0, beyond: 0 },
       total: card ? 1 : 0,
       reviews: card ? 1 : 0,
       ...summary,
