@@ -1,14 +1,19 @@
 import { type QueryKey } from "@tanstack/react-query";
-import { act, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
+import type { ReactNode } from "react";
 
 import { useMergeTerm, useReprocessFailed } from "@/features/enrichment/useEnrichmentMutations";
 import { useSubmitAttempt } from "@/features/practice/useSubmitAttempt";
-import { reviewCard, session, TERM_ID } from "@/features/review/test-data";
+import { ReviewBlock } from "@/features/review/ReviewBlock";
+import { CARD_ID, reviewCard, session, TERM_ID } from "@/features/review/test-data";
 import { useReviewSession } from "@/features/review/useReviewSession";
+import { SettingsForm } from "@/features/settings/SettingsForm";
+import { BulkImport } from "@/features/terms/BulkImport";
 import { useCaptureTerm } from "@/features/terms/useCaptureTerm";
 import { useDeleteTerm, useUpdateTerm } from "@/features/terms/useTermMutations";
-import { http as apiHttp } from "@/test/handlers";
+import { defaultSettings, http as apiHttp } from "@/test/handlers";
 import { renderWithRouter } from "@/test/render";
 import { server } from "@/test/server";
 
@@ -29,7 +34,12 @@ async function mount<T>(useHook: () => T) {
     result.current = useHook();
     return null;
   }
-  const { queryClient } = await renderWithRouter(<Probe />);
+  const cache = await mountUi(<Probe />);
+  return { ...cache, hook: () => result.current as T };
+}
+
+async function mountUi(ui: ReactNode) {
+  const { queryClient } = await renderWithRouter(<>{ui}</>);
   // setQueryData também zera `isInvalidated`: semear de novo separa uma mutação da seguinte.
   function seed() {
     for (const key of Object.values(KEYS)) queryClient.setQueryData(key, {});
@@ -37,7 +47,6 @@ async function mount<T>(useHook: () => T) {
   seed();
   return {
     seed,
-    hook: () => result.current as T,
     invalidated: () =>
       (Object.keys(KEYS) as Name[]).filter(
         (name) => queryClient.getQueryState(KEYS[name])?.isInvalidated,
@@ -46,7 +55,7 @@ async function mount<T>(useHook: () => T) {
 }
 
 /** Os corpos não importam aqui: só o sucesso da mutação. */
-function succeed(method: "post" | "patch" | "delete", path: string, body: object = {}) {
+function succeed(method: "post" | "put" | "patch" | "delete", path: string, body: object = {}) {
   server.use(
     http[method](`http://localhost:5173${path}`, () =>
       method === "delete" ? new HttpResponse(null, { status: 204 }) : HttpResponse.json(body),
@@ -153,6 +162,73 @@ describe("invalidações", () => {
       const probe = await run();
       expect(probe.invalidated()).toEqual(["list", "counts"]);
     }
+  });
+
+  it("importar: lista e contagens", async () => {
+    const line = {
+      line: 1,
+      term: "give up",
+      context: null,
+      status: "new",
+      reason: null,
+      duplicate_in_batch: false,
+    };
+    succeed("post", "/api/v1/terms/bulk/preview", {
+      lines: [line],
+      totals: { new: 1, existing: 0, invalid: 0 },
+      source_url: null,
+      language: "en",
+    });
+    succeed("post", "/api/v1/terms/bulk", {
+      terms_created: 1,
+      occurrences_added: 0,
+      lines_ignored: 0,
+      language: "en",
+    });
+    const cache = await mountUi(<BulkImport />);
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText("Lista de termos"), "give up");
+    await user.click(screen.getByRole("button", { name: "Pré-visualizar" }));
+    const confirm = await screen.findByRole("button", { name: "Importar" });
+    expect(cache.invalidated()).toEqual([]);
+
+    await user.click(confirm);
+
+    await waitFor(() => {
+      expect(cache.invalidated()).toEqual(["list", "counts"]);
+    });
+  });
+
+  it("suspender pelo detalhe do termo: sessão, lista e contagens", async () => {
+    const review = {
+      card_id: CARD_ID,
+      version: 1,
+      mastery: "review" as const,
+      strength: 3,
+      suspended: false,
+      lapses: 0,
+      due_in_days: 2,
+    };
+    succeed("patch", "/api/v1/cards/:id", { ...review, suspended: true });
+    const cache = await mountUi(<ReviewBlock termId={TERM_ID} review={review} />);
+
+    await userEvent.setup().click(screen.getByRole("button", { name: "Suspender" }));
+
+    await waitFor(() => {
+      expect(cache.invalidated()).toEqual(["list", "counts", "extended"]);
+    });
+  });
+
+  it("salvar configurações: sessão, lista e contagens", async () => {
+    succeed("put", "/api/v1/settings", defaultSettings());
+    const cache = await mountUi(<SettingsForm />);
+    const save = await screen.findByRole("button", { name: "Salvar" });
+
+    await userEvent.setup().click(save);
+
+    await waitFor(() => {
+      expect(cache.invalidated()).toEqual(["list", "counts", "extended"]);
+    });
   });
 
   it("excluir: também a sessão", async () => {

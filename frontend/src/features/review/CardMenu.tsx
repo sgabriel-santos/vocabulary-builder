@@ -26,11 +26,11 @@ export function CardMenu({ open, onOpenChange, disabled, onHelp, onSuspend }: Ca
         <EllipsisIcon aria-hidden="true" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-auto min-w-60">
-        <DropdownMenuItem className="min-h-11 px-3" onClick={onHelp}>
+        <DropdownMenuItem className="px-3" onClick={onHelp}>
           <CircleHelpIcon aria-hidden="true" />
           {GRADE_HELP_TITLE}
         </DropdownMenuItem>
-        <DropdownMenuItem className="min-h-11 px-3" disabled={disabled} onClick={onSuspend}>
+        <DropdownMenuItem className="px-3" disabled={disabled} onClick={onSuspend}>
           <PauseIcon aria-hidden="true" />
           Suspender cartão
         </DropdownMenuItem>

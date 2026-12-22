@@ -34,10 +34,11 @@ function Stat({ value, label, accent }: { value: string; label: string; accent?:
 
 /** A ofensiva no título; sem ela (falha ou zero), a tela continua de pé (§6.12). */
 function Headline({ done }: { done: number }) {
-  const progress = useQuery(progressQueryOptions());
+  // A nota acabou de mudar a ofensiva: o valor em cache é o de antes dela.
+  const progress = useQuery({ ...progressQueryOptions(), refetchOnMount: "always" });
   const subtitle = `${cards(done)} hoje. Até amanhã.`;
 
-  if (progress.isPending) {
+  if (!progress.isFetchedAfterMount) {
     return (
       <div role="status" className="flex flex-col items-center gap-2">
         <span className="sr-only">Carregando…</span>
@@ -46,7 +47,7 @@ function Headline({ done }: { done: number }) {
       </div>
     );
   }
-  const streak = progress.data?.current_streak ?? 0;
+  const streak = progress.isError ? 0 : (progress.data?.current_streak ?? 0);
   return (
     <div className="flex flex-col gap-1.5">
       <h1 className="font-heading text-3xl font-bold lg:text-[2.625rem]">
@@ -78,7 +79,7 @@ export function SessionSummary({ summary }: { summary: Summary }) {
         <Stat value={String(done_new)} label={done_new === 1 ? "novo" : "novos"} />
         {answers_today > 0 && (
           <Stat
-            value={`${String(Math.round((correct_today / answers_today) * 100))}%`}
+            value={`${String(Math.round((100 * correct_today) / answers_today))}%`}
             label="acertos"
             accent
           />

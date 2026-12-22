@@ -602,7 +602,7 @@ O primeiro lote tem regra de negócio sensível, por isso o `--fix-medium`. O se
 - **Quadros:** `Main`, `Capturar`. **Dependências:** T-008. **Complexidade:** Média.
 - **Aceite:** RF-001, RN-009. `pnpm build` gera um `sw.js` sem nenhum recorte `ibm-plex-sans-kr-<número>`; nenhuma requisição a `fonts.googleapis.com`.
 - **Testes:** suíte existente verde. Teste de contraste dos pares texto/fundo dos tokens (função pura sobre os valores do CSS).
-- **Ajuste na implementação:** `build.assetsInlineLimit` não embute fontes: o Vite punha 13 recortes pequenos de Hangul em base64 no CSS. As fontes variáveis entram pelo `wght.css` do pacote, que traz também os outros alfabetos (baixados só se usados, mas pré-cacheados). `next-themes` foi removido com o `Toaster` claro. `font-ipa` só foi declarado; a aplicação fica com as telas (T-016 e T-022).
+- **Ajuste na implementação:** `build.assetsInlineLimit` não embute fontes: o Vite punha 13 recortes pequenos de Hangul em base64 no CSS. As fontes variáveis entram pelo `wght.css` do pacote, que traz também os outros alfabetos (baixados só se usados, mas pré-cacheados). `next-themes` foi removido com o `Toaster` claro. `font-ipa` só foi declarado; a aplicação fica com as telas (T-016 e T-022). Abas, itens de menu, interruptor e botão de fechar do diálogo têm área de toque de 44 px já no componente base, e a aba inativa usa `muted-foreground` (RN-009).
 
 #### T-010 — Logo, ícones e manifesto
 - **O que:** §6.11; `Logo` e `Wordmark`; `index.html`; manifesto.
@@ -646,7 +646,7 @@ O primeiro lote tem regra de negócio sensível, por isso o `--fix-medium`. O se
 - **Quadros:** `RevisaoFrente`, `RevisaoVerso`, `DesktopRevisaoFrente`, `DesktopRevisaoVerso`. **Dependências:** T-014. **Complexidade:** Alta.
 - **Aceite:** RF-004, RF-011, RF-012; critério 13.
 - **Testes:** fechar leva a `/`; progresso da meta e modo extras, inclusive um novo com `goal.beyond` em 0; faixa em cada fase; atalhos inalterados, inclusive com o menu ou o diálogo aberto (não dão nota); `<kbd>` só no desktop. Os casos de `ReviewSession.test.tsx` sobre nota, desfazer, áudio e teclado **mantêm o comportamento testado**; só mudam os seletores.
-- **Ajuste na implementação:** sem cartão logo ao abrir, a moldura já é a `NavFrame`, mas o conteúdo continua o `SessionSummary` até os estados vazios da T-018. `Sidebar` e `StreakMiniCard` consultam a sessão com `retryOnMount: false`: sem isso, a `NavFrame` do estado de erro refazia a consulta ao montar e a tela alternava de moldura sem parar. Os atalhos também ignoram teclas vindas de menu ou diálogo. A barra de progresso é própria do `FocusFrame` (a `GoalBar` tem rótulo).
+- **Ajuste na implementação:** sem cartão logo ao abrir, a moldura já é a `NavFrame`, mas o conteúdo continua o `SessionSummary` até os estados vazios da T-018. `Sidebar` e `StreakMiniCard` consultam a sessão com `retryOnMount: false`: sem isso, a `NavFrame` do estado de erro refazia a consulta ao montar e a tela alternava de moldura sem parar. Os atalhos também ignoram teclas vindas de menu ou diálogo. A barra de progresso é própria do `FocusFrame` (a `GoalBar` tem rótulo). A `ActionBand` sobe com o teclado virtual (`useKeyboardInset`), porque no Chrome do Android ele cobre o que é fixo no rodapé; `interactive-widget` no viewport foi descartado porque também ergueria a barra de navegação nas telas com formulário. Em `/review`, os avisos ficam a 108 px da borda, também no desktop, para não cobrir as notas.
 
 #### T-016 — Exercícios e verso
 - **O que:** `CardFront`, `CardBack`, múltipla escolha, escuta, lacuna e resultado no visual novo. Resultado sempre com ícone e texto; termo com `highlight`; IPA com `font-ipa`.
@@ -667,7 +667,7 @@ O primeiro lote tem regra de negócio sensível, por isso o `--fix-medium`. O se
 - **Quadros:** `FimSessao`, `RevisaoVazia`, `RevisaoEmDia`, `RevisaoLimite`. **Dependências:** T-013, T-015. **Complexidade:** Média.
 - **Aceite:** RF-010, RF-024, RN-006.
 - **Testes:** resumo só depois de uma nota nesta visita; % arredondada e ausente sem respostas; falha do progresso não derruba o resumo; desfazer continua no resumo; três estados vazios com as ações do FRD §7.1.
-- **Ajuste na implementação:** o texto do limite não cita o número de revisões nem "vencidos" (`goal.beyond` pode incluir novos, D6). No fim da sessão, o total de cartões (`done_reviews + done_new`) vai no subtítulo, e os blocos "revisões" e "novos" seguem o quadro; os botões ficam no fluxo da página, sem faixa fixa. `EmptyState` ganhou `badge`.
+- **Ajuste na implementação:** o texto do limite não cita o número de revisões nem "vencidos" (`goal.beyond` pode incluir novos, D6). No fim da sessão, o total de cartões (`done_reviews + done_new`) vai no subtítulo, e os blocos "revisões" e "novos" seguem o quadro; os botões ficam no fluxo da página, sem faixa fixa. `EmptyState` ganhou `badge`. A ofensiva do título é sempre buscada de novo ao abrir o resumo, com esqueleto até chegar: a do cache é a de antes da nota.
 
 #### T-019 — Tela Ofensiva
 - **O que:** `StreakScreen` e `StreakCalendar` (§6.12); aritmética de mês em `month.ts`, com strings `YYYY-MM`, sem `Date` local.

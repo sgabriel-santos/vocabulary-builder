@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 
@@ -70,6 +70,48 @@ describe("HomeScreen", () => {
       await screen.findByRole("heading", { name: "Preparando seus primeiros cartões" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Ver termos" })).toHaveAttribute("href", "/terms");
+  });
+
+  it("os primeiros cartões aparecem sozinhos e as consultas param", async () => {
+    // Só os intervalos: o MSW e o Testing Library precisam dos outros timers reais.
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const requests = { session: 0, counts: 0 };
+    let ready = false;
+    server.use(
+      http.get("/api/v1/review/session", ({ response }) => {
+        requests.session += 1;
+        return response(200).json(
+          ready ? withGoal(3, 0, 3) : session(null, { has_any_card: false }),
+        );
+      }),
+      http.get("/api/v1/terms/counts", ({ response }) => {
+        requests.counts += 1;
+        return response(200).json({ ...NO_COUNTS, total: 3, processing: ready ? 0 : 1 });
+      }),
+    );
+    await renderWithRouter(<HomeScreen />);
+    await screen.findByRole("heading", { name: "Preparando seus primeiros cartões" });
+    expect(requests).toEqual({ session: 1, counts: 1 });
+
+    await act(() => vi.advanceTimersByTimeAsync(3_000));
+    await vi.waitFor(() => {
+      expect(requests).toEqual({ session: 2, counts: 2 });
+    });
+
+    ready = true;
+    await act(() => vi.advanceTimersByTimeAsync(3_000));
+    expect(await screen.findByRole("link", { name: "Revisar · 3 cartões" })).toBeInTheDocument();
+    await vi.waitFor(() => {
+      expect(requests.counts).toBe(3);
+    });
+
+    const settled = { ...requests };
+    await act(() => vi.advanceTimersByTimeAsync(9_000));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(requests).toEqual(settled);
   });
 
   it("em andamento mostra a barra, o botão de revisar e o atalho da prática", async () => {

@@ -90,6 +90,28 @@ describe("StreakScreen", () => {
     expect(next()).toBeEnabled();
   });
 
+  it.each([
+    ["celular", () => undefined],
+    ["desktop", mockDesktop],
+  ])("mantém o foco no botão ao trocar de mês (%s)", async (_, setWidth) => {
+    setWidth();
+    serve("2026-08-15");
+    const user = await open();
+    await month("Dezembro 2026");
+    previous().focus();
+
+    await user.keyboard("{Enter}");
+    expect(await month("Novembro 2026")).toBeInTheDocument();
+    expect(previous()).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(await month("Outubro 2026")).toBeInTheDocument();
+
+    next().focus();
+    await user.keyboard("{Enter}");
+    expect(await month("Novembro 2026")).toBeInTheDocument();
+    expect(next()).toHaveFocus();
+  });
+
   it("no desktop mostra dois meses", async () => {
     mockDesktop();
     serve();

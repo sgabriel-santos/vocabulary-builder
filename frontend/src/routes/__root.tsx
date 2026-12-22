@@ -1,5 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { createRootRouteWithContext, Outlet } from "@tanstack/react-router";
+import { createRootRouteWithContext, Outlet, useLocation } from "@tanstack/react-router";
 
 import { PwaUpdatePrompt } from "@/components/PwaUpdatePrompt";
 import { Toaster } from "@/components/ui/sonner";
@@ -14,8 +14,10 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 });
 
 function RootLayout() {
-  // No celular, os avisos sobem acima da barra de navegação (72 px).
-  const bottom = useIsDesktop() ? "24px" : "88px";
+  const isDesktop = useIsDesktop();
+  const isReview = useLocation({ select: ({ pathname }) => pathname === "/review" });
+  // Acima da faixa de notas (até 93 px) ou, no celular, da barra de navegação (72 px).
+  const bottom = isReview ? "108px" : isDesktop ? "24px" : "88px";
 
   return (
     <>

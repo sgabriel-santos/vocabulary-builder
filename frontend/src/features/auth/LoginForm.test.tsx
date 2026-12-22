@@ -68,9 +68,18 @@ describe("LoginForm", () => {
   });
 
   it("mostra e esconde a senha sem perder o foco nem enviar", async () => {
+    let requests = 0;
+    server.use(
+      http.post("/api/v1/auth/login", ({ response }) => {
+        requests += 1;
+        return response(204).empty();
+      }),
+    );
     const user = userEvent.setup();
     const onLoggedIn = vi.fn();
     renderWithQuery(<LoginForm onLoggedIn={onLoggedIn} />);
+    // Com os dois campos preenchidos, nada além do tipo do botão impediria o envio.
+    await user.type(screen.getByLabelText("E-mail"), "dev@example.com");
     const password = screen.getByLabelText("Senha");
     await user.type(password, "segredo");
 
@@ -82,8 +91,13 @@ describe("LoginForm", () => {
     await user.click(screen.getByRole("button", { name: "Esconder senha", pressed: true }));
 
     expect(password).toHaveAttribute("type", "password");
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(onLoggedIn).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Entrar" }));
+    await vi.waitFor(() => {
+      expect(onLoggedIn).toHaveBeenCalledOnce();
+    });
+    expect(requests).toBe(1);
   });
 
   it("não oferece recuperação de senha nem cadastro com o Google", () => {

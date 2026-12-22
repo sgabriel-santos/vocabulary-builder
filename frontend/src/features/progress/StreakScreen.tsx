@@ -48,11 +48,12 @@ function Calendars({ today, first }: { today: string; first: string }) {
     },
   };
 
+  // `key` pela posição, não pelo mês: remontar ao navegar tiraria o foco do botão.
   return (
     <div className="flex flex-col gap-3.5 lg:grid lg:grid-cols-2 lg:items-start lg:gap-5">
       {pair && (
         <StreakCalendar
-          key={previousMonth}
+          key="left"
           month={previousMonth}
           today={today}
           previous={previous}
@@ -60,7 +61,7 @@ function Calendars({ today, first }: { today: string; first: string }) {
         />
       )}
       <StreakCalendar
-        key={month}
+        key="right"
         month={month}
         today={today}
         previous={pair ? null : previous}
