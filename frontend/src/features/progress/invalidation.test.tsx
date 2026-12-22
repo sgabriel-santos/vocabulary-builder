@@ -187,9 +187,9 @@ describe("invalidações", () => {
     });
     const cache = await mountUi(<BulkImport />);
     const user = userEvent.setup();
-    await user.type(screen.getByLabelText("Lista de termos"), "give up");
-    await user.click(screen.getByRole("button", { name: "Pré-visualizar" }));
-    const confirm = await screen.findByRole("button", { name: "Importar" });
+    await user.type(screen.getByLabelText("Termos, um por linha"), "give up");
+    await user.click(screen.getByRole("button", { name: "Pré-visualizar 1 termo" }));
+    const confirm = await screen.findByRole("button", { name: "Importar 1 termo" });
     expect(cache.invalidated()).toEqual([]);
 
     await user.click(confirm);

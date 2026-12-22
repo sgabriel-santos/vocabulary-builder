@@ -15,9 +15,17 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 
 function RootLayout() {
   const isDesktop = useIsDesktop();
-  const isReview = useLocation({ select: ({ pathname }) => pathname === "/review" });
-  // Acima da faixa de notas (até 93 px) ou, no celular, da barra de navegação (72 px).
-  const bottom = isReview ? "108px" : isDesktop ? "24px" : "88px";
+  const pathname = useLocation({ select: (location) => location.pathname });
+  // Acima da faixa de notas (até 93 px) ou, no celular, da barra de navegação (72 px) e, na
+  // captura, também do botão fixo (85 px).
+  const bottom =
+    pathname === "/review"
+      ? "108px"
+      : isDesktop
+        ? "24px"
+        : pathname === "/capture"
+          ? "170px"
+          : "88px";
 
   return (
     <>

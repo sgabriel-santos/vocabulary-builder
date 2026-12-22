@@ -726,11 +726,15 @@ O primeiro lote tem regra de negócio sensível, por isso o `--fix-medium`. O se
 - **Aceite:** RF-018, FRD §7.1.
 - **Testes:** abas; texto preservado; `?term` preenche e não salva; redirecionamentos nos dois layouts; sem link da I-11; IME mantido.
 
+> **Ajuste na implementação:** como no quadro, o voltar do celular é o "✕" (`PageHeader close`, rótulo "Fechar", título de 20 px), em vez da seta do §6.7. A barra inferior continua na captura (o quadro não a mostra; o §6.7 marca o "+" como item atual), o botão fixo fica acima dela e os avisos sobem também acima do botão. O link "Escreva em português" não aparece (I-11). Os redirecionamentos valem na navegação (`beforeLoad`): redimensionar a janela não troca de rota nem apaga o texto. Rótulos passaram aos dos quadros ("Frase em que apareceu", "Link da fonte", "Minuto", "Salvar termo").
+
 #### T-025 — Importação
 - **O que:** §6.9; duas colunas no desktop; erro de linhas abaixo do campo; "Importar *N* termos".
 - **Quadros:** `Importar`, `ImportarErro`, `DesktopImportar`. **Dependências:** T-024. **Complexidade:** Média.
 - **Aceite:** RF-019, FRD §7.2.
 - **Testes:** com temporizador falso: um pedido depois de 500 ms; resposta antiga ignorada; importar bloqueado enquanto a prévia não corresponde; 1.000 linhas passa e 1.001 não pede; linhas em branco não contam; falha mantém o texto; celular só pelo botão.
+
+> **Ajuste na implementação:** a prévia é uma query cuja chave é o corpo do pedido (no lugar do par `AbortController` e `seq` do §6.9, com o mesmo efeito). "Importar *N* termos" conta os novos, como no quadro `DesktopImportar`; só com termos existentes, o botão diz "Importar". Fora dos quadros: "repetido no lote" continua na linha; "Origem: …" só aparece quando o link salvo difere do digitado (o minuto é descartado) e substitui a explicação fixa sob o campo; as linhas perderam o número; no celular, que não tem quadro de prévia, ela aparece abaixo dos campos e o botão fixo passa a "Importar"; o resumo depois de importar ficou como estava.
 
 #### T-026 — Prática e avaliação
 - **O que:** cartões dos termos com ícones, campo maior, avisos, "Sortear outros", resumo "*X*/*Y* termos bem usados", selos com ícone, duas colunas no desktop. Remove `VERDICT_MARKS`.

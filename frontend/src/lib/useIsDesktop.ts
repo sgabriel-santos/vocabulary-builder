@@ -14,5 +14,9 @@ function useMediaQuery(query: string): boolean {
   return useSyncExternalStore(subscribe, () => window.matchMedia(query).matches);
 }
 
-export const useIsDesktop = () => useMediaQuery("(min-width: 1024px)");
+const DESKTOP_QUERY = "(min-width: 1024px)";
+
+export const useIsDesktop = () => useMediaQuery(DESKTOP_QUERY);
+/** Leitura única, para redirecionamentos feitos antes de montar a tela. */
+export const isDesktopViewport = () => window.matchMedia(DESKTOP_QUERY).matches;
 export const useIsWide = () => useMediaQuery("(min-width: 1280px)");
