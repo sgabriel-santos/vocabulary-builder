@@ -110,8 +110,12 @@ def card_strength(card: Card, settings: ReviewSettings) -> int:
     )
 
 
+def card_due_in_days(card: Card, now: datetime) -> int | None:
+    """Dias de Brasília até a próxima revisão: nulo se novo, negativo se atrasado."""
+    return None if card.reps == 0 else (business_date(card.due_at) - business_date(now)).days
+
+
 def card_review_view(card: Card, settings: ReviewSettings, now: datetime) -> CardReviewView:
-    due_in_days = None if card.reps == 0 else (business_date(card.due_at) - business_date(now)).days
     return CardReviewView(
         card_id=card.id,
         version=card.version,
@@ -119,7 +123,7 @@ def card_review_view(card: Card, settings: ReviewSettings, now: datetime) -> Car
         strength=card_strength(card, settings),
         suspended=card.suspended,
         lapses=card.lapses,
-        due_in_days=due_in_days,
+        due_in_days=card_due_in_days(card, now),
     )
 
 

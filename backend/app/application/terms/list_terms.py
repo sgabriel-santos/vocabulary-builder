@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.db.models import Card, Occurrence, Term, TermEnrichment
 from app.application.enrichment.budget import budget_status
-from app.application.review.cards import card_mastery, card_strength, mastery_sql
+from app.application.review.cards import card_due_in_days, card_mastery, card_strength, mastery_sql
 from app.application.review.dto import CardBadgeView
 from app.application.review.settings import get_global_review_settings
 from app.application.terms.dto import TermListItem, TermPage
@@ -23,7 +23,7 @@ MasteryFilter = Literal[
 
 # A proposta de fusão vale em qualquer status: reprocessar ou falhar não a descarta.
 _MERGE_PENDING = Term.merge_target_id.is_not(None)
-_STATUS_FILTERS: dict[StatusFilter, ColumnElement[bool] | None] = {
+STATUS_FILTERS: dict[StatusFilter, ColumnElement[bool] | None] = {
     "all": None,
     "ready": Term.status == TermStatus.READY,
     "processing": Term.status.in_([TermStatus.PENDING, TermStatus.ENRICHING]),
@@ -35,7 +35,7 @@ _STATUS_FILTERS: dict[StatusFilter, ColumnElement[bool] | None] = {
 _ESCAPE = "\\"
 
 
-def _mastery_filter(value: MasteryFilter, settings: ReviewSettings) -> ColumnElement[bool] | None:
+def mastery_filter(value: MasteryFilter, settings: ReviewSettings) -> ColumnElement[bool] | None:
     """RF-014: suspenso só aparece em "suspended"; os estados de domínio excluem suspensos."""
     if value == "all":
         return None
@@ -79,6 +79,7 @@ async def list_terms(
         .subquery()
     )
     count = func.coalesce(occ_stats.c.cnt, 0)
+    main_translation = TermEnrichment.payload["senses"][0]["translation_pt"].astext
     last_seen = func.coalesce(occ_stats.c.last, Term.created_at)
     base = (
         select(
@@ -88,7 +89,7 @@ async def list_terms(
             Term.status,
             Term.term_type,
             _MERGE_PENDING.label("merge_pending"),
-            TermEnrichment.payload["senses"][0]["translation_pt"].astext.label("main_translation"),
+            main_translation.label("main_translation"),
             count.label("cnt"),
             last_seen.label("last"),
             Card,
@@ -98,16 +99,17 @@ async def list_terms(
         .outerjoin(Card, (Card.term_id == Term.id) & (Card.skill == CardSkill.MEANING))
         .where(Term.user_id == user_id, Term.language == language)
     )
-    if (status_filter := _STATUS_FILTERS[status]) is not None:
+    if (status_filter := STATUS_FILTERS[status]) is not None:
         base = base.where(status_filter)
-    if (mastery_filter := _mastery_filter(mastery, settings)) is not None:
-        base = base.where(mastery_filter)
+    if (by_mastery := mastery_filter(mastery, settings)) is not None:
+        base = base.where(by_mastery)
 
     if needle := (q or "").strip():
         pattern = f"%{_escape_like(unify_quotes(needle))}%"
         base = base.where(
             or_(
                 _unified(Term.text).ilike(pattern, escape=_ESCAPE),
+                _unified(main_translation).ilike(pattern, escape=_ESCAPE),
                 _unified(Term.notes).ilike(pattern, escape=_ESCAPE),
                 # EXISTS (e não join): o termo aparece uma vez mesmo com várias ocorrências.
                 exists().where(
@@ -137,7 +139,7 @@ async def list_terms(
             term_type=row.term_type,
             main_translation=row.main_translation,
             merge_pending=row.merge_pending,
-            review=None if row.Card is None else _badge(row.Card, settings),
+            review=None if row.Card is None else _badge(row.Card, settings, now),
         )
         for row in rows
     ]
@@ -157,9 +159,10 @@ async def list_terms(
     )
 
 
-def _badge(card: Card, settings: ReviewSettings) -> CardBadgeView:
+def _badge(card: Card, settings: ReviewSettings, now: datetime) -> CardBadgeView:
     return CardBadgeView(
         mastery=card_mastery(card, settings),
         strength=card_strength(card, settings),
         suspended=card.suspended,
+        due_in_days=card_due_in_days(card, now),
     )

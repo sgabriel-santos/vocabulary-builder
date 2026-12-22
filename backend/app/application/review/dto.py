@@ -139,6 +139,7 @@ class CardBadgeView:
     mastery: Mastery
     strength: int
     suspended: bool
+    due_in_days: int | None
 
 
 @dataclass(frozen=True)

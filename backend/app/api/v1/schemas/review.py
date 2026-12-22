@@ -274,3 +274,6 @@ class TermReviewBadge(BaseModel):
     mastery: Mastery
     strength: int
     suspended: bool
+    due_in_days: int | None = Field(
+        description="Dias até a próxima revisão (negativo = atrasado); nulo se nunca revisado"
+    )
