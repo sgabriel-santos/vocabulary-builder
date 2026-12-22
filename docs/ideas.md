@@ -16,6 +16,8 @@ Caderno de ideias que surgiram durante o desenvolvimento e que **ainda não faze
 | [I-06](#i-06--troca-da-voz-do-áudio) | Troca da voz do áudio | Em incubação |
 | [I-07](#i-07--detecção-do-idioma-na-captura) | Detecção do idioma na captura | Em incubação |
 | [I-08](#i-08--treino-livre-de-exercícios) | Treino livre de exercícios | Em incubação |
+| [I-09](#i-09--mascote) | Mascote | Em incubação |
+| [I-10](#i-10--fala-gravada-em-vídeo-com-feedback) | Fala gravada em vídeo com feedback | Em incubação |
 
 ---
 
@@ -250,3 +252,43 @@ Na aba "Praticar", oferecer os exercícios da escada da revisão (múltipla esco
 - O treino livre afeta o FSRS ou é só prática (como a F-20)?
 - O sorteio reaproveita o da F-20 (pesos por estado de domínio)?
 - Reaproveita o material gerado para a revisão ou gera material próprio (custo)?
+
+## I-09 — Mascote
+
+**Registrada em:** 2026-12-21 · **Status:** em incubação
+
+### Ideia
+
+Um mascote para o app, como a coruja do Duolingo: presente na tela inicial, nas comemorações ao fim da sessão e na marca (ícone, landing page, vídeos curtos).
+
+### Motivação
+
+- A repaginação busca uma identidade "meio-termo": alegre na tela inicial e nas comemorações, sóbria durante a revisão. Um mascote reforça a parte alegre e a motivação para voltar (junto com a ofensiva da F-12).
+- Ficou fora da primeira versão da identidade (2026-12-21) para não depender de ilustrações; a identidade começa só com logo, cor e tipografia, deixando espaço para o mascote.
+
+### Para discutir ao retomar
+
+- Quem produz as ilustrações e como manter a consistência entre poses e estados (comemorando, triste, dormindo)?
+- Um mascote para os dois idiomas ou uma variação por idioma?
+- Onde ele aparece sem atrapalhar a revisão, que deve continuar sóbria?
+
+## I-10 — Fala gravada em vídeo com feedback
+
+**Registrada em:** 2026-12-21 · **Status:** em incubação
+
+### Ideia
+
+O usuário se grava em vídeo falando, no idioma que estuda, sobre um assunto (proposto pelo app ou livre), anexa o vídeo na plataforma e recebe um feedback: como se expressou, vocabulário, gramática, naturalidade e pronúncia.
+
+### Motivação
+
+- Fecha o ciclo do app: os termos entram pela captura (inclusive de vídeos do YouTube, F-17) e voltam como produção do próprio usuário, por escrito (F-20 e diário, F-18) e falada.
+- Falar sobre um tema por alguns minutos treina a fluência, o que a revisão e a prática de frases curtas não cobrem.
+- Lembrada na discussão do nome e da identidade (2026-12-21): o app não deve ficar limitado ao áudio de referência.
+
+### Para discutir ao retomar
+
+- É uma variação do diário por áudio da [F-18](project-overview.md) (gravação → transcrição → avaliação) ou uma funcionalidade própria? O que o vídeo acrescenta além do áudio (linguagem corporal, apresentação) e se a avaliação usa a imagem ou só a fala.
+- Armazenamento: vídeos são arquivos grandes; o [ADR 0018](adr/0018-audio-storage-vps-volume.md) prevê R2 quando houver arquivos grandes, e as gravações hoje ficam fora do backup.
+- Custo de transcrição e avaliação por minuto de fala, e limite diário.
+- Temas sugeridos pela IA incentivando o uso dos termos em aprendizado (como na F-18).

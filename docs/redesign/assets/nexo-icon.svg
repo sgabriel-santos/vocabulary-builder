@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Ícone do nexo" width="512" height="512" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#5B4BDB"/>
+<path d="M7 14a6 6 0 0 1 6-6h20a6 6 0 0 1 6 6v14a6 6 0 0 1-6 6H20l-7 6v-6.3A6 6 0 0 1 7 28z" fill="#FFFFFF"/>
+<text x="21.5" y="24.5" text-anchor="middle" font-family="'Space Grotesk',sans-serif" font-weight="700" font-size="21" fill="#5B4BDB">n</text>
+<path d="M58 32a6 6 0 0 0-6-6H31a6 6 0 0 0-6 6v14a6 6 0 0 0 6 6h13l7 6v-6.3a6 6 0 0 0 7-5.7z" fill="#FF7A59" stroke="#5B4BDB" stroke-width="2.5"/>
+<text x="41.5" y="46" text-anchor="middle" font-family="'IBM Plex Sans KR',sans-serif" font-weight="700" font-size="17" fill="#FFFFFF">넥</text></svg>
