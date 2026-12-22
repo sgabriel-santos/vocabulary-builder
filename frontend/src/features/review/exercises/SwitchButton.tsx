@@ -1,4 +1,4 @@
-import { RepeatIcon } from "lucide-react";
+import { ArrowLeftRightIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 
@@ -9,11 +9,11 @@ export function SwitchButton({ disabled, onSwitch }: { disabled: boolean; onSwit
     <Button
       type="button"
       variant="ghost"
-      className="text-primary hover:text-primary w-full"
+      className="text-primary hover:text-primary mx-auto flex gap-2 px-3 font-semibold lg:text-[0.9375rem]"
       disabled={disabled}
       onClick={onSwitch}
     >
-      <RepeatIcon aria-hidden="true" />
+      <ArrowLeftRightIcon aria-hidden="true" className="size-4.5" />
       {SWITCH_TO_RECOGNITION}
     </Button>
   );

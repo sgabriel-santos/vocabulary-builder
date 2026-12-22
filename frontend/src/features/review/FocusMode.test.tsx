@@ -190,7 +190,10 @@ describe("revisão em modo foco", () => {
 
     expect(await screen.findByRole("heading", { name: "Sessão concluída" })).toBeInTheDocument();
     expect(nav()).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Encerrar revisão" })).toBeInTheDocument();
+    // No resumo, a saída são os botões dele: do topo só resta o desfazer.
+    expect(screen.queryByRole("link", { name: "Encerrar revisão" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Voltar ao início" })).toHaveAttribute("href", "/");
   });
 
   it("erro ao carregar no desktop mantém o menu e não repete a consulta", async () => {

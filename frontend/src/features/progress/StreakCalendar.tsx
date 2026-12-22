@@ -22,11 +22,12 @@ function Step({ step, label, next }: { step: MonthStep; label: string; next?: bo
     <Button
       variant="ghost"
       size="icon"
+      className="disabled:opacity-35"
       aria-label={label}
       disabled={step.disabled}
       onClick={step.onClick}
     >
-      <Icon aria-hidden="true" className="size-5" />
+      <Icon aria-hidden="true" className="size-5.5" />
     </Button>
   );
 }
@@ -51,12 +52,12 @@ export function StreakCalendar({
   let body;
   if (calendar.data) {
     body = (
-      <div className="grid grid-cols-7 gap-y-1">
+      <div className="grid grid-cols-7 gap-y-2">
         {WEEKDAYS.map((letter, index) => (
           <span
             key={index}
             aria-hidden="true"
-            className="text-muted-foreground text-center text-xs font-bold"
+            className="text-muted-foreground pb-1 text-center text-xs font-bold"
           >
             {letter}
           </span>
@@ -84,20 +85,20 @@ export function StreakCalendar({
               data-linked-before={linkedBefore || undefined}
               data-linked-after={linkedAfter || undefined}
               style={index === 0 ? { gridColumnStart: column + 1 } : undefined}
-              className="relative flex h-10 items-center justify-center"
+              className="relative flex h-10 items-center justify-center lg:h-11"
             >
               {linkedBefore && <span className="bg-streak-soft absolute inset-y-0 left-0 w-1/2" />}
               {linkedAfter && <span className="bg-streak-soft absolute inset-y-0 right-0 w-1/2" />}
               <span
                 className={cn(
-                  "relative flex size-10 items-center justify-center rounded-full text-[0.9375rem]",
+                  "relative flex size-10 items-center justify-center rounded-full text-[0.9375rem] lg:size-11",
                   isStudied
                     ? cn(
                         "font-bold",
                         isToday ? "bg-coral text-foreground" : "bg-streak-soft text-streak-on-soft",
                       )
                     : isToday
-                      ? "border-streak border-2 border-dashed font-bold"
+                      ? "border-coral border-2 border-dashed font-bold"
                       : "text-muted-foreground",
                 )}
               >
@@ -136,11 +137,14 @@ export function StreakCalendar({
   }
 
   return (
-    <section aria-label={title} className="bg-card flex flex-col gap-2 rounded-xl border p-3.5">
+    <section
+      aria-label={title}
+      className="bg-card flex flex-col gap-2 rounded-xl border px-3.5 pt-3 pb-4.5"
+    >
       <div className="flex items-center justify-between gap-2">
         <Step step={previous} label="Mês anterior" />
         <div className="text-center">
-          <h2 className="font-heading text-lg font-bold">{title}</h2>
+          <h2 className="font-heading text-lg leading-tight font-bold">{title}</h2>
           {calendar.data && (
             <p className="text-muted-foreground text-[0.8125rem]">
               {dayCount(studied.size)} {studied.size === 1 ? "estudado" : "estudados"}

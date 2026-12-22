@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { FlameIcon } from "lucide-react";
 import { useState } from "react";
 
 import type { components } from "@/api/schema";
@@ -10,6 +9,7 @@ import { useIsDesktop } from "@/lib/useIsDesktop";
 
 import { addMonths, monthOf } from "./month";
 import { progressQueryOptions } from "./queries";
+import { StreakBadge } from "./StreakBadge";
 import { StreakCalendar } from "./StreakCalendar";
 import { days, streakText } from "./streak-text";
 
@@ -17,8 +17,8 @@ type Progress = components["schemas"]["ProgressResponse"];
 
 function Total({ value, label }: { value: number; label: string }) {
   return (
-    <div className="bg-card flex-1 rounded-xl border px-4 py-3.5">
-      <p className="font-heading text-2xl font-bold">{days(value)}</p>
+    <div className="bg-card min-w-0 flex-1 rounded-xl border px-4 py-3.5">
+      <p className="font-heading text-2xl leading-tight font-bold">{days(value)}</p>
       <p className="text-muted-foreground text-sm">{label}</p>
     </div>
   );
@@ -50,7 +50,7 @@ function Calendars({ today, first }: { today: string; first: string }) {
 
   // `key` pela posição, não pelo mês: remontar ao navegar tiraria o foco do botão.
   return (
-    <div className="flex flex-col gap-3.5 lg:grid lg:grid-cols-2 lg:items-start lg:gap-5">
+    <div className="flex flex-col gap-3.5 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4">
       {pair && (
         <StreakCalendar
           key="left"
@@ -77,14 +77,9 @@ function Content({ progress }: { progress: Progress }) {
 
   return (
     <>
-      <div className="flex flex-col gap-2.5 lg:flex-row lg:gap-5">
-        <div className="bg-card flex flex-1 items-center gap-3.5 rounded-xl border p-4.5">
-          <span
-            aria-hidden="true"
-            className="bg-streak-soft text-streak flex size-14 shrink-0 items-center justify-center rounded-xl"
-          >
-            <FlameIcon className="size-8" />
-          </span>
+      <div className="flex flex-col gap-3.5 lg:flex-row lg:gap-4">
+        <div className="bg-card flex items-center gap-3.5 rounded-xl border p-4.5 lg:flex-[1_1_20rem]">
+          <StreakBadge situation={situation} className="size-14 rounded-xl" />
           <div>
             <p className="font-heading text-[1.75rem] leading-tight font-bold">
               {days(current_streak)}
@@ -92,13 +87,13 @@ function Content({ progress }: { progress: Progress }) {
             <p className="text-muted-foreground text-[0.9375rem]">{support}</p>
           </div>
         </div>
-        <div className="flex flex-1 gap-2.5 lg:gap-5">
+        <div className="flex gap-2.5 lg:flex-[1_1_17.25rem] lg:gap-4">
           <Total value={best_streak} label="Recorde" />
           <Total value={total_days} label="Total estudado" />
         </div>
       </div>
       <Calendars today={today} first={monthOf(first_day ?? today)} />
-      <p className="text-muted-foreground text-center text-sm">
+      <p className="text-muted-foreground text-sm leading-[1.55]">
         Uma revisão ou uma prática já marca o dia, em qualquer idioma. O dia vira à meia-noite.
       </p>
     </>
@@ -126,8 +121,8 @@ export function StreakScreen() {
   }
 
   return (
-    <section className="flex flex-col gap-3.5 lg:gap-5">
-      <PageHeader title="Ofensiva" backTo="/" />
+    <section className="flex flex-col gap-3.5 lg:gap-4.5">
+      <PageHeader title="Ofensiva" backTo="/" desktopBack />
       {body}
     </section>
   );

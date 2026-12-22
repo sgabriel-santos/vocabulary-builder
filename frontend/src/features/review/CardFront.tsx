@@ -11,12 +11,15 @@ type Front = RecognitionCard["front"];
 
 function FrontSentence({ front, compact }: { front: NonNullable<Front>; compact: boolean }) {
   const parts = splitHighlight(front.text, front.highlight);
-  const className = cn("min-w-0 flex-1 leading-relaxed", compact ? "text-[0.9375rem]" : "text-lg");
+  const className = cn(
+    "min-w-0 flex-1 leading-[1.55]",
+    compact ? "text-[0.9375rem] lg:text-lg" : "text-[1.0625rem] lg:text-[1.3125rem]",
+  );
   if (!parts) return <p className={className}>{front.text}</p>;
   return (
     <p className={className}>
       {parts.before}
-      <mark className="bg-highlight rounded px-0.5 text-inherit">{parts.match}</mark>
+      <mark className="bg-highlight rounded-[4px] px-[3px] text-inherit">{parts.match}</mark>
       {parts.after}
     </p>
   );
@@ -40,8 +43,8 @@ export function CardFront({ term, front, onReveal }: CardFrontProps) {
     <>
       <div
         className={cn(
-          "bg-card relative w-full space-y-3 rounded-xl border text-left",
-          compact ? "p-4 lg:p-6" : "p-6",
+          "bg-card relative w-full space-y-3 rounded-xl border text-left lg:space-y-4.5",
+          compact ? "p-4 lg:px-7 lg:py-6.5" : "p-5.5 lg:px-10 lg:py-9",
         )}
       >
         {onReveal && (
@@ -52,11 +55,11 @@ export function CardFront({ term, front, onReveal }: CardFrontProps) {
             className="focus-visible:ring-ring/50 absolute inset-0 rounded-xl outline-none focus-visible:ring-3"
           />
         )}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5 lg:gap-3.5">
           <p
             className={cn(
-              "font-heading min-w-0 font-bold break-words",
-              compact ? "text-[1.625rem]" : "text-[2.125rem] leading-tight",
+              "font-heading min-w-0 leading-tight font-bold tracking-[-0.01em] break-words",
+              compact ? "text-[1.625rem] lg:text-[2.125rem]" : "text-[2.125rem] lg:text-5xl",
             )}
           >
             {term.text}
@@ -66,7 +69,7 @@ export function CardFront({ term, front, onReveal }: CardFrontProps) {
           </span>
         </div>
         {front && (
-          <div className="flex items-start gap-3">
+          <div className="flex items-start gap-2.5 lg:items-center">
             <FrontSentence front={front} compact={compact} />
             <span className="relative">
               <SentenceAudio audio={front.audio} label={front.text} />
@@ -74,7 +77,11 @@ export function CardFront({ term, front, onReveal }: CardFrontProps) {
           </div>
         )}
       </div>
-      {onReveal && <p className="text-muted-foreground text-center text-sm">{RECALL_HINT}</p>}
+      {onReveal && (
+        <p className="text-muted-foreground text-center text-sm lg:text-[0.9375rem]">
+          {RECALL_HINT}
+        </p>
+      )}
     </>
   );
 }

@@ -1,12 +1,13 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, type LinkProps } from "@tanstack/react-router";
-import { type LucideIcon, PencilIcon, UploadIcon } from "lucide-react";
+import { CheckIcon, ChevronRightIcon, type LucideIcon, UploadIcon } from "lucide-react";
 import { useEffect } from "react";
 
 import { $api } from "@/api/client";
 import type { components } from "@/api/schema";
 import { Notice } from "@/components/feedback/Notice";
 import { CardSkeleton } from "@/components/feedback/skeletons";
+import { PencilIcon } from "@/components/icons";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { loadTermCount } from "@/features/practice/term-count";
 import { GoalBar } from "@/features/progress/GoalBar";
@@ -56,14 +57,15 @@ function Shortcut({
     >
       <span
         aria-hidden="true"
-        className="bg-secondary text-primary flex size-10 shrink-0 items-center justify-center rounded-lg"
+        className="bg-secondary text-primary flex size-10 shrink-0 items-center justify-center rounded-[0.75rem]"
       >
         <Icon className="size-5" />
       </span>
-      <span>
+      <span className="min-w-0 flex-1">
         <span className="block text-[0.9375rem] font-bold">{title}</span>{" "}
         <span className="text-muted-foreground block text-sm">{text}</span>
       </span>
+      <ChevronRightIcon aria-hidden="true" className="text-muted-foreground size-5 shrink-0" />
     </Link>
   );
 }
@@ -72,9 +74,12 @@ function Shortcut({
 function Goal({ summary }: { summary: Summary }) {
   const isDesktop = useIsDesktop();
   const { done, total, remaining, beyond } = summary.goal;
-  const forecast = (
-    <p className="text-muted-foreground text-sm">
-      Amanhã: cerca de {cards(tomorrowCards(summary))}
+  const status = (title: string) => (
+    <p className="flex items-center gap-2 text-[0.9375rem]">
+      <CheckIcon aria-hidden="true" className="text-success-text size-5 shrink-0" strokeWidth={3} />
+      <span>
+        <b>{title}</b> <span>Amanhã: cerca de {cards(tomorrowCards(summary))}</span>
+      </span>
     </p>
   );
 
@@ -88,21 +93,16 @@ function Goal({ summary }: { summary: Summary }) {
   } else if (beyond > 0) {
     action = (
       <>
-        <div className="text-center">
-          <p className="font-heading text-lg font-bold">Limite de hoje atingido.</p>
-          {forecast}
-        </div>
+        {status("Limite de hoje atingido.")}
         <ContinueButton remaining={beyond} />
       </>
     );
   } else {
     action = (
       <>
-        <div className="text-center">
-          <p className="font-heading text-lg font-bold">Tudo em dia.</p>
-          {forecast}
-        </div>
+        {status("Tudo em dia.")}
         <Link to="/practice" className={buttonVariants({ size: "lg" })}>
+          <PencilIcon aria-hidden="true" />
           Praticar com {loadTermCount()} termos
         </Link>
       </>
@@ -112,10 +112,10 @@ function Goal({ summary }: { summary: Summary }) {
   return (
     <section
       aria-label="Meta de hoje"
-      className="lg:bg-card flex flex-col gap-3.5 lg:justify-between lg:rounded-xl lg:border lg:p-6"
+      className="lg:bg-card flex min-w-0 flex-col gap-3.5 lg:justify-between lg:gap-5 lg:rounded-xl lg:border lg:px-6 lg:py-5.5"
     >
       <GoalBar done={done} total={total} large={isDesktop} />
-      {action}
+      <div className="flex flex-col gap-3">{action}</div>
     </section>
   );
 }
@@ -213,7 +213,9 @@ export function HomeScreen() {
 
   return (
     <div className="flex flex-col gap-3.5 lg:gap-6">
-      <h1 className={isDesktop ? "font-heading text-[1.75rem] font-bold" : "sr-only"}>Início</h1>
+      <h1 className={isDesktop ? "font-heading text-[1.75rem] leading-tight font-bold" : "sr-only"}>
+        Início
+      </h1>
       {noTerms ? (
         <>
           <FirstSteps />
@@ -221,7 +223,7 @@ export function HomeScreen() {
         </>
       ) : (
         <>
-          <div className="flex flex-col gap-3.5 lg:grid lg:grid-cols-2 lg:items-stretch lg:gap-5">
+          <div className="flex flex-col gap-3.5 lg:grid lg:grid-cols-[380fr_320fr] lg:gap-5">
             {streak}
             {goal}
           </div>

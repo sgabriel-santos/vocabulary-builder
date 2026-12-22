@@ -23,14 +23,14 @@ export function NavFrame({ children }: { children: ReactNode }) {
       <div className="min-w-0 flex-1">
         <main
           className={cn(
-            "mx-auto max-w-260 pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))]",
+            "mx-auto",
             isDesktop
-              ? "py-6"
-              : "pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(72px+1.5rem+env(safe-area-inset-bottom))]",
+              ? "max-w-274 px-7 py-6"
+              : "max-w-260 pt-[calc(0.625rem+env(safe-area-inset-top))] pr-[max(1rem,env(safe-area-inset-right))] pb-[calc(72px+1.5rem+env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))]",
           )}
         >
           {!isDesktop && pathname === "/" && (
-            <header className="mb-3.5 flex items-center justify-between gap-2">
+            <header className="mb-3 flex items-center justify-between gap-2">
               <Wordmark />
               <div className="flex items-center gap-1">
                 <LanguageSwitcher />

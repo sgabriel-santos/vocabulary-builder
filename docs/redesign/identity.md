@@ -94,7 +94,7 @@ Cores que precisam ser distinguidas (acerto × erro, níveis das barras de forç
 
 - **Cantos arredondados:** 14 px em botões e campos; 18 px em cartões; 16/64 no ícone.
 - **Toque:** alvos de no mínimo 44 px. Ações principais do celular ficam embaixo, ao alcance do polegar (navegação inferior, botões de nota, "Mostrar resposta").
-- **Ícones de interface:** Lucide, em traço, como hoje.
+- **Ícones de interface:** Lucide, em traço. Chama, cartões e lápis usam o desenho dos mockups (`frontend/src/components/icons.tsx`).
 
 ## Tom
 

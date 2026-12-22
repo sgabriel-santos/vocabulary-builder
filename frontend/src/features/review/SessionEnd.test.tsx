@@ -75,7 +75,7 @@ describe("fim da sessão", () => {
     expect(
       await screen.findByRole("heading", { name: "12 dias de ofensiva!" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("Sessão concluída: 14 cartões hoje. Até amanhã.")).toBeInTheDocument();
+    expect(screen.getByText("Sessão concluída. Até amanhã.")).toBeInTheDocument();
     expect(screen.getByText("83%")).toBeInTheDocument();
     expect(screen.getByText("Meta de hoje batida")).toBeInTheDocument();
     expect(screen.getByText("14 de 14 cartões · amanhã: ~9")).toBeInTheDocument();
@@ -163,7 +163,7 @@ describe("Revisar sem cartão ao abrir", () => {
 
     expect(await screen.findByRole("heading", { name: "Tudo em dia!" })).toBeInTheDocument();
     expect(
-      screen.getByText("Você já fez os 14 cartões de hoje. Amanhã: cerca de 9 cartões."),
+      screen.getByText("Você já fez os 14 cartões de hoje. Amanhã voltam cerca de 9."),
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Praticar com frases" })).toHaveAttribute(
       "href",

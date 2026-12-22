@@ -4,11 +4,12 @@ import { ChevronRightIcon } from "lucide-react";
 import type { components } from "@/api/schema";
 import { SentenceAudio } from "@/features/audio/SentenceAudio";
 import {
-  PRONUNCIATION_LABELS,
+  PRONUNCIATION_SHORT_LABELS,
   SPEECH_FORM_LABELS,
   SPEECH_FORM_LEVELS,
   SPEECH_LEVEL_LABELS,
 } from "@/features/languages/languages";
+import { useIsDesktop } from "@/lib/useIsDesktop";
 import { cn } from "@/lib/utils";
 
 import { REPROCESS_HINT } from "./labels";
@@ -17,26 +18,43 @@ import type { RecognitionCard } from "./session-query";
 
 type BackSense = components["schemas"]["BackSense"];
 
-function Sense({ sense, highlighted = false }: { sense: BackSense; highlighted?: boolean }) {
+function Sense({
+  sense,
+  highlighted = false,
+  sentenceTranslation,
+}: {
+  sense: BackSense;
+  highlighted?: boolean;
+  /** Tradução da frase da frente, no mesmo bloco do sentido dela. */
+  sentenceTranslation?: string | null;
+}) {
   return (
     <div
-      className={cn("space-y-1.5 rounded-xl p-4", highlighted ? "bg-secondary" : "bg-card border")}
+      className={cn(
+        "space-y-1.5 rounded-xl p-4",
+        highlighted ? "bg-secondary lg:space-y-2.5 lg:px-7 lg:py-6.5" : "bg-card border",
+      )}
     >
       <p
         className={cn(
-          "text-xs font-bold tracking-wider uppercase",
-          highlighted ? "text-primary-strong" : "text-muted-foreground",
+          "text-xs font-bold tracking-[0.06em] uppercase lg:text-[0.8125rem]",
+          highlighted ? "text-primary" : "text-muted-foreground",
         )}
       >
         {sense.part_of_speech}
         {highlighted && " · sentido da frase"}
       </p>
       {highlighted && (
-        <p className="font-heading text-[1.375rem] leading-tight font-bold">
+        <p className="font-heading text-[1.375rem] leading-tight font-bold lg:text-3xl">
           {sense.translation_pt}
         </p>
       )}
-      <p className="text-[0.9375rem] leading-normal">{sense.definition}</p>
+      <p className={cn("text-[0.9375rem] leading-normal", highlighted && "lg:text-[1.0625rem]")}>
+        {sense.definition}
+      </p>
+      {sentenceTranslation && (
+        <p className="text-muted-foreground text-sm lg:text-[0.9375rem]">{sentenceTranslation}</p>
+      )}
       {!highlighted && <p className="text-muted-foreground text-sm">{sense.translation_pt}</p>}
       {sense.example && (
         <div className="flex items-start gap-3 pt-1">
@@ -68,23 +86,53 @@ export function CardBack({ term, back, leech, busy, onSuspend }: CardBackProps) 
   const hasHighlight = back.highlighted_sense !== null && back.senses.length > 0;
   const [first, ...rest] = back.senses;
   const others = hasHighlight ? rest : back.senses;
+  const isDesktop = useIsDesktop();
+  const detailLink = (
+    <Link
+      to="/terms/$termId"
+      params={{ termId: term.id }}
+      className={cn(
+        "focus-visible:ring-ring/50 flex items-center text-[0.9375rem] outline-none focus-visible:ring-3",
+        isDesktop
+          ? "text-primary ml-auto min-h-11 gap-1.5 rounded-lg font-bold"
+          : "bg-card min-h-13 justify-between gap-2 rounded-xl border px-4 font-semibold",
+      )}
+    >
+      Ver termo completo
+      <ChevronRightIcon
+        aria-hidden="true"
+        className={isDesktop ? "size-4.5" : "text-muted-foreground size-5"}
+      />
+    </Link>
+  );
 
   return (
-    <div className="space-y-4">
-      {hasHighlight && first && <Sense sense={first} highlighted />}
-      {(Boolean(term.pronunciation) || term.speech_level !== null) && (
-        <p className="flex flex-wrap items-center gap-2 text-sm">
-          {term.pronunciation && (
-            <span>
-              <span className="text-muted-foreground">{PRONUNCIATION_LABELS[term.language]}: </span>
-              <span className="font-ipa text-[0.9375rem]">{term.pronunciation}</span>
-            </span>
-          )}
-          {term.speech_level && (
-            <span className="text-muted-foreground">{SPEECH_LEVEL_LABELS[term.speech_level]}</span>
-          )}
-        </p>
+    <div className="space-y-3 lg:space-y-4.5">
+      {hasHighlight && first && (
+        <Sense sense={first} highlighted sentenceTranslation={back.sentence_translation} />
       )}
+      <div className="flex flex-wrap items-center justify-between gap-3 empty:hidden">
+        {(Boolean(term.pronunciation) || term.speech_level !== null) && (
+          <p className="flex flex-wrap items-center gap-2 text-sm lg:text-[0.9375rem]">
+            {term.pronunciation && (
+              <span>
+                <span className="text-muted-foreground">
+                  {PRONUNCIATION_SHORT_LABELS[term.language]}
+                </span>{" "}
+                <span className="font-ipa ml-1 text-[0.9375rem] lg:text-base">
+                  {term.pronunciation}
+                </span>
+              </span>
+            )}
+            {term.speech_level && (
+              <span className="text-muted-foreground">
+                {SPEECH_LEVEL_LABELS[term.speech_level]}
+              </span>
+            )}
+          </p>
+        )}
+        {isDesktop && detailLink}
+      </div>
       {term.speech_forms && (
         <p className="flex flex-wrap gap-x-3 gap-y-1 text-sm" aria-label="Formas por nível de fala">
           {SPEECH_FORM_LEVELS.map((level) => (
@@ -95,7 +143,7 @@ export function CardBack({ term, back, leech, busy, onSuspend }: CardBackProps) 
           ))}
         </p>
       )}
-      {back.sentence_translation && (
+      {!hasHighlight && back.sentence_translation && (
         <p className="text-muted-foreground">{back.sentence_translation}</p>
       )}
       {back.reprocess_hint && (
@@ -116,14 +164,7 @@ export function CardBack({ term, back, leech, busy, onSuspend }: CardBackProps) 
       {leech && (
         <LeechNotice termId={term.id} lapses={leech.lapses} disabled={busy} onSuspend={onSuspend} />
       )}
-      <Link
-        to="/terms/$termId"
-        params={{ termId: term.id }}
-        className="bg-card focus-visible:ring-ring/50 flex min-h-13 items-center justify-between gap-2 rounded-xl border px-4 text-[0.9375rem] font-semibold outline-none focus-visible:ring-3"
-      >
-        Ver detalhe do termo
-        <ChevronRightIcon aria-hidden="true" className="text-muted-foreground size-5" />
-      </Link>
+      {!isDesktop && detailLink}
     </div>
   );
 }

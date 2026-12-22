@@ -21,11 +21,11 @@ export function VocabularyCounts({ counts }: { counts: Counts }) {
   return (
     <section aria-labelledby="vocabulary-title" className="flex flex-col gap-2 lg:gap-3">
       <div className="flex items-baseline justify-between gap-2">
-        <h2 id="vocabulary-title" className="font-heading font-bold lg:text-lg">
+        <h2 id="vocabulary-title" className="lg:font-heading text-sm font-bold lg:text-lg">
           Seu vocabulário
         </h2>
         {isDesktop ? (
-          <Link to="/terms" className="text-primary text-sm font-bold hover:underline">
+          <Link to="/terms" className="text-primary text-sm font-bold underline underline-offset-2">
             {counts.total === 1 ? "Ver 1 termo" : `Ver os ${total}`}
           </Link>
         ) : (
@@ -39,10 +39,13 @@ export function VocabularyCounts({ counts }: { counts: Counts }) {
               <Link
                 to="/terms"
                 search={{ mastery: key }}
-                className="bg-card hover:bg-muted focus-visible:ring-ring block rounded-lg border px-3 py-2.5 outline-none focus-visible:ring-3 lg:px-4 lg:py-4"
+                className="bg-card hover:bg-muted focus-visible:ring-ring block rounded-lg border px-3 py-2.5 outline-none focus-visible:ring-3 lg:rounded-xl lg:px-4.5 lg:py-4"
               >
                 <span
-                  className={cn("font-heading block text-[1.375rem] font-bold lg:text-3xl", tone)}
+                  className={cn(
+                    "font-heading block text-[1.375rem] leading-tight font-bold lg:text-[2rem]",
+                    tone,
+                  )}
                 >
                   {counts[key]}
                 </span>{" "}

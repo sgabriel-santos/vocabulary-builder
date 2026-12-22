@@ -1,11 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, type LinkProps, useLocation } from "@tanstack/react-router";
 import {
-  CopyIcon,
   HouseIcon,
   ListIcon,
   type LucideIcon,
-  PencilIcon,
   PlusIcon,
   SettingsIcon,
   UploadIcon,
@@ -13,6 +11,7 @@ import {
 import type { ReactNode } from "react";
 
 import { Wordmark } from "@/components/brand/Wordmark";
+import { CardsIcon, PencilIcon } from "@/components/icons";
 import { buttonVariants } from "@/components/ui/button";
 import { LanguageSwitcher } from "@/features/languages/LanguageSwitcher";
 import { StreakMiniCard } from "@/features/progress/StreakMiniCard";
@@ -24,21 +23,28 @@ function Item({
   label,
   icon: Icon,
   exact = false,
+  current = false,
   children,
 }: {
   to: LinkProps["to"];
   label: string;
   icon: LucideIcon;
   exact?: boolean;
+  /** Marca o item também numa tela que não está sob a rota dele. */
+  current?: boolean;
   children?: ReactNode;
 }) {
   return (
     <Link
       to={to}
       activeOptions={{ exact, includeSearch: false }}
-      className="hover:bg-muted aria-[current=page]:bg-secondary aria-[current=page]:text-primary focus-visible:ring-ring flex h-11 items-center gap-3 rounded-lg px-3 text-[0.9375rem] font-medium outline-none focus-visible:ring-3 aria-[current=page]:font-bold"
+      aria-current={current ? "page" : undefined}
+      className="group/item hover:bg-muted aria-[current=page]:bg-secondary aria-[current=page]:text-primary focus-visible:ring-ring flex h-11 items-center gap-3 rounded-[0.75rem] px-3 text-[0.9375rem] font-medium outline-none focus-visible:ring-3 aria-[current=page]:font-bold"
     >
-      <Icon aria-hidden="true" className="size-5" />
+      <Icon
+        aria-hidden="true"
+        className="text-muted-foreground group-aria-[current=page]/item:text-primary size-5"
+      />
       <span>{label}</span>
       {children}
     </Link>
@@ -58,14 +64,14 @@ export function Sidebar() {
       <Link
         to="/capture"
         activeOptions={{ includeSearch: false }}
-        className={cn(buttonVariants(), "font-heading mb-3 h-11.5 shrink-0 text-[0.9375rem]")}
+        className={cn(buttonVariants(), "font-heading mb-3 h-11.5 shrink-0 gap-2 text-[0.9375rem]")}
       >
-        <PlusIcon aria-hidden="true" className="size-5" />
+        <PlusIcon aria-hidden="true" className="size-5" strokeWidth={2.5} />
         Adicionar termo
       </Link>
       <nav aria-label="Navegação principal" className="flex flex-col gap-1">
-        <Item to="/" label="Início" icon={HouseIcon} exact />
-        <Item to="/review" label="Revisar" icon={CopyIcon}>
+        <Item to="/" label="Início" icon={HouseIcon} exact current={pathname === "/streak"} />
+        <Item to="/review" label="Revisar" icon={CardsIcon}>
           {remaining > 0 && (
             <span className="bg-primary text-primary-foreground ml-auto rounded-full px-2 text-xs font-bold tabular-nums">
               <span aria-hidden="true">{remaining}</span>
@@ -93,7 +99,7 @@ export function Sidebar() {
               "aria-[current=page]:bg-secondary aria-[current=page]:text-primary",
             )}
           >
-            <SettingsIcon className="size-5" />
+            <SettingsIcon className="text-muted-foreground size-5" />
           </Link>
         </div>
       </div>

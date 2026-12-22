@@ -187,13 +187,13 @@ export function ReviewSession({ extend }: { extend: boolean }) {
       disabled={submitting}
       onClick={undo}
     >
-      <Undo2Icon aria-hidden="true" />
+      <Undo2Icon aria-hidden="true" className="text-muted-foreground size-5 lg:size-5.5" />
     </Button>
   );
 
   if (!card) {
     return (
-      <FocusFrame progress={progress} actions={undoButton}>
+      <FocusFrame progress={null} actions={undoButton} finished>
         <SessionSummary summary={summary} />
       </FocusFrame>
     );
@@ -327,7 +327,7 @@ export function ReviewSession({ extend }: { extend: boolean }) {
         </>
       }
     >
-      <section className="space-y-4">
+      <section className="space-y-3 lg:space-y-4.5">
         {content()}
         {errorMessage}
       </section>
@@ -342,7 +342,12 @@ export function ReviewSession({ extend }: { extend: boolean }) {
         !gapFront && (
           <ActionBand>
             {canSpaceReveal && (
-              <Button size="lg" className="h-full w-full" disabled={submitting} onClick={reveal}>
+              <Button
+                size="lg"
+                className="w-full self-center"
+                disabled={submitting}
+                onClick={reveal}
+              >
                 {REVEAL_ANSWER}
                 <Kbd>Espaço</Kbd>
               </Button>

@@ -113,7 +113,7 @@ describe("ReviewSession", () => {
       "Outros sentidos de give up",
       "to surrender",
       "They gave up after a long siege.",
-      "Ver detalhe do termo",
+      "Ver termo completo",
     ].map((text) => screen.getByText(text));
     for (let i = 1; i < texts.length; i++) {
       const previous = texts[i - 1];
@@ -123,7 +123,7 @@ describe("ReviewSession", () => {
         Node.DOCUMENT_POSITION_FOLLOWING,
       );
     }
-    expect(screen.getByRole("link", { name: "Ver detalhe do termo" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Ver termo completo" })).toHaveAttribute(
       "href",
       "/terms/22222222-2222-4222-8222-222222222222",
     );
@@ -392,7 +392,7 @@ describe("ReviewSession", () => {
 
     expect(await screen.findByRole("heading", { name: "Tudo em dia!" })).toBeInTheDocument();
     expect(
-      screen.getByText("Você já fez os 15 cartões de hoje. Amanhã: cerca de 28 cartões."),
+      screen.getByText("Você já fez os 15 cartões de hoje. Amanhã voltam cerca de 28."),
     ).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Continuar revisando/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Desfazer" })).not.toBeInTheDocument();

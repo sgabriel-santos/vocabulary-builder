@@ -18,6 +18,12 @@ export const FLAGS: Record<Language, FlagComponent> = {
 export type SpeechLevel = components["schemas"]["SpeechLevel"];
 export type SpeechForms = components["schemas"]["SpeechFormsResponse"];
 
+/** Rótulo curto do verso do cartão. */
+export const PRONUNCIATION_SHORT_LABELS: Record<Language, string> = {
+  en: "IPA",
+  ko: "Romanização",
+};
+
 export const PRONUNCIATION_LABELS: Record<Language, string> = {
   en: "Pronúncia (IPA)",
   ko: "Romanização",

@@ -59,7 +59,7 @@ export function LanguageSwitcher({ menuSide = "bottom" }: { menuSide?: "top" | "
       <Button
         variant="outline"
         size="sm"
-        className="rounded-full"
+        className="gap-1 rounded-full px-2.5"
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={`Idioma: ${activeName}`}
@@ -67,9 +67,8 @@ export function LanguageSwitcher({ menuSide = "bottom" }: { menuSide?: "top" | "
           setOpen((current) => !current);
         }}
       >
-        <Flag language={languages.active} />
         <span>{activeName}</span>
-        <ChevronDownIcon />
+        <ChevronDownIcon className="text-muted-foreground size-4" />
       </Button>
       {open && (
         <div

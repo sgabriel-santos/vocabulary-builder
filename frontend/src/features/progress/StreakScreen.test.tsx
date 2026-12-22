@@ -126,6 +126,17 @@ describe("StreakScreen", () => {
     expect(previous()).toBeDisabled();
   });
 
+  it.each([
+    ["celular", () => undefined],
+    ["desktop", mockDesktop],
+  ])("no %s tem o voltar para o Início", async (_, layout) => {
+    layout();
+    serve();
+    await open();
+
+    expect(await screen.findByRole("link", { name: "Voltar" })).toHaveAttribute("href", "/");
+  });
+
   it("nunca estudou: um só mês, sem navegação, também no desktop", async () => {
     mockDesktop();
     serve(null);

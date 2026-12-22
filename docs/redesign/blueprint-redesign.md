@@ -540,6 +540,10 @@ O primeiro lote tem regra de negócio sensível, por isso o `--fix-medium`. O se
 
 **Mockups nas sessões 5 a 14.** Canvas "Mockups do Nexo", slug `ac7700f7-a814-4289-b085-365c0b16854d`, só leitura: `read_file` do conector `claude-artifacts` com `paths` em `project/<Quadro>.dc.html`. Cada tarefa lista os seus quadros: leia só esses. Se o conector não estiver disponível, siga este blueprint e registre a comparação visual em `manual_checks`; não é motivo para parar. O FRD vale sobre o mockup, e o §6.6 lista as correções. Os quadros trazem itens que **não** entram: "Esqueci minha senha", "Cadastrar com o Google", "Escreva em português" e os quadros `CapturarPt`.
 
+**Fidelidade aos quadros (sessões 10 a 14).** A tela pronta deve ficar igual ao quadro, no celular (360 px) e no desktop. Leia no HTML do quadro as medidas (tamanhos, espaços, raios, cores, ícones, textos e ordem dos blocos) e use-as; não aproxime pelo componente que já existe. A revisão confere o código contra o quadro do mesmo jeito. Só valem como diferença o FRD, o §6.6 e os itens que não entram; qualquer outra vai para a nota "Ajuste na implementação", com o motivo.
+
+> **Ajuste depois das sessões 5 a 9 (2026-12-22):** as telas prontas foram comparadas com os quadros no navegador e corrigidas. Valem para as próximas sessões: `StatePanel` (base de `EmptyState` e `ErrorState`, em cartão no desktop), `EmptyState` com `tone="success"`, `StreakBadge` (chama apagada sem ofensiva), `components/icons.tsx`, `PageHeader` com `desktopBack` e `buttonVariants` com merge de classes (nos links, o contorno perdia a borda). Diferenças que ficam: intervalos em "1 d" (RN-017 da E3), 0,75× também no verso do celular (RF-008 da E4), sem "Ver o verso do cartão" (§6.8), texto do limite sem o número de revisões (T-018), sem "Meta de hoje" com total zero (FRD §6.2), IPA em `font-ipa` e dias futuros em `muted-foreground` (§6.6).
+
 **Checagens manuais (pendências para o usuário):**
 - **1**: `just migrate` com os dados locais; conferir `study_days`.
 - **5**: ícones em 16 px, 192 px e recorte circular; acentos e Hangul com a fonte certa.
@@ -653,7 +657,7 @@ O primeiro lote tem regra de negócio sensível, por isso o `--fix-medium`. O se
 - **Quadros:** `MultiplaEscolha`, `Escuta`, `Lacuna`, `DesktopLacuna`. **Dependências:** T-015. **Complexidade:** Média.
 - **Aceite:** RF-013, RN-009.
 - **Testes:** suítes `ReviewExercises`, `ReviewGap` e `CardBack` com seletores novos; nenhuma tradução antes da resposta, exceto a da frase da lacuna, que é o próprio enunciado (F-08).
-- **Ajuste na implementação:** `AudioButton` ganhou `className` e `children` (botões grandes da escuta) e, em todas as telas, o visual `secondary` com 32 px e área de toque de 44 px nas frases (§6.6); o `SentenceAudio` afastou os dois botões para as áreas não se sobreporem. A múltipla escolha respondida ganhou a linha de resultado ("Certo!" ou "Resposta errada. A certa está marcada."). Na lacuna, "Dica" e "Enviar" ficam na faixa fixa, dentro do formulário. O link do verso continua "Ver detalhe do termo".
+- **Ajuste na implementação:** `AudioButton` ganhou `className` e `children` (botões grandes da escuta) e, em todas as telas, o visual `secondary` com 32 px e área de toque de 44 px nas frases (§6.6); o `SentenceAudio` afastou os dois botões para as áreas não se sobreporem. A múltipla escolha respondida ganhou a linha de resultado ("Certo!" ou "Resposta errada. A certa está marcada."). Na lacuna, "Dica" e "Enviar" ficam na faixa fixa, dentro do formulário. O link do verso é "Ver termo completo", como no quadro.
 
 #### T-017 — Início
 - **O que:** `HomeScreen` com os casos do §5.4, contagens com link para o filtro, "Problemáticos" só se > 0, atalho da prática com a quantidade lembrada (`loadTermCount`). Remove `ReviewHome`.
@@ -667,7 +671,7 @@ O primeiro lote tem regra de negócio sensível, por isso o `--fix-medium`. O se
 - **Quadros:** `FimSessao`, `RevisaoVazia`, `RevisaoEmDia`, `RevisaoLimite`. **Dependências:** T-013, T-015. **Complexidade:** Média.
 - **Aceite:** RF-010, RF-024, RN-006.
 - **Testes:** resumo só depois de uma nota nesta visita; % arredondada e ausente sem respostas; falha do progresso não derruba o resumo; desfazer continua no resumo; três estados vazios com as ações do FRD §7.1.
-- **Ajuste na implementação:** o texto do limite não cita o número de revisões nem "vencidos" (`goal.beyond` pode incluir novos, D6). No fim da sessão, o total de cartões (`done_reviews + done_new`) vai no subtítulo, e os blocos "revisões" e "novos" seguem o quadro; os botões ficam no fluxo da página, sem faixa fixa. `EmptyState` ganhou `badge`. A ofensiva do título é sempre buscada de novo ao abrir o resumo, com esqueleto até chegar: a do cache é a de antes da nota.
+- **Ajuste na implementação:** o texto do limite não cita o número de revisões nem "vencidos" (`goal.beyond` pode incluir novos, D6). No fim da sessão, os cartões feitos aparecem nos blocos "revisões" e "novos", como no quadro; no celular os botões ficam na faixa fixa, e do topo só resta o "Desfazer". `EmptyState` ganhou `badge`. A ofensiva do título é sempre buscada de novo ao abrir o resumo, com esqueleto até chegar: a do cache é a de antes da nota.
 
 #### T-019 — Tela Ofensiva
 - **O que:** `StreakScreen` e `StreakCalendar` (§6.12); aritmética de mês em `month.ts`, com strings `YYYY-MM`, sem `Date` local.

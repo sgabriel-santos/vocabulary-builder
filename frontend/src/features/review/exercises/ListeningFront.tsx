@@ -1,4 +1,4 @@
-import { Volume2Icon } from "lucide-react";
+import { PlayIcon } from "lucide-react";
 
 import { AudioButton } from "@/features/audio/AudioButton";
 
@@ -15,30 +15,32 @@ interface ListeningFrontProps {
 /** Só o áudio na frente: nem o termo nem o texto da frase (RF-007). */
 export function ListeningFront({ exercise, disabled, onSwitch }: ListeningFrontProps) {
   return (
-    <div className="space-y-4">
-      <div className="bg-card flex flex-col items-center gap-4 rounded-xl border px-5 py-7 text-center">
-        <p className="text-muted-foreground text-[0.8125rem] font-bold tracking-wider uppercase">
+    <div className="space-y-4 lg:space-y-4.5">
+      <div className="bg-card flex flex-col items-center gap-4.5 rounded-xl border px-5 py-7 text-center lg:gap-5.5 lg:px-10 lg:py-11">
+        <p className="text-muted-foreground text-[0.8125rem] font-bold tracking-[0.06em] uppercase">
           {LISTENING_EYEBROW}
         </p>
-        <h2 className="font-heading text-2xl font-bold">{LISTENING_TITLE}</h2>
+        <h2 className="font-heading text-2xl leading-tight font-bold lg:text-[2rem]">
+          {LISTENING_TITLE}
+        </h2>
         <AudioButton
           audio={exercise.front_audio}
           label="a frase"
           variant="term"
-          className="bg-primary text-primary-foreground hover:bg-primary-strong size-24 rounded-full shadow-[0_4px_0_var(--primary-strong)]"
+          className="bg-primary text-primary-foreground hover:bg-primary-strong size-24 rounded-full shadow-[0_4px_0_var(--primary-strong)] lg:size-29"
         >
-          <Volume2Icon aria-hidden="true" className="size-10" />
+          <PlayIcon aria-hidden="true" className="size-8 fill-current lg:size-9.5" />
         </AudioButton>
         <AudioButton
           audio={exercise.front_audio}
           label="a frase"
           variant="term"
           slow
-          className="bg-card text-foreground border-border h-11 w-auto rounded-full px-4"
+          className="bg-card text-foreground border-border hover:bg-muted h-11 w-auto rounded-full px-3.5 text-sm font-semibold lg:px-4.5 lg:text-[0.9375rem]"
         >
           Ouvir devagar · 0,75×
         </AudioButton>
-        <p className="text-muted-foreground text-sm">{LISTENING_HELP}</p>
+        <p className="text-muted-foreground text-sm lg:text-[0.9375rem]">{LISTENING_HELP}</p>
       </div>
       <SwitchButton disabled={disabled} onSwitch={onSwitch} />
     </div>

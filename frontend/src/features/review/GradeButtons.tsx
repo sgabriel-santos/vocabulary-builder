@@ -1,5 +1,6 @@
 import type { components } from "@/api/schema";
 import { Button } from "@/components/ui/button";
+import { useIsDesktop } from "@/lib/useIsDesktop";
 import { cn } from "@/lib/utils";
 
 import { ActionBand } from "./ActionBand";
@@ -17,6 +18,7 @@ interface GradeButtonsProps {
 
 /** Fixos embaixo, ao alcance do polegar (RF-007). */
 export function GradeButtons({ intervals, disabled, suggested, onGrade }: GradeButtonsProps) {
+  const isDesktop = useIsDesktop();
   return (
     <ActionBand>
       {RATINGS.map(({ value, label }, index) => {
@@ -35,6 +37,9 @@ export function GradeButtons({ intervals, disabled, suggested, onGrade }: GradeB
             data-filled={filled || undefined}
             className={cn(
               "relative h-full min-w-0 flex-1 gap-3 px-1",
+              // Borda também no preenchido, para os quatro terem a mesma largura.
+              "border-2",
+              filled && "border-transparent",
               !filled && value === "again" && "text-danger-text hover:text-danger-text",
               filled && value === "again" && "bg-destructive hover:bg-destructive/80 text-white",
             )}
@@ -46,15 +51,16 @@ export function GradeButtons({ intervals, disabled, suggested, onGrade }: GradeB
             {isSuggested && (
               <span
                 aria-hidden
-                className="bg-foreground text-background ring-background absolute -top-2 left-1/2 -translate-x-1/2 rounded-full px-1.5 text-[10px] leading-4 font-medium ring-2"
+                className="bg-foreground text-card absolute -top-2.5 left-1/2 -translate-x-1/2 rounded-full px-1.75 py-px text-[0.6875rem] leading-tight font-bold lg:-top-2.75 lg:px-2 lg:text-xs"
               >
                 {SUGGESTED_LABEL}
+                {isDesktop && " · Enter"}
               </span>
             )}
-            <Kbd>{String(index + 1)}</Kbd>
-            <span className="flex flex-col items-center gap-0.5 lg:items-start">
-              <span className="font-bold">{label}</span>
-              <span className="text-xs font-medium">{interval}</span>
+            <Kbd className={filled ? undefined : "text-muted-foreground"}>{String(index + 1)}</Kbd>
+            <span className="flex flex-col items-center leading-tight lg:items-start">
+              <span className="text-[0.9375rem] font-bold lg:text-base">{label}</span>
+              <span className="text-xs font-normal lg:text-[0.8125rem]">{interval}</span>
             </span>
           </Button>
         );

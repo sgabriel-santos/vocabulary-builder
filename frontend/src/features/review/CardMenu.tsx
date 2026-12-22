@@ -23,7 +23,7 @@ export function CardMenu({ open, onOpenChange, disabled, onHelp, onSuspend }: Ca
   return (
     <DropdownMenu open={open} onOpenChange={onOpenChange}>
       <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="Mais opções" />}>
-        <EllipsisIcon aria-hidden="true" />
+        <EllipsisIcon aria-hidden="true" className="text-muted-foreground size-5.5" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-auto min-w-60">
         <DropdownMenuItem className="px-3" onClick={onHelp}>

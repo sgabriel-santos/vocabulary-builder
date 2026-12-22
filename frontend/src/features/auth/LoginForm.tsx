@@ -24,7 +24,7 @@ function errorNotice(error: unknown): { title: string; description?: string } {
   return { title: "Não foi possível entrar", description: "Tente de novo." };
 }
 
-const fieldClassName = "bg-background h-13";
+const fieldClassName = "bg-background h-13 md:text-base";
 
 export function LoginForm({ onLoggedIn }: LoginFormProps) {
   const [email, setEmail] = useState("");
@@ -46,8 +46,10 @@ export function LoginForm({ onLoggedIn }: LoginFormProps) {
     >
       <h1 className="font-heading text-2xl font-bold lg:text-[2rem]">Entrar</h1>
       {login.isError && <Notice tone="danger" {...errorNotice(login.error)} />}
-      <div className="space-y-1.5">
-        <Label htmlFor="email">E-mail</Label>
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="email" className="leading-normal font-bold">
+          E-mail
+        </Label>
         <Input
           id="email"
           type="email"
@@ -60,8 +62,10 @@ export function LoginForm({ onLoggedIn }: LoginFormProps) {
           }}
         />
       </div>
-      <div className="space-y-1.5">
-        <Label htmlFor="password">Senha</Label>
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="password" className="leading-normal font-bold">
+          Senha
+        </Label>
         <div className="relative">
           <Input
             id="password"
@@ -72,7 +76,7 @@ export function LoginForm({ onLoggedIn }: LoginFormProps) {
             spellCheck={false}
             required
             aria-invalid={rejected}
-            className={`${fieldClassName} pr-13`}
+            className={`${fieldClassName} pr-13 aria-invalid:border-2 aria-invalid:ring-0 aria-invalid:focus-visible:ring-3`}
             value={password}
             onChange={(event) => {
               setPassword(event.target.value);

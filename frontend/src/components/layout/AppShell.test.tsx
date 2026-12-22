@@ -70,6 +70,7 @@ describe("AppShell no celular", () => {
     ["/terms/abc", "/terms"],
     ["/practice/history", "/practice"],
     ["/capture", "/capture"],
+    ["/streak", "/"],
   ])("em %s destaca o item de %s", async (path, href) => {
     await renderShell(path);
 

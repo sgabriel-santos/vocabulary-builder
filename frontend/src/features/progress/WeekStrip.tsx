@@ -30,19 +30,22 @@ export function WeekStrip({ week, today }: { week: DayMark[]; today: string }) {
             <span className="sr-only">
               {`${isToday ? "Hoje, " : ""}${longDay.format(day)}: ${studied ? "estudado" : "não estudado"}`}
             </span>
-            <span aria-hidden="true" className="text-muted-foreground text-xs uppercase">
+            <span
+              aria-hidden="true"
+              className="text-muted-foreground text-xs uppercase lg:text-[0.8125rem]"
+            >
               {letter.format(day)}
             </span>
             <span
               aria-hidden="true"
               className={cn(
-                "flex size-7.5 items-center justify-center rounded-full",
+                "flex size-7.5 items-center justify-center rounded-full lg:size-10",
                 studied
                   ? isToday
                     ? "bg-coral text-foreground"
                     : "bg-streak-soft text-streak-on-soft"
                   : isToday
-                    ? "border-streak border-2 border-dashed"
+                    ? "border-coral bg-card border-2 border-dashed"
                     : "bg-muted",
               )}
             >

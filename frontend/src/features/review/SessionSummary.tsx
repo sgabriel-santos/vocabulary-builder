@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { CheckIcon, FlameIcon } from "lucide-react";
+import { TrophyIcon } from "lucide-react";
 
 import type { components } from "@/api/schema";
+import { FlameIcon } from "@/components/icons";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { progressQueryOptions } from "@/features/progress/queries";
@@ -16,10 +17,10 @@ type Summary = components["schemas"]["SessionSummarySchema"];
 
 function Stat({ value, label, accent }: { value: string; label: string; accent?: boolean }) {
   return (
-    <li className="bg-card flex-1 rounded-lg border px-1.5 py-3 lg:py-4">
+    <li className="bg-card flex-1 rounded-lg border px-1.5 py-3 lg:rounded-xl lg:px-2 lg:py-4.5">
       <span
         className={cn(
-          "font-heading block text-2xl font-bold lg:text-[2.125rem]",
+          "font-heading block text-2xl leading-tight font-bold lg:text-[2.125rem]",
           accent && "text-success-text",
         )}
       >
@@ -33,10 +34,9 @@ function Stat({ value, label, accent }: { value: string; label: string; accent?:
 }
 
 /** A ofensiva no título; sem ela (falha ou zero), a tela continua de pé (§6.12). */
-function Headline({ done }: { done: number }) {
+function Headline() {
   // A nota acabou de mudar a ofensiva: o valor em cache é o de antes dela.
   const progress = useQuery({ ...progressQueryOptions(), refetchOnMount: "always" });
-  const subtitle = `${cards(done)} hoje. Até amanhã.`;
 
   if (!progress.isFetchedAfterMount) {
     return (
@@ -49,12 +49,12 @@ function Headline({ done }: { done: number }) {
   }
   const streak = progress.isError ? 0 : (progress.data?.current_streak ?? 0);
   return (
-    <div className="flex flex-col gap-1.5">
-      <h1 className="font-heading text-3xl font-bold lg:text-[2.625rem]">
+    <div className="flex flex-col gap-1.5 lg:gap-2">
+      <h1 className="font-heading text-3xl leading-tight font-bold tracking-[-0.01em] lg:text-[2.625rem]">
         {streak > 0 ? `${days(streak)} de ofensiva!` : "Sessão concluída"}
       </h1>
       <p className="text-muted-foreground lg:text-lg">
-        {streak > 0 ? `Sessão concluída: ${subtitle}` : subtitle}
+        {streak > 0 && "Sessão concluída. "}Até amanhã.
       </p>
     </div>
   );
@@ -66,14 +66,17 @@ export function SessionSummary({ summary }: { summary: Summary }) {
   const tomorrow = `amanhã: ~${String(tomorrowCards(summary))}`;
 
   return (
-    <div className="mx-auto flex w-full max-w-140 flex-col items-center gap-5 text-center">
+    <div className="mx-auto flex w-full max-w-140 flex-col items-center gap-4.5 pb-14 text-center lg:gap-6 lg:pb-0">
       <span
         aria-hidden="true"
-        className="bg-streak-soft text-streak flex size-33 items-center justify-center rounded-full"
+        className="bg-streak-soft text-streak relative flex size-33 items-center justify-center rounded-full"
       >
-        <FlameIcon className="size-18" />
+        <FlameIcon className="size-19 fill-[#ffb199]" strokeWidth={1.8} />
+        <span className="bg-coral absolute top-2 right-0.5 size-3 rounded-full" />
+        <span className="bg-primary absolute bottom-3.5 -left-1 size-2.25 rounded-full" />
+        <span className="bg-highlight absolute top-7.5 left-1 size-1.75 rotate-20 rounded-[2px]" />
       </span>
-      <Headline done={done_reviews + done_new} />
+      <Headline />
       <ul className="flex w-full gap-2 lg:gap-3">
         <Stat value={String(done_reviews)} label={done_reviews === 1 ? "revisão" : "revisões"} />
         <Stat value={String(done_new)} label={done_new === 1 ? "novo" : "novos"} />
@@ -88,9 +91,9 @@ export function SessionSummary({ summary }: { summary: Summary }) {
       <div className="bg-card flex w-full items-center gap-3 rounded-xl border px-4 py-3.5 text-left">
         <span
           aria-hidden="true"
-          className="bg-success-soft text-success-text flex size-10 shrink-0 items-center justify-center rounded-lg"
+          className="bg-success-soft text-success-text flex size-10 shrink-0 items-center justify-center rounded-[0.75rem]"
         >
-          <CheckIcon className="size-5" />
+          <TrophyIcon className="size-5.5" />
         </span>
         <p>
           <span className="block text-[0.9375rem] font-bold">
@@ -102,14 +105,19 @@ export function SessionSummary({ summary }: { summary: Summary }) {
           </span>
         </p>
       </div>
-      <div className="flex w-full flex-col gap-2.5 sm:flex-row-reverse sm:[&>*]:flex-1">
+      {goal.beyond > 0 && (
+        <div className="flex w-full flex-col">
+          <ContinueButton remaining={goal.beyond} variant="outline" />
+        </div>
+      )}
+      {/* No celular, na mesma faixa em que ficavam as notas. */}
+      <div className="max-lg:bg-card flex w-full flex-col gap-2.5 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-10 max-lg:border-t max-lg:px-4 max-lg:pt-3.5 max-lg:pb-[calc(1.125rem+env(safe-area-inset-bottom))] lg:mt-2 lg:flex-row-reverse lg:gap-3 lg:[&>*]:flex-1">
         <Link to="/" className={buttonVariants({ size: "lg" })}>
           Voltar ao início
         </Link>
         <Link to="/practice" className={buttonVariants({ variant: "outline", size: "lg" })}>
           Praticar frases
         </Link>
-        {goal.beyond > 0 && <ContinueButton remaining={goal.beyond} variant="outline" />}
       </div>
     </div>
   );

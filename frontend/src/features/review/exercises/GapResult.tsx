@@ -87,9 +87,9 @@ export function GapResult({ exercise, reveal, parts, language }: GapResultProps)
   const overall = RESULT_STATE[result];
   const OverallIcon = STATE_ICON[overall];
   return (
-    <div className="bg-card space-y-4 rounded-xl border p-6">
+    <div className="bg-card space-y-3.5 rounded-xl border p-5 lg:space-y-5 lg:px-10 lg:py-9">
       <div className="flex items-start gap-2">
-        <p className="text-lg leading-10">
+        <p className="text-lg leading-10 lg:text-[1.4375rem] lg:leading-[2]">
           {exercise.segments.map((segment, position) => {
             if (segment.blank === null) return segment.text;
             const given = parts[segment.blank] ?? "";
@@ -100,7 +100,7 @@ export function GapResult({ exercise, reveal, parts, language }: GapResultProps)
                 key={position}
                 data-result={state}
                 className={cn(
-                  "mx-1 inline-flex items-center gap-1 rounded-md border px-2 align-middle leading-8",
+                  "mx-1 inline-flex items-center gap-1 rounded-[10px] border-2 px-2 align-middle leading-8",
                   STATE_CLASS[state],
                 )}
               >

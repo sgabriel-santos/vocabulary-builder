@@ -1,4 +1,4 @@
-import { Turtle, Volume2 } from "lucide-react";
+import { Volume1 } from "lucide-react";
 import { useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 
@@ -56,7 +56,6 @@ export function AudioButton({
   const rate = slow ? SLOW_RATE : NORMAL_RATE;
   const url = audio.clip_id === null ? undefined : audioUrl(audio.clip_id);
   const playing = url !== undefined && nowPlaying?.url === url && nowPlaying.rate === rate;
-  const Icon = slow ? Turtle : Volume2;
 
   function handleClick(event: MouseEvent) {
     // Os botões ficam dentro de áreas clicáveis (cartão de revisão): o toque é só do áudio.
@@ -84,9 +83,12 @@ export function AudioButton({
       aria-disabled={reason !== undefined || undefined}
       data-playing={playing || undefined}
       className={cn(
-        "data-playing:bg-primary data-playing:text-primary-foreground rounded-xl aria-disabled:cursor-not-allowed aria-disabled:opacity-50",
-        // 32 px à vista, 44 px de toque (RN-009).
-        variant === "sentence" && "relative size-8 after:absolute after:-inset-1.5",
+        "data-playing:bg-primary data-playing:text-primary-foreground rounded-[0.75rem] aria-disabled:cursor-not-allowed aria-disabled:opacity-50",
+        // 32 px à vista (40 no desktop), 44 px de toque (RN-009).
+        variant === "sentence" &&
+          "relative size-8 after:absolute after:-inset-1.5 lg:size-10 lg:after:-inset-0.5",
+        slow &&
+          "bg-muted text-muted-foreground w-auto px-2 text-xs lg:w-auto lg:px-2.5 lg:text-[0.8125rem]",
         className,
       )}
       // Sem foco no clique: o espaço segue com o atalho da revisão (revelar), não com este botão.
@@ -95,7 +97,7 @@ export function AudioButton({
       }}
       onClick={handleClick}
     >
-      {children ?? <Icon aria-hidden="true" />}
+      {children ?? (slow ? "0,75×" : <Volume1 aria-hidden="true" className="size-5" />)}
     </Button>
   );
 }
