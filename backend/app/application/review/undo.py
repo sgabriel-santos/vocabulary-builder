@@ -7,6 +7,7 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.db.models import GapSentence, ReviewLog
+from app.application.progress.record import release_activity
 from app.application.review.cards import apply_state, card_language, load_owned_card
 from app.application.review.dto import ReviewSessionView
 from app.application.review.errors import ReviewNotFound, UndoUnavailable
@@ -59,6 +60,8 @@ async def undo_review(
             .values(used_at=None)
         )
     await db.delete(log)
+    # O dia do log, não o de agora: uma nota das 23:59 desfeita às 00:01 libera o dia anterior.
+    await release_activity(db, user_id, log.reviewed_at)
     await db.commit()
     return await get_session(
         db,

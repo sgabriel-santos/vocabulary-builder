@@ -815,6 +815,23 @@ export interface components {
             /** Explanation Pt */
             explanation_pt: string;
         };
+        /**
+         * DayGoalSchema
+         * @description Cartões distintos da fila do dia, sem os extras; igual com e sem `extend` (RN-005).
+         */
+        DayGoalSchema: {
+            /** Done */
+            done: number;
+            /** Total */
+            total: number;
+            /** Remaining */
+            remaining: number;
+            /**
+             * Beyond
+             * @description Extras ainda disponíveis em "Continuar revisando"
+             */
+            beyond: number;
+        };
         /** DrawOut */
         DrawOut: {
             /** Terms */
@@ -1537,6 +1554,14 @@ export interface components {
             tomorrow_new: number;
             /** Has Any Card */
             has_any_card: boolean;
+            goal: components["schemas"]["DayGoalSchema"];
+            /** Answers Today */
+            answers_today: number;
+            /**
+             * Correct Today
+             * @description Respostas de hoje com nota diferente de `again`
+             */
+            correct_today: number;
         };
         /**
          * SettingsResponse

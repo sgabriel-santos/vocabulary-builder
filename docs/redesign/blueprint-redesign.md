@@ -571,6 +571,7 @@ O primeiro lote tem regra de negócio sensível, por isso o `--fix-medium`. O se
 - **Dependências:** T-001, T-003. **Complexidade:** Média.
 - **Aceite:** RN-003, RN-005, RN-006; critérios 6 e 7. Sessão normal sem consultas a mais.
 - **Testes (api):** Again e depois Good no mesmo cartão: 1 na meta, 2 respostas, 50%; extras não mexem na meta e contam nos acertos; novos não entram depois dos extras; desfazer devolve tudo; idiomas separados; suspender muda o total. Ajustar `test_due_count_matches_session_total_per_language` para comparar com `goal.remaining`. `test_review_counters.py` continua valendo.
+- **Ajuste na implementação:** `_candidates` passou a ser público (`review_candidates`), porque a marcação do extra em `grade.py` também o usa. `test_review_counters.py` segue com os mesmos cenários, mas compara só `new_done` e `reviews_done` (o `DayCounters` ganhou campos); os campos novos têm um caso próprio.
 
 #### T-005 — `GET /progress` e `GET /progress/calendar`
 - **O que:** §4.1, §4.2; `application/progress/view.py`; rotas, schemas e registro no `router.py`.

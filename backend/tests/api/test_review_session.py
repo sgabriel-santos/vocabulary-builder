@@ -77,6 +77,9 @@ async def test_without_cards(auth_client: AsyncClient) -> None:
         "tomorrow_reviews": 0,
         "tomorrow_new": 0,
         "has_any_card": False,
+        "goal": {"done": 0, "total": 0, "remaining": 0, "beyond": 0},
+        "answers_today": 0,
+        "correct_today": 0,
     }
 
 

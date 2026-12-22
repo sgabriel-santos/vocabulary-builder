@@ -10,6 +10,15 @@ from app.domain.languages import Language
 from app.domain.review import ExerciseType, FrontKind, Mastery, Rating
 
 
+class DayGoalSchema(BaseModel):
+    """Cartões distintos da fila do dia, sem os extras; igual com e sem `extend` (RN-005)."""
+
+    done: int
+    total: int
+    remaining: int
+    beyond: int = Field(description='Extras ainda disponíveis em "Continuar revisando"')
+
+
 class SessionSummarySchema(BaseModel):
     total: int
     reviews: int
@@ -20,6 +29,9 @@ class SessionSummarySchema(BaseModel):
     tomorrow_reviews: int
     tomorrow_new: int
     has_any_card: bool
+    goal: DayGoalSchema
+    answers_today: int
+    correct_today: int = Field(description="Respostas de hoje com nota diferente de `again`")
 
 
 class SpeechFormsBrief(BaseModel):

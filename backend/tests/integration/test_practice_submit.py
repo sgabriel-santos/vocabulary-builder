@@ -15,6 +15,7 @@ from app.adapters.db.models import (
     PracticeAttempt,
     PracticeRound,
     PracticeRoundTerm,
+    StudyDay,
     Term,
     User,
 )
@@ -175,6 +176,7 @@ async def test_round_deleted_during_the_evaluation_saves_nothing(
 
     assert await _count(db_session, PracticeAttempt) == 0
     assert await _count(db_session, PracticeRound) == 0
+    assert await _count(db_session, StudyDay) == 0
 
 
 @pytest_asyncio.fixture

@@ -277,6 +277,7 @@ async def test_lists_show_nothing_of_the_other_user(
     summary = session.json()["summary"]
     assert session.json()["card"] is None
     assert summary["has_any_card"] is False
+    assert summary.pop("goal") == {"done": 0, "total": 0, "remaining": 0, "beyond": 0}
     assert {k: v for k, v in summary.items() if k != "has_any_card"} == dict.fromkeys(
         (k for k in summary if k != "has_any_card"), 0
     )

@@ -1,5 +1,6 @@
 """Contadores do dia da revisão (RN-007, RN-010)."""
 
+import uuid
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -13,6 +14,14 @@ from tests.factories import make_card, make_review_log, make_term, make_user_lan
 # 09:00 em Brasília; o dia começou às 03:00 UTC.
 NOW = datetime(2026, 12, 3, 12, tzinfo=UTC)
 DAY_START = datetime(2026, 12, 3, 3, tzinfo=UTC)
+
+
+async def _done(
+    db: AsyncSession, user_id: uuid.UUID, now: datetime, language: Language
+) -> DayCounters:
+    """Só os contadores dos limites; os demais campos têm caso próprio."""
+    counters = await day_counters(db, user_id, now, language)
+    return DayCounters(new_done=counters.new_done, reviews_done=counters.reviews_done)
 
 
 async def _user(db: AsyncSession, email: str = "counters@example.com") -> User:
@@ -32,7 +41,7 @@ async def test_no_reviews_today(db_session: AsyncSession) -> None:
     await make_review_log(db_session, card, DAY_START - timedelta(seconds=1))
     await make_review_log(db_session, card, DAY_START - timedelta(hours=5), was_new=True)
 
-    assert await day_counters(db_session, user.id, NOW, Language.EN) == DayCounters(0, 0)
+    assert await _done(db_session, user.id, NOW, Language.EN) == DayCounters(0, 0)
 
 
 async def test_new_and_reviews_are_counted_once_per_card(db_session: AsyncSession) -> None:
@@ -49,7 +58,7 @@ async def test_new_and_reviews_are_counted_once_per_card(db_session: AsyncSessio
     await make_review_log(db_session, new_card, DAY_START + timedelta(hours=2, minutes=10))
     await make_review_log(db_session, new_card, DAY_START + timedelta(hours=3))
 
-    assert await day_counters(db_session, user.id, NOW, Language.EN) == DayCounters(1, 2)
+    assert await _done(db_session, user.id, NOW, Language.EN) == DayCounters(1, 2)
 
 
 async def test_day_rolls_over_at_midnight_in_brasilia(db_session: AsyncSession) -> None:
@@ -59,10 +68,24 @@ async def test_day_rolls_over_at_midnight_in_brasilia(db_session: AsyncSession) 
     await make_review_log(db_session, card, DAY_START - timedelta(minutes=2), was_new=True)
 
     before_midnight = DAY_START - timedelta(seconds=1)
-    assert await day_counters(db_session, user.id, before_midnight, Language.EN) == DayCounters(
-        1, 0
-    )
-    assert await day_counters(db_session, user.id, DAY_START, Language.EN) == DayCounters(0, 0)
+    assert await _done(db_session, user.id, before_midnight, Language.EN) == DayCounters(1, 0)
+    assert await _done(db_session, user.id, DAY_START, Language.EN) == DayCounters(0, 0)
+
+
+async def test_answers_and_marks_of_the_day(db_session: AsyncSession) -> None:
+    user = await _user(db_session)
+    goal = await _card(db_session, user, "goal")
+    extra = await _card(db_session, user, "extra")
+    await make_review_log(db_session, goal, DAY_START, rating=Rating.AGAIN)
+    await make_review_log(db_session, goal, DAY_START + timedelta(minutes=10), rating=Rating.HARD)
+    await make_review_log(db_session, extra, DAY_START + timedelta(hours=1), beyond_goal=True)
+    await make_review_log(db_session, extra, DAY_START + timedelta(hours=2))
+
+    counters = await day_counters(db_session, user.id, NOW, Language.EN)
+
+    assert counters.graded_ids == {goal.id, extra.id}
+    assert counters.extra_ids == {extra.id}
+    assert (counters.answers, counters.correct) == (4, 3)
 
 
 async def test_counters_are_per_user(db_session: AsyncSession) -> None:
@@ -70,7 +93,7 @@ async def test_counters_are_per_user(db_session: AsyncSession) -> None:
     other = await _user(db_session, "other-counters@example.com")
     await make_review_log(db_session, await _card(db_session, other, "theirs"), DAY_START)
 
-    assert await day_counters(db_session, user.id, NOW, Language.EN) == DayCounters(0, 0)
+    assert await _done(db_session, user.id, NOW, Language.EN) == DayCounters(0, 0)
 
 
 async def test_counters_are_per_language(db_session: AsyncSession) -> None:
@@ -83,5 +106,5 @@ async def test_counters_are_per_language(db_session: AsyncSession) -> None:
     await make_review_log(db_session, english, DAY_START, was_new=True)
     await make_review_log(db_session, korean, DAY_START + timedelta(hours=1))
 
-    assert await day_counters(db_session, user.id, NOW, Language.EN) == DayCounters(1, 0)
-    assert await day_counters(db_session, user.id, NOW, Language.KO) == DayCounters(0, 1)
+    assert await _done(db_session, user.id, NOW, Language.EN) == DayCounters(1, 0)
+    assert await _done(db_session, user.id, NOW, Language.KO) == DayCounters(0, 1)
