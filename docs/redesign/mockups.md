@@ -1,14 +1,14 @@
 # Repaginação: mockups
 
-Terceira etapa da repaginação, depois do [levantamento](audit-current-ui.md) e da [identidade](identity.md). Os mockups ficam num canvas privado do Claude ("Mockups do Nexo", `https://claude.ai/artifact/NJD5wwZ3pquZSsxWq7PhhE`), com 30 telas navegáveis: 15 de celular e 15 de desktop. As 16 primeiras foram aprovadas pelo usuário em 2026-12-22; no mesmo dia entraram o login e as demais telas do desktop.
+Terceira etapa da repaginação, depois do [levantamento](audit-current-ui.md) e da [identidade](identity.md). Os mockups ficam num canvas privado do Claude ("Mockups do Nexo", `https://claude.ai/artifact/NJD5wwZ3pquZSsxWq7PhhE`), com 76 quadros navegáveis: 37 telas no celular, as mesmas 37 no desktop e 2 pranchas de variações. As 16 primeiras foram aprovadas pelo usuário em 2026-12-22; no mesmo dia entraram o login, as demais telas do desktop, Configurações, Histórico da prática, detalhe da rodada, o calendário da ofensiva e os cenários alternativos.
 
 ## Telas
 
 | Grupo | Telas |
 |---|---|
-| Login, início e fim da sessão | Login, Início (ofensiva, meta do dia, revisão pendente), Fim da sessão (% de acertos) |
+| Login, início, fim da sessão e configurações | Login, Início (ofensiva, meta do dia, revisão pendente), Calendário da ofensiva, Fim da sessão (% de acertos), Configurações |
 | Revisão em modo foco | Reconhecimento (frente e verso), Múltipla escolha, Escuta, Lacuna |
-| Praticar e termos | Praticar, Avaliação da prática, Termos, Detalhe do termo |
+| Praticar e termos | Praticar, Avaliação da prática, Histórico, Detalhe da rodada, Termos, Detalhe do termo |
 | Captura (celular também) | Um termo, Lista (importar), Escrever em português (próximo ciclo, I-11) |
 | Desktop | As mesmas telas do celular, com layout próprio; Termos vira tabela + painel lateral, e Importar, texto + prévia lado a lado |
 
@@ -16,7 +16,7 @@ Terceira etapa da repaginação, depois do [levantamento](audit-current-ui.md) e
 
 - **Navegação no celular:** barra inferior com Início, Revisar, "+" central (captura), Praticar e Termos. No desktop, menu lateral com "Adicionar termo" em destaque e o idioma e as configurações no rodapé.
 - **Login:** violeta com o logo e formulário no branco. No celular, o logo fica em cima e o formulário embaixo; no desktop, logo à esquerda e formulário à direita (escolhido em vez do cartão centralizado). Tem botão de mostrar a senha. "Esqueci minha senha" e "Cadastrar com o Google" estão desenhados, mas as funções não existem ([I-13](../ideas.md#i-13--cadastro-com-o-google-e-recuperação-de-senha)).
-- **Ofensiva no desktop:** completa no Início (com a semana e a meta) e resumida num cartão do menu lateral nas outras telas, com link para o Início.
+- **Ofensiva no desktop:** completa no Início (com a semana e a meta) e resumida num cartão do menu lateral nas outras telas, com link para o calendário.
 - **Revisão em modo foco:** sem barra de navegação; a legenda dos botões de nota sai de baixo de cada cartão. No desktop, o conteúdo fica numa coluna central e os botões mostram os atalhos que já existem (Espaço revela, 1 a 4 dão a nota, Enter confirma a sugerida e envia a lacuna).
 - **Captura e importação ficam no celular** (mudança de ideia do usuário): ele copia termos das frases de exemplo durante a revisão e importa pelo próprio celular. O "+" abre a captura com as abas "Um termo | Lista"; fonte, minuto e notas ficam recolhidos em "Mais detalhes".
 - **Termos:** filtros por estado em chips com contagem, ordenação discreta, barras de força por termo; selos só para estados especiais ("Na fila" separado de "Processando").
@@ -25,7 +25,30 @@ Terceira etapa da repaginação, depois do [levantamento](audit-current-ui.md) e
 - **Avaliação da prática:** resumo no topo ("2/3 termos bem usados" + naturalidade, calculado dos dados que a avaliação já devolve); veredito por selo com ícone e texto em vez de emoji.
 - **Praticar e avaliação no desktop:** duas colunas, com os termos ao lado da frase e, na avaliação, a frase e as correções ao lado do resultado por termo.
 - **Captura no desktop:** "Mais detalhes" já aberto ao lado do termo; a lista fica no item Importar do menu, sem abas.
+- **Configurações:** blocos separados (idioma, interesses, áudio, uso de IA, avançado e conta). Os parâmetros do FSRS ficam em "Avançado", recolhido no celular. A barra "Alterações não salvas" só aparece quando algo muda. "Sair" sai do cabeçalho e vem para cá.
+- **Histórico e detalhe da rodada:** naturalidade em selo com ícone e texto; uma tentativa por vez, em abas, com a mais recente aberta; excluir no menu "⋯".
 - **Importar no desktop:** prévia ao lado do texto.
+
+- **Calendário da ofensiva:** abre pelo cartão da ofensiva. Mostra dias seguidos, recorde, total estudado e o mês com os dias marcados, ligados por uma faixa quando são seguidos. O desktop mostra dois meses. Só informa se houve estudo no dia, sem detalhar o que foi feito. Dias estudados em coral suave e só o dia de hoje em coral cheio (escolhido entre quatro opções, porque o laranja forte destoava da paleta); a semana do Início segue as mesmas cores.
+
+## Cenários alternativos
+
+Todo estado vazio ou de erro diz o que aconteceu e oferece a próxima ação. A ilustração reaproveita os dois balões do logo, com um ícone por situação.
+
+| Tela | Cenários desenhados |
+|---|---|
+| Início | Sem nenhum termo (três passos para começar), tudo em dia |
+| Ofensiva | Ainda não estudou hoje, perdeu um dia, bateu o recorde (prancha) |
+| Revisar | Sem cartões, tudo em dia, limite do dia atingido |
+| Termos | Lista vazia, busca sem resultado, termos em preparo ou com falha |
+| Detalhe do termo | Em preparo, não reconhecido, confirmação de exclusão |
+| Importar | Lista acima do limite de linhas |
+| Praticar | Sem termos disponíveis, erro na avaliação (a frase continua no campo) |
+| Histórico | Sem nenhuma rodada |
+| Login | E-mail ou senha inválidos |
+| Padrões gerais | Carregando (esqueleto no lugar do texto), erro ao carregar, avisos de limite de IA, microfone, áudio e confirmação rápida (prancha) |
+
+Os padrões gerais estão desenhados em Termos e valem para as demais telas. Erro de campo segue o padrão de Importar: borda vermelha e mensagem logo abaixo.
 
 ## Dados novos (F-12 inicial, puxado para a repaginação)
 
@@ -37,16 +60,18 @@ Ofensiva (dias seguidos), meta diária, contagens de progresso e % de acertos ao
 - [I-12](../ideas.md#i-12--adicionar-termo-a-partir-da-frase-na-revisão): adicionar termo a partir da frase na revisão.
 - [I-13](../ideas.md#i-13--cadastro-com-o-google-e-recuperação-de-senha): cadastro com o Google e recuperação de senha. O login já reserva o lugar dos dois.
 
-## Para decidir no FRD
+## Decisões para o FRD
 
-- Telas ainda sem mockup, no celular e no desktop: Configurações, Histórico da prática e detalhe de uma rodada.
-- Login: esconder "Esqueci minha senha" e "Cadastrar com o Google" até as funções existirem, ou implementá-las junto com a repaginação.
-- Prévia da importação no desktop: automática ao digitar (chama a API a cada pausa) ou com botão "Pré-visualizar", como hoje.
-- Tradução dos sentidos visível ou atrás de "toque para ver" (se o objetivo atual for estimular a lembrança).
-- Regras da ofensiva e da meta diária (o dia conta com qualquer revisão ou só com a meta batida, fuso, valor padrão da meta).
-- Troca do nome para Nexo só na interface (repositório, pacotes e domínio continuam).
+- **Meta diária:** a fila do dia do idioma ativo. "Continuar revisando" não aumenta a meta.
+- **Ofensiva:** 1 revisão ou 1 prática marca o dia; vale por conta, não por idioma; perder um dia zera, com o recorde visível. O dia vira à meia-noite de Brasília. O histórico atual já conta, e excluir um termo ou uma rodada não apaga o dia estudado.
+- **% de acertos:** nota diferente de Again, sobre todas as respostas do dia no idioma ativo.
+- **Tradução dos sentidos:** visível no detalhe do termo; na revisão continua escondida.
+- **Prévia da importação no desktop:** automática.
+- **Login:** "Esqueci minha senha" e "Cadastrar com o Google" ficam escondidos até existirem (I-13).
+- **Captura:** o link "Escreva em português" fica escondido até a I-11.
+- **Nome Nexo:** só na interface e no app instalado; repositório, pacotes e domínio continuam.
 
 ## Próximos passos
 
-1. FRD da repaginação (`feature-spec-brainstorm`), incluindo o F-12 inicial.
+1. [FRD da repaginação](frd-redesign.md), incluindo o F-12 inicial (escrito em 2026-12-22).
 2. Blueprint e implementação; atualizar overview e plano de entregas (F-12 puxado, nome Nexo).
