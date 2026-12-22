@@ -602,12 +602,14 @@ O primeiro lote tem regra de negócio sensível, por isso o `--fix-medium`. O se
 - **Quadros:** `Main`, `Capturar`. **Dependências:** T-008. **Complexidade:** Média.
 - **Aceite:** RF-001, RN-009. `pnpm build` gera um `sw.js` sem nenhum recorte `ibm-plex-sans-kr-<número>`; nenhuma requisição a `fonts.googleapis.com`.
 - **Testes:** suíte existente verde. Teste de contraste dos pares texto/fundo dos tokens (função pura sobre os valores do CSS).
+- **Ajuste na implementação:** `build.assetsInlineLimit` não embute fontes: o Vite punha 13 recortes pequenos de Hangul em base64 no CSS. As fontes variáveis entram pelo `wght.css` do pacote, que traz também os outros alfabetos (baixados só se usados, mas pré-cacheados). `next-themes` foi removido com o `Toaster` claro. `font-ipa` só foi declarado; a aplicação fica com as telas (T-016 e T-022).
 
 #### T-010 — Logo, ícones e manifesto
 - **O que:** §6.11; `Logo` e `Wordmark`; `index.html`; manifesto.
 - **Quadros:** `Login` (só o logo). **Dependências:** T-009. **Complexidade:** Média.
 - **Aceite:** RF-001. Nenhum `<text>` nos SVGs finais; arquivos de `public/` com os nomes atuais e as dimensões certas; manifesto sem `id`.
 - **Testes:** `Logo` com nome acessível e modo decorativo.
+- **Ajuste na implementação:** o favicon (`favicon.svg` e `favicon.ico`) usa só o balão coral com "n", como o §6.11 previa. Os PNGs foram gerados com configurações temporárias do `assets-generator` (sem margem, `icon.svg` para os transparentes e `maskable.svg` para o maskable e o apple-touch), não versionadas.
 
 #### T-011 — Estados compartilhados
 - **O que:** componentes do §6.6 e `ConfirmDialog` ampliado. "Tentar novamente" vira "Tentar de novo" onde a tela ainda não for refeita.

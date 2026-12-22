@@ -25,13 +25,13 @@ export default defineConfig(({ mode }) => {
       VitePWA({
         registerType: "prompt",
         manifest: {
-          name: "Vocabulary Builder",
-          short_name: "Vocab",
+          name: "Nexo",
+          short_name: "Nexo",
           lang: "pt-BR",
           display: "standalone",
           start_url: "/",
-          theme_color: "#171717",
-          background_color: "#ffffff",
+          theme_color: "#5B4BDB",
+          background_color: "#F7F7FB",
           icons: [
             { src: "pwa-192x192.png", sizes: "192x192", type: "image/png" },
             { src: "pwa-512x512.png", sizes: "512x512", type: "image/png" },
@@ -45,6 +45,8 @@ export default defineConfig(({ mode }) => {
         },
         workbox: {
           globPatterns: ["**/*.{js,css,html,svg,png,ico,woff2,webmanifest}"],
+          // Recortes de Hangul: baixados só quando a letra aparece (cache HTTP).
+          globIgnores: ["**/ibm-plex-sans-kr-[0-9]*"],
           // A API nunca é servida pelo service worker (offline fora do escopo).
           navigateFallbackDenylist: [/^\/api\//],
         },
@@ -52,6 +54,10 @@ export default defineConfig(({ mode }) => {
     ],
     resolve: {
       alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
+    },
+    build: {
+      // Recorte de fonte embutido no CSS seria baixado mesmo sem a letra aparecer.
+      assetsInlineLimit: (file: string) => (/\.woff2?$/.test(file) ? false : undefined),
     },
     server: {
       port: 5173,
