@@ -19,7 +19,7 @@ import { errorMessage, extractApiError, messageFor } from "@/features/terms/erro
 import { preventImeEnter } from "@/lib/ime";
 import { FormField } from "@/features/terms/FormField";
 import { SESSION_KEY } from "@/features/review/session-query";
-import { LIST_KEY } from "@/features/terms/useTermMutations";
+import { invalidateTerms } from "@/features/terms/useTermMutations";
 
 import { costLimitInput, parseCostLimit } from "./cost-limit";
 import {
@@ -99,7 +99,7 @@ function SettingsFields({ settings }: { settings: Settings }) {
       queryClient.setQueryData(SETTINGS_KEY, saved);
       // Limite de custo muda o aviso da lista; limiares mudam o domínio; limites mudam a sessão.
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: LIST_KEY }),
+        invalidateTerms(queryClient),
         queryClient.invalidateQueries({ queryKey: SESSION_KEY }),
       ]);
     },

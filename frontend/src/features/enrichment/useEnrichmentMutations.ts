@@ -2,12 +2,13 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 
 import { $api } from "@/api/client";
-import { LIST_KEY, termDetailKey, useRefreshTerm } from "@/features/terms/useTermMutations";
+import { SESSION_KEY } from "@/features/review/session-query";
+import { invalidateTerms, termDetailKey, useRefreshTerm } from "@/features/terms/useTermMutations";
 
 export function useReprocessFailed() {
   const queryClient = useQueryClient();
   return $api.useMutation("post", "/api/v1/terms/reprocess-failed", {
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: LIST_KEY }),
+    onSuccess: () => invalidateTerms(queryClient),
   });
 }
 
@@ -58,7 +59,10 @@ export function useMergeTerm(termId: string) {
       queryClient.setQueryData(termDetailKey(survivor.id), survivor);
       await navigate({ to: "/terms/$termId", params: { termId: survivor.id } });
       queryClient.removeQueries({ queryKey: termDetailKey(termId) });
-      await queryClient.invalidateQueries({ queryKey: LIST_KEY });
+      await Promise.all([
+        invalidateTerms(queryClient),
+        queryClient.invalidateQueries({ queryKey: SESSION_KEY }),
+      ]);
     },
   });
 }

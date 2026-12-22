@@ -13,6 +13,7 @@ import { savedInNotice } from "@/features/languages/languages";
 import { languagesQueryOptions } from "@/features/languages/useLanguages";
 
 import { extractApiError, GENERIC_ERROR_MESSAGE, messageFor } from "./error-messages";
+import { invalidateTerms } from "./useTermMutations";
 
 type BulkLine = components["schemas"]["BulkLineResponse"];
 
@@ -36,7 +37,7 @@ export function BulkImport() {
   const languages = useQuery(languagesQueryOptions()).data;
   const preview = $api.useMutation("post", "/api/v1/terms/bulk/preview");
   const confirm = $api.useMutation("post", "/api/v1/terms/bulk", {
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["get", "/api/v1/terms"] }),
+    onSuccess: () => invalidateTerms(queryClient),
   });
 
   function reset() {

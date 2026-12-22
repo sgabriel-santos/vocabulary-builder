@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 
 import { $api } from "@/api/client";
+import { invalidateProgress } from "@/features/progress/queries";
 import { extractApiError } from "@/features/terms/error-messages";
 
 export const TEXT_LENGTH_MESSAGE = "Escreva de 1 a 400 caracteres";
@@ -44,6 +45,7 @@ export function useSubmitAttempt() {
       Promise.all([
         queryClient.invalidateQueries({ queryKey: ROUNDS_KEY }),
         queryClient.invalidateQueries({ queryKey: TERM_DETAILS_KEY }),
+        invalidateProgress(queryClient),
       ]),
   });
 }

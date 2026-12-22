@@ -27,6 +27,21 @@ export function emptySummary() {
   };
 }
 
+export function emptyProgress() {
+  return {
+    today: "2026-12-22",
+    situation: "never" as const,
+    current_streak: 0,
+    best_streak: 0,
+    total_days: 0,
+    first_day: null,
+    week: [21, 22, 23, 24, 25, 26, 27].map((day) => ({
+      date: `2026-12-${String(day)}`,
+      studied: false,
+    })),
+  };
+}
+
 export function defaultSettings() {
   return {
     language: {
@@ -59,7 +74,29 @@ export const handlers = [
   http.get("/api/v1/terms", ({ response }) =>
     response(200).json({ items: [], total: 0, failed_count: 0, daily_limit_reached: false }),
   ),
-  // O AppShell consulta a sessão em toda tela ("Revisar · N").
+  http.get("/api/v1/progress", ({ response }) => response(200).json(emptyProgress())),
+  http.get("/api/v1/progress/calendar", ({ request, response }) =>
+    response(200).json({
+      month: new URL(request.url).searchParams.get("month") ?? "2026-12",
+      days: [],
+    }),
+  ),
+  http.get("/api/v1/terms/counts", ({ response }) =>
+    response(200).json({
+      total: 0,
+      new: 0,
+      learning: 0,
+      review: 0,
+      mastered: 0,
+      leech: 0,
+      suspended: 0,
+      processing: 0,
+      failed: 0,
+      unrecognized: 0,
+      merge_pending: 0,
+    }),
+  ),
+  // O menu do desktop consulta a sessão (contagem em "Revisar" e meta).
   http.get("/api/v1/review/session", ({ response }) =>
     response(200).json({ summary: emptySummary(), card: null, upcoming_audio: [] }),
   ),

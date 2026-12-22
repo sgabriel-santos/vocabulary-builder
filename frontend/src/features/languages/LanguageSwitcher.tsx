@@ -5,13 +5,14 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { errorMessage } from "@/features/terms/error-messages";
+import { cn } from "@/lib/utils";
 
 import { AddLanguageDialog } from "./AddLanguageDialog";
 import { Flag } from "./Flag";
 import { languageName, type Language } from "./languages";
 import { languagesQueryOptions, useSwitchLanguage } from "./useLanguages";
 
-export function LanguageSwitcher() {
+export function LanguageSwitcher({ menuSide = "bottom" }: { menuSide?: "top" | "bottom" }) {
   const languages = useQuery(languagesQueryOptions()).data;
   const switchLanguage = useSwitchLanguage();
   const [open, setOpen] = useState(false);
@@ -58,6 +59,7 @@ export function LanguageSwitcher() {
       <Button
         variant="outline"
         size="sm"
+        className="rounded-full"
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={`Idioma: ${activeName}`}
@@ -72,7 +74,10 @@ export function LanguageSwitcher() {
       {open && (
         <div
           role="menu"
-          className="bg-popover text-popover-foreground ring-foreground/10 absolute top-full right-0 z-20 mt-1 min-w-56 rounded-lg p-1 shadow-md ring-1 sm:right-auto sm:left-0"
+          className={cn(
+            "bg-popover text-popover-foreground ring-foreground/10 absolute z-20 min-w-56 rounded-lg p-1 shadow-md ring-1",
+            menuSide === "top" ? "bottom-full left-0 mb-1" : "top-full right-0 mt-1",
+          )}
         >
           {languages.studying.map((item) => (
             <button

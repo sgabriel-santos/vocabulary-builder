@@ -637,6 +637,8 @@ O primeiro lote tem regra de negócio sensível, por isso o `--fix-medium`. O se
 - **Aceite:** RF-002, RF-003, RF-004 (moldura).
 - **Testes:** `mockDesktop()` em `src/test/viewport.ts`, já que o `matchMedia` do `setup.ts` devolve sempre `false` (celular); links e destinos em cada layout, um só link por destino; item ativo por rota; contagem só no desktop e só se > 0; cartão do menu ausente em `/` e `/streak`; `/review` sem navegação.
 
+> **Nota (implementação, sessão 7):** o topo do Início no celular (logo, idioma e configurações) é desenhado pelo `NavFrame` enquanto `/` ainda mostra o `ReviewHome`; a T-017 pode levá-lo para o `HomeScreen`. O "Sair" virou `features/auth/LogoutButton`, e o e-mail do usuário deixou de aparecer até o bloco de conta da T-028. O `StreakCard` recebe o progresso por prop (quem usa trata carregando e erro); o `StreakMiniCard` faz as próprias consultas e não aparece sem dados.
+
 ### 7.4 Fase C — Telas (PR 2)
 
 #### T-015 — Moldura da revisão

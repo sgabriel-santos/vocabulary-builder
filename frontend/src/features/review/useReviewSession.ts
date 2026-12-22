@@ -3,7 +3,9 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { $api } from "@/api/client";
+import { invalidateProgress } from "@/features/progress/queries";
 import { extractApiError } from "@/features/terms/error-messages";
+import { invalidateTerms } from "@/features/terms/useTermMutations";
 
 import {
   DELETED_MESSAGE,
@@ -63,6 +65,9 @@ export function useReviewSession(extend: boolean) {
       queryKey: SESSION_KEY,
       predicate: (query) => query.queryHash !== current,
     });
+    // No modo foco essas consultas não estão montadas: não há requisição entre cartões.
+    void invalidateProgress(queryClient);
+    void invalidateTerms(queryClient);
   }
 
   const grade = $api.useMutation("post", "/api/v1/cards/{card_id}/reviews", {
@@ -248,6 +253,7 @@ export function useReviewSession(extend: boolean) {
       {
         onSuccess: () => {
           void queryClient.invalidateQueries({ queryKey: SESSION_KEY });
+          void invalidateTerms(queryClient);
         },
         onError: (error) => {
           if (extractApiError(error)?.code === "card_not_found") {

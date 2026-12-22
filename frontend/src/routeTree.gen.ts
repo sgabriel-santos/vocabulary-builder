@@ -16,6 +16,7 @@ import { Route as AuthenticatedCaptureRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedImportRouteImport } from './routes/_authenticated/import'
 import { Route as AuthenticatedReviewRouteImport } from './routes/_authenticated/review'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
+import { Route as AuthenticatedStreakRouteImport } from './routes/_authenticated/streak'
 import { Route as AuthenticatedPracticeIndexRouteImport } from './routes/_authenticated/practice/index'
 import { Route as AuthenticatedPracticeHistoryRouteImport } from './routes/_authenticated/practice/history'
 import { Route as AuthenticatedTermsIndexRouteImport } from './routes/_authenticated/terms/index'
@@ -56,6 +57,11 @@ const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const AuthenticatedStreakRoute = AuthenticatedStreakRouteImport.update({
+  id: '/streak',
+  path: '/streak',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
 const AuthenticatedPracticeIndexRoute =
   AuthenticatedPracticeIndexRouteImport.update({
     id: '/practice/',
@@ -93,6 +99,7 @@ export interface FileRoutesByFullPath {
   '/import': typeof AuthenticatedImportRoute
   '/review': typeof AuthenticatedReviewRoute
   '/settings': typeof AuthenticatedSettingsRoute
+  '/streak': typeof AuthenticatedStreakRoute
   '/practice/history': typeof AuthenticatedPracticeHistoryRoute
   '/terms/$termId': typeof AuthenticatedTermsTermIdRoute
   '/practice/': typeof AuthenticatedPracticeIndexRoute
@@ -105,6 +112,7 @@ export interface FileRoutesByTo {
   '/import': typeof AuthenticatedImportRoute
   '/review': typeof AuthenticatedReviewRoute
   '/settings': typeof AuthenticatedSettingsRoute
+  '/streak': typeof AuthenticatedStreakRoute
   '/': typeof AuthenticatedIndexRoute
   '/practice/history': typeof AuthenticatedPracticeHistoryRoute
   '/terms/$termId': typeof AuthenticatedTermsTermIdRoute
@@ -120,6 +128,7 @@ export interface FileRoutesById {
   '/_authenticated/import': typeof AuthenticatedImportRoute
   '/_authenticated/review': typeof AuthenticatedReviewRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
+  '/_authenticated/streak': typeof AuthenticatedStreakRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/practice/history': typeof AuthenticatedPracticeHistoryRoute
   '/_authenticated/terms/$termId': typeof AuthenticatedTermsTermIdRoute
@@ -136,6 +145,7 @@ export interface FileRouteTypes {
     | '/import'
     | '/review'
     | '/settings'
+    | '/streak'
     | '/practice/history'
     | '/terms/$termId'
     | '/practice/'
@@ -148,6 +158,7 @@ export interface FileRouteTypes {
     | '/import'
     | '/review'
     | '/settings'
+    | '/streak'
     | '/'
     | '/practice/history'
     | '/terms/$termId'
@@ -162,6 +173,7 @@ export interface FileRouteTypes {
     | '/_authenticated/import'
     | '/_authenticated/review'
     | '/_authenticated/settings'
+    | '/_authenticated/streak'
     | '/_authenticated/'
     | '/_authenticated/practice/history'
     | '/_authenticated/terms/$termId'
@@ -226,6 +238,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSettingsRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/streak': {
+      id: '/_authenticated/streak'
+      path: '/streak'
+      fullPath: '/streak'
+      preLoaderRoute: typeof AuthenticatedStreakRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/practice/': {
       id: '/_authenticated/practice/'
       path: '/practice'
@@ -269,6 +288,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedImportRoute: typeof AuthenticatedImportRoute
   AuthenticatedReviewRoute: typeof AuthenticatedReviewRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
+  AuthenticatedStreakRoute: typeof AuthenticatedStreakRoute
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
   AuthenticatedPracticeHistoryRoute: typeof AuthenticatedPracticeHistoryRoute
   AuthenticatedTermsTermIdRoute: typeof AuthenticatedTermsTermIdRoute
@@ -282,6 +302,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedImportRoute: AuthenticatedImportRoute,
   AuthenticatedReviewRoute: AuthenticatedReviewRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
+  AuthenticatedStreakRoute: AuthenticatedStreakRoute,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
   AuthenticatedPracticeHistoryRoute: AuthenticatedPracticeHistoryRoute,
   AuthenticatedTermsTermIdRoute: AuthenticatedTermsTermIdRoute,

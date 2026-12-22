@@ -1,5 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { PageHeader } from "@/components/layout/PageHeader";
+import { LogoutButton } from "@/features/auth/LogoutButton";
 import { SettingsForm } from "@/features/settings/SettingsForm";
 
 export const Route = createFileRoute("/_authenticated/settings")({
@@ -9,7 +11,7 @@ export const Route = createFileRoute("/_authenticated/settings")({
 function SettingsPage() {
   return (
     <section className="space-y-6">
-      <h1 className="text-2xl font-semibold">Configurações</h1>
+      <PageHeader title="Configurações" backTo="/" actions={<LogoutButton />} />
       <SettingsForm />
     </section>
   );

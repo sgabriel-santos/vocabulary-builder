@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import type { components } from "@/api/schema";
 import { Button } from "@/components/ui/button";
 import { errorMessage } from "@/features/terms/error-messages";
-import { LIST_KEY, termDetailKey } from "@/features/terms/useTermMutations";
+import { invalidateTerms, termDetailKey } from "@/features/terms/useTermMutations";
 
 import { formatDue } from "./format-due";
 import { MasteryBadge } from "./MasteryBadge";
@@ -30,7 +30,7 @@ export function ReviewBlock({ termId, review }: { termId: string; review: CardRe
             current ? { ...current, review: saved } : current,
           );
           toast.success(suspended ? "Cartão suspenso." : "Cartão reativado.");
-          void queryClient.invalidateQueries({ queryKey: LIST_KEY });
+          void invalidateTerms(queryClient);
           void queryClient.invalidateQueries({ queryKey: SESSION_KEY });
         },
         onError: (error) => {
