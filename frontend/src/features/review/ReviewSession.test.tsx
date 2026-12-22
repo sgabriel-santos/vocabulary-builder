@@ -377,29 +377,40 @@ describe("ReviewSession", () => {
     expect(screen.queryByText(/Você esqueceu este termo/)).not.toBeInTheDocument();
   });
 
-  it("sessão sem cartão mostra o resumo do dia e a previsão", async () => {
+  it("sessão sem cartão mostra o que foi feito e a previsão", async () => {
     serveSession(
-      session(null, { done_reviews: 12, done_new: 3, tomorrow_reviews: 18, tomorrow_new: 10 }),
+      session(null, {
+        done_reviews: 12,
+        done_new: 3,
+        tomorrow_reviews: 18,
+        tomorrow_new: 10,
+        has_any_card: true,
+        goal: { done: 15, total: 15, remaining: 0, beyond: 0 },
+      }),
     );
     await renderWithRouter(<ReviewSession extend={false} />, { path: "/review" });
 
-    expect(await screen.findByRole("heading", { name: "Sessão concluída" })).toBeInTheDocument();
-    expect(screen.getByText("12 revisões e 3 novos hoje")).toBeInTheDocument();
-    expect(screen.getByText("Amanhã: ~18 revisões + até 10 novos")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Tudo em dia!" })).toBeInTheDocument();
+    expect(
+      screen.getByText("Você já fez os 15 cartões de hoje. Amanhã: cerca de 28 cartões."),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Continuar revisando/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Desfazer" })).not.toBeInTheDocument();
   });
 
   it("com vencidas além do limite, o resumo oferece continuar com extend", async () => {
-    serveSession(session(null, { beyond_limit: 12 }));
+    serveSession(
+      session(null, {
+        has_any_card: true,
+        goal: { done: 100, total: 100, remaining: 0, beyond: 12 },
+      }),
+    );
     const { router, user } = {
       ...(await renderWithRouter(<ReviewSession extend={false} />, { path: "/review" })),
       user: userEvent.setup(),
     };
 
-    await user.click(
-      await screen.findByRole("link", { name: "Continuar revisando (12 restantes)" }),
-    );
+    await user.click(await screen.findByRole("link", { name: "Continuar revisando · 12" }));
 
     expect(router.state.location.pathname).toBe("/review");
     expect(router.state.location.search).toEqual({ extend: true });

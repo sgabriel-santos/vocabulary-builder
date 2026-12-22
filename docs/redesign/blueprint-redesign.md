@@ -660,18 +660,21 @@ O primeiro lote tem regra de negócio sensível, por isso o `--fix-medium`. O se
 - **Quadros:** `Main`, `InicioEmDia`, `InicioVazio`, `DesktopInicio`. **Dependências:** T-013, T-014. **Complexidade:** Média.
 - **Aceite:** RF-006, RF-007, RN-007; critérios 3 e 10.
 - **Testes:** cada linha do §5.4; "Amanhã: cerca de *N* cartões"; falha só do progresso e só das contagens; conta vazia chega à captura; singular e plural.
+- **Ajuste na implementação:** o topo do celular continua no `NavFrame`. Como no quadro `InicioEmDia`, o atalho "Praticar" some no celular quando o dia está em dia (o botão principal já leva à prática). A falha das contagens usa a mesma mensagem do progresso (FRD §7.2). Em "Preparando", a sessão também é consultada a cada 3 s e é invalidada quando o preparo termina. `GoalBar` ganhou a variante `large` para o desktop.
 
 #### T-018 — Fim da sessão e estados de Revisar
 - **O que:** resumo no modo foco e estados vazios de `/review` (§6.8, §6.12). `ContinueButton` vira "Continuar revisando · *N*", com `goal.beyond`.
 - **Quadros:** `FimSessao`, `RevisaoVazia`, `RevisaoEmDia`, `RevisaoLimite`. **Dependências:** T-013, T-015. **Complexidade:** Média.
 - **Aceite:** RF-010, RF-024, RN-006.
 - **Testes:** resumo só depois de uma nota nesta visita; % arredondada e ausente sem respostas; falha do progresso não derruba o resumo; desfazer continua no resumo; três estados vazios com as ações do FRD §7.1.
+- **Ajuste na implementação:** o texto do limite não cita o número de revisões nem "vencidos" (`goal.beyond` pode incluir novos, D6). No fim da sessão, o total de cartões (`done_reviews + done_new`) vai no subtítulo, e os blocos "revisões" e "novos" seguem o quadro; os botões ficam no fluxo da página, sem faixa fixa. `EmptyState` ganhou `badge`.
 
 #### T-019 — Tela Ofensiva
 - **O que:** `StreakScreen` e `StreakCalendar` (§6.12); aritmética de mês em `month.ts`, com strings `YYYY-MM`, sem `Date` local.
 - **Quadros:** `Ofensiva`, `DesktopOfensiva`. **Dependências:** T-013, T-014. **Complexidade:** Média.
 - **Aceite:** RF-009, RN-009.
 - **Testes:** limites da navegação (primeiro mês e atual); um e dois meses; faixa que não liga domingo à segunda; `aria-label` dos dias; dia não clicável; nunca estudou; erro com nova tentativa.
+- **Ajuste na implementação:** o cartão do topo mostra só "Hoje já conta" quando o dia está marcado, como no quadro (o recorde já aparece ao lado). Dia sem estudo é anunciado como "não estudado"; dia futuro, só com a data. Cada dia é um `role="img"` com `aria-label`.
 
 #### T-020 — Lista de termos
 - **O que:** chips com contagem (`aria-pressed`, rolagem horizontal), condicionais do RF-015 e da D9, ordenação discreta, linhas com termo, tradução, barras e selos, avisos de falha e de limite, estados vazios.

@@ -5,20 +5,33 @@ export function GoalBar({
   done,
   total,
   compact = false,
+  large = false,
 }: {
   done: number;
   total: number;
   compact?: boolean;
+  /** Cartão do Início no desktop: o número em destaque. */
+  large?: boolean;
 }) {
   if (total === 0) return null;
   const count = `${String(done)} de ${String(total)}`;
   const cards = total === 1 ? "cartão" : "cartões";
   return (
     <div className="flex flex-col gap-1.5">
-      <div className={cn("flex justify-between gap-2", compact ? "text-[0.8125rem]" : "text-sm")}>
-        <span className="font-bold">Meta de hoje</span>
-        <span className="text-muted-foreground">{compact ? count : `${count} ${cards}`}</span>
-      </div>
+      {large ? (
+        <div className="flex flex-col gap-1">
+          <span className="text-[0.9375rem] font-bold">Meta de hoje</span>
+          <span className="text-muted-foreground">
+            <span className="font-heading text-foreground text-[2.5rem] font-bold">{done}</span> de{" "}
+            {total} {cards}
+          </span>
+        </div>
+      ) : (
+        <div className={cn("flex justify-between gap-2", compact ? "text-[0.8125rem]" : "text-sm")}>
+          <span className="font-bold">Meta de hoje</span>
+          <span className="text-muted-foreground">{compact ? count : `${count} ${cards}`}</span>
+        </div>
+      )}
       <div
         role="progressbar"
         aria-label="Meta de hoje"

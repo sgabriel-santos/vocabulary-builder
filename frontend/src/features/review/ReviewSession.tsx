@@ -41,6 +41,7 @@ import {
   REVEAL_ERROR_MESSAGE,
   SAVE_ERROR_MESSAGE,
 } from "./labels";
+import { ReviewEmptyState } from "./ReviewEmptyState";
 import { SessionSummary } from "./SessionSummary";
 import { useReviewHotkeys } from "./useReviewHotkeys";
 import type { ReviewCard } from "./session-query";
@@ -166,7 +167,7 @@ export function ReviewSession({ extend }: { extend: boolean }) {
   if (!card && !graded) {
     return (
       <NavFrame>
-        <SessionSummary summary={summary} />
+        <ReviewEmptyState summary={summary} />
       </NavFrame>
     );
   }

@@ -178,7 +178,7 @@ describe("revisão em modo foco", () => {
   it("sem cartão ao abrir mantém a navegação; depois de uma nota, não", async () => {
     serve(session(null));
     const first = await renderWithRouter(<ReviewSession extend={false} />, { path: "/review" });
-    expect(await screen.findByRole("heading", { name: "Sessão concluída" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Tudo em dia!" })).toBeInTheDocument();
     expect(nav()).toBeInTheDocument();
     first.unmount();
 
