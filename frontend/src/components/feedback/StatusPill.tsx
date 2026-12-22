@@ -15,14 +15,16 @@ interface StatusPillProps {
   tone: keyof typeof tones;
   icon: LucideIcon;
   children: ReactNode;
+  className?: string;
 }
 
-export function StatusPill({ tone, icon: Icon, children }: StatusPillProps) {
+export function StatusPill({ tone, icon: Icon, children, className }: StatusPillProps) {
   return (
     <span
       className={cn(
         "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold whitespace-nowrap",
         tones[tone],
+        className,
       )}
     >
       <Icon aria-hidden="true" className="size-3.5 shrink-0" />

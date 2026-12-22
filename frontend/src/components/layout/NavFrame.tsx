@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { Wordmark } from "@/components/brand/Wordmark";
 import { buttonVariants } from "@/components/ui/button";
 import { LanguageSwitcher } from "@/features/languages/LanguageSwitcher";
-import { useIsDesktop } from "@/lib/useIsDesktop";
+import { useIsDesktop, useIsWide } from "@/lib/useIsDesktop";
 import { cn } from "@/lib/utils";
 
 import { BottomNav } from "./BottomNav";
@@ -15,6 +15,8 @@ import { Sidebar } from "./Sidebar";
 export function NavFrame({ children }: { children: ReactNode }) {
   const isDesktop = useIsDesktop();
   const pathname = useLocation({ select: (location) => location.pathname });
+  // No desktop largo, o painel do termo vai até a borda: a própria lista cuida do espaçamento.
+  const fullBleed = useIsWide() && pathname === "/terms";
 
   // Os irmãos condicionais não mudam a posição do conteúdo: redimensionar não o remonta.
   return (
@@ -23,10 +25,12 @@ export function NavFrame({ children }: { children: ReactNode }) {
       <div className="min-w-0 flex-1">
         <main
           className={cn(
-            "mx-auto",
-            isDesktop
-              ? "max-w-274 px-7 py-6"
-              : "max-w-260 pt-[calc(0.625rem+env(safe-area-inset-top))] pr-[max(1rem,env(safe-area-inset-right))] pb-[calc(72px+1.5rem+env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))]",
+            !fullBleed && "mx-auto",
+            fullBleed
+              ? undefined
+              : isDesktop
+                ? "max-w-274 px-7 py-6"
+                : "max-w-260 pt-[calc(0.625rem+env(safe-area-inset-top))] pr-[max(1rem,env(safe-area-inset-right))] pb-[calc(72px+1.5rem+env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))]",
           )}
         >
           {!isDesktop && pathname === "/" && (

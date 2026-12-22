@@ -24,6 +24,12 @@ function captureError(detail: { code: string; field?: string; max?: number }) {
 }
 
 describe("CaptureForm", () => {
+  it("preenche o termo recebido da busca, sem salvar", async () => {
+    await renderWithRouter(<CaptureForm initialTerm="serendipity" />);
+
+    expect(screen.getByLabelText("Termo")).toHaveValue("serendipity");
+  });
+
   it("não envia nem deixa o Enter padrão agir durante a composição IME", async () => {
     let posts = 0;
     server.use(

@@ -10,8 +10,8 @@ interface EmptyStateProps {
   description?: ReactNode;
   actions?: ReactNode;
   badge?: LucideIcon;
-  /** `success`: o vazio é uma conquista (dia em dia, limite atingido). */
-  tone?: "default" | "success";
+  /** `success`: o vazio é uma conquista (dia em dia, limite atingido); `muted`: nada encontrado. */
+  tone?: "default" | "success" | "muted";
 }
 
 export function EmptyState({ icon, badge = Plus, tone, ...panel }: EmptyStateProps) {

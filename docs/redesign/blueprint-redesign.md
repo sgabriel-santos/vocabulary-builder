@@ -685,12 +685,14 @@ O primeiro lote tem regra de negócio sensível, por isso o `--fix-medium`. O se
 - **Quadros:** `Termos`, `TermosAvisos`, `TermosSemResultado`, `TermosVazio`. **Dependências:** T-014. **Complexidade:** Alta.
 - **Aceite:** RF-014 (celular), RF-015, RF-016, RF-024.
 - **Testes:** chip envia o filtro certo e limpa o outro; contagem não muda com a busca; condicionais só com > 0; URL antiga com `no_card`; "Adicionar "*busca*"" leva a `/capture?term=`; recarga a cada 3 s mantida; selos por situação, sem "Em revisão".
+- **Ajuste na implementação:** contagem em todos os chips também no celular (RF-015; o quadro `Termos` só a mostra em "Todos"). O estado de linha em preparo segue `TermosAvisos` ("Na fila"/"Preparando…"), não o "Processando" de `Termos`. Barras de força com 5 níveis e as cores do §6.6. Filtro sem resultado e sem busca (sem quadro) mostra "Nenhum termo neste filtro" com "Ver todos". Busca sem resultado com filtro ativo (sem quadro nem linha no FRD) mostra "Nenhum termo com “busca” neste filtro" com "Ver todos" e "Limpar busca", sem "Adicionar", porque o termo pode existir fora do filtro. Os selos substituem as barras. `TermList` passou a ser a tela inteira; `filters.ts`, `TermRows`, `TermPills` e `secondary-text.ts` são novos. O `?term` de `/capture` foi adiantado da T-024 para o botão "Adicionar" funcionar (faltam abas e redirecionamentos).
 
 #### T-021 — Termos no desktop
 - **O que:** tabela semântica (`table`) e painel lateral em 1280 px, com `?selected`. O painel reutiliza a consulta do detalhe e tem "Abrir termo completo".
 - **Quadros:** `DesktopTermos`, `DesktopTermosAvisos`. **Dependências:** T-020. **Complexidade:** Média.
 - **Aceite:** RF-014 (desktop).
 - **Testes:** colunas; `due_in_days` pelo `formatDue`; seleção na URL; termo selecionado excluído ou fora do filtro; abaixo de 1280 px sem painel.
+- **Ajuste na implementação:** a tabela aparece a partir de 1024 px (RF-014) e o painel a partir de 1280 px. `DesktopTermosAvisos` mostra linhas em cartão; mantida a tabela (RF-014), com o aviso acima, o selo na coluna "Força" e o motivo na coluna "Tradução". Sem `?selected`, ou com o termo excluído ou fora do filtro, o painel mostra o primeiro da lista. O `NavFrame` tira a largura máxima e o espaçamento em `/terms` a partir de 1280 px, para o painel ir até a borda. A frase do painel é a primeira de contexto (senão, o primeiro exemplo), com o termo marcado no cliente.
 
 #### T-022 — Detalhe do termo
 - **O que:** cabeçalho com significado, faixa da revisão, abas, menu "⋯" (editar, reprocessar, suspender ou reativar, excluir), tradução visível (remove `Reveal`), conforme o §6.12.

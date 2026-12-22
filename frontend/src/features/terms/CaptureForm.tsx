@@ -24,8 +24,8 @@ function isFieldName(field: string | null | undefined): field is FieldName {
 
 const orNull = (value: string) => (value.trim() === "" ? null : value);
 
-export function CaptureForm() {
-  const [fields, setFields] = useState<Fields>(EMPTY);
+export function CaptureForm({ initialTerm = "" }: { initialTerm?: string }) {
+  const [fields, setFields] = useState<Fields>({ ...EMPTY, term: initialTerm });
   const termRef = useRef<HTMLInputElement>(null);
   const capture = useCaptureTerm();
   const navigate = useNavigate();
