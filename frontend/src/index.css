@@ -14,6 +14,7 @@
   --color-primary-strong: var(--primary-strong);
   --color-coral: var(--coral);
   --color-highlight: var(--highlight);
+  --color-switch-off: var(--switch-off);
   --color-streak: var(--streak);
   --color-streak-text: var(--streak-text);
   --color-streak-soft: var(--streak-soft);
@@ -89,6 +90,7 @@
   --ring: #5b4bdb;
   --coral: #ff7a59;
   --highlight: #ffe08a;
+  --switch-off: #a9a4c4;
   --streak: #f0603a;
   --streak-text: #c2410c;
   --streak-soft: #ffe7df;
@@ -157,7 +159,7 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground break-words;
   }
   html {
     @apply font-sans;

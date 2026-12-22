@@ -756,11 +756,17 @@ O primeiro lote tem regra de negócio sensível, por isso o `--fix-medium`. O se
 - **Aceite:** RF-022, RF-023.
 - **Testes:** barra aparece e some ao voltar ao valor original; descartar; salvar; erro local e 422 em "Avançado" abre o bloco; navegação bloqueada e confirmada; troca de idioma e "Sair" com pendências; `#ai`.
 
+> **Ajuste na implementação:** "Avançado" é recolhível também no desktop, como no quadro, só que começa aberto. A barra fica fixa acima da navegação no celular e `sticky` no rodapé no desktop, para continuar visível (RF-023). "Conta" aparece também durante o carregamento e na falha, para o "Sair" não sumir. Adicionar ou trocar de idioma pede a mesma confirmação. O "Ver limite" não existia na lista de termos e entrou aqui. O `Switch` passou ao desenho do quadro (48×28), com o token `--switch-off` (`#A9A4C4`). Saiu o texto "Toca quando a frente do cartão aparece na revisão", que o quadro não tem.
+
 #### T-029 — Varredura final
 - **O que:** procurar sobras (`Carregando…` visível, `Tentar novamente`, `Vocabulary Builder` na interface, cores fixas do Tailwind como `red-500`, emoji de veredito, componentes sem uso); foco visível; textos longos com quebra ou reticências; falha ao carregar em cada rota.
 - **Dependências:** T-015 a T-028. **Complexidade:** Média.
 - **Aceite:** RN-009; critérios 1 e 11.
 - **Testes:** um teste parametrizado por rota com erro 500, que espera `ErrorState` e a navegação presente.
+
+> **Ajuste na implementação:** o teste (`src/route-errors.test.tsx`) não cobre `/capture` e `/import`, que não carregam nada ao abrir. Sobras removidas: `HealthStatus` (sem rota desde a T-017) com o `ui/card` e o mock de `/health`. "Carregando…" do botão "Carregar mais" saiu (o botão fica desabilitado). Palavras longas quebram por `break-words` no `body`; a conferência visual dos textos longos fica na T-030.
+
+> **Ajuste pós-revisão (sessão 14):** para o critério 11, o `queryClient` usa `networkMode: "always"` (o padrão pausa as queries e mutações sem rede) e mantém `refetchOnReconnect`; o usuário autenticado fica em cache sem expirar. O teste das rotas ganhou o caso sem rede. Em Configurações, o que é editado durante o salvamento é mantido.
 
 #### T-030 — Conferência visual, documentação e PR 2 (manual)
 - Capturas de todas as telas em 360, 1024 e 1280 px, em inglês e coreano (Chromium do Playwright já existe na máquina; script fora do repositório), verificando `scrollWidth <= clientWidth`; comparação com os quadros junto com o usuário.

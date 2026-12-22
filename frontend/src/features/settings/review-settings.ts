@@ -44,7 +44,7 @@ export const REVIEW_FIELDS: readonly FieldSpec[] = [
   {
     field: "desired_retention",
     label: "Retenção desejada",
-    help: "Chance de lembrar quando o cartão volta. Mais alta = mais revisões por dia.",
+    help: "Chance de lembrar quando o cartão volta. Mais alta = mais revisões.",
     code: "invalid_retention",
     min: 0.8,
     max: 0.97,
@@ -53,7 +53,7 @@ export const REVIEW_FIELDS: readonly FieldSpec[] = [
   {
     field: "new_cards_per_day",
     label: "Novos por dia",
-    help: "Quantos termos novos entram na revisão por dia.",
+    help: "Termos novos que entram na revisão.",
     code: "invalid_new_per_day",
     min: 0,
     max: 50,
@@ -62,7 +62,7 @@ export const REVIEW_FIELDS: readonly FieldSpec[] = [
   {
     field: "reviews_per_day",
     label: "Revisões por dia",
-    help: 'Máximo de revisões por dia; o excedente fica para "Continuar revisando".',
+    help: "Máximo por dia; o excedente fica para depois.",
     code: "invalid_reviews_per_day",
     min: 10,
     max: 500,
@@ -71,7 +71,7 @@ export const REVIEW_FIELDS: readonly FieldSpec[] = [
   {
     field: "mastered_stability_days",
     label: "Dias para dominado",
-    help: "Força da memória (em dias) a partir da qual o termo conta como dominado.",
+    help: "Força da memória a partir da qual o termo conta como dominado.",
     code: "invalid_mastered_threshold",
     min: 14,
     max: 365,
@@ -80,7 +80,7 @@ export const REVIEW_FIELDS: readonly FieldSpec[] = [
   {
     field: "leech_lapses",
     label: "Lapsos para problemático",
-    help: "Esquecimentos a partir dos quais o termo é marcado como problemático.",
+    help: "Esquecimentos até o termo ser marcado como problemático.",
     code: "invalid_leech_threshold",
     min: 2,
     max: 20,

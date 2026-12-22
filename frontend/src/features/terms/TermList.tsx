@@ -354,6 +354,18 @@ export function TermList({
               tone="warning"
               title="Limite diário atingido"
               description="Os termos restantes serão processados amanhã."
+              action={
+                <Link
+                  to="/settings"
+                  hash="ai"
+                  className={buttonVariants({
+                    variant: "ghost",
+                    className: "bg-card rounded-[0.75rem] px-3.5",
+                  })}
+                >
+                  Ver limite
+                </Link>
+              }
             />
           )}
           {failedCount > 0 && (
@@ -387,7 +399,7 @@ export function TermList({
             void query.fetchNextPage();
           }}
         >
-          {query.isFetchingNextPage ? "Carregando…" : "Carregar mais"}
+          Carregar mais
         </Button>
       )}
     </section>

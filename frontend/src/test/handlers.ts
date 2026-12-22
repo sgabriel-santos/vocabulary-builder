@@ -63,11 +63,8 @@ export function defaultSettings() {
   };
 }
 
-/** Estado padrão: API saudável, usuário não autenticado, nenhum termo e nenhum cartão. Cada teste sobrescreve o que precisar. */
+/** Estado padrão: usuário não autenticado, nenhum termo e nenhum cartão. Cada teste sobrescreve o que precisar. */
 export const handlers = [
-  http.get("/api/v1/health", ({ response }) =>
-    response(200).json({ status: "ok", database: "ok" }),
-  ),
   http.get("/api/v1/auth/me", ({ response }) =>
     response.untyped(apiError(401, "Not authenticated")),
   ),

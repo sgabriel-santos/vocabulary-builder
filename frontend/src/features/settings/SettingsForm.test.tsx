@@ -1,10 +1,12 @@
-import { screen } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import type { components } from "@/api/schema";
+import { LanguageSwitcher } from "@/features/languages/LanguageSwitcher";
 import { http } from "@/test/handlers";
 import { renderWithRouter } from "@/test/render";
 import { server } from "@/test/server";
+import { mockDesktop } from "@/test/viewport";
 
 import { SettingsForm } from "./SettingsForm";
 
@@ -49,26 +51,46 @@ function serveSettings(initial: Settings = SETTINGS) {
   return sent;
 }
 
+const advancedTrigger = () => screen.getByRole("button", { name: /^Avançado/ });
+const save = () => screen.getByRole("button", { name: "Salvar" });
+const bar = () => screen.queryByText("Alterações não salvas");
+
+/** O "Descartar" do diálogo, não o da barra. */
+async function confirmDiscard(user: User) {
+  const dialog = await screen.findByRole("alertdialog", { name: "Descartar alterações?" });
+  await user.click(within(dialog).getByRole("button", { name: "Descartar" }));
+}
+
+type User = ReturnType<typeof userEvent.setup>;
+
+async function open(user: User) {
+  await user.click(await screen.findByRole("button", { name: /^Avançado/ }));
+}
+
+/** Uma alteração qualquer, para a barra aparecer. */
+async function change(user: User) {
+  await user.click(await screen.findByRole("switch", { name: "Tocar o termo ao abrir o cartão" }));
+}
+
 describe("SettingsForm", () => {
   it("carrega os valores e mostra o gasto em pt-BR", async () => {
     serveSettings();
     await renderWithRouter(<SettingsForm />);
 
-    expect(await screen.findByRole("combobox", { name: "Nível em inglês" })).toHaveTextContent(
-      "B1",
-    );
+    expect(await screen.findByRole("radiogroup", { name: "Nível em inglês" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "B1" })).toBeChecked();
     expect(screen.getByLabelText("Interesses")).toHaveValue("tecnologia");
     expect(screen.getByText("10/500")).toBeInTheDocument();
-    expect(screen.getByLabelText("Limite diário de IA (US$)")).toHaveValue("0,50");
+    expect(screen.getByLabelText("Limite diário (US$)")).toHaveValue("0,50");
     expect(screen.getByText("US$ 0,0032 de US$ 0,50")).toBeInTheDocument();
-    expect(screen.getByText("US$ 0,0016")).toBeInTheDocument();
+    expect(screen.getByText("Custo médio por termo: US$ 0,0016")).toBeInTheDocument();
   });
 
   it("sem custo médio, mostra '—'", async () => {
     serveSettings({ ...SETTINGS, avg_cost_per_term_usd: null, spent_today_usd: "0" });
     await renderWithRouter(<SettingsForm />);
 
-    expect(await screen.findByText("—")).toBeInTheDocument();
+    expect(await screen.findByText("Custo médio por termo: —")).toBeInTheDocument();
     expect(screen.getByText("US$ 0,00 de US$ 0,50")).toBeInTheDocument();
   });
 
@@ -77,10 +99,9 @@ describe("SettingsForm", () => {
     await renderWithRouter(<SettingsForm />);
     const user = userEvent.setup();
 
-    await user.click(await screen.findByRole("combobox", { name: "Nível em inglês" }));
-    await user.click(await screen.findByRole("option", { name: "C1" }));
+    await user.click(await screen.findByRole("radio", { name: "C1" }));
     await user.clear(screen.getByLabelText("Interesses"));
-    const limit = screen.getByLabelText("Limite diário de IA (US$)");
+    const limit = screen.getByLabelText("Limite diário (US$)");
     await user.clear(limit);
     await user.type(limit, "0,75");
     await user.click(screen.getByRole("button", { name: "Salvar" }));
@@ -106,7 +127,7 @@ describe("SettingsForm", () => {
     await renderWithRouter(<SettingsForm />);
     const user = userEvent.setup();
 
-    const limit = await screen.findByLabelText("Limite diário de IA (US$)");
+    const limit = await screen.findByLabelText("Limite diário (US$)");
     await user.clear(limit);
     if (input) await user.type(limit, input);
     await user.click(screen.getByRole("button", { name: "Salvar" }));
@@ -123,8 +144,10 @@ describe("SettingsForm", () => {
       ),
     );
     await renderWithRouter(<SettingsForm />);
+    const user = userEvent.setup();
 
-    await userEvent.setup().click(await screen.findByRole("button", { name: "Salvar" }));
+    await change(user);
+    await user.click(save());
 
     expect(await screen.findByText("Interesses aceita até 500 caracteres.")).toBeInTheDocument();
   });
@@ -137,8 +160,9 @@ describe("SettingsForm", () => {
       });
       await renderWithRouter(<SettingsForm />);
 
-      expect(await screen.findByText("Idioma: Coreano")).toBeInTheDocument();
-      expect(screen.getByRole("combobox", { name: "Nível em coreano" })).toHaveTextContent("A1");
+      expect(await screen.findByRole("heading", { name: "Coreano" })).toBeInTheDocument();
+      expect(screen.getByRole("radiogroup", { name: "Nível em coreano" })).toBeInTheDocument();
+      expect(screen.getByRole("radio", { name: "A1" })).toBeChecked();
     });
 
     it("salva enviando o idioma exibido", async () => {
@@ -148,7 +172,10 @@ describe("SettingsForm", () => {
       });
       await renderWithRouter(<SettingsForm />);
 
-      await userEvent.setup().click(await screen.findByRole("button", { name: "Salvar" }));
+      const user = userEvent.setup();
+
+      await change(user);
+      await user.click(save());
 
       expect(await screen.findByText("Configurações salvas.")).toBeInTheDocument();
       expect(sent[0]).toMatchObject({ language: { language: "ko", cefr_level: "B1" } });
@@ -159,16 +186,15 @@ describe("SettingsForm", () => {
     it("carrega os valores com a retenção em vírgula e as explicações", async () => {
       serveSettings();
       await renderWithRouter(<SettingsForm />);
+      await open(userEvent.setup());
 
-      expect(await screen.findByLabelText("Retenção desejada")).toHaveValue("0,90");
+      expect(screen.getByLabelText("Retenção desejada")).toHaveValue("0,90");
       expect(screen.getByLabelText("Novos por dia")).toHaveValue("10");
       expect(screen.getByLabelText("Revisões por dia")).toHaveValue("100");
       expect(screen.getByLabelText("Dias para dominado")).toHaveValue("60");
       expect(screen.getByLabelText("Lapsos para problemático")).toHaveValue("5");
       expect(
-        screen.getByText(
-          "Chance de lembrar quando o cartão volta. Mais alta = mais revisões por dia.",
-        ),
+        screen.getByText("Chance de lembrar quando o cartão volta. Mais alta = mais revisões."),
       ).toBeInTheDocument();
     });
 
@@ -177,7 +203,8 @@ describe("SettingsForm", () => {
       await renderWithRouter(<SettingsForm />);
       const user = userEvent.setup();
 
-      const retention = await screen.findByLabelText("Retenção desejada");
+      await open(user);
+      const retention = screen.getByLabelText("Retenção desejada");
       await user.clear(retention);
       await user.type(retention, "0,92");
       const newPerDay = screen.getByLabelText("Novos por dia");
@@ -206,7 +233,8 @@ describe("SettingsForm", () => {
       await renderWithRouter(<SettingsForm />);
       const user = userEvent.setup();
 
-      const field = await screen.findByLabelText(label);
+      await open(user);
+      const field = screen.getByLabelText(label);
       await user.clear(field);
       await user.type(field, input);
       await user.click(screen.getByRole("button", { name: "Salvar" }));
@@ -226,10 +254,16 @@ describe("SettingsForm", () => {
         ),
       );
       await renderWithRouter(<SettingsForm />);
+      const user = userEvent.setup();
 
-      await userEvent.setup().click(await screen.findByRole("button", { name: "Salvar" }));
+      await change(user);
+      await user.click(save());
 
       expect(await screen.findByText("Informe de 2 a 20 lapsos.")).toBeInTheDocument();
+      expect(advancedTrigger()).toHaveAttribute("aria-expanded", "true");
+      await waitFor(() => {
+        expect(screen.getByLabelText("Lapsos para problemático")).toHaveFocus();
+      });
       expect(screen.getByLabelText("Lapsos para problemático")).toHaveAttribute(
         "aria-invalid",
         "true",
@@ -244,14 +278,11 @@ describe("SettingsForm", () => {
       await renderWithRouter(<SettingsForm />);
 
       expect(
-        await screen.findByRole("switch", { name: "Tocar o termo automaticamente" }),
+        await screen.findByRole("switch", { name: "Tocar o termo ao abrir o cartão" }),
       ).not.toBeChecked();
       expect(
-        screen.getByRole("switch", { name: "Tocar a frase automaticamente" }),
+        screen.getByRole("switch", { name: "Tocar a frase ao abrir o cartão" }),
       ).not.toBeChecked();
-      expect(
-        screen.getByText("Toca quando a frente do cartão aparece na revisão."),
-      ).toBeInTheDocument();
     });
 
     it("carrega os valores salvos", async () => {
@@ -259,10 +290,10 @@ describe("SettingsForm", () => {
       await renderWithRouter(<SettingsForm />);
 
       expect(
-        await screen.findByRole("switch", { name: "Tocar o termo automaticamente" }),
+        await screen.findByRole("switch", { name: "Tocar o termo ao abrir o cartão" }),
       ).toBeChecked();
       expect(
-        screen.getByRole("switch", { name: "Tocar a frase automaticamente" }),
+        screen.getByRole("switch", { name: "Tocar a frase ao abrir o cartão" }),
       ).not.toBeChecked();
     });
 
@@ -272,14 +303,219 @@ describe("SettingsForm", () => {
       const user = userEvent.setup();
 
       await user.click(
-        await screen.findByRole("switch", { name: "Tocar o termo automaticamente" }),
+        await screen.findByRole("switch", { name: "Tocar o termo ao abrir o cartão" }),
       );
-      await user.click(screen.getByRole("switch", { name: "Tocar a frase automaticamente" }));
+      await user.click(screen.getByRole("switch", { name: "Tocar a frase ao abrir o cartão" }));
       await user.click(screen.getByRole("button", { name: "Salvar" }));
 
       expect(await screen.findByText("Configurações salvas.")).toBeInTheDocument();
       expect(sent[0]).toMatchObject({ autoplay_term: false, autoplay_sentence: true });
-      expect(screen.getByRole("switch", { name: "Tocar a frase automaticamente" })).toBeChecked();
+      expect(screen.getByRole("switch", { name: "Tocar a frase ao abrir o cartão" })).toBeChecked();
     });
+  });
+
+  describe("alterações não salvas", () => {
+    it("a barra aparece com a mudança e some ao voltar ao valor original", async () => {
+      serveSettings();
+      await renderWithRouter(<SettingsForm />);
+      const user = userEvent.setup();
+
+      await screen.findByLabelText("Interesses");
+      expect(bar()).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Salvar" })).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole("radio", { name: "B2" }));
+      expect(bar()).toBeInTheDocument();
+      await user.click(screen.getByRole("radio", { name: "B1" }));
+      expect(bar()).not.toBeInTheDocument();
+    });
+
+    it("descartar volta aos valores salvos e limpa os erros", async () => {
+      const sent = serveSettings();
+      await renderWithRouter(<SettingsForm />);
+      const user = userEvent.setup();
+
+      const limit = await screen.findByLabelText("Limite diário (US$)");
+      await user.clear(limit);
+      await user.click(save());
+      await user.click(screen.getByRole("button", { name: "Descartar" }));
+
+      expect(limit).toHaveValue("0,50");
+      expect(limit).not.toHaveAttribute("aria-invalid");
+      expect(bar()).not.toBeInTheDocument();
+      expect(sent).toEqual([]);
+    });
+
+    it("salvar esconde a barra", async () => {
+      serveSettings();
+      await renderWithRouter(<SettingsForm />);
+      const user = userEvent.setup();
+
+      await change(user);
+      await user.click(save());
+
+      await waitFor(() => {
+        expect(bar()).not.toBeInTheDocument();
+      });
+    });
+
+    it("mantém o que foi editado enquanto salvava", async () => {
+      serveSettings();
+      let release: () => void = () => undefined;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      server.use(
+        http.put("/api/v1/settings", async ({ response }) => {
+          await gate;
+          return response(200).json({
+            ...SETTINGS,
+            language: { ...SETTINGS.language, cefr_level: "B2" },
+          });
+        }),
+      );
+      await renderWithRouter(<SettingsForm />);
+      const user = userEvent.setup();
+
+      await user.click(await screen.findByRole("radio", { name: "B2" }));
+      await user.click(save());
+      await user.type(screen.getByLabelText("Interesses"), " e café");
+      release();
+
+      expect(await screen.findByText("Configurações salvas.")).toBeInTheDocument();
+      expect(screen.getByLabelText("Interesses")).toHaveValue("tecnologia e café");
+      expect(screen.getByRole("radio", { name: "B2" })).toBeChecked();
+      expect(bar()).toBeInTheDocument();
+    });
+
+    it('erro local em "Avançado" abre o bloco e leva o foco ao campo', async () => {
+      serveSettings();
+      await renderWithRouter(<SettingsForm />);
+      const user = userEvent.setup();
+
+      await open(user);
+      const field = screen.getByLabelText("Retenção desejada");
+      await user.clear(field);
+      await user.click(advancedTrigger());
+      expect(advancedTrigger()).toHaveAttribute("aria-expanded", "false");
+
+      await user.click(save());
+
+      expect(advancedTrigger()).toHaveAttribute("aria-expanded", "true");
+      expect(screen.getByLabelText("Retenção desejada")).toHaveFocus();
+    });
+
+    it('"Avançado" começa recolhido no celular e aberto no desktop', async () => {
+      serveSettings();
+      mockDesktop();
+      await renderWithRouter(<SettingsForm />);
+
+      expect(await screen.findByLabelText("Retenção desejada")).toBeInTheDocument();
+    });
+
+    it("sair da tela pede confirmação; cancelar mantém e descartar navega", async () => {
+      serveSettings();
+      const { router } = await renderWithRouter(<SettingsForm />, { path: "/settings" });
+      const user = userEvent.setup();
+      await change(user);
+
+      act(() => {
+        void router.navigate({ to: "/terms" });
+      });
+      expect(await screen.findByText("Descartar alterações?")).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Cancelar" }));
+      expect(router.state.location.pathname).toBe("/settings");
+
+      act(() => {
+        void router.navigate({ to: "/terms" });
+      });
+      await confirmDiscard(user);
+      await waitFor(() => {
+        expect(router.history.location.pathname).toBe("/terms");
+      });
+    });
+
+    it("trocar o idioma pede confirmação antes de chamar a API", async () => {
+      serveSettings();
+      const switched = vi.fn();
+      server.use(
+        http.get("/api/v1/languages", ({ response }) =>
+          response(200).json({
+            active: "en",
+            studying: [
+              { language: "en", name: "Inglês", due_count: 0 },
+              { language: "ko", name: "Coreano", due_count: 0 },
+            ],
+            available: [],
+          }),
+        ),
+        http.put("/api/v1/languages/active", ({ response }) => {
+          switched();
+          return response(200).json({ active: "ko", studying: [], available: [] });
+        }),
+      );
+      await renderWithRouter(
+        <>
+          <LanguageSwitcher />
+          <SettingsForm />
+        </>,
+      );
+      const user = userEvent.setup();
+      await change(user);
+
+      await user.click(await screen.findByRole("button", { name: "Idioma: Inglês" }));
+      await user.click(screen.getByRole("menuitemradio", { name: /Coreano/ }));
+      expect(await screen.findByText("Descartar alterações?")).toBeInTheDocument();
+      expect(switched).not.toHaveBeenCalled();
+
+      await confirmDiscard(user);
+      await waitFor(() => {
+        expect(switched).toHaveBeenCalled();
+      });
+    });
+
+    it('"Sair" pede confirmação e sai sem um segundo aviso', async () => {
+      serveSettings();
+      server.use(http.post("/api/v1/auth/logout", ({ response }) => response(204).empty()));
+      const { router } = await renderWithRouter(<SettingsForm />, { path: "/settings" });
+      const user = userEvent.setup();
+      await change(user);
+
+      await user.click(screen.getByRole("button", { name: "Sair" }));
+      expect(await screen.findByText("Descartar alterações?")).toBeInTheDocument();
+      expect(router.state.location.pathname).toBe("/settings");
+
+      await confirmDiscard(user);
+      await waitFor(() => {
+        expect(router.history.location.pathname).toBe("/login");
+      });
+    });
+  });
+
+  it('mostra o e-mail e "Sair" no bloco "Conta"', async () => {
+    serveSettings();
+    server.use(
+      http.get("/api/v1/auth/me", ({ response }) =>
+        response(200).json({ id: "1", email: "voce@exemplo.com" }),
+      ),
+    );
+    await renderWithRouter(<SettingsForm />);
+
+    await screen.findByRole("radiogroup");
+    expect(await screen.findByText("voce@exemplo.com")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sair" })).toBeInTheDocument();
+  });
+
+  it('com #ai, rola até "Uso de IA"', async () => {
+    serveSettings();
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    await renderWithRouter(<SettingsForm />, { path: "/settings#ai" });
+
+    await screen.findByRole("heading", { name: "Uso de IA" });
+    await waitFor(() => {
+      expect(scrollIntoView).toHaveBeenCalled();
+    });
+    expect(scrollIntoView.mock.contexts[0]).toHaveProperty("id", "ai");
   });
 });

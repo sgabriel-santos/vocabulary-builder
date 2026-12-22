@@ -224,9 +224,10 @@ describe("invalidações", () => {
   it("salvar configurações: sessão, lista e contagens", async () => {
     succeed("put", "/api/v1/settings", defaultSettings());
     const cache = await mountUi(<SettingsForm />);
-    const save = await screen.findByRole("button", { name: "Salvar" });
+    const user = userEvent.setup();
 
-    await userEvent.setup().click(save);
+    await user.click(await screen.findByRole("radio", { name: "C1" }));
+    await user.click(screen.getByRole("button", { name: "Salvar" }));
 
     await waitFor(() => {
       expect(cache.invalidated()).toEqual(["list", "counts", "extended"]);

@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { DiscardChangesDialog } from "@/features/settings/DiscardChangesDialog";
+import { useUnsavedSettings } from "@/features/settings/unsaved-settings";
 import { errorMessage } from "@/features/terms/error-messages";
 import { cn } from "@/lib/utils";
 
@@ -18,6 +20,9 @@ export function LanguageSwitcher({ menuSide = "bottom" }: { menuSide?: "top" | "
   const [open, setOpen] = useState(false);
   const [adding, setAdding] = useState(false);
   const container = useRef<HTMLDivElement>(null);
+  const unsaved = useUnsavedSettings();
+  // Ação que troca o idioma ativo e, portanto, descartaria as configurações não salvas.
+  const [pending, setPending] = useState<() => void>();
 
   useEffect(() => {
     if (!open) return;
@@ -41,9 +46,12 @@ export function LanguageSwitcher({ menuSide = "bottom" }: { menuSide?: "top" | "
   const { active } = languages;
   const activeName = languageName(active, languages);
 
-  function choose(language: Language) {
-    setOpen(false);
-    if (language === active) return;
+  function guard(action: () => void) {
+    if (unsaved) setPending(() => action);
+    else action();
+  }
+
+  function switchTo(language: Language) {
     switchLanguage.mutate(
       { body: { language } },
       {
@@ -52,6 +60,14 @@ export function LanguageSwitcher({ menuSide = "bottom" }: { menuSide?: "top" | "
         },
       },
     );
+  }
+
+  function choose(language: Language) {
+    setOpen(false);
+    if (language === active) return;
+    guard(() => {
+      switchTo(language);
+    });
   }
 
   return (
@@ -108,7 +124,9 @@ export function LanguageSwitcher({ menuSide = "bottom" }: { menuSide?: "top" | "
               className="hover:bg-muted mt-1 w-full rounded-md border-t px-2 py-2 text-left text-sm"
               onClick={() => {
                 setOpen(false);
-                setAdding(true);
+                guard(() => {
+                  setAdding(true);
+                });
               }}
             >
               Estudar outro idioma
@@ -117,6 +135,16 @@ export function LanguageSwitcher({ menuSide = "bottom" }: { menuSide?: "top" | "
         </div>
       )}
       <AddLanguageDialog open={adding} onOpenChange={setAdding} available={languages.available} />
+      <DiscardChangesDialog
+        open={pending !== undefined}
+        onCancel={() => {
+          setPending(undefined);
+        }}
+        onConfirm={() => {
+          setPending(undefined);
+          pending?.();
+        }}
+      />
     </div>
   );
 }

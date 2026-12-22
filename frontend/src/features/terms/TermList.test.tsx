@@ -251,6 +251,10 @@ describe("TermList", () => {
     expect(
       await screen.findByText("Os termos restantes serão processados amanhã."),
     ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ver limite" })).toHaveAttribute(
+      "href",
+      "/settings#ai",
+    );
     unmount();
 
     serveTerms([item(1)], { dailyLimitReached: true });
