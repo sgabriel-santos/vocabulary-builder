@@ -57,32 +57,59 @@ async function renderDetail() {
   return { ...view, user: userEvent.setup() };
 }
 
+async function openDelete(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(await screen.findByRole("button", { name: "Ações da rodada" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Excluir rodada" }));
+}
+
 describe("RoundDetail", () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
   });
 
-  it("mostra os termos e todas as tentativas em ordem, sem envio nem gravação", async () => {
+  it("abre a última tentativa, sem envio nem gravação", async () => {
     serveRound(twoAttempts());
     await renderDetail();
 
-    const attempts = await screen.findAllByRole("article");
-    expect(attempts.map((item) => item.getAttribute("aria-label"))).toEqual([
-      "Tentativa 1",
-      "Tentativa 2",
-    ]);
-    expect(attempts[0]).toHaveTextContent("First try.");
-    expect(attempts[1]).toHaveTextContent("Second try.");
-    // Avaliação completa em cada tentativa.
-    for (const item of attempts) {
-      for (const block of ["Por termo", "Correções", "Versão sugerida", "Naturalidade"]) {
-        expect(within(item).getByRole("region", { name: block })).toBeInTheDocument();
-      }
+    const tabs = await screen.findAllByRole("tab");
+    expect(tabs.map((tab) => tab.textContent)).toEqual(["Tentativa 1", "Tentativa 2"]);
+    expect(tabs[1]).toHaveAttribute("aria-selected", "true");
+    const panel = screen.getByRole("tabpanel");
+    expect(panel).toHaveTextContent("Second try.");
+    expect(panel).not.toHaveTextContent("First try.");
+    for (const block of ["Resumo", "Por termo", "Correções", "Versão sugerida"]) {
+      expect(within(panel).getByRole("region", { name: block })).toBeInTheDocument();
     }
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Enviar" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Gravar|Regravar/ })).not.toBeInTheDocument();
+  });
+
+  it("muitas tentativas: as abas não encolhem e a rolagem começa na que abre", async () => {
+    // O jsdom não faz layout.
+    vi.spyOn(Element.prototype, "scrollWidth", "get").mockReturnValue(900);
+    const many = Array.from({ length: 6 }, (_, index) =>
+      attempt({ id: `77777777-7777-4777-8777-77777777777${String(index)}` }),
+    );
+    serveRound(roundDetail(many));
+    await renderDetail();
+
+    const list = await screen.findByRole("tablist");
+    expect(list).toHaveClass("auto-cols-[minmax(max-content,1fr)]", "justify-start");
+    expect(list).not.toHaveClass("justify-center");
+    expect(list.scrollLeft).toBe(900);
+  });
+
+  it("trocar de aba mostra a outra tentativa", async () => {
+    serveRound(twoAttempts());
+    const { user } = await renderDetail();
+
+    await user.click(await screen.findByRole("tab", { name: "Tentativa 1" }));
+
+    const panel = screen.getByRole("tabpanel");
+    expect(panel).toHaveTextContent("First try.");
+    expect(panel).not.toHaveTextContent("Second try.");
   });
 
   it("termo com term_id tem link; termo excluído aparece só com o texto", async () => {
@@ -100,15 +127,14 @@ describe("RoundDetail", () => {
     const playSpy = vi.spyOn(audioPlayer, "play").mockResolvedValue(undefined);
     const { user } = await renderDetail();
 
-    const [first, second] = await screen.findAllByRole("article");
-    if (first === undefined || second === undefined) throw new Error("faltam tentativas");
-    expect(within(first).queryByRole("button", { name: "Ouvir gravação" })).not.toBeInTheDocument();
-    await user.click(within(second).getByRole("button", { name: "Ouvir gravação" }));
+    await user.click(await screen.findByRole("button", { name: "Ouvir sua gravação" }));
 
     expect(playSpy).toHaveBeenCalledWith(
       `/api/v1/practice/recordings/${RECORDING_ID}`,
       expect.anything(),
     );
+    await user.click(screen.getByRole("tab", { name: "Tentativa 1" }));
+    expect(screen.queryByRole("button", { name: "Ouvir sua gravação" })).not.toBeInTheDocument();
   });
 
   it("versão sugerida 'gerando' consulta a rodada até ficar pronta", async () => {
@@ -136,6 +162,21 @@ describe("RoundDetail", () => {
     expect(calls()).toBe(settled);
   });
 
+  it("áudio pendente de uma tentativa fechada não é consultado", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const round = twoAttempts();
+    round.attempts = round.attempts.map((item, index) =>
+      index === 0 ? { ...item, suggested_audio: { status: "generating", clip_id: null } } : item,
+    );
+    const calls = serveRound(round);
+    await renderDetail();
+    await screen.findByRole("tabpanel");
+
+    await act(() => vi.advanceTimersByTimeAsync(3 * POLL_INTERVAL_MS));
+
+    expect(calls()).toBe(1);
+  });
+
   it("exclui após confirmar com o texto da RF-017 e volta ao histórico", async () => {
     serveRound(twoAttempts());
     let deleted: string | undefined;
@@ -147,7 +188,7 @@ describe("RoundDetail", () => {
     );
     const { router, user } = await renderDetail();
 
-    await user.click(await screen.findByRole("button", { name: "Excluir rodada" }));
+    await openDelete(user);
     const dialog = await screen.findByRole("alertdialog");
     expect(dialog).toHaveTextContent(DELETE_ROUND_TITLE);
     expect(deleted).toBeUndefined();
@@ -171,7 +212,7 @@ describe("RoundDetail", () => {
     );
     const { router, user } = await renderDetail();
 
-    await user.click(await screen.findByRole("button", { name: "Excluir rodada" }));
+    await openDelete(user);
     const dialog = await screen.findByRole("alertdialog");
     await user.click(within(dialog).getByRole("button", { name: "Cancelar" }));
 
@@ -189,7 +230,7 @@ describe("RoundDetail", () => {
     );
     const { router, user } = await renderDetail();
 
-    await user.click(await screen.findByRole("button", { name: "Excluir rodada" }));
+    await openDelete(user);
     await user.click(
       within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Excluir" }),
     );

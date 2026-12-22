@@ -1,11 +1,16 @@
 import { Link } from "@tanstack/react-router";
+import { HistoryIcon } from "lucide-react";
 
 import { $api } from "@/api/client";
 import type { components } from "@/api/schema";
+import { EmptyState } from "@/components/feedback/EmptyState";
+import { ErrorState } from "@/components/feedback/ErrorState";
+import { ListSkeleton } from "@/components/feedback/skeletons";
+import { PencilIcon } from "@/components/icons";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { formatDate } from "@/features/terms/format";
 
-import { NATURALNESS_LABELS } from "./labels";
+import { NaturalnessPill } from "./pills";
+import { formatRoundDate } from "./round-date";
 
 type RoundSummary = components["schemas"]["RoundSummaryOut"];
 
@@ -20,19 +25,25 @@ function RoundItem({ round }: { round: RoundSummary }) {
     <Link
       to="/practice/rounds/$roundId"
       params={{ roundId: round.id }}
-      className="hover:bg-muted/50 block space-y-1 rounded-md px-2 py-3"
+      className="bg-card hover:bg-muted/50 flex flex-col gap-1.5 rounded-xl border px-4 py-3.5"
     >
-      <p className="text-muted-foreground text-sm">
-        {formatDate(round.created_at, { withTime: true })} · {attemptLabel(round.attempt_count)}
-      </p>
-      <p className="font-medium break-words">{round.terms.map((term) => term.text).join(" · ")}</p>
-      <p className="break-words">{round.last_attempt.text}</p>
-      <p className="text-muted-foreground text-sm">
-        {NATURALNESS_LABELS[round.last_attempt.naturalness]}
-      </p>
+      <span className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-muted-foreground text-[0.8125rem]">
+          {formatRoundDate(round.created_at)} · {attemptLabel(round.attempt_count)}
+        </span>
+        <NaturalnessPill naturalness={round.last_attempt.naturalness} />
+      </span>
+      <span className="font-bold break-words">
+        {round.terms.map((term) => term.text).join(" · ")}
+      </span>
+      <span className="text-muted-foreground line-clamp-2 text-[0.9375rem] leading-normal break-words">
+        {round.last_attempt.text}
+      </span>
     </Link>
   );
 }
+
+const PAGE_BUTTON_CLASS = "h-11 border-2 px-4 text-[0.9375rem]";
 
 interface RoundListProps {
   page: number;
@@ -45,23 +56,15 @@ export function RoundList({ page, onPageChange }: RoundListProps) {
     params: { query: { limit: ROUNDS_PAGE_SIZE, offset: (page - 1) * ROUNDS_PAGE_SIZE } },
   });
 
-  if (query.isPending) {
-    return <p className="text-muted-foreground">Carregando…</p>;
-  }
+  if (query.isPending) return <ListSkeleton rows={4} />;
   if (query.isError) {
     return (
-      <div role="alert" className="space-y-2">
-        <p className="text-destructive">Não foi possível carregar o histórico.</p>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => {
-            void query.refetch();
-          }}
-        >
-          Tentar de novo
-        </Button>
-      </div>
+      <ErrorState
+        what="o histórico"
+        onRetry={() => {
+          void query.refetch();
+        }}
+      />
     );
   }
 
@@ -70,21 +73,27 @@ export function RoundList({ page, onPageChange }: RoundListProps) {
 
   if (total === 0) {
     return (
-      <div className="space-y-3">
-        <p className="text-muted-foreground">Você ainda não praticou.</p>
-        <Link to="/practice" className={buttonVariants()}>
-          Praticar
-        </Link>
-      </div>
+      <EmptyState
+        icon={PencilIcon}
+        badge={HistoryIcon}
+        title="Você ainda não praticou"
+        description="As frases que você escrever ficam guardadas aqui, com a avaliação de cada uma."
+        actions={
+          <Link to="/practice" className={buttonVariants({ size: "lg" })}>
+            <PencilIcon aria-hidden="true" />
+            Praticar agora
+          </Link>
+        }
+      />
     );
   }
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-3.5">
       {items.length === 0 ? (
         <p className="text-muted-foreground">Nenhuma rodada nesta página.</p>
       ) : (
-        <ul className="divide-y">
+        <ul className="flex flex-col gap-3.5">
           {items.map((round) => (
             <li key={round.id}>
               <RoundItem round={round} />
@@ -93,10 +102,10 @@ export function RoundList({ page, onPageChange }: RoundListProps) {
         </ul>
       )}
       {pageCount > 1 && (
-        <nav aria-label="Páginas" className="flex items-center gap-2">
+        <nav aria-label="Páginas" className="flex items-center justify-center gap-3">
           <Button
             variant="outline"
-            size="sm"
+            className={PAGE_BUTTON_CLASS}
             disabled={page <= 1}
             onClick={() => {
               onPageChange(Math.min(page - 1, pageCount));
@@ -104,12 +113,12 @@ export function RoundList({ page, onPageChange }: RoundListProps) {
           >
             Anterior
           </Button>
-          <span className="text-sm">
-            Página {Math.min(page, pageCount)} de {pageCount}
+          <span className="text-muted-foreground text-sm">
+            {Math.min(page, pageCount)} de {pageCount}
           </span>
           <Button
             variant="outline"
-            size="sm"
+            className={PAGE_BUTTON_CLASS}
             disabled={page >= pageCount}
             onClick={() => {
               onPageChange(page + 1);

@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 
 import type { components } from "@/api/schema";
-import { VERDICT_LABELS, VERDICT_MARKS } from "@/features/practice/labels";
+import { VerdictPill } from "@/features/practice/pills";
 
 import { formatDate } from "./format";
 
@@ -21,14 +21,14 @@ export function TermPracticeSection({ rounds }: { rounds: TermPractice[] }) {
               params={{ roundId: round.round_id }}
               className="hover:bg-muted/50 flex gap-2 rounded-md px-2 py-3"
             >
-              <span role="img" aria-label={VERDICT_LABELS[round.verdict]}>
-                {VERDICT_MARKS[round.verdict]}
-              </span>
-              <span className="min-w-0 space-y-0.5">
+              <span className="min-w-0 flex-1 space-y-0.5">
                 <span className="block break-words">{round.last_text}</span>
                 <span className="text-muted-foreground block text-sm">
                   {formatDate(round.created_at, { withTime: true })}
                 </span>
+              </span>
+              <span>
+                <VerdictPill verdict={round.verdict} />
               </span>
             </Link>
           </li>

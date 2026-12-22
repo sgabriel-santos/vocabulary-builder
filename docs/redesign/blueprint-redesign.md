@@ -741,12 +741,14 @@ O primeiro lote tem regra de negócio sensível, por isso o `--fix-medium`. O se
 - **Quadros:** `Praticar`, `PraticarErro`, `PraticarVazio`, `AvaliacaoPratica`, `DesktopPraticar`, `DesktopAvaliacao`. **Dependências:** T-014. **Complexidade:** Média.
 - **Aceite:** RF-020, RF-026; critério 11 (prática).
 - **Testes:** X/Y; selos por texto; frase mantida em limite, 503 e rede; os fluxos de `PracticeScreen.test.tsx` mantidos.
+- **Ajuste na implementação:** o campo de envio não tem "Gravar" (quadros `Praticar`, `PraticarErro`, `DesktopPraticar`): a gravação pertence a uma tentativa avaliada, e a regra da prática não muda; "Enviar" ocupa a largura toda e "Gravar e comparar" fica na avaliação. A avaliação é uma vista da própria rota, sem o formulário: a seta volta ao texto para reenviar na mesma rodada, e "Ver avaliação" (fora dos quadros) a reabre. No celular, a barra inferior continua na avaliação e "Praticar de novo" fica acima dela. O comentário sobre a naturalidade entra no resumo, como no quadro `Rodada`. O idioma do campo e do texto de ajuda segue o curso ativo ("Escreva em coreano…"). Carregamento e falha do sorteio, sem quadro, usam o esqueleto e o `ErrorState`. A seção "Frases que você escreveu" do detalhe do termo passou a usar os mesmos selos.
 
 #### T-027 — Histórico e rodada
 - **O que:** selo de naturalidade, data relativa ("Hoje", "Ontem"), abas de tentativa, menu "⋯".
 - **Quadros:** `Historico`, `HistoricoVazio`, `Rodada`. **Dependências:** T-026. **Complexidade:** Baixa.
 - **Aceite:** RF-021.
 - **Testes:** última tentativa aberta; trocar de aba; áudio pendente só da tentativa visível; exclusão com a confirmação atual; paginação mantida.
+- **Ajuste na implementação:** sem quadro de desktop, histórico e rodada seguem o do celular. A paginação mostra "1 de 3", como no quadro. A data da tentativa só aparece no título do cartão quando difere do dia da rodada. "Rodada não encontrada", sem quadro, usa o `EmptyState`.
 
 #### T-028 — Configurações
 - **O que:** §6.10. "Sair" e e-mail no bloco "Conta".

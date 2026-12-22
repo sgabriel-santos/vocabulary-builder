@@ -1,12 +1,17 @@
 import type { SubmitEvent } from "react";
 
+import type { components } from "@/api/schema";
+import { Notice } from "@/components/feedback/Notice";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { languageName } from "@/features/languages/languages";
+import { preventImeEnter, textLength } from "@/lib/ime";
 
 import { ATTEMPT_TEXT_MAX, isValidAttemptText } from "./attempt-text";
 import { TEXT_LENGTH_MESSAGE } from "./useSubmitAttempt";
-import { preventImeEnter, textLength } from "@/lib/ime";
+
+export const TEXT_KEPT_MESSAGE = "Sua frase continua aqui. Tente de novo em instantes.";
 
 interface AttemptFormProps {
   text: string;
@@ -15,8 +20,9 @@ interface AttemptFormProps {
   pending: boolean;
   /** Erro do último envio; o texto continua no campo (RF-010). */
   error: string | undefined;
-  /** Falha da IA ou da rede: mostra "Tentar de novo", que reenvia o mesmo texto. */
+  /** Falha da IA ou da rede: o botão vira "Tentar de novo" e reenvia o que está no campo. */
   retryable?: boolean;
+  language?: components["schemas"]["Language"];
 }
 
 /** Campo da frase (RF-007), conferido antes do envio. */
@@ -27,6 +33,7 @@ export function AttemptForm({
   pending,
   error,
   retryable = false,
+  language = "en",
 }: AttemptFormProps) {
   const valid = isValidAttemptText(text);
   // Campo ainda vazio não é erro: o botão só fica desativado.
@@ -39,59 +46,49 @@ export function AttemptForm({
   }
 
   return (
-    <form className="space-y-2" onKeyDown={preventImeEnter} onSubmit={handleSubmit}>
-      <Label htmlFor="attempt-text">Sua frase</Label>
-      <p id="attempt-text-hint" className="text-muted-foreground text-sm">
-        Escreva até 2 frases em inglês usando os termos.
-      </p>
-      <Textarea
-        id="attempt-text"
-        lang="en"
-        autoCapitalize="sentences"
-        value={text}
-        disabled={pending}
-        aria-invalid={lengthError ? true : undefined}
-        aria-describedby={
-          lengthError ? "attempt-text-hint attempt-text-error" : "attempt-text-hint"
-        }
-        onChange={(event) => {
-          onTextChange(event.target.value);
-        }}
-      />
-      <div className="flex items-start justify-between gap-2">
-        <p id="attempt-text-error" className="text-destructive text-sm">
-          {lengthError}
-        </p>
-        <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
-          {length}/{ATTEMPT_TEXT_MAX}
-        </span>
+    <form className="flex flex-col gap-3" onKeyDown={preventImeEnter} onSubmit={handleSubmit}>
+      <div className="flex flex-col gap-1.5 lg:gap-4">
+        <Label htmlFor="attempt-text" className="text-sm font-bold lg:min-h-11 lg:text-[0.9375rem]">
+          Sua frase
+        </Label>
+        <Textarea
+          id="attempt-text"
+          lang={language}
+          autoCapitalize="sentences"
+          placeholder={`Escreva em ${languageName(language, undefined).toLowerCase()} usando os termos…`}
+          className="min-h-30 rounded-[0.875rem] leading-normal md:text-base lg:min-h-56 lg:px-4.5 lg:py-4 lg:text-lg"
+          value={text}
+          disabled={pending}
+          aria-invalid={lengthError ? true : undefined}
+          aria-describedby={lengthError ? "attempt-text-error" : undefined}
+          onChange={(event) => {
+            onTextChange(event.target.value);
+          }}
+        />
+        <div className="flex items-start justify-between gap-2 lg:-mt-2">
+          <p id="attempt-text-error" className="text-danger-text text-sm">
+            {lengthError}
+          </p>
+          <span className="text-muted-foreground shrink-0 text-xs tabular-nums lg:text-[0.8125rem]">
+            {length}/{ATTEMPT_TEXT_MAX}
+          </span>
+        </div>
       </div>
       {error && (
-        <div role="alert" className="flex flex-wrap items-center gap-2">
-          <p className="text-destructive text-sm">{error}</p>
-          {retryable && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={!valid || pending}
-              onClick={onSubmit}
-            >
-              Tentar de novo
-            </Button>
-          )}
-        </div>
+        <Notice
+          tone="danger"
+          title={error}
+          description={retryable ? TEXT_KEPT_MESSAGE : undefined}
+        />
       )}
-      <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" disabled={!valid || pending}>
-          Enviar
-        </Button>
-        {pending && (
-          <p role="status" className="text-muted-foreground">
-            Avaliando sua frase…
-          </p>
-        )}
-      </div>
+      <Button type="submit" size="lg" className="w-full" disabled={!valid || pending}>
+        {error && retryable ? "Tentar de novo" : "Enviar"}
+      </Button>
+      {pending && (
+        <p role="status" className="text-muted-foreground text-center">
+          Avaliando sua frase…
+        </p>
+      )}
     </form>
   );
 }

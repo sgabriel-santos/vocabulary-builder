@@ -6,7 +6,7 @@ import { extractApiError } from "@/features/terms/error-messages";
 
 export const TEXT_LENGTH_MESSAGE = "Escreva de 1 a 400 caracteres";
 export const DAILY_LIMIT_MESSAGE = "Limite diário de IA atingido. A prática volta amanhã.";
-export const EVALUATION_FAILED_MESSAGE = "Não foi possível avaliar agora. Tente de novo.";
+export const EVALUATION_FAILED_MESSAGE = "Não foi possível avaliar agora";
 
 export const ROUNDS_KEY = ["get", "/api/v1/practice/rounds"] as const;
 /** Prefixo do detalhe de todos os termos (seção "Frases que você escreveu"). */
@@ -17,7 +17,7 @@ export interface SubmitFailure {
   message: string | undefined;
   /** Termos que deixaram de ser elegíveis (409 `practice_terms_unavailable`). */
   unavailableTermIds: string[];
-  /** Falha da IA ou da rede: a tela oferece "Tentar de novo" (RF-010). */
+  /** Falha da IA ou da rede: o botão de envio vira "Tentar de novo" (RF-010). */
   retryable: boolean;
 }
 

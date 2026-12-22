@@ -28,14 +28,22 @@ async function uploadRecording({ attemptId, blob }: UploadVariables): Promise<Re
   return body as Recording;
 }
 
+interface UploadCallbacks {
+  onSaved: (recording: Recording, attemptId: string) => void;
+  onError: () => void;
+}
+
 /** `PUT /practice/attempts/{id}/recording`; o histórico passa a ter a gravação nova. */
-export function useUploadRecording() {
+export function useUploadRecording({ onSaved, onError }: UploadCallbacks) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: uploadRecording,
-    onSuccess: () => {
+    // Aqui, e não no `mutate`: o envio pode terminar com o gravador já desmontado.
+    onSuccess: (saved, { attemptId }) => {
+      onSaved(saved, attemptId);
       void queryClient.invalidateQueries({ queryKey: ROUNDS_KEY });
       void queryClient.invalidateQueries({ queryKey: ROUND_DETAIL_KEY });
     },
+    onError,
   });
 }

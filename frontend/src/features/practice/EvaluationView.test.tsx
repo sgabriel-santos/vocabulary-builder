@@ -17,19 +17,26 @@ function renderView(overrides: Parameters<typeof attempt>[0] = {}) {
 }
 
 describe("EvaluationView", () => {
-  it("mostra os blocos na ordem da RF-008", async () => {
+  it("mostra o resumo antes dos blocos", async () => {
     await renderView();
 
     const headings = screen.getAllByRole("heading").map((heading) => heading.textContent);
-    expect(headings).toEqual(["Por termo", "Correções", "Versão sugerida", "Naturalidade"]);
+    expect(headings).toEqual(["Por termo", "Correções", "Versão sugerida"]);
+    const summary = screen.getByRole("region", { name: "Resumo" });
+    expect(summary).toHaveTextContent("1/3");
+    expect(summary).toHaveTextContent("termos bem usados");
   });
 
-  it("marca cada termo com rótulo acessível, sentido e explicação", async () => {
+  it("marca cada termo com selo de texto, sentido e explicação", async () => {
     await renderView();
 
-    expect(screen.getByRole("img", { name: "Uso estranho" })).toHaveTextContent("⚠️");
-    expect(screen.getByRole("img", { name: "Bem usado" })).toHaveTextContent("✅");
-    expect(screen.getByRole("img", { name: "Errado ou ausente" })).toHaveTextContent("❌");
+    const [first, second, third] = within(
+      screen.getByRole("region", { name: "Por termo" }),
+    ).getAllByRole("listitem");
+    expect(first).toHaveTextContent("Uso estranho");
+    expect(second).toHaveTextContent("Bem usado");
+    expect(third).toHaveTextContent("Errado ou ausente");
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
     expect(screen.getByText("term 1")).toBeInTheDocument();
     expect(screen.getByText(/to stop trying/)).toBeInTheDocument();
     expect(screen.getByText("Passado irregular: gave up.")).toBeInTheDocument();
@@ -69,11 +76,11 @@ describe("EvaluationView", () => {
     expect(screen.getByRole("button", { name: "Gerar áudio de novo" })).toBeInTheDocument();
   });
 
-  it("naturalidade com o rótulo em pt-BR e o comentário", async () => {
+  it("naturalidade em pt-BR com o comentário, no resumo", async () => {
     await renderView();
 
-    const block = screen.getByRole("region", { name: "Naturalidade" });
-    expect(within(block).getByText("Compreensível, mas estranho")).toBeInTheDocument();
-    expect(screen.getByText("Boa ideia, só ajuste o passado.")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Resumo" })).toHaveTextContent(
+      "Naturalidade: compreensível, mas estranho. Boa ideia, só ajuste o passado.",
+    );
   });
 });

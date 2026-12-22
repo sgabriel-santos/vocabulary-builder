@@ -1,10 +1,22 @@
 import { Link } from "@tanstack/react-router";
+import { EllipsisIcon, SearchIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { $api, ApiError } from "@/api/client";
 import type { components } from "@/api/schema";
+import { EmptyState } from "@/components/feedback/EmptyState";
+import { ErrorState } from "@/components/feedback/ErrorState";
+import { DetailSkeleton } from "@/components/feedback/skeletons";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { Button, buttonVariants } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ConfirmDialog } from "@/features/terms/ConfirmDialog";
 import {
   extractApiError,
@@ -15,6 +27,8 @@ import { formatDate } from "@/features/terms/format";
 
 import { EvaluationView } from "./EvaluationView";
 import { RecordingPlayButton } from "./RecordingPlayButton";
+import { formatTime } from "./round-date";
+import { SentenceCard } from "./SentenceCard";
 import { useDeleteRound } from "./useDeleteRound";
 import { useSuggestedAudioPolling } from "./useSuggestedAudioPolling";
 
@@ -23,19 +37,21 @@ type RoundTerm = components["schemas"]["RoundTermOut"];
 
 export const DELETE_ROUND_TITLE = "Excluir esta rodada e suas gravações?";
 
+const CHIP_CLASS = "block rounded-full px-3.5 py-2 text-[0.9375rem] font-bold break-words";
+
 function RoundTerms({ terms }: { terms: RoundTerm[] }) {
   return (
-    <ul className="flex flex-wrap gap-x-4 gap-y-1">
+    <ul className="flex flex-wrap gap-2">
       {terms.map((term) => (
-        <li key={term.position} className="font-medium break-words">
+        <li key={term.position}>
           {/* Termo excluído depois da rodada: só o texto (RN-014). */}
           {term.term_id === null ? (
-            term.text
+            <span className={`bg-muted ${CHIP_CLASS}`}>{term.text}</span>
           ) : (
             <Link
               to="/terms/$termId"
               params={{ termId: term.term_id }}
-              className="underline underline-offset-4"
+              className={`bg-secondary text-primary ${CHIP_CLASS}`}
             >
               {term.text}
             </Link>
@@ -47,40 +63,83 @@ function RoundTerms({ terms }: { terms: RoundTerm[] }) {
 }
 
 /** Tentativa só de leitura (RF-015): sem envio nem gravação, só ouvir. */
-function AttemptItem({
+function AttemptPanel({
   roundId,
   attempt,
-  number,
+  roundDate,
 }: {
   roundId: string;
   attempt: Attempt;
-  number: number;
+  roundDate: string;
 }) {
   const suggested = useSuggestedAudioPolling(roundId, attempt);
+  const day = formatDate(attempt.created_at);
+  const time = formatTime(attempt.created_at);
   return (
-    <article aria-label={`Tentativa ${String(number)}`} className="space-y-4 border-t pt-4">
-      <div className="space-y-1">
-        <h2 className="font-semibold">
-          Tentativa {number}{" "}
-          <span className="text-muted-foreground text-sm font-normal">
-            · {formatDate(attempt.created_at, { withTime: true })}
-          </span>
-        </h2>
-        <p className="break-words whitespace-pre-wrap">{attempt.text}</p>
-      </div>
-      <EvaluationView
-        evaluation={attempt.evaluation}
-        suggestedAudio={suggested.audio}
-        onAudioRefresh={suggested.refresh}
-        recordingSlot={
-          attempt.recording && <RecordingPlayButton recordingId={attempt.recording.recording_id} />
-        }
-      />
-    </article>
+    <EvaluationView
+      termsCard
+      evaluation={attempt.evaluation}
+      suggestedAudio={suggested.audio}
+      onAudioRefresh={suggested.refresh}
+      sentence={
+        <SentenceCard
+          title={`Sua frase · ${day === roundDate ? time : `${day}, ${time}`}`}
+          text={attempt.text}
+        >
+          {attempt.recording && (
+            <RecordingPlayButton
+              recordingId={attempt.recording.recording_id}
+              label="Ouvir sua gravação"
+              className="mt-1 h-11 border-2 px-3.5 font-bold"
+            />
+          )}
+        </SentenceCard>
+      }
+    />
   );
 }
 
-/** RF-015 e RF-017: termos, tentativas em ordem e exclusão da rodada. */
+/** A última tentativa é a que abre, e pode estar fora da área visível das abas. */
+function scrollToEnd(list: HTMLElement | null) {
+  if (list) list.scrollLeft = list.scrollWidth;
+}
+
+function Attempts({
+  roundId,
+  attempts,
+  roundDate,
+}: {
+  roundId: string;
+  attempts: Attempt[];
+  roundDate: string;
+}) {
+  return (
+    <Tabs defaultValue={attempts.at(-1)?.id} className="gap-3.5">
+      <TabsList
+        ref={scrollToEnd}
+        className="grid h-auto w-full auto-cols-[minmax(max-content,1fr)] grid-flow-col justify-start overflow-x-auto rounded-[0.875rem] p-1"
+      >
+        {attempts.map((attempt, index) => (
+          <TabsTrigger
+            key={attempt.id}
+            value={attempt.id}
+            className="data-active:bg-card rounded-[10px] px-3 text-[0.9375rem] font-bold"
+          >
+            Tentativa {index + 1}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+      {attempts.map((attempt) => (
+        // Só o painel aberto é montado: o áudio pendente das outras tentativas não é consultado.
+        <TabsContent key={attempt.id} value={attempt.id} className="text-base">
+          <AttemptPanel roundId={roundId} attempt={attempt} roundDate={roundDate} />
+        </TabsContent>
+      ))}
+    </Tabs>
+  );
+}
+
+/** RF-021: termos, uma tentativa por vez e exclusão da rodada. */
 export function RoundDetail({ roundId }: { roundId: string }) {
   const query = $api.useQuery("get", "/api/v1/practice/rounds/{round_id}", {
     params: { path: { round_id: roundId } },
@@ -88,37 +147,35 @@ export function RoundDetail({ roundId }: { roundId: string }) {
   const [confirming, setConfirming] = useState(false);
   const remove = useDeleteRound(roundId);
 
-  if (query.isPending) {
-    return <p className="text-muted-foreground">Carregando…</p>;
-  }
+  if (query.isPending) return <DetailSkeleton />;
   if (query.isError) {
     if (query.error instanceof ApiError && query.error.status === 404) {
       return (
-        <div className="space-y-3">
-          <p>Rodada não encontrada.</p>
-          <Link to="/practice/history" className={buttonVariants({ variant: "outline" })}>
-            Voltar para o histórico
-          </Link>
-        </div>
+        <EmptyState
+          icon={SearchIcon}
+          tone="muted"
+          title="Rodada não encontrada."
+          actions={
+            <Link to="/practice/history" className={buttonVariants({ size: "lg" })}>
+              Voltar para o histórico
+            </Link>
+          }
+        />
       );
     }
     return (
-      <div role="alert" className="space-y-2">
-        <p className="text-destructive">Não foi possível carregar a rodada.</p>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => {
-            void query.refetch();
-          }}
-        >
-          Tentar de novo
-        </Button>
-      </div>
+      <ErrorState
+        what="a rodada"
+        onRetry={() => {
+          void query.refetch();
+        }}
+      />
     );
   }
 
   const round = query.data;
+  const roundDate = formatDate(round.created_at);
+  const count = round.attempts.length;
 
   function handleDelete() {
     remove.mutate(
@@ -134,31 +191,38 @@ export function RoundDetail({ roundId }: { roundId: string }) {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="mr-auto text-2xl font-semibold">Rodada</h1>
-          <Link to="/practice/history" className={buttonVariants({ variant: "ghost", size: "sm" })}>
-            Histórico
-          </Link>
-        </div>
-        <p className="text-muted-foreground text-sm">
-          {formatDate(round.created_at, { withTime: true })}
-        </p>
-        <RoundTerms terms={round.terms} />
-        <Button
-          variant="destructive"
-          onClick={() => {
-            setConfirming(true);
-          }}
-        >
-          Excluir rodada
-        </Button>
-      </div>
-
-      {round.attempts.map((attempt, index) => (
-        <AttemptItem key={attempt.id} roundId={roundId} attempt={attempt} number={index + 1} />
-      ))}
+    <div className="flex flex-col gap-3.5">
+      <PageHeader
+        title="Rodada"
+        backTo="/practice/history"
+        desktopBack
+        actions={
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={<Button variant="ghost" size="icon" aria-label="Ações da rodada" />}
+            >
+              <EllipsisIcon aria-hidden="true" className="text-muted-foreground size-5.5" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-auto min-w-52">
+              <DropdownMenuItem
+                className="px-3"
+                variant="destructive"
+                onClick={() => {
+                  setConfirming(true);
+                }}
+              >
+                <Trash2Icon aria-hidden="true" />
+                Excluir rodada
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        }
+      />
+      <p className="text-muted-foreground text-sm">
+        {roundDate} · {count === 1 ? "1 tentativa" : `${String(count)} tentativas`}
+      </p>
+      <RoundTerms terms={round.terms} />
+      <Attempts roundId={roundId} attempts={round.attempts} roundDate={roundDate} />
 
       <ConfirmDialog
         open={confirming}

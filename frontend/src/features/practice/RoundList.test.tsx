@@ -29,6 +29,14 @@ async function renderList(page = 1) {
 }
 
 describe("RoundList", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-22T12:00:00Z"));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("mostra data, termos, texto e naturalidade da última tentativa, na ordem da API", async () => {
     serveRounds(2, [
       roundSummary(2, {
@@ -51,7 +59,7 @@ describe("RoundList", () => {
     expect(newest).toHaveTextContent("I gave up because I was grumpy.");
     expect(newest).toHaveTextContent("Compreensível, mas estranho");
     expect(newest).toHaveTextContent("2 tentativas");
-    expect(newest).toHaveTextContent("09/12/2026");
+    expect(newest).toHaveTextContent("09/12, ");
     expect(oldest).toHaveTextContent("Older one.");
     expect(oldest).toHaveTextContent("Forçado");
     expect(oldest).toHaveTextContent("1 tentativa");
@@ -71,7 +79,7 @@ describe("RoundList", () => {
     const { onPageChange, user } = await renderList(2);
 
     const nav = await screen.findByRole("navigation", { name: "Páginas" });
-    expect(nav).toHaveTextContent("Página 2 de 3");
+    expect(nav).toHaveTextContent("2 de 3");
     expect(queries[0]?.get("limit")).toBe(String(ROUNDS_PAGE_SIZE));
     expect(queries[0]?.get("offset")).toBe(String(ROUNDS_PAGE_SIZE));
 
@@ -111,8 +119,11 @@ describe("RoundList", () => {
     serveRounds(0, []);
     await renderList();
 
-    expect(await screen.findByText("Você ainda não praticou.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Praticar" })).toHaveAttribute("href", "/practice");
+    expect(await screen.findByText("Você ainda não praticou")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Praticar agora" })).toHaveAttribute(
+      "href",
+      "/practice",
+    );
   });
 
   it("falha ao carregar oferece tentar de novo", async () => {

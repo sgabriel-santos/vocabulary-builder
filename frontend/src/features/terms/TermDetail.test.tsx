@@ -847,8 +847,8 @@ describe("TermDetail", () => {
       if (first === undefined || second === undefined) throw new Error("faltam rodadas");
       expect(rest).toHaveLength(0);
       expect(first).toHaveTextContent("I gave up on the project.");
-      expect(within(first).getByRole("img", { name: "Bem usado" })).toBeInTheDocument();
-      expect(within(second).getByRole("img", { name: "Errado ou ausente" })).toBeInTheDocument();
+      expect(within(first).getByText("Bem usado")).toBeInTheDocument();
+      expect(within(second).getByText("Errado ou ausente")).toBeInTheDocument();
 
       await user.click(first);
       expect(router.state.location.pathname).toBe(`/practice/rounds/${ROUND}`);
