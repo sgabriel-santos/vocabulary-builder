@@ -20,6 +20,7 @@ Caderno de ideias que surgiram durante o desenvolvimento e que **ainda não faze
 | [I-10](#i-10--fala-gravada-em-vídeo-com-feedback) | Fala gravada em vídeo com feedback | Em incubação |
 | [I-11](#i-11--captura-escrevendo-em-português) | Captura escrevendo em português | Em incubação (próximo ciclo, depois da repaginação) |
 | [I-12](#i-12--adicionar-termo-a-partir-da-frase-na-revisão) | Adicionar termo a partir da frase na revisão | Em incubação |
+| [I-13](#i-13--cadastro-com-o-google-e-recuperação-de-senha) | Cadastro com o Google e recuperação de senha | Em incubação |
 
 ---
 
@@ -335,3 +336,25 @@ No verso do cartão (e talvez no detalhe do termo), tocar numa palavra das frase
 - Alternativa sem interromper: marcar palavras durante a revisão e revisar a lista ao fim da sessão (como um "carrinho" de termos).
 - Selecionar expressões de várias palavras (phrasal verbs, 마음에 들다) e não só uma palavra.
 - A frase de exemplo vira a frase de contexto do novo termo?
+
+## I-13 — Cadastro com o Google e recuperação de senha
+
+**Registrada em:** 2026-12-22 · **Status:** em incubação
+
+### Ideia
+
+Na tela de login, permitir cadastrar-se com a conta do Google e recuperar a senha pelo link "Esqueci minha senha".
+
+### Motivação
+
+- Pedido do usuário ao desenhar o login da repaginação; o mockup já reserva o lugar dos dois.
+- Hoje a conta e a troca de senha dependem da linha de comando no servidor.
+
+### Para discutir ao retomar
+
+- **Muda o [ADR 0003](adr/0003-auth-password-server-side-sessions.md)**, que decidiu por contas criadas só pela CLI, sem cadastro público, e recuperação de senha também pela CLI. Precisa de um ADR novo.
+- **Quem pode se cadastrar:** o app é pessoal e cada conta gasta IA e áudio pagos. Lista de e-mails permitidos, convite ou cadastro aberto com limites?
+- **Google na PWA:** o ADR 0003 descartou o OAuth porque, no iOS, o redirecionamento autentica o navegador e não o app instalado. Os usuários atuais usam Android; testar lá.
+- **Conta existente:** o que fazer quando o e-mail do Google já tem conta com senha.
+- **Recuperação de senha:** exige um serviço de envio de e-mail (não existe hoje), link de uso único com validade curta e resposta igual para e-mail cadastrado ou não.
+- **Texto do botão:** "Continuar com o Google" serve para cadastrar e para entrar; "Cadastrar" só cobre o primeiro acesso.
