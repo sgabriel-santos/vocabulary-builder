@@ -239,7 +239,7 @@ Prioridades definidas pelo usuário em 2026-12-23. Têm precedência sobre as Fa
 
 **Operação, em paralelo:**
 - **Deploy:** a conexão SSH do GitHub Actions à VPS expira às vezes na porta 22, antes da autenticação (PRs #29, #39, #40 e #41); repetir o job resolve. Causa a confirmar na VPS (suspeita: bloqueio de IPs).
-- **Lacuna (F-08):** ainda não apareceu em produção, o que é esperado: exige estabilidade de 21 dias **antes** da nota, e a revisão entrou no ar em 2026-12-06. Decidir se `EXERCISE_TIER3_DAYS` baixa (sugestão: 14) para os testadores a verem mais cedo.
+- **Lacuna (F-08):** não apareceu em produção porque exigia estabilidade de 21 dias **antes** da nota, e a revisão entrou no ar em 2026-12-06. O padrão de `EXERCISE_TIER3_DAYS` baixou para 14 em 2026-12-23, para os testadores a verem mais cedo; falta validá-la em produção.
 
 **Pronto quando:** uma pessoa convidada cria a conta sozinha, recupera a senha, estuda e reporta um problema, sem ajuda do operador e com o custo limitado.
 

@@ -37,7 +37,7 @@ class MaterialStatus(StrEnum):
 @dataclass(frozen=True)
 class ExerciseConfig:
     tier2_days: int = 7
-    tier3_days: int = 21
+    tier3_days: int = 14
 
 
 @dataclass(frozen=True)

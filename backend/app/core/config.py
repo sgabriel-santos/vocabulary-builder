@@ -81,7 +81,7 @@ class Settings(BaseSettings):
 
     # Escada de exercícios (F-08): estabilidade (dias) que abre os degraus 2 e 3.
     exercise_tier2_days: int = 7
-    exercise_tier3_days: int = 21
+    exercise_tier3_days: int = 14
 
     @field_validator(
         "gemini_api_key",

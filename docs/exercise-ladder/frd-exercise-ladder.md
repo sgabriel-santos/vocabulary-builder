@@ -83,8 +83,8 @@ O objetivo é levar cada termo do reconhecimento passivo à produção ativa, de
 | Estabilidade | Degrau | Exercícios |
 |---|---|---|
 | Cartão novo (sem nota) ou abaixo de **7 dias** | 1 | Múltipla escolha |
-| De 7 a menos de **21 dias** | 2 | Escuta e reconhecimento, alternados (RN-002) |
-| 21 dias ou mais | 3 | Lacuna |
+| De 7 a menos de **14 dias** | 2 | Escuta e reconhecimento, alternados (RN-002) |
+| 14 dias ou mais | 3 | Lacuna |
 
 - Os limiares são configuração do sistema (operador), sem tela; mudá-los reclassifica todos os cartões na hora.
 - O cartão sobe quando acertos aumentam a estabilidade e desce quando um erro (Again) a reduz. Como a estabilidade só cai com Again, o degrau não oscila sem erro.
@@ -203,7 +203,7 @@ O acerto vale Hard em revisão porque escolher entre opções é mais fácil que
 | Campo | Padrão | Origem |
 |---|---|---|
 | Limiar do degrau 2 | 7 dias | Operador (variável de ambiente) |
-| Limiar do degrau 3 | 21 dias | Operador (variável de ambiente) |
+| Limiar do degrau 3 | 14 dias (21 até 2026-12-23) | Operador (variável de ambiente) |
 
 ## 6. Estados e Transições
 
@@ -212,7 +212,7 @@ O acerto vale Hard em revisão porque escolher entre opções é mais fácil que
 | Situação | Ação | Resultado |
 |---|---|---|
 | Degrau 1 | Acertos levam a estabilidade a 7 d ou mais | Degrau 2 |
-| Degrau 2 | Acertos levam a estabilidade a 21 d ou mais | Degrau 3; frase de lacuna pedida (RF-016) |
+| Degrau 2 | Acertos levam a estabilidade a 14 d ou mais | Degrau 3; frase de lacuna pedida (RF-016) |
 | Degrau 2 ou 3 | Again reduz a estabilidade abaixo do limiar | Desce ao degrau correspondente; distratores pedidos se o cartão chegar ao degrau 1 sem eles |
 | Qualquer | Operador muda um limiar | Degrau recalculado na hora |
 
@@ -281,7 +281,7 @@ O acerto vale Hard em revisão porque escolher entre opções é mais fácil que
 
 ## 10. Critérios de Aceite
 
-1. Um cartão novo aparece como múltipla escolha; com a estabilidade entre 7 e 21 dias, alterna escuta e reconhecimento, começando pela escuta; com 21 dias ou mais, aparece como lacuna. Mudar um limiar muda o exercício na hora.
+1. Um cartão novo aparece como múltipla escolha; com a estabilidade entre 7 e 14 dias, alterna escuta e reconhecimento, começando pela escuta; com 14 dias ou mais, aparece como lacuna. Mudar um limiar muda o exercício na hora.
 2. A múltipla escolha mostra 4 opções em pt-BR, com a certa correspondendo ao sentido em destaque no verso, e nenhum distrator é tradução de outro sentido do termo.
 3. Acertar a múltipla escolha num cartão novo sugere Good e o cartão se forma pelos passos normais; acertar em revisão sugere Hard; errar sugere Again.
 4. A escuta toca a frase sozinha quando a reprodução automática de frases está ligada (desligada, espera o toque), sem mostrar texto, e revelar mostra a frase e o verso.

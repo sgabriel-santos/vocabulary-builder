@@ -201,8 +201,8 @@ Regra de progressão (proposta inicial, ajustável): o tipo de exercício aprese
 **Implementado (2026-12-16)**, sem a produção escrita, que a F-20 cobre ([FRD](exercise-ladder/frd-exercise-ladder.md)): a escada fica **dentro da revisão diária**, no mesmo cartão e no mesmo agendamento, e o degrau vem da estabilidade atual:
 
 - **Degrau 1** (abaixo de 7 dias, e cartão novo): **múltipla escolha** com 4 opções em pt-BR (a primeira alternativa da tradução do sentido da frente e 3 distratores gerados pela IA). Nota sugerida: errou → Again; acertou → Hard (Good nos passos de aprendizado).
-- **Degrau 2** (7 a 21 dias): **escuta** alternando com **reconhecimento**; autoavaliação.
-- **Degrau 3** (21 dias ou mais): **lacuna** numa frase nova, com até 3 partes (o termo pode vir separado: *give it up*), tradução da frase, dica (primeira letra ou sílaba) e áudio da frase depois da resposta. Forma exata → Good; outra forma do termo ou um erro de digitação → Hard; com dica → Hard; errado → Again.
+- **Degrau 2** (7 a 14 dias): **escuta** alternando com **reconhecimento**; autoavaliação.
+- **Degrau 3** (14 dias ou mais; eram 21 até 2026-12-23): **lacuna** numa frase nova, com até 3 partes (o termo pode vir separado: *give it up*), tradução da frase, dica (primeira letra ou sílaba) e áudio da frase depois da resposta. Forma exata → Good; outra forma do termo ou um erro de digitação → Hard; com dica → Hard; errado → Again.
 - Sem material pronto, o cartão cai no reconhecimento; um botão troca qualquer exercício para o reconhecimento, sem penalidade. A nota sugerida vem destacada e pode ser trocada.
 - Distratores e frases de lacuna são gerados **antes, pelo worker**, só para os cartões no degrau certo; a resposta fica no servidor até o usuário responder. Limiares em `EXERCISE_TIER2_DAYS` e `EXERCISE_TIER3_DAYS`.
 
@@ -1198,7 +1198,7 @@ Têm prioridade sobre as Fases 2 a 5, que ficam como catálogo. Escopo e ordem n
 6. **Provedor de avaliação de pronúncia:** confirmar Azure (verificar limites da camada gratuita e suporte a prosódia) ou alternativa.
 7. ~~**Sotaque de referência:** americano apenas, ou permitir britânico?~~ **Resolvida (E4):** americano apenas, sem opção de troca; voz única definida pelo operador ([ADR 0017](adr/0017-tts-google-cloud-chirp3.md)).
 8. **Nível do usuário:** autodeclarado nas configurações, ou estimado a partir dos termos e do desempenho?
-9. ~~**Regra exata de progressão** entre tipos de exercício (limiares de estabilidade).~~ **Resolvida (F-08):** degrau derivado da estabilidade atual, sem histerese: abaixo de 7 dias, múltipla escolha; de 7 a 21, escuta alternando com reconhecimento; 21 ou mais, lacuna. Limiares configuráveis ([ADR 0016](adr/0016-review-scheduling-and-session.md)).
+9. ~~**Regra exata de progressão** entre tipos de exercício (limiares de estabilidade).~~ **Resolvida (F-08):** degrau derivado da estabilidade atual, sem histerese: abaixo de 7 dias, múltipla escolha; de 7 a 14, escuta alternando com reconhecimento; 14 ou mais, lacuna (era 21 até 2026-12-23). Limiares configuráveis ([ADR 0016](adr/0016-review-scheduling-and-session.md)).
 10. ~~**Limiares** de `mastered`, `leech`~~ e de mapeamento de notas de pronúncia → rating. **Resolvida em parte (E3):** `mastered` = estabilidade ≥ 60 dias e `leech` = 5 lapsos, ambos configuráveis (§10.3). O mapeamento de pronúncia → rating segue aberto (Fase 2, §12.4).
 11. **Retenção de gravações:** quantas manter por termo e por quanto tempo. **Resolvida em parte (E5):** na prática de frases, uma gravação por tentativa (regravar substitui), sem limpeza automática e fora do backup ([ADR 0018](adr/0018-audio-storage-vps-volume.md)). Gravações de pronúncia (F-09/F-10) e do diário reavaliam quando chegarem.
 12. **Offline:** necessário revisar sem internet? (Impacta fortemente a arquitetura; por padrão, **não** no escopo.)
