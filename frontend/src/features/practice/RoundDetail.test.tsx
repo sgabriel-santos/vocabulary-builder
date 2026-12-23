@@ -138,12 +138,13 @@ describe("RoundDetail", () => {
     expect(screen.getAllByText("term 2").length).toBeGreaterThan(0);
   });
 
-  it("gravação da tentativa: só o botão de ouvir, com a URL do servidor", async () => {
+  it("gravação da tentativa: só o botão de ouvir, junto da versão sugerida", async () => {
     serveRound(twoAttempts());
     const playSpy = vi.spyOn(audioPlayer, "play").mockResolvedValue(undefined);
     const { user } = await renderDetail();
 
-    await user.click(await screen.findByRole("button", { name: "Ouvir sua gravação" }));
+    const suggested = await screen.findByRole("region", { name: "Versão sugerida" });
+    await user.click(within(suggested).getByRole("button", { name: "Ouvir sua gravação" }));
 
     expect(playSpy).toHaveBeenCalledWith(
       `/api/v1/practice/recordings/${RECORDING_ID}`,

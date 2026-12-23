@@ -19,7 +19,7 @@ interface EvaluationViewProps {
   onAudioRefresh: () => Promise<unknown>;
   /** Cartão com a frase avaliada, sempre no topo. */
   sentence?: ReactNode;
-  /** Gravação da tentativa exibida (só na tela de prática). */
+  /** Gravação da tentativa: o usuário lendo a versão sugerida. */
   recordingSlot?: ReactNode;
   /** No desktop, frase e correções ao lado do resultado por termo. */
   columns?: boolean;

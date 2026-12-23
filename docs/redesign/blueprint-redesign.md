@@ -752,6 +752,7 @@ O primeiro lote tem regra de negócio sensível, por isso o `--fix-medium`. O se
 - **Aceite:** RF-021.
 - **Testes:** última tentativa aberta; trocar de aba; áudio pendente só da tentativa visível; exclusão com a confirmação atual; paginação mantida.
 - **Ajuste na implementação:** histórico e rodada seguem `DesktopHistorico` e `DesktopRodada` no desktop (título "Histórico da prática"; rodada em duas colunas, com a data na linha do título e as abas ao lado dos termos). A paginação mostra "1 de 3", como no quadro. A data da tentativa só aparece no título do cartão quando difere do dia da rodada. "Rodada não encontrada", sem quadro, usa o `EmptyState`.
+- **Correção (2026-12-22):** `Rodada` e `DesktopRodada` punham "Ouvir sua gravação" em "Sua frase", mas a gravação é a leitura da versão sugerida (RF-012 da E5). Nos quadros e no app, o botão passou para "Versão sugerida", ao lado do áudio da IA.
 
 #### T-028 — Configurações
 - **O que:** §6.10. "Sair" e e-mail no bloco "Conta".
