@@ -173,6 +173,11 @@ describe("PracticeScreen", () => {
           "A prática usa termos que você já começou a revisar. Depois da primeira revisão, eles aparecem aqui.",
         ),
       ).toBeInTheDocument();
+      // As frases já salvas continuam acessíveis sem termos para sortear.
+      expect(screen.getByRole("link", { name: "Histórico" })).toHaveAttribute(
+        "href",
+        "/practice/history",
+      );
       expect(screen.getByRole("link", { name: "Ir para a revisão" })).toHaveAttribute(
         "href",
         "/review",

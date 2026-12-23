@@ -744,6 +744,7 @@ O primeiro lote tem regra de negócio sensível, por isso o `--fix-medium`. O se
 - **Aceite:** RF-020, RF-026; critério 11 (prática).
 - **Testes:** X/Y; selos por texto; frase mantida em limite, 503 e rede; os fluxos de `PracticeScreen.test.tsx` mantidos.
 - **Ajuste na implementação:** o campo de envio não tem "Gravar" (quadros `Praticar`, `PraticarErro`, `DesktopPraticar`): a gravação pertence a uma tentativa avaliada, e a regra da prática não muda; "Enviar" ocupa a largura toda e "Gravar e comparar" fica na avaliação. A avaliação é uma vista da própria rota, sem o formulário: a seta volta ao texto para reenviar na mesma rodada, e "Ver avaliação" (fora dos quadros) a reabre. No celular, a barra inferior continua na avaliação e "Praticar de novo" fica acima dela. O comentário sobre a naturalidade entra no resumo, como no quadro `Rodada`. O idioma do campo e do texto de ajuda segue o curso ativo ("Escreva em coreano…"). Carregamento e falha do sorteio, sem quadro, usam o esqueleto e o `ErrorState`. A seção "Frases que você escreveu" do detalhe do termo passou a usar os mesmos selos.
+- **Decisão do usuário (2026-12-22), diferente dos quadros:** o resumo fica amarelo quando menos da metade dos termos foi bem usada (o quadro só mostra o verde), e `PraticarVazio` ganhou o link "Histórico", para as frases salvas continuarem acessíveis sem termos elegíveis.
 
 #### T-027 — Histórico e rodada
 - **O que:** selo de naturalidade, data relativa ("Hoje", "Ontem"), abas de tentativa, menu "⋯".
@@ -751,6 +752,7 @@ O primeiro lote tem regra de negócio sensível, por isso o `--fix-medium`. O se
 - **Aceite:** RF-021.
 - **Testes:** última tentativa aberta; trocar de aba; áudio pendente só da tentativa visível; exclusão com a confirmação atual; paginação mantida.
 - **Ajuste na implementação:** histórico e rodada seguem `DesktopHistorico` e `DesktopRodada` no desktop (título "Histórico da prática"; rodada em duas colunas, com a data na linha do título e as abas ao lado dos termos). A paginação mostra "1 de 3", como no quadro. A data da tentativa só aparece no título do cartão quando difere do dia da rodada. "Rodada não encontrada", sem quadro, usa o `EmptyState`.
+- **Correção (2026-12-22):** `Rodada` e `DesktopRodada` punham "Ouvir sua gravação" em "Sua frase", mas a gravação é a leitura da versão sugerida (RF-012 da E5). Nos quadros e no app, o botão passou para "Versão sugerida", ao lado do áudio da IA.
 
 #### T-028 — Configurações
 - **O que:** §6.10. "Sair" e e-mail no bloco "Conta".

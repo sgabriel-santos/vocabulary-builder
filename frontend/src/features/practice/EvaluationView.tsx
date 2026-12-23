@@ -19,7 +19,7 @@ interface EvaluationViewProps {
   onAudioRefresh: () => Promise<unknown>;
   /** Cartão com a frase avaliada, sempre no topo. */
   sentence?: ReactNode;
-  /** Gravação da tentativa exibida (só na tela de prática). */
+  /** Gravação da tentativa: o usuário lendo a versão sugerida. */
   recordingSlot?: ReactNode;
   /** No desktop, frase e correções ao lado do resultado por termo. */
   columns?: boolean;
@@ -49,12 +49,21 @@ function Block({
 
 function Summary({ evaluation }: { evaluation: Evaluation }) {
   const good = evaluation.terms.filter((assessment) => assessment.verdict === "good").length;
+  const mostlyGood = good * 2 >= evaluation.terms.length;
   return (
     <section
       aria-label="Resumo"
-      className="bg-success-soft flex items-center gap-3 rounded-[1rem] px-4 py-3.5"
+      className={cn(
+        "flex items-center gap-3 rounded-[1rem] px-4 py-3.5",
+        mostlyGood ? "bg-success-soft" : "bg-warning-soft",
+      )}
     >
-      <p className="font-heading text-success-text text-[1.75rem] font-bold">
+      <p
+        className={cn(
+          "font-heading text-[1.75rem] font-bold",
+          mostlyGood ? "text-success-text" : "text-warning-text",
+        )}
+      >
         {good}/{evaluation.terms.length}
       </p>
       <div className="min-w-0 text-sm leading-[1.45]">

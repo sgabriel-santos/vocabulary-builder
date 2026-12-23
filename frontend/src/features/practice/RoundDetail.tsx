@@ -83,19 +83,21 @@ function AttemptPanel({
       evaluation={attempt.evaluation}
       suggestedAudio={suggested.audio}
       onAudioRefresh={suggested.refresh}
+      recordingSlot={
+        // A gravação é a leitura da versão sugerida, não da frase enviada (RF-012 da E5).
+        attempt.recording && (
+          <RecordingPlayButton
+            recordingId={attempt.recording.recording_id}
+            label="Ouvir sua gravação"
+            className="h-11 border-2 px-3.5 font-bold"
+          />
+        )
+      }
       sentence={
         <SentenceCard
           title={`Sua frase · ${day === roundDate ? time : `${day}, ${time}`}`}
           text={attempt.text}
-        >
-          {attempt.recording && (
-            <RecordingPlayButton
-              recordingId={attempt.recording.recording_id}
-              label="Ouvir sua gravação"
-              className="mt-1 h-11 border-2 px-3.5 font-bold"
-            />
-          )}
-        </SentenceCard>
+        />
       }
     />
   );
@@ -123,7 +125,7 @@ function Attempts({
         <RoundTerms terms={terms} />
         <TabsList
           ref={scrollToEnd}
-          className="grid h-auto w-full auto-cols-[minmax(max-content,1fr)] grid-flow-col justify-start overflow-x-auto rounded-[0.875rem] p-1 lg:w-fit lg:max-w-1/2 lg:shrink-0"
+          className="grid h-auto w-full auto-cols-[minmax(max-content,1fr)] grid-flow-col justify-start overflow-x-auto overflow-y-hidden rounded-[0.875rem] p-1 lg:w-fit lg:max-w-1/2 lg:shrink-0"
         >
           {attempts.map((attempt, index) => (
             <TabsTrigger

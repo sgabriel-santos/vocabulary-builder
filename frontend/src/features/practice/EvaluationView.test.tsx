@@ -27,6 +27,24 @@ describe("EvaluationView", () => {
     expect(summary).toHaveTextContent("termos bem usados");
   });
 
+  it.each([
+    [0, 3, false],
+    [1, 3, false],
+    [1, 2, true],
+    [2, 3, true],
+  ])("resumo com %i/%i termos bem usados: verde = %s", async (good, total, green) => {
+    const { evaluation } = attempt();
+    const terms = evaluation.terms.slice(0, total).map((term, index) => ({
+      ...term,
+      verdict: index < good ? ("good" as const) : ("wrong" as const),
+    }));
+    await renderView({ evaluation: { ...evaluation, terms } });
+
+    const summary = screen.getByRole("region", { name: "Resumo" });
+    expect(summary).toHaveTextContent(`${String(good)}/${String(total)}`);
+    expect(summary).toHaveClass(green ? "bg-success-soft" : "bg-warning-soft");
+  });
+
   it("marca cada termo com selo de texto, sentido e explicação", async () => {
     await renderView();
 
