@@ -601,6 +601,8 @@ O primeiro lote tem regra de negócio sensível, por isso o `--fix-medium`. O se
 - Depois do deploy, comparar `study_days` com a consulta do §2.3 e corrigir a janela de troca (R1).
 - Revisar um cartão, desfazer e conferir o dia. Criar `feat/F-12-redesign` a partir da `main`.
 
+> **Resultado (2026-12-22):** o usuário conferiu no app, em produção, que todos os dias estudados aparecem. A consulta do §2.3 não foi rodada na VPS, e desfazer uma nota não foi conferido à parte em produção (coberto por testes).
+
 ### 7.3 Fase B — Base visual e navegação (PR 2)
 
 #### T-009 — Tokens, fontes e componentes `ui`
@@ -777,10 +779,14 @@ O primeiro lote tem regra de negócio sensível, por isso o `--fix-medium`. O se
 - Atualizar overview, plano de entregas, `docs/redesign/*`, spec (fontes, largura do layout) e README. Abrir o PR 2 com aprovação.
 - **Dependências:** T-029.
 
+> **Resultado (2026-12-22):** 35 cenários de tela verificados em 360, 1024 e 1280 px, em inglês e coreano, com dados simulados. Um defeito: o Início sem termos passava 42 px da largura em 1024 px; corrigido em `FirstSteps`, onde o título e os botões agora quebram de linha. A documentação ficou num PR de encerramento, depois do PR 2.
+
 #### T-031 — Deploy e validação (operacional, com o usuário)
 - Os 13 critérios de aceite em produção, no Android e no desktop.
 - Aceitar "Atualizar" no app instalado; acompanhar nome e ícone (§6.11).
 - Voltar atrás, se preciso: imagem anterior; o PR 2 não tem migração.
+
+> **Resultado (2026-12-22):** em produção (PRs #39 e #40). O usuário não viu problemas no Android e segue testando no uso diário; os 13 critérios não foram percorridos um a um.
 
 ### 7.5 Testes de frontend que mudam
 

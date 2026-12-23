@@ -551,12 +551,14 @@ Os ports de provedores externos do overview §8.2 (`LLMProvider`, `TTSProvider` 
 
 - Tailwind CSS v4 (plugin `@tailwindcss/vite`, configuração CSS-first em `src/index.css`).
 - shadcn/ui: componentes adicionados via CLI (`pnpm dlx shadcn@latest add <componente>`) em `src/components/ui/`.
-- Mobile-first (prioridade de UX: celular).
+- Mobile-first (prioridade de UX: celular). O layout de desktop começa em 1024 px (`lg`), e o painel lateral de Termos, em 1280 px (`xl`).
+- Identidade Nexo ([`redesign/identity.md`](redesign/identity.md)): tokens de cor em `src/index.css`, só tema claro.
+- Fontes servidas pelo próprio app (`@fontsource`): Space Grotesk nos títulos, IBM Plex Sans no texto latino e IBM Plex Sans KR no Hangul, esta em recortes baixados sob demanda e fora do precache.
 
 ### 8.4 PWA (`vite-plugin-pwa`)
 
 - `registerType: "prompt"`: componente no `__root.tsx` mostra "Nova versão disponível — atualizar".
-- Manifest: `name` "Vocabulary Builder", `short_name` "Vocab", `lang` "pt-BR", `display` "standalone", `start_url` "/", `theme_color`/`background_color` do tema, ícones 192, 512 e 512 maskable; `apple-touch-icon` no `index.html`.
+- Manifest: `name` e `short_name` "Nexo", `lang` "pt-BR", `display` "standalone", `start_url` "/", `theme_color`/`background_color` do tema, ícones 192, 512 e 512 maskable; `apple-touch-icon` no `index.html`.
 - Workbox `generateSW`: precache apenas do app shell (JS/CSS/HTML/ícones); **nenhum cache de `/api/*`** (`navigateFallbackDenylist: [/^\/api\//]`). Offline está fora do escopo (overview q12).
 
 ### 8.5 Dev server

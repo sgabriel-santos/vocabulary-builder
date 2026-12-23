@@ -1,6 +1,6 @@
 # Vocabulary Builder
 
-PWA de uso pessoal que transforma palavras e expressões em inglês anotadas no dia a dia em vocabulário ativo: captura, enriquecimento por IA, repetição espaçada (FSRS), pronúncia, diário e estúdio de vídeo.
+PWA de uso pessoal que transforma palavras e expressões em inglês ou coreano anotadas no dia a dia em vocabulário ativo: captura, enriquecimento por IA, repetição espaçada (FSRS), pronúncia, diário e estúdio de vídeo. Na interface, o app se chama **Nexo** (nome provisório, [identidade](docs/redesign/identity.md)).
 
 Backend em FastAPI (Python 3.14) + PostgreSQL 18; frontend em React + Vite (Node 26). Visão, escopo e decisões ficam em [`docs/`](docs/) — comece pelo [`project-overview.md`](docs/project-overview.md) e pelos [ADRs](docs/adr/README.md).
 

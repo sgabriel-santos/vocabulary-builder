@@ -71,7 +71,7 @@ Ofensiva (dias seguidos), meta diária, contagens de progresso e % de acertos ao
 - **Captura:** o link "Escreva em português" fica escondido até a I-11.
 - **Nome Nexo:** só na interface e no app instalado; repositório, pacotes e domínio continuam.
 
-## Próximos passos
+## Etapas seguintes (concluídas em 2026-12-22)
 
 1. [FRD da repaginação](frd-redesign.md), incluindo o F-12 inicial (escrito em 2026-12-22).
-2. Blueprint e implementação; atualizar overview e plano de entregas (F-12 puxado, nome Nexo).
+2. [Blueprint](blueprint-redesign.md) e implementação (PRs #38, #39 e #40); overview e plano de entregas atualizados.

@@ -3,8 +3,8 @@
 > **Propósito deste documento:** servir como fonte única de contexto de alto nível para agentes de IA (e humanos) que vão participar do desenvolvimento. Ele descreve o problema, os objetivos, o escopo funcional, as decisões técnicas já tomadas, o modelo de domínio proposto, o roadmap e as questões em aberto.
 >
 > **Status:** ideia inicial / pré-desenvolvimento.
-> **Versão do documento:** 1.10 — registra a repaginação e a parte inicial da F-12: ofensiva, meta do dia, contagens por estado e % de acertos (§5 F-12, §9.2, §10.5, §13, §14), com a decisão no [ADR 0020](adr/0020-study-days-recorded.md), e o nome provisório Nexo.
-> **Nome do app:** **Nexo**, provisório ([identidade](redesign/identity.md)); aparece na interface com as telas da repaginação. Repositório, pacotes, banco e domínio continuam "Vocabulary Builder".
+> **Versão do documento:** 1.11 — repaginação concluída, com as telas em produção (§5 F-12 e F-21, §13). A 1.10 registrou a repaginação e a parte inicial da F-12: ofensiva, meta do dia, contagens por estado e % de acertos (§5 F-12, §9.2, §10.5, §13, §14), com a decisão no [ADR 0020](adr/0020-study-days-recorded.md), e o nome provisório Nexo.
+> **Nome do app:** **Nexo**, provisório ([identidade](redesign/identity.md)); aparece na interface desde a repaginação. Repositório, pacotes, banco e domínio continuam "Vocabulary Builder".
 > **Idioma do código:** inglês (nomes de variáveis, classes, tabelas, endpoints, commits). **Idioma da documentação e da interface:** português (pt-BR), com o conteúdo de estudo no idioma estudado (inglês ou coreano, F-21).
 
 ---
@@ -244,7 +244,7 @@ Regra de progressão (proposta inicial, ajustável): o tipo de exercício aprese
 - Previsão de carga de revisões dos próximos dias.
 - Evolução das métricas do diário (F-18) e do nível estimado (F-19).
 - Progresso nos vídeos praticados (F-17).
-- **Parte inicial, na repaginação** ([FRD](redesign/frd-redesign.md)): ofensiva da conta com recorde e calendário, meta do dia, % de acertos do dia e contagem de termos por estado, estes três por idioma. O backend está pronto (2026-12-22); as telas vêm no segundo PR. O restante da lista continua na Fase 3.
+- **Parte inicial, na repaginação** ([FRD](redesign/frd-redesign.md)): ofensiva da conta com recorde e calendário, meta do dia, % de acertos do dia e contagem de termos por estado, estes três por idioma. Em produção desde 2026-12-22. O restante da lista continua na Fase 3.
 
 ### F-13 — Organização e navegação
 
@@ -422,7 +422,7 @@ Prática de **produção**: saber o significado de um termo não garante saber u
 
 O idioma estudado vira um **curso** ([FRD](multi-language/frd-multi-language.md), [ADR 0019](adr/0019-study-languages-as-courses.md)).
 
-- O usuário adiciona idiomas ao perfil (não remove) e troca o **idioma ativo** por um seletor com bandeira no cabeçalho, com o número de cartões a revisar hoje em cada idioma. O idioma ativo fica no servidor: trocar no celular vale no desktop.
+- O usuário adiciona idiomas ao perfil (não remove) e troca o **idioma ativo** por um seletor com bandeira (no topo do Início no celular, no menu lateral no desktop), com o número de cartões a revisar hoje em cada idioma. O idioma ativo fica no servidor: trocar no celular vale no desktop.
 - Cada termo pertence a um idioma para sempre; o mesmo texto pode existir em dois idiomas. Lista, captura (individual e em lote), revisão, prática, histórico e contadores mostram só o idioma ativo.
 - Nível CEFR, novos por dia e revisões por dia são **por idioma**; retenção desejada e limiares de domínio continuam globais.
 - O enriquecimento tem uma base comum e campos específicos por idioma: inglês com IPA e flexões; coreano com romanização, formas por nível de fala (informal, polido e formal, no presente e no passado para verbos e adjetivos; equivalentes de cada nível para expressões que variam) e nível de fala. Cada sentido traz a definição no idioma estudado e em pt-BR; em A1/A2 a de pt-BR é a exibida.
@@ -1083,7 +1083,7 @@ Limiares configuráveis e a calibrar com uso real.
 - `PATCH /cards/{id}` — **(E3)** suspender/reativar (`suspended`); a versão só muda quando o valor muda.
 - `GET /terms?mastery=` e `GET /terms/{id}` — **(E3)** filtro por domínio (`new`, `learning`, `review`, `mastered`, `leech`, `suspended`, `no_card`) e bloco `review` (domínio, força, próxima revisão, lapsos) em cada termo.
 
-**Telas do frontend (E3):** `/` = Revisar (tela inicial; com o limite de revisões atingido e vencidas além dele, oferece "Continuar revisando"), `/review?extend` = sessão, `/terms` = lista, `/terms/:id` = detalhe. A navegação mostra "Revisar · N".
+**Telas do frontend (E3, atualizadas na repaginação):** `/` = Início (ofensiva, meta do dia, vocabulário por estado; sem termos, os três primeiros passos), `/streak` = calendário da ofensiva, `/review?extend` = sessão em modo foco, sem navegação, `/terms` = lista, `/terms/:id` = detalhe, `/capture` = captura, `/import` = importação, `/settings` = configurações. Navegação por barra inferior no celular e menu lateral a partir de 1024 px, com o número de cartões em "Revisar".
 
 **Descoberta e modelo do aprendiz (F-16, F-19)**
 - `GET /discover/batch?band=&theme=&size=` — próximo lote de termos sugeridos.
