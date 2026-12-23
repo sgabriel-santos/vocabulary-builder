@@ -1,6 +1,6 @@
 # Plano de Entregas — Vocabulary Builder
 
-> Detalha a Fase 0 e a Fase 1 (MVP) do roadmap (`project-overview.md`, seção 14) em entregas incrementais.
+> Detalha a Fase 0 e a Fase 1 (MVP, concluído em 2026-12-23) do roadmap (`project-overview.md`, seção 14) em entregas incrementais, e os ciclos seguintes.
 > Cada entrega é uma **fatia vertical** (banco → API → interface), **utilizável sozinha** e **termina em deploy de produção**.
 > Questões em aberto referenciadas como `qN` correspondem à seção 15 do overview.
 
@@ -26,9 +26,10 @@
 | F-21 | Estudar outros idiomas (coreano primeiro), cada um como um curso | Voz coreana no TTS (mesma franquia) | Modelagem por idioma, voz, migração (no blueprint) |
 | F-08 | Exercícios que acompanham a memória (múltipla escolha, escuta, lacuna) | — (material na fila do worker) | q9 (resolvida no FRD) |
 | Repaginação | Identidade própria, telas melhores e progresso visível (ofensiva, meta do dia) | — (tabela de dias estudados) | Nome, identidade, escopo da F-12 inicial (no FRD) |
-| E6 | Ponto de partida sem lista própria | Listas de frequência | q14, q8 |
 
-Ao final da E6, o **critério de pronto do MVP** (seção 14) é atingido.
+O **critério de pronto do MVP** (seção 14) foi atingido, e o MVP foi encerrado em 2026-12-23.
+
+> **Mudança de 2026-12-23:** a E6 (descoberta de palavras, F-16, e modelo do aprendiz inicial, F-19) saiu do plano e virou a ideia [I-14](ideas.md#i-14--descoberta-de-palavras-frequentes). A exportação (F-14) foi removida do escopo. Motivo: com o uso, o usuário prefere adicionar palavras que encontrou em contexto ou que quis dizer. Menções à E6 nas notas abaixo são históricas.
 
 ---
 
@@ -220,37 +221,42 @@ Fora das entregas numeradas. Feita depois da E5 e da F-08 acima e antes da E6.
 
 ---
 
-## E6 — Descoberta de palavras e modelo do aprendiz
-
-**Objetivo:** resolver o cold start e criar a representação única do que o usuário sabe.
-
-**Escopo:**
-- F-19 inicial: `LearnerProfile` (faixa de frequência), `KnownWord`, `KnowledgeEvent`.
-- F-16: importação de ao menos uma lista de frequência com licença verificada (ex.: NGSL) em `WordList` / `WordListEntry`.
-- F-16: fluxo "Descobrir palavras" — lotes de 10 com "Já sei" / "Adicionar" / "Pular"; "Adicionar" cria `Term` com origem `frequency_list` e enfileira enriquecimento; faixa avança ou recua conforme as respostas; nunca sugere termos existentes ou conhecidos.
-- Cartões `mastered` registram o lema como conhecido.
-- Enriquecimento e frases passam a usar o nível do perfil.
-
-**Fora do escopo:** teste de nivelamento e pacotes temáticos (Fase 3).
-
-**Decisões necessárias:** q14 (listas de frequência e licenças), q8 (nível; começar autodeclarado).
-
-**Pronto quando:** sem lista própria, o usuário gera termos pelo app, estuda esses termos e não vê de novo o que marcou como conhecido.
-
----
-
-## Fim do MVP — Exportação
-
-- F-14: exportação completa em JSON. Retirada da E4 original em 2026-12-06: não entrega valor imediato ao usuário.
-
----
-
 ## Depois do MVP
 
-As Fases 2 a 5 do overview (pronúncia, diário, imagens, estúdio de vídeo, conveniência) serão divididas da mesma forma quando chegar a hora.
+Prioridades definidas pelo usuário em 2026-12-23. Têm precedência sobre as Fases 2 a 5 do overview. Cada item termina em deploy.
+
+### Ciclo 1 — Beta fechado
+
+**Objetivo:** deixar o app pronto para outras pessoas testarem, só por convite.
+
+| Ordem | Item | Escopo |
+|---|---|---|
+| 1 | Correções de experiência | Tirar marcas como "(a)" que entregam a opção certa; tradução da frase junto da frase no verso do cartão; animação nos botões de áudio ao tocar; levantamento de outras animações discretas |
+| 2 | F-23 | Reportar problema no conteúdo durante a revisão |
+| 3 | Domínio Nexo | `nexo.gbs-software.com.br` no lugar do subdomínio atual, com redirecionamento. Antes da F-22, porque o login com o Google e o e-mail dependem do domínio. Os usuários entram de novo e reinstalam a PWA |
+| 4 | F-22 | Convites, Google, "esqueci minha senha", limites de custo, exclusão de conta, política de privacidade e termos |
+| 5 | F-24 | Captura escrevendo em português |
+
+**Operação, em paralelo:**
+- **Deploy:** a conexão SSH do GitHub Actions à VPS expira às vezes na porta 22, antes da autenticação (PRs #29, #39, #40 e #41); repetir o job resolve. Causa a confirmar na VPS (suspeita: bloqueio de IPs).
+- **Lacuna (F-08):** não apareceu em produção porque exigia estabilidade de 21 dias **antes** da nota, e a revisão entrou no ar em 2026-12-06. O padrão de `EXERCISE_TIER3_DAYS` baixou para 14 em 2026-12-23, para os testadores a verem mais cedo; falta validá-la em produção.
+
+**Pronto quando:** uma pessoa convidada cria a conta sozinha, recupera a senha, estuda e reporta um problema, sem ajuda do operador e com o custo limitado.
+
+### Ciclo 2 — Prática com conteúdo e produção
+
+**Objetivo:** reencontrar os termos em contexto e usá-los, por escrito e falando. Ordem **proposta**, a confirmar com o retorno do beta; um item por vez.
+
+| Ordem | Item | Primeira versão |
+|---|---|---|
+| 1 | Histórias (F-15) | Texto curto no nível do usuário com termos em estudo, áudio e transcrição que pode ser escondida |
+| 2 | Diário (F-18) | Só texto, com poucas correções por entrada e os termos aprendidos que foram usados |
+| 3 | YouTube ([I-01](ideas.md#i-01--feed-dos-canais-de-inglês-do-youtube)) | Canais escolhidos, player oficial e captura com o minuto do vídeo; sem transcrição (q13) nem sugestão de canais |
+| 4 | Fala gravada ([I-10](ideas.md#i-10--fala-gravada-em-vídeo-com-feedback)) | Tema sugerido, só áudio; vídeo depende de haver ganho real |
+| 5 | Conversação com IA ([I-15](ideas.md#i-15--conversação-com-a-ia)) | A definir; a mais cara e complexa |
 
 ## Fluxo de trabalho por entrega
 
 - **E0:** `scaffolding-brainstorm` → `scaffolding-blueprint` → `scaffolding-development` → `scaffolding-review`.
-- **Entregas com regra de negócio relevante** (E2, E3, E5, E6 e as fases seguintes): fluxo completo `feature-spec-brainstorm` → `feature-blueprint` → `feature-development` → `feature-review`.
+- **Entregas com regra de negócio relevante** (E2, E3, E5 e os ciclos seguintes): fluxo completo `feature-spec-brainstorm` → `feature-blueprint` → `feature-development` → `feature-review`.
 - **Entregas simples, de CRUD** (ex.: E1): **trilha leve**, com um FRD curto (escopo, regras, critérios de aceite) e implementação direta, sem blueprint nem relatórios intermediários. O `feature-review` é opcional. Em caso de dúvida sobre qual trilha usar, perguntar ao usuário.

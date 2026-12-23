@@ -6,14 +6,14 @@ Instruções para agentes de IA que trabalham neste repositório. Este é o docu
 
 **Vocabulary Builder**: PWA de uso pessoal (poucos usuários, cada um com conta e dados isolados) que transforma palavras e expressões anotadas pelo usuário em vocabulário ativo, no idioma que ele estuda (inglês e coreano; cada idioma é um curso, F-21): captura, enriquecimento por IA, repetição espaçada (FSRS), pronúncia, diário e estúdio de vídeo.
 
-**Projeto pessoal, não acadêmico.** Apesar de o repositório ficar numa pasta `FIAP/`, não é trabalho da FIAP nem tem avaliação: o objetivo é o aprendizado de idiomas do próprio desenvolvedor (inglês) e de uma segunda usuária (coreano). Arquitetura e infraestrutura se justificam pelo uso real, não por demonstrar padrões.
+**Projeto pessoal, não acadêmico.** Apesar de o repositório ficar numa pasta `FIAP/`, não é trabalho da FIAP nem tem avaliação: o objetivo é o aprendizado de idiomas do próprio desenvolvedor (inglês) e de uma segunda usuária (coreano). O próximo passo é um beta fechado, só por convite (F-22). Arquitetura e infraestrutura se justificam pelo uso real, não por demonstrar padrões.
 
 Leia antes de começar:
 
 | Documento | Conteúdo |
 |---|---|
 | [`docs/project-overview.md`](docs/project-overview.md) | Visão, escopo (`F-xx`), domínio, arquitetura, roadmap, questões em aberto |
-| [`docs/delivery-plan.md`](docs/delivery-plan.md) | Entregas E0–E6 (fatias verticais, cada uma termina em deploy) |
+| [`docs/delivery-plan.md`](docs/delivery-plan.md) | Entregas do MVP (concluído) e próximos ciclos: beta fechado e prática (fatias verticais, cada uma termina em deploy) |
 | [`docs/scaffolding-specification.md`](docs/scaffolding-specification.md) | Especificação completa do scaffolding: estrutura, stack, convenções, testes, Docker, CI/CD, comandos |
 | [`docs/adr/`](docs/adr/README.md) | Decisões arquiteturais (ADRs) |
 | [`docs/ideas.md`](docs/ideas.md) | Ideias em incubação (`I-xx`), fora do escopo: não implementar |

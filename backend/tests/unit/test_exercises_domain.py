@@ -33,7 +33,7 @@ ET = ExerciseType
 
 @pytest.mark.parametrize(
     ("reps", "stability", "expected"),
-    [(0, 30.0, 1), (3, None, 1), (3, 6.9, 1), (3, 7.0, 2), (3, 20.9, 2), (3, 21.0, 3)],
+    [(0, 30.0, 1), (3, None, 1), (3, 6.9, 1), (3, 7.0, 2), (3, 13.9, 2), (3, 14.0, 3)],
 )
 def test_tier(reps: int, stability: float | None, expected: int) -> None:
     assert tier(reps, stability, CFG) == expected

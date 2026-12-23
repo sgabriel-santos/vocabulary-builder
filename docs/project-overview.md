@@ -2,8 +2,8 @@
 
 > **Propósito deste documento:** servir como fonte única de contexto de alto nível para agentes de IA (e humanos) que vão participar do desenvolvimento. Ele descreve o problema, os objetivos, o escopo funcional, as decisões técnicas já tomadas, o modelo de domínio proposto, o roadmap e as questões em aberto.
 >
-> **Status:** ideia inicial / pré-desenvolvimento.
-> **Versão do documento:** 1.11 — repaginação concluída, com as telas em produção (§5 F-12 e F-21, §13). A 1.10 registrou a repaginação e a parte inicial da F-12: ofensiva, meta do dia, contagens por estado e % de acertos (§5 F-12, §9.2, §10.5, §13, §14), com a decisão no [ADR 0020](adr/0020-study-days-recorded.md), e o nome provisório Nexo.
+> **Status:** MVP concluído (2026-12-23); próximo ciclo: beta fechado.
+> **Versão do documento:** 1.12 — MVP encerrado: F-14 (exportação) removida, F-16 e a versão inicial da F-19 fora do roadmap (I-14), F-22 a F-24 criadas e roadmap refeito em ciclos (§3, §4, §5, §14). A 1.11 registrou a repaginação concluída, com as telas em produção (§5 F-12 e F-21, §13). A 1.10 registrou a repaginação e a parte inicial da F-12: ofensiva, meta do dia, contagens por estado e % de acertos (§5 F-12, §9.2, §10.5, §13, §14), com a decisão no [ADR 0020](adr/0020-study-days-recorded.md), e o nome provisório Nexo.
 > **Nome do app:** **Nexo**, provisório ([identidade](redesign/identity.md)); aparece na interface desde a repaginação. Repositório, pacotes, banco e domínio continuam "Vocabulary Builder".
 > **Idioma do código:** inglês (nomes de variáveis, classes, tabelas, endpoints, commits). **Idioma da documentação e da interface:** português (pt-BR), com o conteúdo de estudo no idioma estudado (inglês ou coreano, F-21).
 
@@ -60,9 +60,8 @@ Um aplicativo web (instalável no celular como PWA) onde o usuário **joga palav
 6. Agenda revisões com repetição espaçada.
 7. Classifica cada termo de acordo com o desempenho do usuário (termos errados aparecem mais; termos dominados aparecem menos).
 8. Permite praticar a pronúncia: o usuário grava sua fala, a IA avalia inteligibilidade e erros de pronúncia, e o usuário pode ouvir a própria gravação e compará-la com uma referência.
-9. Sugere palavras e expressões frequentes do inglês para quem ainda não tem uma lista própria, sem mostrar o que o usuário já sabe.
-10. Transforma vídeos (upload ou YouTube) em material de prática: modos de assistir com pausa para repetição, ditado e avaliação de pronúncia, além de extrair automaticamente termos adequados ao nível do usuário.
-11. Oferece um diário em inglês (texto ou áudio) com avaliação e sugestões de melhoria, usado também para medir a evolução do usuário ao longo dos meses.
+9. Transforma vídeos (upload ou YouTube) em material de prática: modos de assistir com pausa para repetição, ditado e avaliação de pronúncia, além de extrair automaticamente termos adequados ao nível do usuário.
+10. Oferece um diário em inglês (texto ou áudio) com avaliação e sugestões de melhoria, usado também para medir a evolução do usuário ao longo dos meses.
 
 **Frase-resumo:** "Anote a palavra uma vez; o app transforma em vocabulário ativo."
 
@@ -70,7 +69,7 @@ Um aplicativo web (instalável no celular como PWA) onde o usuário **joga palav
 
 ## 3. Público-alvo e premissas
 
-- **Uso pessoal, poucos usuários.** Começou single-user; desde a F-21 há uma segunda usuária, com conta própria criada pela CLI e dados isolados (suíte de isolamento, [ADR 0019](adr/0019-study-languages-as-courses.md)). Não é um produto comercial neste momento. Publicação e eventual abertura a outros usuários serão tratadas no futuro.
+- **Uso pessoal, poucos usuários.** Começou single-user; desde a F-21 há uma segunda usuária, com conta própria criada pela CLI e dados isolados (suíte de isolamento, [ADR 0019](adr/0019-study-languages-as-courses.md)). Não é um produto comercial neste momento. O próximo passo é um **beta fechado, só por convite** (F-22), para testar com outras pessoas; uma versão comercial é possibilidade futura, não decisão.
 - **Projeto pessoal, não acadêmico.** Apesar de o repositório ficar numa pasta `FIAP/`, este **não** é um trabalho da FIAP nem tem avaliação. O objetivo é o aprendizado de idiomas do próprio usuário (inglês) e da segunda usuária (coreano). Decisões de arquitetura e infraestrutura se justificam pelo uso real, não por demonstrar padrões.
 - O usuário é falante nativo de português (pt-BR), aprendendo inglês, com nível intermediário (premissa; ver questões em aberto).
 - A segunda usuária (F-21) é falante nativa de português, iniciante em coreano; lê Hangul e digita com o teclado coreano do celular.
@@ -88,7 +87,7 @@ Um aplicativo web (instalável no celular como PWA) onde o usuário **joga palav
 4. **Significado e pronúncia são habilidades separadas.** Cada uma tem seu próprio agendamento de revisão.
 5. **Progressão de dificuldade.** Do reconhecimento passivo até a produção ativa (escrever e falar).
 6. **Não reinventar o que já existe.** Usar FSRS pronto, APIs especializadas de pronúncia, serviços existentes de busca de vídeo quando fizer sentido.
-7. **Portabilidade dos dados.** O usuário deve poder exportar seus dados (ex.: JSON e formato importável no Anki).
+7. **Dados sob controle do usuário.** Cada pessoa pode excluir a própria conta e os dados (F-22). A exportação pelo app (F-14) foi removida do escopo; um pedido de cópia dos dados é atendido manualmente.
 8. **Determinismo onde importa.** O agendamento (FSRS) é determinístico e auditável; a IA enriquece e dá feedback, mas não decide o agendamento.
 9. **Um único modelo do aprendiz.** Todas as funcionalidades consultam e alimentam a mesma representação do que o usuário sabe (F-19): palavras conhecidas, faixa de frequência, nível estimado e padrões de erro.
 10. **Régua constante para medir evolução.** Dados originais (textos e áudios) são sempre preservados; cada avaliação registra modelo, versão do prompt e versão das métricas; comparações ao longo do tempo reavaliam os dados antigos com o mesmo avaliador atual.
@@ -202,8 +201,8 @@ Regra de progressão (proposta inicial, ajustável): o tipo de exercício aprese
 **Implementado (2026-12-16)**, sem a produção escrita, que a F-20 cobre ([FRD](exercise-ladder/frd-exercise-ladder.md)): a escada fica **dentro da revisão diária**, no mesmo cartão e no mesmo agendamento, e o degrau vem da estabilidade atual:
 
 - **Degrau 1** (abaixo de 7 dias, e cartão novo): **múltipla escolha** com 4 opções em pt-BR (a primeira alternativa da tradução do sentido da frente e 3 distratores gerados pela IA). Nota sugerida: errou → Again; acertou → Hard (Good nos passos de aprendizado).
-- **Degrau 2** (7 a 21 dias): **escuta** alternando com **reconhecimento**; autoavaliação.
-- **Degrau 3** (21 dias ou mais): **lacuna** numa frase nova, com até 3 partes (o termo pode vir separado: *give it up*), tradução da frase, dica (primeira letra ou sílaba) e áudio da frase depois da resposta. Forma exata → Good; outra forma do termo ou um erro de digitação → Hard; com dica → Hard; errado → Again.
+- **Degrau 2** (7 a 14 dias): **escuta** alternando com **reconhecimento**; autoavaliação.
+- **Degrau 3** (14 dias ou mais; eram 21 até 2026-12-23): **lacuna** numa frase nova, com até 3 partes (o termo pode vir separado: *give it up*), tradução da frase, dica (primeira letra ou sílaba) e áudio da frase depois da resposta. Forma exata → Good; outra forma do termo ou um erro de digitação → Hard; com dica → Hard; errado → Again.
 - Sem material pronto, o cartão cai no reconhecimento; um botão troca qualquer exercício para o reconhecimento, sem penalidade. A nota sugerida vem destacada e pode ser trocada.
 - Distratores e frases de lacuna são gerados **antes, pelo worker**, só para os cartões no degrau certo; a resposta fica no servidor até o usuário responder. Limiares em `EXERCISE_TIER2_DAYS` e `EXERCISE_TIER3_DAYS`.
 
@@ -253,48 +252,18 @@ Regra de progressão (proposta inicial, ajustável): o tipo de exercício aprese
 - Tags livres criadas pelo usuário.
 - Página de detalhe do termo exibindo todo o enriquecimento, ocorrências, imagem, frases, áudios, gravações e histórico de revisões.
 
-### F-14 — Exportação e backup
+### F-14 — Exportação e backup (removida)
 
-- Exportação completa em JSON.
-- Exportação em formato importável no Anki (ex.: CSV/TSV com campos mapeados).
-- Futuro: importação de deck do Anki.
+Removida do escopo em 2026-12-23, com a exportação para o Anki: com o uso, não se mostrou necessária. O backup do banco é da operação ([ADR 0002](adr/0002-postgres-on-vps-with-offsite-backup.md)) e não muda.
 
 ### F-15 — Conteúdo gerado de prática extra (futuro)
 
 - Geração de um texto curto ou mini-história usando vários termos em aprendizado.
 - Possível leitura em voz alta desse texto com avaliação de pronúncia.
 
-### F-16 — Gerador de palavras frequentes
+### F-16 — Gerador de palavras frequentes (fora do escopo)
 
-**Objetivo:** dar um ponto de partida para quem não tem uma lista própria de palavras (cold start) e complementar o vocabulário com os termos mais úteis do inglês.
-
-**Fontes de dados** (verificar licença antes de importar e registrar fonte e licença em `WordList`):
-- NGSL (New General Service List): lista para aprendizes, com licença aberta.
-- Biblioteca `wordfreq`: frequências agregadas de várias fontes.
-- Listas baseadas em legendas de filmes e séries (ex.: SUBTLEX-US), mais próximas do inglês falado em vídeos.
-- Listas específicas de phrasal verbs (ex.: PHaVE List), pois listas de palavras isoladas não capturam termos de várias palavras.
-- Oxford 3000/5000 possui direitos autorais: **não importar** sem verificar a licença.
-
-**Faixas de frequência:** palavras agrupadas por posição no ranking (ex.: 1–1000, 1001–2000...).
-
-**Fluxo principal:**
-1. Botão "Descobrir palavras" apresenta um lote de N termos (padrão: 10) da faixa atual do usuário, cada um com uma frase de exemplo curta.
-2. Ações por termo: **"Já sei"**, **"Adicionar para estudar"** e **"Pular"**.
-   - "Já sei" registra o lema como conhecido no modelo do aprendiz (F-19), **sem criar cartões**.
-   - "Adicionar" cria um `Term` com origem `frequency_list` e enfileira o enriquecimento (F-02).
-   - "Pular" adia o termo (não volta a aparecer por um período configurável).
-3. **Adaptação:** se o usuário marca quase tudo de um lote como conhecido, o sistema avança de faixa; se marca muitos como desconhecidos, permanece ou recua.
-
-**Regras:**
-- Nunca sugerir termos já existentes no banco do usuário ou marcados como conhecidos.
-- Termos marcados como conhecidos podem ser reativados pelo usuário.
-
-**Teste de nivelamento (opcional):**
-- Amostra de palavras de cada faixa, respondidas com "sei / não sei".
-- Inclui uma parcela de **pseudopalavras** (palavras inventadas com aparência de inglês, ex.: 10–20% dos itens). Marcar "sei" numa pseudopalavra indica superestimação, e o resultado é corrigido.
-- Resultado: tamanho estimado de vocabulário e faixa inicial.
-
-**Pacotes temáticos:** a IA gera listas por domínio (ex.: desenvolvimento de software, reuniões, viagens), cruzadas com dados de frequência e filtradas pelo modelo do aprendiz.
+Saiu do escopo em 2026-12-23 e virou a ideia [I-14](ideas.md#i-14--descoberta-de-palavras-frequentes), com a especificação original. Motivo: palavras que o usuário encontrou num contexto, ou que quis dizer, valem mais do que uma lista de palavras que ele nunca viu.
 
 ### F-17 — Estúdio de vídeo
 
@@ -386,9 +355,11 @@ Espaço de **produção livre** em inglês, com avaliação, sugestões e acompa
 
 ### F-19 — Modelo do aprendiz (LearnerProfile)
 
+> **Ainda não implementado.** A versão inicial saiu do MVP com a F-16 (2026-12-23). O componente volta quando uma funcionalidade precisar dele (provavelmente o diário, F-18), só com o que ela usar.
+
 Componente transversal do domínio que representa **o que o usuário sabe**. Contém:
 
-- **Palavras conhecidas** (lemas), com a origem do conhecimento: marcada como "já sei" (F-16), teste de nivelamento, cartão dominado (F-07), uso correto no diário (F-18) ou importação. Palavras conhecidas não precisam ter cartões.
+- **Palavras conhecidas** (lemas), com a origem do conhecimento: marcada como "já sei", cartão dominado (F-07), uso correto no diário (F-18) ou importação. Palavras conhecidas não precisam ter cartões.
 - **Faixa de frequência** e **tamanho de vocabulário** estimados.
 - **Nível estimado** ao longo do tempo (série histórica).
 - **Padrões de erro** recorrentes (F-18).
@@ -399,7 +370,6 @@ Consumidores:
 | Funcionalidade | Uso do modelo do aprendiz |
 |---|---|
 | F-02 / F-03 | Ajustar explicações e frases ao nível e aos interesses. |
-| F-16 | Não sugerir termos conhecidos; escolher a faixa de frequência. |
 | F-17.3 | Filtrar e ranquear candidatos extraídos de vídeos. |
 | F-18 | Sugerir uso de termos em aprendizado; registrar padrões de erro. |
 | F-12 | Exibir evolução do vocabulário e do nível. |
@@ -429,8 +399,32 @@ O idioma estudado vira um **curso** ([FRD](multi-language/frd-multi-language.md)
 - Áudio com uma voz por idioma (Chirp 3 HD, [ADR 0017](adr/0017-tts-google-cloud-chirp3.md)); prompts do enriquecimento e da avaliação por idioma ([ADR 0015](adr/0015-llm-provider-gemini.md)). Na prática do coreano, as frases são em Hangul.
 - Formulários funcionam com o teclado coreano (o Enter da composição não envia), e os textos são normalizados em NFC.
 - **Idioma novo** = registro no domínio, campos específicos, seções dos prompts, voz, bandeira e componente de campos; sem mudança em telas, rotas ou tabelas.
-- **Funcionalidades futuras** (lacuna e múltipla escolha da F-08, pronúncia da F-09, palavras frequentes da F-16, diário da F-18) consideram o idioma do termo desde o FRD.
+- **Funcionalidades futuras** (lacuna e múltipla escolha da F-08, pronúncia da F-09, diário da F-18) consideram o idioma do termo desde o FRD.
 - **Implementado** em 2026-12-10 (inglês e coreano). Fora do escopo: remover idioma, idioma nativo configurável, detecção automática do idioma do termo (ideia I-07), Hanja, escala TOPIK e romanização como resposta.
+
+### F-22 — Contas, convites e controle de acesso
+
+Abre o app para o beta fechado. Promove a ideia [I-13](ideas.md#i-13--cadastro-com-o-google-e-recuperação-de-senha). Detalhes no FRD; exige um ADR novo, porque muda o [ADR 0003](adr/0003-auth-password-server-side-sessions.md).
+
+- Cadastro **só por convite** (decidido em 2026-12-23), com senha ou com a conta do Google.
+- "Esqueci minha senha" por e-mail, com link de uso único e validade curta.
+- Limite de custo de IA por usuário e um limite global, definidos pelo operador.
+- Exclusão da própria conta e dos dados; política de privacidade e termos de uso.
+
+### F-23 — Reportar problema no conteúdo
+
+Permite avisar que uma frase, tradução ou opção não faz sentido.
+
+- Um toque durante a revisão, com confirmação; motivo e comentário opcionais.
+- Guarda uma **cópia do que estava na tela** (usuário, idioma, termo, sentido, frase, tipo de exercício, opções, versão do prompt), porque o conteúdo pode ser gerado de novo depois.
+- Avaliação manual no início; automatizar só se o volume pedir.
+- Casos que motivaram: "skin" como verbo na frase, com o sentido do substantivo ("casca"); "you owe me" em frase incoerente; "(a)" só na opção certa.
+
+### F-24 — Captura escrevendo em português
+
+O usuário escreve em português o que quer dizer, e o app sugere expressões no idioma ativo para ele escolher. Promove a ideia [I-11](ideas.md#i-11--captura-escrevendo-em-português), que guarda as notas e as questões para o FRD.
+
+---
 
 ## 6. Requisitos não funcionais
 
@@ -446,7 +440,7 @@ O idioma estudado vira um **curso** ([FRD](multi-language/frd-multi-language.md)
 | Observabilidade | Logs estruturados, registro de chamadas a provedores de IA (provedor, modelo, tokens, latência, custo estimado, sucesso/erro). |
 | Manutenibilidade | Provedores externos atrás de interfaces (ports/adapters) para permitir troca de LLM, TTS, imagem e pronúncia sem impacto no domínio. |
 | Testabilidade | Testes unitários do domínio (incluindo integração com FSRS), testes de API, e fakes/mocks para todos os provedores externos. Nenhum teste automatizado deve chamar APIs pagas reais. |
-| Portabilidade | Exportação de dados (F-14). Código em containers (Docker) para facilitar deploy em qualquer provedor. |
+| Portabilidade | Código em containers (Docker) para facilitar deploy em qualquer provedor. |
 
 ## 7. Stack tecnológica
 
@@ -858,10 +852,6 @@ erDiagram
 **KnowledgeEvent** — log imutável de alterações no modelo do aprendiz.
 - `profile_id`, `event_type` (ex.: marked_known, skipped, added_to_study, placement_result, used_correctly, error_detected), `payload`, `occurred_at`
 
-**WordList** e **WordListEntry** — listas de frequência e pacotes temáticos (F-16).
-- WordList: `name`, `source`, `license`, `kind` (enum: frequency, thematic, phrasal_verbs)
-- WordListEntry: `list_id`, `lemma`, `rank`, `band`, `part_of_speech`
-
 **Video** (F-17)
 - `user_id`, `source_type` (enum: upload, youtube), `source_url`, `youtube_video_id`, `media_asset_id`
 - `title`, `duration_seconds`
@@ -1013,7 +1003,6 @@ Implementado na E2 ([FRD](term-enrichment/frd-term-enrichment.md)) e separado po
 - **Identificação e ranqueamento de termos em vídeo (F-17.3):** recebe transcrição e lista de candidatos pré-filtrada; retorna expressões de várias palavras e ranking com justificativa curta.
 - **Avaliação de diário (F-18):** retorna `{ rewritten_text, top_feedback_pt[≤3], corrections[{category, original, corrected, explanation_pt}], term_suggestions[], terms_used_correctly[], error_patterns[], estimated_cefr }`. As métricas objetivas **não** são calculadas pelo LLM.
 - **Temas de diário (F-18):** sugere temas que favoreçam o uso de termos em aprendizado.
-- **Pacotes temáticos (F-16):** gera lista de termos por domínio, posteriormente cruzada com dados de frequência.
 
 ## 12. Pipeline de áudio e pronúncia
 
@@ -1085,10 +1074,7 @@ Limiares configuráveis e a calibrar com uso real.
 
 **Telas do frontend (E3, atualizadas na repaginação):** `/` = Início (ofensiva, meta do dia, vocabulário por estado; sem termos, os três primeiros passos), `/streak` = calendário da ofensiva, `/review?extend` = sessão em modo foco, sem navegação, `/terms` = lista, `/terms/:id` = detalhe, `/capture` = captura, `/import` = importação, `/settings` = configurações. Navegação por barra inferior no celular e menu lateral a partir de 1024 px, com o número de cartões em "Revisar".
 
-**Descoberta e modelo do aprendiz (F-16, F-19)**
-- `GET /discover/batch?band=&theme=&size=` — próximo lote de termos sugeridos.
-- `POST /discover/decisions` — registra decisões em lote (known, added, skipped).
-- `POST /placement-tests` — inicia teste de nivelamento; `POST /placement-tests/{id}/answers` — envia respostas.
+**Modelo do aprendiz (F-19)**
 - `GET /learner-profile`
 
 **Vídeos (F-17)**
@@ -1140,7 +1126,7 @@ Limiares configuráveis e a calibrar com uso real.
 
 ## 14. Roadmap por fases
 
-> As Fases 0 e 1 estão detalhadas em entregas incrementais (E0–E6) em [`docs/delivery-plan.md`](delivery-plan.md). Decisão: o deploy em produção acontece desde a E0 (não mais apenas na Fase 5).
+> As Fases 0 e 1 (MVP) e os ciclos seguintes estão detalhados em [`docs/delivery-plan.md`](delivery-plan.md). Decisão: o deploy em produção acontece desde a E0 (não mais apenas na Fase 5).
 >
 > Ideias que ainda não fazem parte do escopo nem do roadmap ficam em [`docs/ideas.md`](ideas.md).
 
@@ -1151,7 +1137,7 @@ Limiares configuráveis e a calibrar com uso real.
 - Autenticação simples.
 - MinIO, Redis/fila e os ports e fakes de provedores externos **não** entram aqui: cada um chega na entrega que o usa (E2, E4...).
 
-### Fase 1 — MVP (ciclo principal funcionando)
+### Fase 1 — MVP (ciclo principal funcionando) — ✅ concluída em 2026-12-23
 - F-01 captura individual e em lote (sem extensão).
 - F-02 enriquecimento por LLM (assíncrono).
 - F-03 frases de exemplo.
@@ -1160,13 +1146,18 @@ Limiares configuráveis e a calibrar com uso real.
 - F-08 exercícios de **reconhecimento** e **lacuna**, e também **múltipla escolha** e **escuta**, numa escada por estabilidade (implementada em 2026-12-16).
 - F-11 TTS para termo e frases.
 - F-13 lista e detalhe de termos.
-- F-14 exportação JSON.
 - F-20 frases com termos sorteados (escrita, gravação e reprodução da própria voz; avaliação do áudio na Fase 2).
 - F-21 vários idiomas de estudo (inglês e coreano), antes do bloco em espera da F-08.
-- F-16 gerador de palavras frequentes (lotes com "já sei / adicionar / pular"; teste de nivelamento fica para a Fase 3).
-- F-19 versão inicial do modelo do aprendiz (palavras conhecidas e faixa de frequência).
+- F-12 inicial (ofensiva, meta do dia, contagens) e a identidade Nexo, na repaginação.
 
-**Critério de pronto do MVP:** o usuário consegue colar a lista de palavras que já possui (ou gerar uma a partir das palavras frequentes), ver os termos enriquecidos e fazer sessões diárias de revisão com agendamento FSRS.
+**Critério de pronto do MVP:** o usuário consegue colar a lista de palavras que já possui, ver os termos enriquecidos e fazer sessões diárias de revisão com agendamento FSRS.
+
+### Próximos ciclos (2026-12-23)
+
+Têm prioridade sobre as Fases 2 a 5, que ficam como catálogo. Escopo e ordem no [`delivery-plan.md`](delivery-plan.md#depois-do-mvp).
+
+- **Ciclo 1 — Beta fechado:** correções de experiência, F-23, domínio Nexo, F-22 e F-24.
+- **Ciclo 2 — Prática com conteúdo e produção:** histórias (F-15), diário em texto (F-18), YouTube (I-01), fala gravada (I-10) e conversação com IA (I-15).
 
 ### Fase 2 — Pronúncia
 - F-09 avaliação de pronúncia (palavra e frase) com cartão de **pronúncia** no FSRS.
@@ -1180,9 +1171,8 @@ Limiares configuráveis e a calibrar com uso real.
 - F-05 vídeo de origem com timestamp + links externos.
 - F-08 exercício de **produção escrita** de um termo (a escuta foi antecipada para a escada do MVP; a F-20 já cobre a escrita com vários termos).
 - F-10 modo shadowing.
-- F-12 painel de estatísticas (ofensiva, meta do dia, contagens e % de acertos foram antecipadas para a repaginação, antes da E6).
+- F-12 painel de estatísticas (ofensiva, meta do dia, contagens e % de acertos foram antecipadas para a repaginação).
 - F-18 diário em **áudio**, padrões de erro, cartões de correção e relatório de evolução.
-- F-16 teste de nivelamento e pacotes temáticos.
 
 ### Fase 4 — Estúdio de vídeo
 - F-17.1 ingestão por **upload** (transcrição com timestamps e segmentação).
@@ -1194,14 +1184,13 @@ Limiares configuráveis e a calibrar com uso real.
 ### Fase 5 — Conveniência e expansão
 - Web Share Target (PWA).
 - Extensão de navegador para captura no YouTube.
-- Exportação para Anki.
 - F-15 histórias com múltiplos termos.
 - Otimização de parâmetros FSRS com histórico próprio.
 - Preparação para publicação (deploy, domínio, backups). A ser detalhado em documento próprio.
 
 ## 15. Questões em aberto
 
-1. **Nome definitivo do projeto.**
+1. **Nome definitivo do projeto.** "Nexo" segue provisório; verificar marca antes de qualquer uso comercial (já existe uma Nexo, de criptomoedas). O beta usa o subdomínio `nexo.gbs-software.com.br`.
 2. ~~**Autenticação:** senha única com sessão, magic link por e-mail ou provedor OAuth?~~ **Resolvida:** e-mail + senha (Argon2) com sessão server-side em cookie `HttpOnly` ([ADR 0003](adr/0003-auth-password-server-side-sessions.md)).
 3. ~~**Hospedagem:** onde rodar backend, worker, banco e storage (priorizando camadas gratuitas ou baratas)?~~ **Resolvida:** VPS Hostinger (Brasil) com Docker Compose e Caddy; Postgres em container com backup externo ([ADR 0001](adr/0001-hosting-vps-compose-caddy.md), [ADR 0002](adr/0002-postgres-on-vps-with-offsite-backup.md)). Storage de arquivos: **resolvido para o áudio na E4** (volume na VPS, [ADR 0018](adr/0018-audio-storage-vps-volume.md)); imagens e vídeos reavaliam quando chegarem.
 4. ~~**Fila de jobs:** `arq` + Redis ou fila em tabela do Postgres (menos infraestrutura)?~~ **Resolvida:** fila no Postgres, com o próprio termo como item, e serviço `worker` ([ADR 0014](adr/0014-postgres-queue-and-worker-service.md)).
@@ -1209,12 +1198,12 @@ Limiares configuráveis e a calibrar com uso real.
 6. **Provedor de avaliação de pronúncia:** confirmar Azure (verificar limites da camada gratuita e suporte a prosódia) ou alternativa.
 7. ~~**Sotaque de referência:** americano apenas, ou permitir britânico?~~ **Resolvida (E4):** americano apenas, sem opção de troca; voz única definida pelo operador ([ADR 0017](adr/0017-tts-google-cloud-chirp3.md)).
 8. **Nível do usuário:** autodeclarado nas configurações, ou estimado a partir dos termos e do desempenho?
-9. ~~**Regra exata de progressão** entre tipos de exercício (limiares de estabilidade).~~ **Resolvida (F-08):** degrau derivado da estabilidade atual, sem histerese: abaixo de 7 dias, múltipla escolha; de 7 a 21, escuta alternando com reconhecimento; 21 ou mais, lacuna. Limiares configuráveis ([ADR 0016](adr/0016-review-scheduling-and-session.md)).
+9. ~~**Regra exata de progressão** entre tipos de exercício (limiares de estabilidade).~~ **Resolvida (F-08):** degrau derivado da estabilidade atual, sem histerese: abaixo de 7 dias, múltipla escolha; de 7 a 14, escuta alternando com reconhecimento; 14 ou mais, lacuna (era 21 até 2026-12-23). Limiares configuráveis ([ADR 0016](adr/0016-review-scheduling-and-session.md)).
 10. ~~**Limiares** de `mastered`, `leech`~~ e de mapeamento de notas de pronúncia → rating. **Resolvida em parte (E3):** `mastered` = estabilidade ≥ 60 dias e `leech` = 5 lapsos, ambos configuráveis (§10.3). O mapeamento de pronúncia → rating segue aberto (Fase 2, §12.4).
 11. **Retenção de gravações:** quantas manter por termo e por quanto tempo. **Resolvida em parte (E5):** na prática de frases, uma gravação por tentativa (regravar substitui), sem limpeza automática e fora do backup ([ADR 0018](adr/0018-audio-storage-vps-volume.md)). Gravações de pronúncia (F-09/F-10) e do diário reavaliam quando chegarem.
 12. **Offline:** necessário revisar sem internet? (Impacta fortemente a arquitetura; por padrão, **não** no escopo.)
 13. **Transcrição de vídeos do YouTube:** (a) apenas player oficial + transcrição colada manualmente; (b) biblioteca de terceiros para extrair transcrições; (c) download do áudio + transcrição própria. As opções (b) e (c) operam fora dos termos de uso do YouTube; a decisão é do usuário, e a implementação fica isolada no adapter `VideoTranscriptSource`.
-14. **Listas de frequência:** quais usar e confirmação das respectivas licenças.
+14. ~~**Listas de frequência:** quais usar e confirmação das respectivas licenças.~~ **Fora do escopo** com a F-16 (2026-12-23); volta se a I-14 for retomada.
 15. **Avaliação de pronúncia sem roteiro** para o diário em áudio: confirmar suporte e limites no provedor escolhido.
 16. **Uso correto de termo no diário** deve contar como revisão no FSRS? Proposta inicial: não altera o agendamento automaticamente; apenas registra evidência no modelo do aprendiz.
 17. **Critério para um padrão de erro virar cartão:** número mínimo de ocorrências e necessidade de confirmação.
@@ -1236,9 +1225,7 @@ Limiares configuráveis e a calibrar com uso real.
 | Erros de transcrição contaminando a avaliação de pronúncia | Exibir e permitir editar o texto de referência antes da gravação. |
 | Métricas de evolução distorcidas por troca de modelo ou prompt | Registrar modelo, versão do prompt e versão das métricas; reavaliar entradas antigas com o avaliador atual ao comparar períodos. |
 | Estimativas de CEFR por LLM ruidosas | Tratar como tendência e combinar com métricas objetivas calculadas em código. |
-| Licenças de listas de frequência | Registrar fonte e licença em `WordList`; não importar listas proprietárias sem autorização. |
 | Diário com dados muito pessoais | Verificar retenção de dados dos provedores de IA; exclusão completa sob demanda. |
-| Superestimação ao marcar "já sei" | Pseudopalavras no teste de nivelamento; termos conhecidos podem ser reativados. |
 
 ## 17. Diretrizes para agentes de IA
 
