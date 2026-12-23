@@ -114,9 +114,9 @@ O usuário quer acompanhar o progresso e ter dias de ofensiva como motivação p
 - **Modo escuro:** as cores podem ganhar variantes escuras depois; nada é desenhado nem implementado agora ("o simples bem feito").
 - **Degradê no ícone:** testado na exploração; fica para reavaliar.
 
-## Pendências para as próximas etapas
+## Pendências resolvidas na implementação
 
-- Testar o ícone em 16 px (favicon) e criar uma versão simplificada se o "넥" não ler.
-- Ícone adaptável (*maskable*) do Android: o sistema recorta o ícone em círculo ou outras formas, e só a área central (cerca de 80%) é garantida. Os balões atuais chegam perto das bordas, então a versão adaptável precisa do desenho reduzido.
-- Design system: tokens (cores, tipografia, raios, espaçamentos) no tema do Tailwind/shadcn e componentes base.
-- Mockups das telas principais: início, revisão, prática, lista e detalhe do termo, captura e importação.
+- **Favicon:** versão simplificada, com um balão e só o "n"; o "넥" não se lê em 16 px. A diferença para o logo do menu é intencional (confirmada pelo usuário em 2026-12-22).
+- **Ícone adaptável (*maskable*) do Android:** desenho reduzido, dentro da área central garantida.
+- **Design system:** tokens em `frontend/src/index.css` e componentes base em `frontend/src/components/`.
+- **Mockups:** [mockups.md](mockups.md).

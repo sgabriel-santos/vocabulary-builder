@@ -189,7 +189,7 @@ Ao final da E6, o **critério de pronto do MVP** (seção 14) é atingido.
 
 ## F-08 — Escada de exercícios na revisão (lacuna, múltipla escolha e progressão)
 
-**Status:** implementada na branch `feat/F-08-exercise-ladder`; falta a validação em produção (T-015 do [blueprint](exercise-ladder/blueprint-exercise-ladder.md): backlog de material, critérios 1 a 12 do FRD e o celular Android). [FRD](exercise-ladder/frd-exercise-ladder.md).
+**Status:** ✅ concluída em 2026-12-21 (PRs #36 e #37; validada em produção, exceto a lacuna, que só aparece em cartões com 21 dias ou mais de estabilidade e é conferida no uso). [FRD](exercise-ladder/frd-exercise-ladder.md), [blueprint](exercise-ladder/blueprint-exercise-ladder.md).
 
 Retirada da E4 original e especificada depois da F-21, já considerando o inglês e o coreano.
 
@@ -206,9 +206,9 @@ Retirada da E4 original e especificada depois da F-21, já considerando o inglê
 
 ## Depois — Repaginação de layout e identidade visual
 
-**Status:** em andamento. [FRD](redesign/frd-redesign.md), [blueprint](redesign/blueprint-redesign.md), [identidade](redesign/identity.md), [mockups](redesign/mockups.md), [ADR 0020](adr/0020-study-days-recorded.md).
+**Status:** ✅ concluída em 2026-12-22 (PRs #38, #39 e #40, em produção). O usuário conferiu no app os dias estudados e não viu problemas no Android; os testes continuam no uso diário. [FRD](redesign/frd-redesign.md), [blueprint](redesign/blueprint-redesign.md), [identidade](redesign/identity.md), [mockups](redesign/mockups.md), [ADR 0020](adr/0020-study-days-recorded.md).
 
-Fora das entregas numeradas. Vem depois da E5 e da F-08 acima; o usuário pratica com esses exercícios enquanto a repaginação é feita. Só depois de concluída vem a E6.
+Fora das entregas numeradas. Feita depois da E5 e da F-08 acima e antes da E6.
 
 **Escopo:** marca Nexo (nome provisório) em todas as telas, navegação nova no celular e no desktop, estados vazios, de carregamento e de erro, e a parte inicial da F-12: ofensiva com recorde e calendário, meta do dia, contagens por estado e % de acertos.
 
