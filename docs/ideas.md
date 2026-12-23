@@ -8,7 +8,7 @@ Caderno de ideias que surgiram durante o desenvolvimento e que **ainda não faze
 
 | Código | Ideia | Status |
 |---|---|---|
-| [I-01](#i-01--feed-dos-canais-de-inglês-do-youtube) | Feed dos canais de inglês do YouTube | Em incubação |
+| [I-01](#i-01--feed-dos-canais-de-inglês-do-youtube) | Feed dos canais de inglês do YouTube | Em incubação (ciclo 2) |
 | [I-02](#i-02--frases-completas-capturadas-como-termo) | Frases completas capturadas como termo | Em incubação |
 | [I-03](#i-03--cartão-por-sentido) | Cartão por sentido | Em incubação (aguarda validação com o uso da E3) |
 | [I-04](#i-04--página-do-vídeo) | Página do vídeo | Em incubação |
@@ -17,10 +17,13 @@ Caderno de ideias que surgiram durante o desenvolvimento e que **ainda não faze
 | [I-07](#i-07--detecção-do-idioma-na-captura) | Detecção do idioma na captura | Em incubação |
 | [I-08](#i-08--treino-livre-de-exercícios) | Treino livre de exercícios | Em incubação |
 | [I-09](#i-09--mascote) | Mascote | Em incubação |
-| [I-10](#i-10--fala-gravada-em-vídeo-com-feedback) | Fala gravada em vídeo com feedback | Em incubação |
-| [I-11](#i-11--captura-escrevendo-em-português) | Captura escrevendo em português | Em incubação (próximo ciclo, depois da repaginação) |
+| [I-10](#i-10--fala-gravada-em-vídeo-com-feedback) | Fala gravada em vídeo com feedback | Em incubação (ciclo 2) |
+| [I-11](#i-11--captura-escrevendo-em-português) | Captura escrevendo em português | Promovida: F-24 (ciclo 1) |
 | [I-12](#i-12--adicionar-termo-a-partir-da-frase-na-revisão) | Adicionar termo a partir da frase na revisão | Em incubação |
-| [I-13](#i-13--cadastro-com-o-google-e-recuperação-de-senha) | Cadastro com o Google e recuperação de senha | Em incubação |
+| [I-13](#i-13--cadastro-com-o-google-e-recuperação-de-senha) | Cadastro com o Google e recuperação de senha | Promovida: F-22 (ciclo 1) |
+| [I-14](#i-14--descoberta-de-palavras-frequentes) | Descoberta de palavras frequentes | Em incubação (antiga E6) |
+| [I-15](#i-15--conversação-com-a-ia) | Conversação com a IA | Em incubação (ciclo 2) |
+| [I-16](#i-16--monitoramento-de-uso-e-custo) | Monitoramento de uso e custo | Em incubação (importante a partir do beta) |
 
 ---
 
@@ -298,7 +301,7 @@ O usuário se grava em vídeo falando, no idioma que estuda, sobre um assunto (p
 
 ## I-11 — Captura escrevendo em português
 
-**Registrada em:** 2026-12-22 · **Status:** em incubação (próximo ciclo, depois da repaginação)
+**Registrada em:** 2026-12-22 · **Status:** promovida em 2026-12-23 a [F-24](project-overview.md#f-24--captura-escrevendo-em-português)
 
 ### Ideia
 
@@ -339,7 +342,7 @@ No verso do cartão (e talvez no detalhe do termo), tocar numa palavra das frase
 
 ## I-13 — Cadastro com o Google e recuperação de senha
 
-**Registrada em:** 2026-12-22 · **Status:** em incubação
+**Registrada em:** 2026-12-22 · **Status:** promovida em 2026-12-23 a [F-22](project-overview.md#f-22--contas-convites-e-controle-de-acesso); acesso só por convite
 
 ### Ideia
 
@@ -358,3 +361,87 @@ Na tela de login, permitir cadastrar-se com a conta do Google e recuperar a senh
 - **Conta existente:** o que fazer quando o e-mail do Google já tem conta com senha.
 - **Recuperação de senha:** exige um serviço de envio de e-mail (não existe hoje), link de uso único com validade curta e resposta igual para e-mail cadastrado ou não.
 - **Texto do botão:** "Continuar com o Google" serve para cadastrar e para entrar; "Cadastrar" só cobre o primeiro acesso.
+
+## I-14 — Descoberta de palavras frequentes
+
+**Registrada em:** 2026-12-23 · **Status:** em incubação
+
+Era a F-16, planejada como E6 com a versão inicial do modelo do aprendiz (F-19). Saiu do MVP porque o usuário prefere adicionar palavras que viu em uso ou que quis dizer; receber uma série de palavras sem contato prévio pode não interessar.
+
+### Para discutir ao retomar
+
+- Alguém do beta sente falta de um ponto de partida? Quem começa um idioma do zero é o caso mais provável.
+- Fontes e licenças, inclusive para o coreano (q14 do overview).
+- Apresentar as palavras dentro de uma história (F-15) resolveria a falta de contexto?
+
+### Especificação original (F-16)
+
+**Objetivo original:** dar um ponto de partida para quem não tem uma lista própria de palavras (cold start) e complementar o vocabulário com os termos mais úteis do inglês.
+
+**Fontes de dados** (verificar licença antes de importar e registrar fonte e licença em `WordList`):
+- NGSL (New General Service List): lista para aprendizes, com licença aberta.
+- Biblioteca `wordfreq`: frequências agregadas de várias fontes.
+- Listas baseadas em legendas de filmes e séries (ex.: SUBTLEX-US), mais próximas do inglês falado em vídeos.
+- Listas específicas de phrasal verbs (ex.: PHaVE List), pois listas de palavras isoladas não capturam termos de várias palavras.
+- Oxford 3000/5000 possui direitos autorais: **não importar** sem verificar a licença.
+
+**Faixas de frequência:** palavras agrupadas por posição no ranking (ex.: 1–1000, 1001–2000...).
+
+**Fluxo principal:**
+1. Botão "Descobrir palavras" apresenta um lote de N termos (padrão: 10) da faixa atual do usuário, cada um com uma frase de exemplo curta.
+2. Ações por termo: **"Já sei"**, **"Adicionar para estudar"** e **"Pular"**.
+   - "Já sei" registra o lema como conhecido no modelo do aprendiz (F-19), **sem criar cartões**.
+   - "Adicionar" cria um `Term` com origem `frequency_list` e enfileira o enriquecimento (F-02).
+   - "Pular" adia o termo (não volta a aparecer por um período configurável).
+3. **Adaptação:** se o usuário marca quase tudo de um lote como conhecido, o sistema avança de faixa; se marca muitos como desconhecidos, permanece ou recua.
+
+**Regras:**
+- Nunca sugerir termos já existentes no banco do usuário ou marcados como conhecidos.
+- Termos marcados como conhecidos podem ser reativados pelo usuário.
+
+**Teste de nivelamento (opcional):**
+- Amostra de palavras de cada faixa, respondidas com "sei / não sei".
+- Inclui uma parcela de **pseudopalavras** (palavras inventadas com aparência de inglês, ex.: 10–20% dos itens). Marcar "sei" numa pseudopalavra indica superestimação, e o resultado é corrigido.
+- Resultado: tamanho estimado de vocabulário e faixa inicial.
+
+**Pacotes temáticos:** a IA gera listas por domínio (ex.: desenvolvimento de software, reuniões, viagens), cruzadas com dados de frequência e filtradas pelo modelo do aprendiz.
+
+## I-15 — Conversação com a IA
+
+**Registrada em:** 2026-12-23 · **Status:** em incubação
+
+### Ideia
+
+Conversar por voz com a IA no idioma estudado, para praticar sem depender de outra pessoa.
+
+### Para discutir ao retomar
+
+- **Diferencial:** apps de conversa genéricos já existem. O ganho aqui seria a conversa conhecer os termos e o nível do usuário, criar situações para usá-los e devolver os erros para a revisão.
+- Conversa em tempo real ou por turnos (gravar, transcrever, responder com o TTS atual), mais simples e barata.
+- Custo por minuto e limite por usuário.
+- Correção durante a conversa ou só no fim, para não travar a fala.
+
+## I-16 — Monitoramento de uso e custo
+
+**Registrada em:** 2026-12-23 · **Status:** em incubação
+
+### Ideia
+
+O operador acompanha quanto cada usuário gasta e quais funcionalidades são usadas, para controlar o custo e decidir prioridades.
+
+### O que já existe
+
+- `provider_call_logs` grava usuário, operação, modelo, custo estimado e erro de cada chamada de IA e de áudio.
+- Revisões, práticas, termos e dias estudados já têm usuário e data. O uso do que não grava nada (ex.: tocar um áudio) não é medido.
+
+### Caminho sugerido
+
+1. **Relatório por comando** na CLI administrativa: custo por usuário e operação, usuários ativos e uso por funcionalidade, no período. Sem tela nem serviço novo.
+2. **Painel pronto** (ex.: Metabase ou Grafana), só leitura no banco e acessível por túnel SSH, se o relatório não bastar.
+3. **Aplicação própria** só se for preciso agir pela tela (convidar, bloquear, mudar limites).
+
+### Para discutir ao retomar
+
+- Excluir a conta apaga também os registros de custo (`ON DELETE CASCADE`); decidir na F-22 se o gasto anônimo é mantido.
+- Mostrar números, não conteúdo: diário, frases e gravações não aparecem no monitoramento. Informar a coleta na política de privacidade.
+- Alerta quando o gasto do dia passar de um valor.
