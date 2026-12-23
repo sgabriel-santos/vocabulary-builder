@@ -18,7 +18,7 @@ export function FirstSteps() {
   const name = languages?.studying.find(({ language }) => language === languages.active)?.name;
 
   return (
-    <section className="bg-card grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2.5 rounded-xl border p-4.5 lg:gap-x-8 lg:gap-y-3.5 lg:p-7">
+    <section className="bg-card grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2.5 rounded-xl border p-4.5 lg:gap-x-8 lg:gap-y-3.5 lg:p-7">
       <BalloonArt icon={PlusIcon} badge={CheckIcon} className="size-19 lg:row-span-3 lg:size-50" />
       <h2 className="font-heading text-[1.375rem] leading-tight font-bold lg:text-[1.625rem]">
         Vamos montar seu vocabulário{name && ` em ${name.toLowerCase()}`}
@@ -39,7 +39,7 @@ export function FirstSteps() {
           </li>
         ))}
       </ol>
-      <div className="col-span-full flex flex-col gap-2.5 sm:flex-row lg:col-span-1 lg:col-start-2">
+      <div className="col-span-full flex flex-col gap-2.5 sm:flex-row sm:flex-wrap lg:col-span-1 lg:col-start-2">
         <Link to="/capture" className={buttonVariants({ size: "lg" })}>
           <PlusIcon aria-hidden="true" />
           Adicionar primeiro termo
