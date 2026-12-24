@@ -11,12 +11,14 @@ from app.application.audio.lookup import audio_refs
 from app.domain.audio import AudioConfig, AudioUiStatus, voice_for
 from app.domain.exercises import (
     DISTRACTOR_COUNT,
+    OPTION_COUNT,
     Availability,
     ExerciseConfig,
     MaterialStatus,
     choose_exercise,
     correct_option,
     normalize_answer,
+    short_translation,
     shuffled_options,
     tier,
 )
@@ -111,10 +113,10 @@ async def mc_material(
         return None
     language = Language(term.language)
     correct = correct_option(senses, highlighted)
-    taken = {normalize_answer(d, language) for d in distractors}
-    if normalize_answer(correct, language) in taken:
+    wrong = [short_translation(d) for d in distractors]
+    if len({normalize_answer(o, language) for o in (correct, *wrong)}) != OPTION_COUNT:
         return None
-    return shuffled_options(correct, distractors, seed)
+    return shuffled_options(correct, wrong, seed)
 
 
 async def _presentable_gap(

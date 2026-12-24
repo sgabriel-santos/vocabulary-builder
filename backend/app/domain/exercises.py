@@ -97,12 +97,14 @@ def in_steps(reps: int, phase: Phase) -> bool:
 
 
 def short_translation(translation: str) -> str:
-    """Primeira alternativa da tradução ("esperar, aguardar" → "esperar").
+    """Primeira alternativa da tradução, sem parênteses ("cansado(a), exausto(a)" → "cansado").
 
-    A opção certa com várias alternativas ficava mais longa que os distratores e se entregava
-    pelo formato. O prompt pede vírgula, mas a IA às vezes separa com barra.
+    A opção certa com várias alternativas ou com marcas como "(a)" se entregava pelo formato.
+    O prompt pede vírgula, mas a IA às vezes separa com barra.
     """
-    first = re.split(r"[,;/]", translation, maxsplit=1)[0].strip()
+    # Parênteses saem antes do corte: podem ter vírgula ou barra dentro.
+    plain = collapse_ws(re.sub(r"\([^()]*\)", "", translation))
+    first = re.split(r"[,;/]", plain, maxsplit=1)[0].strip()
     return first or translation.strip()
 
 
