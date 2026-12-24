@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { MockInstance } from "vitest";
 
@@ -36,6 +36,28 @@ describe("AudioButton", () => {
     );
     expect(play).toHaveBeenCalledOnce();
     expect(button).toHaveAttribute("data-playing");
+  });
+
+  it("anima o ícone só enquanto toca", async () => {
+    await renderWithRouter(<AudioButton audio={READY} label="give up" variant="term" />);
+    expect(screen.queryByTestId("playing-icon")).not.toBeInTheDocument();
+
+    await userEvent.setup().click(screen.getByRole("button", { name: "Ouvir: give up" }));
+    expect(screen.getByTestId("playing-icon")).toBeInTheDocument();
+
+    act(() => {
+      audioPlayer.stop();
+    });
+    expect(screen.queryByTestId("playing-icon")).not.toBeInTheDocument();
+  });
+
+  it("devagar pulsa o texto só no botão tocado", async () => {
+    await renderWithRouter(<SentenceAudio audio={READY} label="a frase" />);
+
+    await userEvent.setup().click(screen.getByRole("button", { name: "Ouvir devagar: a frase" }));
+
+    expect(screen.getByText("0,75×")).toHaveClass("motion-safe:animate-audio-pulse");
+    expect(screen.queryByTestId("playing-icon")).not.toBeInTheDocument();
   });
 
   it.each([

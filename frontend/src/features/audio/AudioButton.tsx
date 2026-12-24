@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 
 import { audioPlayer, NORMAL_RATE, SLOW_RATE } from "./audio-player";
 import { audioUrl } from "./audio-url";
+import { PlayingIcon } from "./PlayingIcon";
 
 type AudioRef = components["schemas"]["AudioRefOut"];
 
@@ -24,8 +25,10 @@ interface AudioButtonProps {
   /** Mesmo áudio a 0,75× (RF-008). */
   slow?: boolean;
   className?: string;
-  /** Troca o ícone padrão. */
+  /** Troca o ícone padrão, ou o texto com `slow`. */
   children?: ReactNode;
+  /** Tamanho do ícone enquanto toca, igual ao do ícone trocado. */
+  playingIconClassName?: string;
 }
 
 function unavailableReason(audio: AudioRef): string | undefined {
@@ -47,6 +50,7 @@ export function AudioButton({
   slow = false,
   className,
   children,
+  playingIconClassName = "size-5",
 }: AudioButtonProps) {
   const nowPlaying = useSyncExternalStore(audioPlayer.subscribe, audioPlayer.getNowPlaying);
 
@@ -56,6 +60,18 @@ export function AudioButton({
   const rate = slow ? SLOW_RATE : NORMAL_RATE;
   const url = audio.clip_id === null ? undefined : audioUrl(audio.clip_id);
   const playing = url !== undefined && nowPlaying?.url === url && nowPlaying.rate === rate;
+
+  function content() {
+    if (slow) {
+      return (
+        <span className={cn(playing && "motion-safe:animate-audio-pulse")}>
+          {children ?? "0,75×"}
+        </span>
+      );
+    }
+    if (playing) return <PlayingIcon className={playingIconClassName} />;
+    return children ?? <Volume1 aria-hidden="true" className="size-5" />;
+  }
 
   function handleClick(event: MouseEvent) {
     // Os botões ficam dentro de áreas clicáveis (cartão de revisão): o toque é só do áudio.
@@ -97,7 +113,7 @@ export function AudioButton({
       }}
       onClick={handleClick}
     >
-      {children ?? (slow ? "0,75×" : <Volume1 aria-hidden="true" className="size-5" />)}
+      {content()}
     </Button>
   );
 }

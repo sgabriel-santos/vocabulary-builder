@@ -27,6 +27,7 @@ export function ListeningFront({ exercise, disabled, onSwitch }: ListeningFrontP
           audio={exercise.front_audio}
           label="a frase"
           variant="term"
+          playingIconClassName="size-8 lg:size-9.5"
           className="bg-primary text-primary-foreground hover:bg-primary-strong size-24 rounded-full shadow-[0_4px_0_var(--primary-strong)] lg:size-29"
         >
           <PlayIcon aria-hidden="true" className="size-8 fill-current lg:size-9.5" />
