@@ -14,6 +14,8 @@ interface MultipleChoiceFrontProps {
   chosenIndex: number | null;
   /** Só depois do `reveal`. */
   correctIndex: number | null;
+  /** Tradução da frase; só depois do `reveal`. */
+  translation: string | null;
   disabled: boolean;
   onChoose: (index: number) => void;
   onSwitch: () => void;
@@ -29,6 +31,7 @@ export function MultipleChoiceFront({
   exercise,
   chosenIndex,
   correctIndex,
+  translation,
   disabled,
   onChoose,
   onSwitch,
@@ -36,7 +39,7 @@ export function MultipleChoiceFront({
   const answered = correctIndex !== null;
   return (
     <div className="space-y-3 lg:space-y-4.5">
-      <CardFront term={exercise.term} front={exercise.front} />
+      <CardFront term={exercise.term} front={exercise.front} translation={translation} />
       {answered ? (
         <p
           role="status"

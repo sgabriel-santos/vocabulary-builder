@@ -18,16 +18,7 @@ import type { RecognitionCard } from "./session-query";
 
 type BackSense = components["schemas"]["BackSense"];
 
-function Sense({
-  sense,
-  highlighted = false,
-  sentenceTranslation,
-}: {
-  sense: BackSense;
-  highlighted?: boolean;
-  /** Tradução da frase da frente, no mesmo bloco do sentido dela. */
-  sentenceTranslation?: string | null;
-}) {
+function Sense({ sense, highlighted = false }: { sense: BackSense; highlighted?: boolean }) {
   return (
     <div
       className={cn(
@@ -52,9 +43,6 @@ function Sense({
       <p className={cn("text-[0.9375rem] leading-normal", highlighted && "lg:text-[1.0625rem]")}>
         {sense.definition}
       </p>
-      {sentenceTranslation && (
-        <p className="text-muted-foreground text-sm lg:text-[0.9375rem]">{sentenceTranslation}</p>
-      )}
       {!highlighted && <p className="text-muted-foreground text-sm">{sense.translation_pt}</p>}
       {sense.example && (
         <div className="flex items-start gap-3 pt-1">
@@ -73,7 +61,7 @@ function Sense({
   );
 }
 
-/** Verso na ordem do RF-006; os sentidos já vêm com o da frase primeiro (RN-002). */
+/** Verso na ordem do RF-006 (a tradução da frase fica no `CardFront`); os sentidos já vêm com o da frase primeiro (RN-002). */
 interface CardBackProps {
   term: RecognitionCard["term"];
   back: RecognitionCard["back"];
@@ -108,9 +96,7 @@ export function CardBack({ term, back, leech, busy, onSuspend }: CardBackProps) 
 
   return (
     <div className="space-y-3 lg:space-y-4.5">
-      {hasHighlight && first && (
-        <Sense sense={first} highlighted sentenceTranslation={back.sentence_translation} />
-      )}
+      {hasHighlight && first && <Sense sense={first} highlighted />}
       <div className="flex flex-wrap items-center justify-between gap-3 empty:hidden">
         {(Boolean(term.pronunciation) || term.speech_level !== null) && (
           <p className="flex flex-wrap items-center gap-2 text-sm lg:text-[0.9375rem]">
@@ -142,9 +128,6 @@ export function CardBack({ term, back, leech, busy, onSuspend }: CardBackProps) 
             </span>
           ))}
         </p>
-      )}
-      {!hasHighlight && back.sentence_translation && (
-        <p className="text-muted-foreground">{back.sentence_translation}</p>
       )}
       {back.reprocess_hint && (
         <p className="text-muted-foreground rounded-xl border border-dashed p-3 text-sm">

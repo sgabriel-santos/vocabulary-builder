@@ -232,10 +232,11 @@ Prioridades definidas pelo usuário em 2026-12-23. Têm precedência sobre as Fa
 | Ordem | Item | Escopo |
 |---|---|---|
 | 1 | Correções de experiência | Tirar marcas como "(a)" que entregam a opção certa; tradução da frase junto da frase no verso do cartão; animação nos botões de áudio ao tocar; levantamento de outras animações discretas |
-| 2 | F-23 | Reportar problema no conteúdo durante a revisão |
-| 3 | Domínio Nexo | `nexo.gbs-software.com.br` no lugar do subdomínio atual, com redirecionamento. Antes da F-22, porque o login com o Google e o e-mail dependem do domínio. Os usuários entram de novo e reinstalam a PWA |
-| 4 | F-22 | Convites, Google, "esqueci minha senha", limites de custo, exclusão de conta, política de privacidade e termos |
-| 5 | F-24 | Captura escrevendo em português |
+| 2 | Tradução das frases de contexto | As frases capturadas pelo usuário não têm tradução gravada (só as da IA), então o verso do cartão não mostra nenhuma. Gerar no enriquecimento, gravar na ocorrência e processar as já existentes |
+| 3 | F-23 | Reportar problema no conteúdo durante a revisão |
+| 4 | Domínio Nexo | `nexo.gbs-software.com.br` no lugar do subdomínio atual, com redirecionamento. Antes da F-22, porque o login com o Google e o e-mail dependem do domínio. Os usuários entram de novo e reinstalam a PWA |
+| 5 | F-22 | Convites, Google, "esqueci minha senha", limites de custo, exclusão de conta, política de privacidade e termos |
+| 6 | F-24 | Captura escrevendo em português |
 
 **Operação, em paralelo:**
 - **Deploy:** a conexão SSH do GitHub Actions à VPS expira às vezes na porta 22, antes da autenticação (PRs #29, #39, #40 e #41); repetir o job resolve. Causa a confirmar na VPS (suspeita: bloqueio de IPs).

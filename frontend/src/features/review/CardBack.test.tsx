@@ -6,22 +6,6 @@ import { CardBack } from "./CardBack";
 import { recognitionCard } from "./test-data";
 
 describe("CardBack", () => {
-  it("a tradução da frase fica no bloco do sentido dela, uma vez só", async () => {
-    const card = recognitionCard();
-    await renderWithRouter(
-      <CardBack
-        term={card.term}
-        back={{ ...card.back, sentence_translation: "Tradução da frase." }}
-        leech={card.leech}
-        busy={false}
-        onSuspend={vi.fn()}
-      />,
-    );
-
-    const translation = screen.getByText("Tradução da frase.");
-    expect(translation.parentElement).toHaveTextContent(/sentido da frase/);
-  });
-
   it("coreano mostra romanização e nível de fala", async () => {
     const base = recognitionCard();
     const card = recognitionCard({

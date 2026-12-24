@@ -157,10 +157,12 @@ describe("ReviewSession", () => {
     });
     serveSession(session(card));
     const { user } = await renderSession();
+    expect(screen.queryByText("Nunca desista.")).not.toBeInTheDocument();
 
     await user.keyboard(" ");
 
-    expect(screen.getByText("Nunca desista.")).toBeInTheDocument();
+    // Uma vez só, junto da frase.
+    expect(screen.getByText("Nunca desista.").parentElement).toHaveTextContent("Never give up.");
     expect(screen.getByText(REPROCESS_HINT)).toBeInTheDocument();
     expect(screen.getByText("Sentidos de give up")).toBeInTheDocument();
     expect(screen.queryByText(/Outros sentidos/)).not.toBeInTheDocument();

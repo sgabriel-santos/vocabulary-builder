@@ -12,7 +12,7 @@ type Front = RecognitionCard["front"];
 function FrontSentence({ front, compact }: { front: NonNullable<Front>; compact: boolean }) {
   const parts = splitHighlight(front.text, front.highlight);
   const className = cn(
-    "min-w-0 flex-1 leading-[1.55]",
+    "leading-[1.55]",
     compact ? "text-[0.9375rem] lg:text-lg" : "text-[1.0625rem] lg:text-[1.3125rem]",
   );
   if (!parts) return <p className={className}>{front.text}</p>;
@@ -28,6 +28,8 @@ function FrontSentence({ front, compact }: { front: NonNullable<Front>; compact:
 interface CardFrontProps {
   term: Term;
   front: Front;
+  /** Tradução da frase, só depois da resposta. */
+  translation?: string | null;
   /** Sem `onReveal`, a frente fica estática e compacta (acima das opções ou do verso). */
   onReveal?: () => void;
 }
@@ -37,7 +39,7 @@ interface CardFrontProps {
  * botões de áudio (RF-007). Os botões não podem ficar dentro do botão que revela o verso: este
  * cobre o cartão por baixo deles.
  */
-export function CardFront({ term, front, onReveal }: CardFrontProps) {
+export function CardFront({ term, front, translation, onReveal }: CardFrontProps) {
   const compact = !onReveal;
   return (
     <>
@@ -69,8 +71,15 @@ export function CardFront({ term, front, onReveal }: CardFrontProps) {
           </span>
         </div>
         {front && (
-          <div className="flex items-start gap-2.5 lg:items-center">
-            <FrontSentence front={front} compact={compact} />
+          <div className={cn("flex items-start gap-2.5", !translation && "lg:items-center")}>
+            <div className="min-w-0 flex-1 space-y-1">
+              <FrontSentence front={front} compact={compact} />
+              {translation && (
+                <p className="text-muted-foreground text-sm leading-normal lg:text-base">
+                  {translation}
+                </p>
+              )}
+            </div>
             <span className="relative">
               <SentenceAudio audio={front.audio} label={front.text} />
             </span>

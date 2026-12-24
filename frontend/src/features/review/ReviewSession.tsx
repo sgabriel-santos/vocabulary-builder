@@ -210,7 +210,11 @@ export function ReviewSession({ extend }: { extend: boolean }) {
     if (recognition) {
       return answered ? (
         <>
-          <CardFront term={recognition.term} front={recognition.front} />
+          <CardFront
+            term={recognition.term}
+            front={recognition.front}
+            translation={recognition.back.sentence_translation}
+          />
           <CardBack
             term={recognition.term}
             back={recognition.back}
@@ -233,6 +237,7 @@ export function ReviewSession({ extend }: { extend: boolean }) {
             exercise={exercise}
             chosenIndex={chosenIndex}
             correctIndex={exerciseReveal?.correct_index ?? null}
+            translation={exerciseReveal?.back.sentence_translation ?? null}
             disabled={submitting}
             onChoose={choose}
             onSwitch={switchToRecognition}
@@ -261,7 +266,11 @@ export function ReviewSession({ extend }: { extend: boolean }) {
       }
       return (
         <>
-          <CardFront term={exerciseReveal.term} front={exerciseReveal.front} />
+          <CardFront
+            term={exerciseReveal.term}
+            front={exerciseReveal.front}
+            translation={exerciseReveal.back.sentence_translation}
+          />
           <CardBack
             term={exerciseReveal.term}
             back={exerciseReveal.back}
