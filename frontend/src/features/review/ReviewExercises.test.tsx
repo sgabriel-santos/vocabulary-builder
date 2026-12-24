@@ -110,6 +110,23 @@ describe("múltipla escolha", () => {
     );
   });
 
+  it("a tradução aparece junto da frase só depois da resposta", async () => {
+    serveSession(session(multipleChoiceCard()));
+    captureReveal(
+      ok({
+        correct_index: 0,
+        back: { ...recognitionCard().back, sentence_translation: "Ela parou de fumar." },
+      }),
+    );
+    const { user } = await render();
+    expect(screen.queryByText("Ela parou de fumar.")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "desistir" }));
+
+    const translation = await screen.findByText("Ela parou de fumar.");
+    expect(translation.parentElement).toHaveTextContent("She gave up smoking.");
+  });
+
   it("com sugestão, só a sugerida fica preenchida", async () => {
     serveSession(session(multipleChoiceCard()));
     captureReveal(ok({ correct_index: 0, suggested_rating: "hard" }));

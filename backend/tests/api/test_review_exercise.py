@@ -85,6 +85,18 @@ async def test_correct_option_is_the_highlighted_sense(
     assert "desistir" not in exercise["options"]
 
 
+async def test_options_have_no_gender_marks(
+    auth_client: AsyncClient, db_session: AsyncSession, user: User
+) -> None:
+    term = await _term(db_session, user)
+    await make_card(db_session, term)
+    await make_term_distractors(db_session, term, options=["cansado(a)", "bravo (a)", "triste"])
+
+    exercise = await _exercise(auth_client)
+
+    assert sorted(exercise["options"]) == ["bravo", "cansado", "desistir", "triste"]
+
+
 async def test_options_keep_their_order_between_reads(
     auth_client: AsyncClient, db_session: AsyncSession, user: User
 ) -> None:

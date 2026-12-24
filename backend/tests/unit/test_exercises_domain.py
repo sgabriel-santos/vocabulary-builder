@@ -95,6 +95,10 @@ def test_correct_option() -> None:
         ("poder se dar ao luxo de / poder arcar com", "poder se dar ao luxo de"),
         ("beber", "beber"),
         (", estranho", ", estranho"),
+        ("cansado(a)", "cansado"),
+        ("cansado (a), exausto (a)", "cansado"),
+        ("dar (algo, um presente) a alguém", "dar a alguém"),
+        ("(a)", "(a)"),
     ],
 )
 def test_correct_option_uses_first_alternative(translation: str, expected: str) -> None:

@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { AUDIO_PLAY_ERROR_MESSAGE } from "@/features/audio/AudioButton";
 import { audioPlayer } from "@/features/audio/audio-player";
+import { PlayingIcon } from "@/features/audio/PlayingIcon";
 import { cn } from "@/lib/utils";
 
 import { recordingUrl } from "./recording-url";
@@ -39,7 +40,7 @@ export function RecordingPlayButton({
       className={cn("data-playing:text-primary h-10 rounded-xl px-3 font-semibold", className)}
       onClick={handlePlay}
     >
-      <PlayIcon aria-hidden="true" className="fill-current" />
+      {playing ? <PlayingIcon /> : <PlayIcon aria-hidden="true" className="fill-current" />}
       {label}
     </Button>
   );

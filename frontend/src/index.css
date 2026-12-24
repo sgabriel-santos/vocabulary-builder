@@ -11,6 +11,8 @@
   --font-heading:
     "Space Grotesk Variable", "IBM Plex Sans Variable", "IBM Plex Sans KR", sans-serif;
   --font-ipa: system-ui, "Noto Sans", sans-serif;
+  --animate-audio-wave: audio-wave 0.9s ease infinite;
+  --animate-audio-pulse: audio-pulse 1.3s ease-in-out infinite;
   --color-primary-strong: var(--primary-strong);
   --color-coral: var(--coral);
   --color-highlight: var(--highlight);
@@ -152,6 +154,23 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
+}
+
+@keyframes audio-wave {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  40%,
+  60% {
+    opacity: 1;
+  }
+}
+
+@keyframes audio-pulse {
+  50% {
+    opacity: 0.5;
+  }
 }
 
 @layer base {
