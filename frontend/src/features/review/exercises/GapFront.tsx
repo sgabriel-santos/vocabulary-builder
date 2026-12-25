@@ -73,7 +73,7 @@ export function GapFront({
   return (
     <div className="space-y-3.5 lg:space-y-4.5">
       <form onSubmit={handleSubmit} noValidate>
-        <div className="bg-card space-y-3.5 rounded-xl border p-5 lg:space-y-5 lg:px-10 lg:py-9">
+        <div className="bg-card motion-safe:animate-card-enter space-y-3.5 rounded-xl border p-5 lg:space-y-5 lg:px-10 lg:py-9">
           <p className="text-muted-foreground text-[0.8125rem] font-bold tracking-[0.06em] uppercase">
             {GAP_TITLE}
           </p>
