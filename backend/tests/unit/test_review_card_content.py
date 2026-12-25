@@ -31,6 +31,7 @@ def occ(
     minutes: int = 0,
     sense: int | None = None,
     original: str = "give up",
+    translation: str | None = None,
 ) -> OccurrenceSource:
     return OccurrenceSource(
         id=uuid.UUID(int=n),
@@ -38,6 +39,7 @@ def occ(
         captured_at=T0 + timedelta(minutes=minutes),
         sense_index=sense,
         original_text=original,
+        translation=translation,
     )
 
 
@@ -227,3 +229,17 @@ def test_occurrence_without_sense_has_no_hint() -> None:
     layout = back_layout(SENSES, select_front(0, [occ(1, "He gave up.")], [], FORMS), [])
     assert not layout.reprocess_hint
     assert layout.highlighted_sense is None
+
+
+def test_occurrence_translation_goes_to_the_back() -> None:
+    choice = select_front(0, [occ(1, "He gave up.", translation="Ele desistiu.")], [], FORMS)
+    assert choice is not None
+    assert choice.translation == "Ele desistiu."
+    layout = back_layout(SENSES, choice, [])
+    assert layout.sentence_translation == "Ele desistiu."
+    assert not layout.reprocess_hint
+
+
+def test_layout_without_front_has_no_translation() -> None:
+    """Lacuna: o verso é montado sem frente."""
+    assert back_layout(SENSES, None, [], highlight_sense=0).sentence_translation is None

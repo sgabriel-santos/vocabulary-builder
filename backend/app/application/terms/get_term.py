@@ -6,7 +6,14 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.adapters.db.models import Card, ExampleSentence, Occurrence, Term, TermEnrichment
+from app.adapters.db.models import (
+    Card,
+    ExampleSentence,
+    Occurrence,
+    OccurrenceTranslation,
+    Term,
+    TermEnrichment,
+)
 from app.application.audio.lookup import AudioRef, audio_refs
 from app.application.languages.profile import language_settings
 from app.application.practice.history import term_practice_rounds
@@ -66,8 +73,9 @@ async def get_term(
 ) -> TermDetail:
     term = await get_owned_term(db, user_id, term_id)
     card = await db.scalar(select(Card).where(Card.term_id == term.id))
-    occurrences = await db.scalars(
-        select(Occurrence)
+    occurrences = await db.execute(
+        select(Occurrence, OccurrenceTranslation.translation_pt)
+        .outerjoin(OccurrenceTranslation, OccurrenceTranslation.occurrence_id == Occurrence.id)
         .where(Occurrence.term_id == term.id)
         .order_by(Occurrence.captured_at.desc(), Occurrence.id.desc())
     )
@@ -83,7 +91,7 @@ async def get_term(
             ExampleSentence.id,
         )
     )
-    occurrence_views = [occurrence_view(o) for o in occurrences]
+    occurrence_views = [occurrence_view(o, translation) for o, translation in occurrences]
     sentence_views = [
         SentenceView(id=s.id, text=s.text, translation_pt=s.translation_pt, origin=s.origin)
         for s in sentence_rows

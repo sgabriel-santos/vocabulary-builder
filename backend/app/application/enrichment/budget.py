@@ -5,12 +5,13 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
 
-from sqlalchemy import distinct, func, select
+from sqlalchemy import ColumnElement, distinct, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import InstrumentedAttribute
 
-from app.adapters.db.models import ProviderCallLog
+from app.adapters.db.models import ProviderCallLog, UserSettings
 from app.application.enrichment.settings import get_settings
-from app.domain.enrichment import ProcessingOutcome, day_start_utc
+from app.domain.enrichment import DEFAULT_DAILY_COST_LIMIT, ProcessingOutcome, day_start_utc
 
 AVG_COST_WINDOW = timedelta(days=30)
 _COST_QUANTUM = Decimal("0.00000001")
@@ -26,6 +27,21 @@ class BudgetStatus:
     def reached(self) -> bool:
         # Limite zero pausa tudo; limite abaixo do gasto pausa até amanhã (RN-014, RN-015).
         return self.spent >= self.limit
+
+
+def within_daily_budget(
+    user_id: InstrumentedAttribute[uuid.UUID], now: datetime
+) -> ColumnElement[bool]:
+    """Filtro das filas: a consulta precisa fazer `outerjoin` com o `UserSettings` do usuário."""
+    spent = (
+        select(func.coalesce(func.sum(ProviderCallLog.estimated_cost_usd), 0))
+        .where(
+            ProviderCallLog.user_id == user_id,
+            ProviderCallLog.created_at >= day_start_utc(now),
+        )
+        .scalar_subquery()
+    )
+    return spent < func.coalesce(UserSettings.daily_cost_limit_usd, DEFAULT_DAILY_COST_LIMIT)
 
 
 async def spent_today(db: AsyncSession, user_id: uuid.UUID, now: datetime) -> Decimal:

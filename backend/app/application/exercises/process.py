@@ -12,23 +12,20 @@ from datetime import datetime
 from typing import Any
 
 import structlog
-from sqlalchemy import ColumnElement, and_, func, insert, select, update
+from sqlalchemy import ColumnElement, and_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import InstrumentedAttribute
 
 from app.adapters.db.models import (
     Card,
     ExampleSentence,
     GapSentence,
     Occurrence,
-    ProviderCallLog,
     Term,
     TermDistractors,
     TermEnrichment,
     UserSettings,
 )
-from app.adapters.db.models.provider_call_log import ERROR_MESSAGE_MAX
-from app.application.enrichment.budget import budget_status
+from app.application.enrichment.budget import budget_status, within_daily_budget
 from app.application.enrichment.process import MAX_TRANSIENT_ATTEMPTS, ProcessingConfig
 from app.application.enrichment.settings import get_settings
 from app.application.exercises.prompt import (
@@ -43,15 +40,13 @@ from app.application.exercises.prompt import (
     target_sense_index,
 )
 from app.application.languages.profile import language_settings
+from app.application.llm_log import log_llm_call
 from app.application.session import SessionFactory
 from app.domain.enrichment import (
-    DEFAULT_DAILY_COST_LIMIT,
     CefrLevel,
     ProcessingOutcome,
     ProviderOperation,
     SentenceOrigin,
-    day_start_utc,
-    estimate_cost,
 )
 from app.domain.exercise_schema import (
     ExerciseValidationError,
@@ -112,18 +107,6 @@ class MaterialPromptError(Exception):
     """Não foi possível montar o prompt; a linha já foi marcada como `failed`."""
 
 
-def _within_budget(user_id: InstrumentedAttribute[uuid.UUID], now: datetime) -> ColumnElement[bool]:
-    spent_today = (
-        select(func.coalesce(func.sum(ProviderCallLog.estimated_cost_usd), 0))
-        .where(
-            ProviderCallLog.user_id == user_id,
-            ProviderCallLog.created_at >= day_start_utc(now),
-        )
-        .scalar_subquery()
-    )
-    return spent_today < func.coalesce(UserSettings.daily_cost_limit_usd, DEFAULT_DAILY_COST_LIMIT)
-
-
 async def claim_next_material(db: AsyncSession, now: datetime) -> ClaimedMaterial | None:
     """Reserva o pendente cujo cartão vence primeiro, entre distratores e frases de lacuna."""
     distractor = (
@@ -139,7 +122,7 @@ async def claim_next_material(db: AsyncSession, now: datetime) -> ClaimedMateria
             .where(
                 TermDistractors.status == _PENDING,
                 TermDistractors.enrichment_revision == Term.enrichment_revision,
-                _within_budget(TermDistractors.user_id, now),
+                within_daily_budget(TermDistractors.user_id, now),
             )
             .order_by(Card.due_at, TermDistractors.id)
             .limit(1)
@@ -156,7 +139,7 @@ async def claim_next_material(db: AsyncSession, now: datetime) -> ClaimedMateria
             .where(
                 GapSentence.status == _PENDING,
                 GapSentence.enrichment_revision == Term.enrichment_revision,
-                _within_budget(GapSentence.user_id, now),
+                within_daily_budget(GapSentence.user_id, now),
             )
             .order_by(Card.due_at, GapSentence.id)
             .limit(1)
@@ -386,34 +369,18 @@ async def _log_call(
     operation: ProviderOperation,
     outcome: LLMResult | LLMError,
 ) -> None:
-    """Grava a chamada numa transação própria: o gasto conta seja qual for o desfecho."""
-    error = outcome if isinstance(outcome, LLMError) else None
-    await db.execute(
-        insert(ProviderCallLog).values(
-            id=uuid.uuid7(),
-            user_id=claimed.user_id,
-            # Subconsulta: o termo pode ter sido excluído durante a chamada (FK).
-            term_id=select(Term.id).where(Term.id == claimed.term_id).scalar_subquery(),
-            processing_id=claimed.processing_id,
-            provider=llm.provider,
-            model=llm.model,
-            operation=operation,
-            input_tokens=outcome.input_tokens,
-            output_tokens=outcome.output_tokens,
-            latency_ms=outcome.latency_ms,
-            estimated_cost_usd=estimate_cost(
-                outcome.input_tokens,
-                outcome.output_tokens,
-                config.input_usd_per_mtok,
-                config.output_usd_per_mtok,
-            ),
-            success=error is None,
-            error_code=error.code if error else None,
-            error_message=error.message[:ERROR_MESSAGE_MAX] if error else None,
-            created_at=clock.now(),
-        )
+    await log_llm_call(
+        db,
+        user_id=claimed.user_id,
+        term_id=claimed.term_id,
+        processing_id=claimed.processing_id,
+        llm=llm,
+        clock=clock,
+        input_usd_per_mtok=config.input_usd_per_mtok,
+        output_usd_per_mtok=config.output_usd_per_mtok,
+        operation=operation,
+        outcome=outcome,
     )
-    await db.commit()
 
 
 # --- Desfechos ---

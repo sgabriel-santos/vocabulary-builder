@@ -62,3 +62,13 @@ A escada de exercícios ([FRD](../exercise-ladder/frd-exercise-ladder.md), [blue
 - **Ordem do laço:** enriquecimento → reconciliação → um item de material → um áudio. O enriquecimento continua com prioridade; o material vem antes do áudio porque o áudio da frase de lacuna depende dela. O limite diário de custo vale para o material como para o enriquecimento.
 - **Frases usadas ficam guardadas** (o histórico as referencia e o prompt recebe as últimas 5 do cartão para variar); o áudio só é mantido para as não usadas e a última usada de cada cartão.
 - Continua sem tabela genérica de jobs.
+
+## Atualização (F-02, tradução das frases de contexto, 2026-12-25)
+
+As frases de contexto passaram a ser traduzidas pelo worker ([FRD](../context-translation/frd-context-translation.md), [blueprint](../context-translation/blueprint-context-translation.md)), numa fila própria, separada do enriquecimento:
+
+- **A tradução é o item da fila.** `occurrence_translations` (no máximo uma linha por ocorrência) tem `pending → generating → ready | failed` e `processing_id`, com reserva por `FOR UPDATE SKIP LOCKED` e gravação só se o `processing_id` bater. Editar a frase apaga a linha, e um resultado atrasado não acha onde gravar.
+- **Reconciliação, sem gatilhos na captura, na importação ou na fusão:** o worker cria as linhas pendentes das frases de termos já enriquecidos (o que também traduz o acervo antigo) e reabre as `failed` no dia seguinte, por até 3 dias.
+- **Prioridade:** enriquecimento → reconciliação → uma tradução → um item de material → um áudio. Dentro da fila, a frase capturada mais recentemente sai primeiro. O limite diário de custo vale como para o enriquecimento.
+- **Pausa:** erro de configuração do LLM pausa só a fila de tradução por 10 minutos e não conta como falha, para uma chave inválida não fazer o app desistir das frases.
+- Continua sem tabela genérica de jobs.

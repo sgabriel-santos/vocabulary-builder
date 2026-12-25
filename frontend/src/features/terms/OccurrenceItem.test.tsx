@@ -175,6 +175,51 @@ describe("OccurrenceItem (no detalhe)", () => {
     );
   });
 
+  it("mostra a tradução entre a frase e o áudio", async () => {
+    await renderWithRouter(
+      <OccurrenceItem
+        termId={TERM_ID}
+        occurrence={{ ...OCC, context_audio: audioRef(1), context_translation: "Nunca desista." }}
+      />,
+    );
+
+    const translation = screen.getByText("Nunca desista.");
+    expect(screen.getByText("Never give up.").nextElementSibling).toBe(translation);
+    expect(translation.nextElementSibling).toContainElement(
+      screen.getByRole("button", { name: "Ouvir: Never give up." }),
+    );
+  });
+
+  it("sem tradução não renderiza nada abaixo da frase", async () => {
+    await renderWithRouter(<OccurrenceItem termId={TERM_ID} occurrence={OCC} />);
+
+    expect(screen.getByText("Never give up.").nextElementSibling).toBeNull();
+  });
+
+  it("depois de editar a frase, a tradução some", async () => {
+    let current = { ...OCC, context_translation: "Nunca desista." as string | null };
+    server.use(
+      http.get("/api/v1/terms/{term_id}", ({ response }) =>
+        response(200).json(termDetail({ occurrences: [current] })),
+      ),
+      http.put("/api/v1/terms/{term_id}/occurrences/{occurrence_id}", ({ response }) => {
+        current = { ...current, context_sentence: "Do not give up.", context_translation: null };
+        return response(200).json(current);
+      }),
+    );
+    await renderItem();
+    expect(screen.getByText("Nunca desista.")).toBeInTheDocument();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole("button", { name: "Editar ocorrência" }));
+    await user.clear(screen.getByLabelText("Frase em que apareceu"));
+    await user.type(screen.getByLabelText("Frase em que apareceu"), "Do not give up.");
+    await user.click(screen.getByRole("button", { name: "Salvar" }));
+
+    expect(await screen.findByText("Do not give up.")).toBeInTheDocument();
+    expect(screen.queryByText("Nunca desista.")).not.toBeInTheDocument();
+  });
+
   it("ocorrência sem áudio (termo sem enriquecimento) não mostra botões", async () => {
     serveDetail();
     await renderItem();

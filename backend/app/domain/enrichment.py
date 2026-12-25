@@ -82,6 +82,8 @@ class ProviderOperation(StrEnum):
     DISTRACTORS_REPAIR = "distractors_repair"
     GAP_SENTENCE = "gap_sentence"
     GAP_SENTENCE_REPAIR = "gap_sentence_repair"
+    TRANSLATE_CONTEXT = "translate_context"
+    TRANSLATE_CONTEXT_REPAIR = "translate_context_repair"
 
 
 class ProcessingOutcome(StrEnum):

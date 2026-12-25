@@ -594,3 +594,49 @@ def test_migration_0011_recovers_study_days_from_reviews_and_attempts(postgres_u
         with engine.begin() as conn:
             conn.execute(text("DELETE FROM users WHERE id IN (:a, :b)"), {"a": first, "b": second})
         engine.dispose()
+
+
+def test_migration_0012_downgrade_drops_translation_logs_and_table(postgres_url: str) -> None:
+    cfg = alembic_config(postgres_url)
+    engine = create_engine(postgres_url)
+    user_id = uuid.uuid4()
+    insert_log = text(
+        "INSERT INTO provider_call_logs (id, user_id, processing_id, provider, model, operation,"
+        " latency_ms, estimated_cost_usd, success)"
+        " VALUES (:id, :u, :p, 'x', 'x', :op, 1, 0, true)"
+    )
+    try:
+        with engine.begin() as conn:
+            conn.execute(
+                text("INSERT INTO users (id, email, password_hash) VALUES (:id, :e, 'x')"),
+                {"id": user_id, "e": "a0012@example.com"},
+            )
+            for operation in ("gap_sentence", "translate_context", "translate_context_repair"):
+                conn.execute(
+                    insert_log,
+                    {"id": uuid.uuid4(), "u": user_id, "p": uuid.uuid4(), "op": operation},
+                )
+
+        command.downgrade(cfg, "0011")
+
+        with engine.connect() as conn:
+            operations = conn.scalars(
+                text("SELECT operation FROM provider_call_logs WHERE user_id = :u"),
+                {"u": user_id},
+            ).all()
+            table = conn.scalar(text("SELECT to_regclass('occurrence_translations')"))
+        assert operations == ["gap_sentence"]
+        assert table is None
+        translation_log = {"id": uuid.uuid4(), "u": user_id, "p": uuid.uuid4()}
+        with (
+            pytest.raises(IntegrityError, match="ck_provider_call_logs_operation"),
+            engine.begin() as conn,
+        ):
+            conn.execute(insert_log, translation_log | {"op": "translate_context"})
+
+        command.upgrade(cfg, "0012")
+    finally:
+        command.upgrade(cfg, "head")
+        with engine.begin() as conn:
+            conn.execute(text("DELETE FROM users WHERE id = :u"), {"u": user_id})
+        engine.dispose()

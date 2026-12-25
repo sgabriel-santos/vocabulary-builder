@@ -59,7 +59,7 @@ A lista de termos e a captura continuam a um toque, pela navegação.
 **RF-006 — Revelar o verso.** Um toque na frente (ou a tecla espaço no desktop) revela o verso, sem espera: o conteúdo do verso chega junto com o cartão. O verso mostra, de cima para baixo:
 1. o **sentido da frase** (definição em inglês e tradução de apoio), em destaque (RN-002);
 2. a IPA do termo;
-3. a tradução da frase, quando ela for uma frase de exemplo da IA (desde 2026-12-23, no cartão da frente, logo abaixo da frase);
+3. a tradução da frase, de exemplo da IA ou de contexto (esta desde 2026-12-25, quando já traduzida; [FRD](../context-translation/frd-context-translation.md)); desde 2026-12-23, no cartão da frente, logo abaixo da frase;
 4. "Outros sentidos de *termo*", abertos: definição, tradução e, quando houver, uma frase de exemplo da IA ligada a cada sentido;
 5. o aviso de termo problemático, quando o cartão for `leech` (RF-015);
 6. um link para o detalhe do termo.

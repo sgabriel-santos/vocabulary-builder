@@ -1321,6 +1321,11 @@ export interface components {
             sense_index: number | null;
             /** @description Só no detalhe do termo; nulo sem enriquecimento ou sem frase */
             context_audio: components["schemas"]["AudioRefOut"] | null;
+            /**
+             * Context Translation
+             * @description Tradução da frase de contexto; nula enquanto não houver ou se for igual à frase
+             */
+            context_translation: string | null;
         };
         /**
          * OccurrenceUpdateRequest

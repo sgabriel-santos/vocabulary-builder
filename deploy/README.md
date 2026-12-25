@@ -470,6 +470,15 @@ dc up -d worker api    # recria os containers com o novo .env (a api avalia as f
 dc exec db psql -U vocab vocab -c "select date(created_at), count(*), sum(estimated_cost_usd) from provider_call_logs group by 1 order by 1 desc limit 7"
 ```
 
+- **Tradução das frases de contexto:** a fila esvazia sozinha (`ready`); `failed` volta no dia seguinte, por até 3 dias. Um `translation_queue_paused` nos logs do `worker` indica erro de configuração do Gemini (seção 7.2): a fila para por 10 minutos e tenta de novo.
+
+```bash
+# Fila de tradução por estado e código do último erro
+dc exec db psql -U vocab vocab -c "select status, last_error_code, count(*) from occurrence_translations group by 1, 2 order by 1, 2"
+# Chamadas, falhas e custo das traduções por dia
+dc exec db psql -U vocab vocab -c "select date(created_at), count(*), count(*) filter (where not success), sum(estimated_cost_usd) from provider_call_logs where operation like 'translate%' group by 1 order by 1 desc limit 7"
+```
+
 ## 8. Reprocessamento do backlog (E3)
 
 Na E3, cada frase de exemplo da IA passou a indicar o sentido que usa (prompt `enrich_term.v2`), e o verso do cartão destaca esse sentido. Os termos enriquecidos antes disso (`enrich_term.v1`) são reprocessados **uma vez** pelo comando `reenrich-legacy` (RF-019 do [FRD](../docs/spaced-repetition/frd-spaced-repetition.md)), rodado depois do deploy da E3. Os cartões continuam revisáveis durante o reprocessamento.

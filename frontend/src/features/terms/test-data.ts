@@ -24,6 +24,7 @@ export function occurrence(n: number, overrides: Partial<Occurrence> = {}): Occu
     captured_at: "2026-03-05T12:30:00Z",
     sense_index: null,
     context_audio: null,
+    context_translation: null,
     ...overrides,
   };
 }
