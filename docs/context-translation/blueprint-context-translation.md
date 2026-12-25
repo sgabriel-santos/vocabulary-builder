@@ -117,7 +117,7 @@ Dentro do bloco `context_sentence && (...)`, entre a frase e a linha do áudio:
 )}
 ```
 
-A distância frase → tradução é a do `space-y-1` atual (4 px). Os botões de áudio ficam embaixo, onde já estão. Nada mais muda. Sem tradução, nada é renderizado (RF-007).
+A distância frase → tradução é a do `space-y-1` atual (4 px). Os botões de áudio ficam embaixo, a 10 px do texto, como no quadro (`pt-1.5` na linha do áudio). Nada mais muda. Sem tradução, nada é renderizado (RF-007).
 
 ## 5. Gestão de Estado
 
@@ -354,7 +354,7 @@ O `--fix-medium` se justifica porque a sessão 2 mexe com fila e custo.
 - **Dependências:** T-004 a T-007. **Complexidade:** Baixa.
 - **Aceite:** nenhum documento diz que a frase de contexto não tem tradução.
 
-> **Ajuste na implementação (sessão 3):** a linha da fila no `AGENTS.md` não foi alterada, porque a execução autônoma não edita `AGENTS.md`; fica como pendência para o usuário.
+> **Ajuste na implementação:** a linha da fila no `AGENTS.md` ficou fora da sessão 3 (a execução autônoma não edita esse arquivo) e foi alterada depois, na conferência final.
 
 ### 7.5 Operacional
 

@@ -159,6 +159,21 @@ async def test_latest_capture_goes_first(db_session: AsyncSession) -> None:
     assert await claim_next_translation(db_session, NOW) is None
 
 
+@pytest.mark.parametrize("status", [TermStatus.PENDING, TermStatus.ENRICHING])
+async def test_term_back_in_enrichment_is_not_claimed(
+    db_session: AsyncSession, status: TermStatus
+) -> None:
+    row = await _pending(db_session, await _user(db_session))
+    term = await db_session.scalar(
+        select(Term).join(Occurrence).where(Occurrence.id == row.occurrence_id)
+    )
+    assert term is not None
+    term.status = status
+    await db_session.commit()
+
+    assert await claim_next_translation(db_session, NOW) is None
+
+
 async def test_user_at_the_daily_limit_is_skipped(db_session: AsyncSession) -> None:
     blocked = await _user(db_session, "blocked@example.com")
     await set_daily_limit(db_session, blocked, "0")

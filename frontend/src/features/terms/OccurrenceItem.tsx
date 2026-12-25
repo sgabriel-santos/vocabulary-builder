@@ -75,7 +75,7 @@ export function OccurrenceItem({ termId, occurrence, sense }: OccurrenceItemProp
             </p>
           )}
           {occurrence.context_audio && (
-            <div className="-ml-1 flex flex-wrap items-center gap-1">
+            <div className="-ml-1 flex flex-wrap items-center gap-1 pt-1.5">
               <SentenceAudio audio={occurrence.context_audio} label={occurrence.context_sentence} />
               <RetryAudioButton audio={occurrence.context_audio} onRefresh={refresh} />
             </div>
