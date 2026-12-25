@@ -120,6 +120,7 @@ Ao ser criado, cada termo entra em uma fila de enriquecimento assíncrono. A IA 
 - **Significado no contexto em que foi encontrado** (quando houver frase de contexto), em inglês simples.
 - **Outros significados comuns** (limitados, priorizados por frequência).
 - **Tradução de apoio** para pt-BR (não deve ser o foco principal da revisão).
+- **Tradução das frases de contexto** para pt-BR, numa etapa própria do worker, separada do enriquecimento: vale para as frases novas, as existentes e as editadas, e aparece no verso do cartão e na aba Origem ([FRD](context-translation/frd-context-translation.md)).
 - **Pronúncia:** transcrição IPA (variante americana como padrão; ver questões em aberto).
 - **Registro:** formal, neutro, informal, gíria, ofensivo, técnico.
 - **Colocações comuns.**
@@ -698,6 +699,7 @@ sequenceDiagram
 erDiagram
     USER ||--o{ TERM : owns
     TERM ||--o{ OCCURRENCE : "found in"
+    OCCURRENCE ||--o| OCCURRENCE_TRANSLATION : "translated as"
     TERM ||--o| TERM_ENRICHMENT : has
     TERM ||--o{ EXAMPLE_SENTENCE : has
     TERM ||--o{ MEDIA_ASSET : has
@@ -759,6 +761,11 @@ erDiagram
 - `source_url`, `source_timestamp_seconds`, `source_title`
 - `captured_at`
 - `sense_index` (sentido do termo usado nesta ocorrência, índice em `payload.senses`; definido pela IA)
+
+**OccurrenceTranslation** — tradução para pt-BR da frase de contexto (0 ou 1 por Occurrence); a linha é o item da fila do worker ([ADR 0014](adr/0014-postgres-queue-and-worker-service.md)). Editar a frase apaga a linha.
+- `occurrence_id`
+- `status` (enum: pending, generating, ready, failed), `processing_id`, `failed_days`, `last_error_code`
+- `translation_pt`, `model`, `prompt_version`, `ready_at`
 
 **TermEnrichment** — resultado da IA (1:1 com Term; reprocessar sobrescreve).
 - `term_id`
@@ -941,7 +948,7 @@ Implementada na E3 (RN-013 e RN-014 do [FRD](spaced-repetition/frd-spaced-repeti
 - **Contadores do dia** (zeram à meia-noite de Brasília): novos = cartões novos com a primeira nota no dia, e as notas seguintes desse cartão no mesmo dia contam **só** no limite de novos; revisões = cartões distintos já fora de novo com nota no dia. Desfazer desconta. Passos de minutos contam no limite de revisões, mas não ficam bloqueados por ele.
 - **Avalanche:** revisões vencidas acima do limite ficam para "Continuar revisando", que ignora o limite de revisões, mas não traz novos além do limite. Desde a repaginação, depois de um cartão extra os novos só aparecem em "Continuar revisando" até o dia seguinte.
 - **Meta do dia** (repaginação): cartões distintos da fila do dia, feitos e restantes, por idioma; os extras ficam fora ([ADR 0016](adr/0016-review-scheduling-and-session.md)).
-- **Frente em rodízio:** frases de contexto das ocorrências; sem elas, frases da IA; sem nenhuma, só o termo. **Frases próprias não entram no rodízio.** O verso destaca o sentido da frase (`occurrences.sense_index` ou `example_sentences.sense_index`).
+- **Frente em rodízio:** frases de contexto das ocorrências; sem elas, frases da IA; sem nenhuma, só o termo. **Frases próprias não entram no rodízio.** O verso destaca o sentido da frase (`occurrences.sense_index` ou `example_sentences.sense_index`) e mostra a tradução dela, seja de contexto (`occurrence_translations`) ou da IA; na múltipla escolha e na escuta, a tradução só chega ao revelar.
 
 ## 11. Integração com IA
 

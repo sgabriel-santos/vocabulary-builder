@@ -69,6 +69,11 @@ export function OccurrenceItem({ termId, occurrence, sense }: OccurrenceItemProp
       {occurrence.context_sentence && (
         <div className="space-y-1">
           <p className="break-words whitespace-pre-wrap">{occurrence.context_sentence}</p>
+          {occurrence.context_translation && (
+            <p className="text-muted-foreground text-sm leading-normal break-words whitespace-pre-wrap">
+              {occurrence.context_translation}
+            </p>
+          )}
           {occurrence.context_audio && (
             <div className="-ml-1 flex flex-wrap items-center gap-1">
               <SentenceAudio audio={occurrence.context_audio} label={occurrence.context_sentence} />

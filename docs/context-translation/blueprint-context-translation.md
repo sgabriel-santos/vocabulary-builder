@@ -256,6 +256,8 @@ if translations_paused_until is None or clock.now() >= translations_paused_until
 
 Depois de `validate_occurrence_fields`, se `fields.context_sentence != occurrence.context_sentence`, `DELETE FROM occurrence_translations WHERE occurrence_id = ...` na mesma transação. Sem mudança no texto, a tradução fica e volta na resposta.
 
+> Nota (revisão da sessão 3): o `UPDATE` da ocorrência é enviado (`flush`) antes do `DELETE`, para travar na mesma ordem do worker (ocorrência, depois tradução) e evitar deadlock. Coberto por `tests/integration/test_translation_concurrency.py`.
+
 ### 6.8 Leitura
 
 - `load_card_content`: `outerjoin` das ocorrências com `occurrence_translations`; `translation = visible_translation(o.context_sentence, t.translation_pt)`. Só linhas `ready` têm texto.
@@ -351,6 +353,8 @@ O `--fix-medium` se justifica porque a sessão 2 mexe com fila e custo.
 - **O que:** nota "Atualização" no ADR 0014 (a tradução como item da fila, prioridade e pausa); linha da fila no `AGENTS.md`; no overview, F-02, a entidade nova no modelo de domínio e a linha do verso; item 2 do plano de entregas; consulta de acompanhamento da fila e do custo em `deploy/README.md`; RF-006 da E3 (a tradução deixa de ser só da frase da IA).
 - **Dependências:** T-004 a T-007. **Complexidade:** Baixa.
 - **Aceite:** nenhum documento diz que a frase de contexto não tem tradução.
+
+> **Ajuste na implementação (sessão 3):** a linha da fila no `AGENTS.md` não foi alterada, porque a execução autônoma não edita `AGENTS.md`; fica como pendência para o usuário.
 
 ### 7.5 Operacional
 

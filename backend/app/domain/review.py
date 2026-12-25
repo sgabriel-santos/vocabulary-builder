@@ -533,6 +533,7 @@ class OccurrenceSource:
     captured_at: datetime
     sense_index: int | None
     original_text: str
+    translation: str | None = None
 
 
 @dataclass(frozen=True)
@@ -583,7 +584,7 @@ def select_front(
             ref_id=o.id,
             text=o.context_sentence or "",
             sense_index=o.sense_index,
-            translation=None,
+            translation=o.translation,
             forms=(o.original_text,),
         )
         for o in with_sentence
@@ -666,7 +667,7 @@ def back_layout(
     is_ai = choice is not None and choice.kind == FrontKind.AI_SENTENCE
     return BackLayout(
         highlighted_sense=highlighted,
-        sentence_translation=choice.translation if is_ai and choice else None,
+        sentence_translation=choice.translation if choice else None,
         reprocess_hint=is_ai and sense is None,
         senses=tuple(BackSense(i, senses[i], examples.get(i)) for i in order),
     )

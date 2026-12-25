@@ -196,6 +196,11 @@ class OccurrenceResponse(BaseModel):
     context_audio: AudioRefOut | None = Field(
         description="Só no detalhe do termo; nulo sem enriquecimento ou sem frase"
     )
+    context_translation: str | None = Field(
+        description=(
+            "Tradução da frase de contexto; nula enquanto não houver ou se for igual à frase"
+        )
+    )
 
 
 class TermDetailResponse(BaseModel):

@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.adapters.db.models import Occurrence, Term
 from app.application.terms.dto import OccurrenceView
 from app.application.terms.errors import OccurrenceNotFound, TermNotFound
+from app.domain.translations import visible_translation
 
 
 async def get_owned_term(
@@ -34,7 +35,7 @@ async def get_owned_occurrence(
     return occurrence
 
 
-def occurrence_view(occurrence: Occurrence) -> OccurrenceView:
+def occurrence_view(occurrence: Occurrence, translation: str | None) -> OccurrenceView:
     return OccurrenceView(
         id=occurrence.id,
         original_text=occurrence.original_text,
@@ -43,4 +44,5 @@ def occurrence_view(occurrence: Occurrence) -> OccurrenceView:
         source_timestamp_seconds=occurrence.source_timestamp_seconds,
         captured_at=occurrence.captured_at,
         sense_index=occurrence.sense_index,
+        context_translation=visible_translation(occurrence.context_sentence, translation),
     )

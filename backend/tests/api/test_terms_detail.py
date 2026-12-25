@@ -75,6 +75,7 @@ async def test_detail_lists_occurrences_newest_first(
         "captured_at": "2026-01-04T12:00:00Z",
         "sense_index": None,
         "context_audio": None,
+        "context_translation": None,
     }
 
 

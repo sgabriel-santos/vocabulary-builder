@@ -17,6 +17,7 @@ from app.adapters.db.models import (
     Card,
     ExampleSentence,
     Occurrence,
+    OccurrenceTranslation,
     ReviewLog,
     Term,
     TermEnrichment,
@@ -67,6 +68,7 @@ from app.domain.review import (
     select_front,
 )
 from app.domain.terms import TermStatus
+from app.domain.translations import visible_translation
 from app.ports.scheduler import Scheduler
 
 
@@ -246,8 +248,19 @@ async def load_card_content(db: AsyncSession, card: Card) -> CardContent:
     ).one()
     payload = payload or {}
     occurrences = [
-        OccurrenceSource(o.id, o.context_sentence, o.captured_at, o.sense_index, o.original_text)
-        for o in await db.scalars(select(Occurrence).where(Occurrence.term_id == term.id))
+        OccurrenceSource(
+            o.id,
+            o.context_sentence,
+            o.captured_at,
+            o.sense_index,
+            o.original_text,
+            visible_translation(o.context_sentence, translation),
+        )
+        for o, translation in await db.execute(
+            select(Occurrence, OccurrenceTranslation.translation_pt)
+            .outerjoin(OccurrenceTranslation, OccurrenceTranslation.occurrence_id == Occurrence.id)
+            .where(Occurrence.term_id == term.id)
+        )
     ]
     ai_sentences = [
         AiSentenceSource(
