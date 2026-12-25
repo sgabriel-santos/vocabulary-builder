@@ -71,7 +71,8 @@ export function MultipleChoiceFront({
                 "h-auto min-h-13 justify-between border-2 px-4 py-3 text-left text-base font-semibold whitespace-normal lg:min-h-15 lg:px-5 lg:text-[1.0625rem]",
                 answered && "text-muted-foreground disabled:opacity-100",
                 state === "correct" && "border-success bg-success-soft text-success-text",
-                state === "wrong" && "border-danger bg-danger-soft text-danger-text",
+                state === "wrong" &&
+                  "border-danger bg-danger-soft text-danger-text motion-safe:animate-option-shake",
               )}
               onClick={() => {
                 onChoose(index);
@@ -79,9 +80,19 @@ export function MultipleChoiceFront({
             >
               {option}
               {state === "correct" && (
-                <CheckIcon aria-hidden="true" className="size-5" strokeWidth={3} />
+                <CheckIcon
+                  aria-hidden="true"
+                  className="motion-safe:animate-icon-pop size-5"
+                  strokeWidth={3}
+                />
               )}
-              {state === "wrong" && <XIcon aria-hidden="true" className="size-5" strokeWidth={3} />}
+              {state === "wrong" && (
+                <XIcon
+                  aria-hidden="true"
+                  className="motion-safe:animate-icon-pop size-5"
+                  strokeWidth={3}
+                />
+              )}
             </Button>
           );
         })}

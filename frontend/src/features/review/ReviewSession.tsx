@@ -45,6 +45,7 @@ import { ReviewEmptyState } from "./ReviewEmptyState";
 import { SessionSummary } from "./SessionSummary";
 import { useReviewHotkeys } from "./useReviewHotkeys";
 import type { ReviewCard } from "./session-query";
+import { cn } from "@/lib/utils";
 import { useReviewSession } from "./useReviewSession";
 
 function frontAudios(card: ReviewCard | null) {
@@ -336,7 +337,15 @@ export function ReviewSession({ extend }: { extend: boolean }) {
         </>
       }
     >
-      <section className="space-y-3 lg:space-y-4.5">
+      {/* A chave remonta o cartão novo e repete a entrada. A lacuna anima só a frase, no GapFront:
+          o transform aqui tiraria do lugar a faixa fixa que fica dentro do formulário. */}
+      <section
+        key={cardKey}
+        className={cn(
+          "space-y-3 lg:space-y-4.5",
+          exercise?.type !== "gap" && "motion-safe:animate-card-enter",
+        )}
+      >
         {content()}
         {errorMessage}
       </section>

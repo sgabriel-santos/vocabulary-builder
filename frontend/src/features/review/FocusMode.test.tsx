@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 
@@ -134,6 +134,41 @@ describe("revisão em modo foco", () => {
     await renderSession();
 
     expect(band()).toHaveTextContent(/^Dica.*Enviar$/);
+  });
+
+  it("a faixa fixa da lacuna fica fora do elemento animado", async () => {
+    serve(session(gapCard()));
+    await renderSession();
+
+    // Um ancestral com transform prenderia a faixa `fixed` ao cartão durante a entrada.
+    expect(band().closest("[class*='animate-']")).toBeNull();
+    expect(document.querySelector("[class*='animate-card-enter']")).not.toBeNull();
+  });
+
+  it("a entrada se repete no cartão novo, mas não ao revelar a resposta", async () => {
+    serve(session(reviewCard()));
+    server.use(
+      http.post("/api/v1/cards/{card_id}/reviews", ({ response }) =>
+        response.untyped(
+          HttpResponse.json({
+            review_id: "55555555-5555-4555-8555-555555555555",
+            session: session(reviewCard({ version: 99 })),
+          }),
+        ),
+      ),
+    );
+    const { user } = await renderSession();
+    const entrance = () => document.querySelector("[class*='animate-card-enter']");
+    const first = entrance();
+    expect(first).not.toBeNull();
+
+    await user.click(within(band()).getByRole("button", { name: /Mostrar resposta/ }));
+    expect(entrance()).toBe(first);
+
+    await user.click(await screen.findByRole("button", { name: /^Good/ }));
+    await screen.findByRole("button", { name: /Mostrar resposta/ });
+    expect(entrance()).not.toBeNull();
+    expect(entrance()).not.toBe(first);
   });
 
   it("a legenda das notas fica no menu e os atalhos não dão nota com ele aberto", async () => {

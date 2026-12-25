@@ -33,7 +33,7 @@ function Progress({ progress }: { progress: FocusProgress }) {
         className="bg-muted h-2.5 flex-1 overflow-hidden rounded-full lg:h-3"
       >
         <div
-          className="bg-primary h-full rounded-full"
+          className="bg-primary h-full rounded-full motion-safe:transition-[width] motion-safe:duration-200 motion-safe:ease-out"
           style={{ width: `${String(Math.min(100, (done / total) * 100))}%` }}
         />
       </div>

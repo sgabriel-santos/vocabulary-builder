@@ -75,7 +75,7 @@ export function CardFront({ term, front, translation, onReveal }: CardFrontProps
             <div className="min-w-0 flex-1 space-y-1">
               <FrontSentence front={front} compact={compact} />
               {translation && (
-                <p className="text-muted-foreground text-sm leading-normal lg:text-base">
+                <p className="text-muted-foreground motion-safe:animate-answer-rise text-sm leading-normal lg:text-base">
                   {translation}
                 </p>
               )}

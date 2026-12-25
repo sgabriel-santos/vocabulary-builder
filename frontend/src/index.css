@@ -13,6 +13,10 @@
   --font-ipa: system-ui, "Noto Sans", sans-serif;
   --animate-audio-wave: audio-wave 0.9s ease infinite;
   --animate-audio-pulse: audio-pulse 1.3s ease-in-out infinite;
+  --animate-card-enter: card-enter 0.18s ease-out;
+  --animate-answer-rise: answer-rise 0.2s ease-out;
+  --animate-option-shake: option-shake 0.2s ease-out;
+  --animate-icon-pop: icon-pop 0.18s ease-out;
   --color-primary-strong: var(--primary-strong);
   --color-coral: var(--coral);
   --color-highlight: var(--highlight);
@@ -170,6 +174,43 @@
 @keyframes audio-pulse {
   50% {
     opacity: 0.5;
+  }
+}
+
+@keyframes card-enter {
+  from {
+    transform: translateX(16px);
+    opacity: 0;
+  }
+}
+
+@keyframes answer-rise {
+  from {
+    transform: translateY(8px);
+    opacity: 0;
+  }
+}
+
+@keyframes option-shake {
+  25% {
+    transform: translateX(-4px);
+  }
+  50% {
+    transform: translateX(4px);
+  }
+  75% {
+    transform: translateX(-2px);
+  }
+}
+
+@keyframes icon-pop {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  65% {
+    transform: scale(1.15);
+    opacity: 1;
   }
 }
 

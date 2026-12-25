@@ -95,7 +95,7 @@ export function CardBack({ term, back, leech, busy, onSuspend }: CardBackProps) 
   );
 
   return (
-    <div className="space-y-3 lg:space-y-4.5">
+    <div className="motion-safe:animate-answer-rise space-y-3 lg:space-y-4.5">
       {hasHighlight && first && <Sense sense={first} highlighted />}
       <div className="flex flex-wrap items-center justify-between gap-3 empty:hidden">
         {(Boolean(term.pronunciation) || term.speech_level !== null) && (
