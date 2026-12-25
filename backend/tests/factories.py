@@ -14,6 +14,7 @@ from app.adapters.db.models import (
     Card,
     GapSentence,
     Occurrence,
+    OccurrenceTranslation,
     PracticeAttempt,
     PracticeRound,
     PracticeRoundTerm,
@@ -257,6 +258,26 @@ async def make_gap_sentence(
             "ready_at": DEFAULT_CREATED_AT,
         }
     row = GapSentence(**(fields | overrides))
+    db.add(row)
+    await db.flush()
+    return row
+
+
+async def make_occurrence_translation(
+    db: AsyncSession,
+    occurrence: Occurrence,
+    *,
+    status: MaterialStatus = MaterialStatus.READY,
+    **overrides: Any,
+) -> OccurrenceTranslation:
+    ready = status is MaterialStatus.READY
+    fields: dict[str, Any] = {
+        "occurrence_id": occurrence.id,
+        "status": status.value,
+        "translation_pt": "Não desista agora." if ready else None,
+        "ready_at": DEFAULT_CREATED_AT if ready else None,
+    }
+    row = OccurrenceTranslation(**(fields | overrides))
     db.add(row)
     await db.flush()
     return row

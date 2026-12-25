@@ -12,7 +12,7 @@ from datetime import datetime
 from decimal import Decimal
 
 import structlog
-from sqlalchemy import delete, func, insert, select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -24,8 +24,7 @@ from app.adapters.db.models import (
     TermEnrichment,
     UserSettings,
 )
-from app.adapters.db.models.provider_call_log import ERROR_MESSAGE_MAX
-from app.application.enrichment.budget import budget_status
+from app.application.enrichment.budget import budget_status, within_daily_budget
 from app.application.enrichment.prompt import (
     EnrichmentPrompt,
     OccurrenceInput,
@@ -35,9 +34,9 @@ from app.application.enrichment.prompt import (
 )
 from app.application.enrichment.settings import get_settings
 from app.application.languages.profile import language_settings
+from app.application.llm_log import log_llm_call
 from app.application.review.cards import ensure_card
 from app.domain.enrichment import (
-    DEFAULT_DAILY_COST_LIMIT,
     ApplyText,
     EnrichmentValidationError,
     KeepText,
@@ -45,9 +44,7 @@ from app.domain.enrichment import (
     ProposeMerge,
     ProviderOperation,
     SentenceOrigin,
-    day_start_utc,
     decide_text,
-    estimate_cost,
 )
 from app.domain.enrichment_schema import (
     BaseEnrichment,
@@ -94,20 +91,10 @@ class ClaimedTerm:
 
 async def claim_next(db: AsyncSession, now: datetime) -> ClaimedTerm | None:
     """Reserva o próximo termo da fila, pulando usuários com o limite do dia atingido."""
-    spent_today = (
-        select(func.coalesce(func.sum(ProviderCallLog.estimated_cost_usd), 0))
-        .where(
-            ProviderCallLog.user_id == Term.user_id,
-            ProviderCallLog.created_at >= day_start_utc(now),
-        )
-        .correlate(Term)
-        .scalar_subquery()
-    )
-    daily_limit = func.coalesce(UserSettings.daily_cost_limit_usd, DEFAULT_DAILY_COST_LIMIT)
     term = await db.scalar(
         select(Term)
         .outerjoin(UserSettings, UserSettings.user_id == Term.user_id)
-        .where(Term.status == TermStatus.PENDING, spent_today < daily_limit)
+        .where(Term.status == TermStatus.PENDING, within_daily_budget(Term.user_id, now))
         .order_by(Term.queued_at, Term.id)
         .limit(1)
         .with_for_update(of=Term, skip_locked=True)
@@ -197,34 +184,18 @@ async def _log_call(
     operation: ProviderOperation,
     outcome: LLMResult | LLMError,
 ) -> None:
-    """Grava a chamada numa transação própria: o gasto conta seja qual for o desfecho."""
-    error = outcome if isinstance(outcome, LLMError) else None
-    await db.execute(
-        insert(ProviderCallLog).values(
-            id=uuid.uuid7(),
-            user_id=claimed.user_id,
-            # Subconsulta: o termo pode ter sido excluído durante a chamada (FK).
-            term_id=select(Term.id).where(Term.id == claimed.term_id).scalar_subquery(),
-            processing_id=claimed.processing_id,
-            provider=llm.provider,
-            model=llm.model,
-            operation=operation,
-            input_tokens=outcome.input_tokens,
-            output_tokens=outcome.output_tokens,
-            latency_ms=outcome.latency_ms,
-            estimated_cost_usd=estimate_cost(
-                outcome.input_tokens,
-                outcome.output_tokens,
-                config.input_usd_per_mtok,
-                config.output_usd_per_mtok,
-            ),
-            success=error is None,
-            error_code=error.code if error else None,
-            error_message=error.message[:ERROR_MESSAGE_MAX] if error else None,
-            created_at=clock.now(),
-        )
+    await log_llm_call(
+        db,
+        user_id=claimed.user_id,
+        term_id=claimed.term_id,
+        processing_id=claimed.processing_id,
+        llm=llm,
+        clock=clock,
+        input_usd_per_mtok=config.input_usd_per_mtok,
+        output_usd_per_mtok=config.output_usd_per_mtok,
+        operation=operation,
+        outcome=outcome,
     )
-    await db.commit()
 
 
 # --- Desfechos ---
