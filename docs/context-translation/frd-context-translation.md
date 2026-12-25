@@ -42,7 +42,7 @@ Esta funcionalidade traduz as frases de contexto em segundo plano, numa etapa pr
 
 **RF-005 — Verso do cartão.** Quando a frase da frente é uma frase de contexto com tradução, o verso mostra a tradução logo abaixo da frase, no mesmo lugar e estilo já usados para as frases da IA. Vale para reconhecimento, múltipla escolha e escuta, inclusive depois de "Trocar para reconhecimento". A lacuna não muda: usa frase própria, que já tem tradução.
 
-**RF-006 — Detalhe do termo.** Na aba Origem, cada ocorrência mostra a tradução junto da frase de contexto. O layout é definido por mockup aprovado pelo usuário antes da implementação.
+**RF-006 — Detalhe do termo.** Na aba Origem, cada ocorrência mostra a tradução junto da frase de contexto. Ela fica em texto secundário logo abaixo da frase, antes dos botões de áudio, que continuam onde estão (proposta A, aprovada em 2026-12-25; quadros `TermoOrigemA` e `DesktopTermoOrigemA` do canvas dos [mockups](../redesign/mockups.md)).
 
 **RF-007 — Sem tradução.** Enquanto a tradução não existir (na fila, limite atingido ou falha), a frase aparece sozinha, como hoje, sem aviso, indicador de carregamento ou erro.
 
@@ -68,7 +68,7 @@ Um termo que falhou no reprocessamento, mas conserva o enriquecimento anterior, 
 
 **RN-008 — Validação.** A resposta é validada antes de ser guardada: não pode ser vazia nem passar de 2.000 caracteres (a frase de contexto aceita até 1.000, e o limite de 300 das frases da IA não serve aqui). Resposta inválida tem uma chamada de correção, como na E2 (RN-008 da E2).
 
-**RN-009 — Falhas.** Erro temporário tem até 3 tentativas. Esgotadas, ou com resposta ainda inválida após a correção, a frase fica sem tradução e volta a ser tentada no dia seguinte, até o máximo de **3 dias com falha**. Depois disso, só volta a ser tentada se o usuário mudar a frase. Toda falha vai para o log.
+**RN-009 — Falhas.** Erro temporário tem até 3 tentativas. Esgotadas, ou com resposta ainda inválida após a correção, a frase fica sem tradução e volta a ser tentada no dia seguinte, até o máximo de **3 dias com falha**. Depois disso, só volta a ser tentada se o usuário mudar a frase. Erro de configuração (ex.: credencial inválida) não conta como falha da frase: as traduções pausam por alguns minutos e tentam de novo. Toda falha vai para o log.
 
 **RN-010 — Tradução igual à frase.** Se a tradução for igual à frase (ex.: a frase já estava em português), ela é guardada, para não ser pedida de novo, mas não é exibida.
 
@@ -92,7 +92,7 @@ Estado da tradução de uma ocorrência com frase:
 | Sem tradução | Frase elegível, dentro do limite de custo | Traduzindo | RN-001, RN-007 |
 | Traduzindo | Resposta válida | Traduzida | |
 | Traduzindo | Tentativas esgotadas ou resposta inválida | Falhou | RN-009 |
-| Traduzindo | Limite de custo atingido | Sem tradução | Não conta como falha |
+| Traduzindo | Limite de custo atingido ou erro de configuração | Sem tradução | Não conta como falha |
 | Traduzindo | Frase editada | Sem tradução | Resultado descartado (RN-011) |
 | Traduzindo | Worker reiniciado | Sem tradução | Volta à fila |
 | Falhou | Novo dia, com menos de 3 dias de falha | Sem tradução | |
@@ -141,4 +141,4 @@ Nenhum desses casos mostra mensagem ao usuário (RF-007).
 
 ## 11. Questões em Aberto
 
-- Layout da tradução na aba Origem (RF-006): mockup a aprovar antes da implementação.
+Nenhuma.
