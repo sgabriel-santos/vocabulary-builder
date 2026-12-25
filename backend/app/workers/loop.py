@@ -1,6 +1,6 @@
-"""Laço único do worker: enriquecimento, material dos exercícios e áudio (RN-005, RN-012).
+"""Laço único do worker: enriquecimento, traduções, material dos exercícios e áudio.
 
-Prioridade: enriquecimento, depois material dos exercícios, depois áudio.
+A ordem das filas é a prioridade (RN-006 da tradução; RN-005 e RN-012).
 """
 
 import asyncio
@@ -22,6 +22,13 @@ from app.application.enrichment.process import ProcessingConfig
 from app.application.exercises.process import process_next_material, reset_interrupted_material
 from app.application.exercises.reconcile import reconcile_material
 from app.application.session import SessionFactory
+from app.application.translations.process import (
+    TRANSLATION_CONFIG_PAUSE_SECONDS,
+    TranslationOutcome,
+    process_next_translation,
+    reset_interrupted_translations,
+)
+from app.application.translations.reconcile import reconcile_translations
 from app.domain.audio import AudioConfig
 from app.domain.exercises import ExerciseConfig
 from app.ports.audio_storage import AudioStorage
@@ -50,6 +57,8 @@ async def _reconcile(
     exercise_config: ExerciseConfig,
     now: datetime,
 ) -> None:
+    async with session_factory() as db:
+        await reconcile_translations(db, now)
     async with session_factory() as db:
         await reconcile_material(db, exercise_config, now)
     async with session_factory() as db:
@@ -84,11 +93,13 @@ async def run_worker(
         reset_terms = await reset_interrupted(db)
         reset_clips = await reset_interrupted_audio(db)
         reset_material = await reset_interrupted_material(db)
+        reset_translations = await reset_interrupted_translations(db)
     logger.info(
         "worker_started",
         reset_terms=reset_terms,
         reset_material=reset_material,
         reset_clips=reset_clips,
+        reset_translations=reset_translations,
         model=llm.model,
         voices={language.value: voice for language, voice in audio_config.voices.items()},
     )
@@ -96,6 +107,7 @@ async def run_worker(
     heartbeat = asyncio.create_task(_heartbeat(heartbeat_path, heartbeat_seconds))
     last_reconcile: float | None = None
     audio_paused_until: datetime | None = None
+    translations_paused_until: datetime | None = None
     try:
         while not stop.is_set():
             busy = False
@@ -107,6 +119,21 @@ async def run_worker(
                         session_factory, storage, audio_config, exercise_config, clock.now()
                     )
                     last_reconcile = monotonic()
+                if translations_paused_until is None or clock.now() >= translations_paused_until:
+                    translations_paused_until = None
+                    translated = await process_next_translation(
+                        session_factory, llm, clock, processing_config
+                    )
+                    if translated is TranslationOutcome.CONFIG_ERROR:
+                        translations_paused_until = clock.now() + timedelta(
+                            seconds=TRANSLATION_CONFIG_PAUSE_SECONDS
+                        )
+                        logger.warning(
+                            "translation_queue_paused",
+                            until=translations_paused_until.isoformat(),
+                        )
+                    elif translated is not None:
+                        continue
                 if await process_next_material(session_factory, llm, clock, processing_config):
                     continue
                 if audio_paused_until is None or clock.now() >= audio_paused_until:

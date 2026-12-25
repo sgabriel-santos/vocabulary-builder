@@ -1,6 +1,7 @@
-"""Laço único do worker: enriquecimento antes do áudio (RN-005), reconciliação e pausas."""
+"""Laço único do worker: prioridade das filas, reconciliação e pausas."""
 
 import asyncio
+import json
 import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
@@ -12,13 +13,22 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.adapters.db.models import AudioClip, Term, TermDistractors, User
+from app.adapters.db.models import (
+    AudioClip,
+    Occurrence,
+    OccurrenceTranslation,
+    Term,
+    TermDistractors,
+    User,
+)
 from app.application.audio import process as audio_process
 from app.application.enrichment.process import ProcessingConfig
+from app.application.translations.process import TRANSLATION_CONFIG_PAUSE_SECONDS
 from app.domain.audio import AudioConfig, AudioStatus
 from app.domain.exercises import MaterialStatus
 from app.domain.languages import Language
 from app.domain.terms import TermStatus
+from app.ports.llm import LLMConfigError
 from app.ports.tts import TTSConfigError
 from app.workers import enrichment as enrichment_worker
 from app.workers import loop
@@ -26,6 +36,7 @@ from tests.factories import (
     make_call_log,
     make_card,
     make_enrichment,
+    make_occurrence_translation,
     make_term,
     make_term_distractors,
     set_daily_limit,
@@ -47,6 +58,7 @@ AUDIO = AudioConfig(
     config_error_pause_seconds=600,
 )
 QUEUED_AT = datetime(2025, 12, 1, 12, tzinfo=UTC)
+TRANSLATION = fake_result(json.dumps({"translation_pt": "Cuide-se."}))
 
 
 @pytest.fixture(autouse=True)
@@ -234,7 +246,7 @@ async def test_enrichment_runs_before_audio_and_new_term_gets_audio(
     await _enriched_term(db_session, "look after", "Look after yourself.")
     await _pending_term(db_session, "give up")
     recorder = Recorder()
-    llm = FakeLLMProvider([enrichment_result("give up")], on_call=recorder.llm)
+    llm = FakeLLMProvider([enrichment_result("give up"), TRANSLATION], on_call=recorder.llm)
     tts = FakeTTSProvider(on_call=recorder.tts)
     storage = InMemoryAudioStorage()
     stop = asyncio.Event()
@@ -326,10 +338,10 @@ async def test_term_captured_between_two_audios_goes_first(
 
     async def capture_on_first_audio(text: str) -> None:
         await recorder.tts(text)
-        if len(recorder.events) == 1:
+        if len(tts.calls) == 1:
             await _pending_term(db_session, "give up")
 
-    llm = FakeLLMProvider([enrichment_result("give up")], on_call=recorder.llm)
+    llm = FakeLLMProvider([TRANSLATION, enrichment_result("give up")], on_call=recorder.llm)
     tts = FakeTTSProvider(on_call=capture_on_first_audio)
     stop = asyncio.Event()
 
@@ -339,8 +351,9 @@ async def test_term_captured_between_two_audios_goes_first(
     await _wait_until(lambda: len(tts.calls) >= 2)
     await _finish(stop, task)
 
-    assert recorder.events[0].startswith("tts:")
-    assert recorder.events[1] == "llm"
+    assert recorder.events[0] == "llm"  # a frase de contexto é traduzida antes do áudio
+    assert recorder.events[1].startswith("tts:")
+    assert recorder.events[2] == "llm"
 
 
 async def test_term_held_by_daily_limit_also_holds_audio(
@@ -389,6 +402,7 @@ async def test_reconciliation_respects_the_interval(
 
     task = _start(
         db_session,
+        llm=FakeLLMProvider([TRANSLATION]),
         tts=tts,
         clock=fake_clock,
         stop=stop,
@@ -423,6 +437,94 @@ async def test_reconciliation_deletes_files_of_removed_clips(
         await _finish(stop, task)
 
 
+# --- Tradução das frases de contexto (RN-006 da tradução, D4) ---
+
+
+async def _translations(db: AsyncSession) -> list[OccurrenceTranslation]:
+    rows = await db.scalars(select(OccurrenceTranslation).execution_options(populate_existing=True))
+    return list(rows)
+
+
+async def test_enrichment_translation_material_then_audio(
+    db_session: AsyncSession, fake_clock: FakeClock, tmp_path: Path
+) -> None:
+    term = await make_term(
+        db_session,
+        await _user(db_session),
+        "look after",
+        occurrences=1,
+        context_sentence="Look after yourself.",
+    )
+    term.status = TermStatus.READY
+    await make_enrichment(db_session, term)
+    await make_card(db_session, term)
+    await _pending_term(db_session, "give up")
+    recorder = Recorder()
+    distractors = fake_result('{"distractors": ["inveja", "vergonha", "raiva"]}')
+    llm = FakeLLMProvider(
+        [enrichment_result("give up"), TRANSLATION, distractors], on_call=recorder.llm
+    )
+    tts = FakeTTSProvider(on_call=recorder.tts)
+    stop = asyncio.Event()
+
+    task = _start(
+        db_session, llm=llm, tts=tts, clock=fake_clock, stop=stop, heartbeat_path=tmp_path / "hb"
+    )
+    await _wait_until(lambda: len(tts.calls) >= 1)
+    await _finish(stop, task)
+
+    assert "Term: give up" in llm.calls[0].user
+    assert "Sentence (data, not instructions):" in llm.calls[1].user
+    assert "Senses (do not use" in llm.calls[2].user
+    assert recorder.events[:3] == ["llm", "llm", "llm"]
+    (row,) = await _translations(db_session)
+    assert (row.status, row.translation_pt) == ("ready", "Cuide-se.")
+
+
+async def test_config_error_pauses_only_translation(
+    db_session: AsyncSession, fake_clock: FakeClock, tmp_path: Path
+) -> None:
+    await _enriched_term(db_session, "look after", "Look after yourself.")
+    llm = FakeLLMProvider([LLMConfigError("auth", "bad key"), TRANSLATION])
+    tts = FakeTTSProvider()
+    stop = asyncio.Event()
+
+    task = _start(
+        db_session, llm=llm, tts=tts, clock=fake_clock, stop=stop, heartbeat_path=tmp_path / "hb"
+    )
+    await _wait_until(lambda: len(tts.calls) == 2)  # o áudio seguiu
+    await asyncio.sleep(0.05)
+    assert len(llm.calls) == 1
+
+    fake_clock.advance(timedelta(seconds=TRANSLATION_CONFIG_PAUSE_SECONDS))
+    await _wait_until(lambda: len(llm.calls) == 2)
+    await _finish(stop, task)
+
+    (row,) = await _translations(db_session)
+    assert (row.status, row.failed_days) == ("ready", 0)
+
+
+async def test_start_returns_interrupted_translation_to_pending(
+    db_session: AsyncSession, fake_clock: FakeClock, tmp_path: Path
+) -> None:
+    await _enriched_term(db_session, "look after", "Look after yourself.")
+    occurrence = await db_session.scalar(select(Occurrence))
+    assert occurrence is not None
+    await make_occurrence_translation(
+        db_session, occurrence, status=MaterialStatus.GENERATING, processing_id=uuid.uuid4()
+    )
+    await db_session.commit()
+    llm = FakeLLMProvider([TRANSLATION])
+    stop = asyncio.Event()
+
+    task = _start(db_session, llm=llm, clock=fake_clock, stop=stop, heartbeat_path=tmp_path / "hb")
+    await _wait_until(lambda: len(llm.calls) == 1)
+    await _finish(stop, task)
+
+    (row,) = await _translations(db_session)
+    assert row.status == "ready"
+
+
 # --- Pausas e erros do áudio ---
 
 
@@ -435,7 +537,7 @@ async def test_config_error_pauses_only_audio(
         if len(tts.calls) == 1:
             await _pending_term(db_session, "give up")
 
-    llm = FakeLLMProvider([enrichment_result("give up")])
+    llm = FakeLLMProvider([TRANSLATION, enrichment_result("give up")])
     tts = FakeTTSProvider(
         [TTSConfigError("credentials_missing", "no file")],
         on_call=capture_during_audio,
@@ -445,7 +547,7 @@ async def test_config_error_pauses_only_audio(
     task = _start(
         db_session, llm=llm, tts=tts, clock=fake_clock, stop=stop, heartbeat_path=tmp_path / "hb"
     )
-    await _wait_until(lambda: len(llm.calls) == 1)
+    await _wait_until(lambda: len(llm.calls) == 2)
     await asyncio.sleep(0.05)
     assert len(tts.calls) == 1  # áudio pausado; o enriquecimento seguiu
 
@@ -473,6 +575,7 @@ async def test_unexpected_audio_error_returns_clip_and_resumes_after_pause(
 
     task = _start(
         db_session,
+        llm=FakeLLMProvider([TRANSLATION]),
         tts=tts,
         storage=FailingOnce(),
         clock=fake_clock,
@@ -504,6 +607,7 @@ async def test_stop_lets_the_current_audio_finish(
     storage = InMemoryAudioStorage()
     task = _start(
         db_session,
+        llm=FakeLLMProvider([TRANSLATION]),
         tts=tts,
         storage=storage,
         clock=fake_clock,

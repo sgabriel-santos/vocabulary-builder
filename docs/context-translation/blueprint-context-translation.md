@@ -321,11 +321,15 @@ O `--fix-medium` se justifica porque a sessão 2 mexe com fila e custo.
   - reconciliação: cria para frase elegível; ignora sem frase, sem enriquecimento, `pending`, `enriching` e não reconhecido; inclui cartão suspenso e termo `failed` com enriquecimento; idempotente; reabre `failed` só em outro dia e só com menos de 3 dias; não toca em `generating` nem `ready`;
   - processamento: grava texto, modelo e versão; ordem pela captura mais recente; pula usuário no limite e atende outro; limite no meio volta a `pending` sem somar falha; inválida e corrigida registra as duas operações; inválida duas vezes falha; três erros temporários falham; erro de configuração volta a `pending` sem somar falha; frase editada durante a chamada descarta e volta a `pending`; linha, ocorrência ou termo excluído durante a chamada; payload malformado não trava a fila; reset na partida; sentidos, frases da IA, `edited_by_user` e `enrichment_revision` intactos.
 
+> **Ajuste na implementação:** no erro inesperado e na falha do prompt, o log leva o tipo da exceção e a pilha, sem a mensagem (a do SQLAlchemy traz os parâmetros, com o texto). Os logs de falha levam só o código do erro.
+
 #### T-005 — Laço do worker
 - **O que:** §6.6.
 - **Dependências:** T-004. **Complexidade:** Média.
 - **Aceite:** RN-006, D4.
 - **Testes:** integração em `test_worker_loop.py` — ordem enriquecimento, tradução, material, áudio; erro de configuração pausa só a tradução e o áudio segue; interrompida volta à fila na partida. **Atenção:** testes existentes do laço com frase de contexto (ex.: `"Look after yourself."`) passam a consumir uma resposta do `FakeLLMProvider`; acrescente a resposta de tradução ao roteiro, sem afrouxar as asserções.
+
+> **Ajuste na implementação:** em `test_worker_loop.py`, além da resposta de tradução nos roteiros, o teste da captura entre dois áudios passou a esperar a tradução antes do primeiro áudio e a capturar o termo pela contagem de chamadas do TTS.
 
 ### 7.4 Fase C — Leitura e tela
 
