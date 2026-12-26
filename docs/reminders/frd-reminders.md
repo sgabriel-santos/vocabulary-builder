@@ -31,7 +31,7 @@ O próprio app oferece os lembretes, no momento em que eles fazem sentido. As co
 
 **RF-001 — Início sem termos.** Na tela de primeiros passos, quem não tem nenhum termo na conta vê, junto de "Adicionar primeiro termo", a opção "Me lembre mais tarde". Tocar nela abre o pedido do sistema. Com a permissão concedida, a opção dá lugar a uma confirmação com o horário do aviso.
 
-**RF-002 — Fim da primeira sessão.** Na tela de fim da sessão de revisão, depois da comemoração, o app oferece lembrar no dia seguinte, com "Quero ser lembrado" e "Agora não". Só a primeira opção abre o pedido do sistema. Quem já usa o app vê a oferta no fim da próxima sessão.
+**RF-002 — Fim da primeira sessão.** Na tela de fim da sessão de revisão, depois da comemoração, um painel sobe da parte de baixo e oferece lembrar no dia seguinte, com "Quero o lembrete" e "Agora não" (momento na RN-017). Só a primeira opção abre o pedido do sistema. Quem já usa o app vê a oferta no fim da próxima sessão.
 
 **RF-003 — Segunda oferta.** Quem não ativou na primeira oferta recebe uma segunda, também no fim de uma sessão, com ofensiva de 3 dias ou mais e ao menos 3 dias depois da primeira. Não há terceira.
 
@@ -53,7 +53,7 @@ O próprio app oferece os lembretes, no momento em que eles fazem sentido. As co
 |---|---|
 | Primeira palavra | Adicionar termo |
 | Lembrete diário | Revisão, se houver cartões; senão, prática ou início, conforme a RN-005 |
-| Ofensiva em perigo | Revisão, se houver cartões; senão, início |
+| Ofensiva em perigo | Revisão, se houver cartões; senão, prática, se houver termos para praticar; senão, início |
 | Volta após ausência | Início |
 
 Sem sessão válida, o login vem antes e leva ao mesmo destino.
@@ -95,7 +95,7 @@ Voltar a estudar reinicia a contagem.
 
 **RN-008 — Vários idiomas.** Os avisos são da conta, não do curso: um só, qualquer que seja o número de idiomas. O texto cita o idioma ativo.
 
-**RN-009 — Textos.** Cada tipo tem ao menos três variações, e a mesma não sai duas vezes seguidas. O tom é de convite: sem culpa, ameaça ou drama. O texto não mostra termos nem frases do usuário, porque aparece na tela bloqueada.
+**RN-009 — Textos.** Cada tipo tem ao menos três variações, usadas em rodízio: todas saem antes de alguma se repetir. A exceção é a ofensiva sem cartões nem termos para praticar, que tem um texto só. O tom é de convite: sem culpa, ameaça ou drama. O texto não mostra termos nem frases do usuário, porque aparece na tela bloqueada.
 
 **RN-010 — Pedido do sistema.** Só abre a partir de um toque do usuário numa oferta ou nas configurações. Nunca ao abrir o app.
 
@@ -116,18 +116,41 @@ O "Me lembre mais tarde" do início não conta como oferta para o limite da RF-0
 
 **RN-016 — Sem depender da IA.** Os textos são fixos, sem custo de IA. Filas de enriquecimento ou de áudio não podem atrasar os avisos além da tolerância da RN-014.
 
+**RN-017 — Momento do painel.** O painel nunca cobre a comemoração:
+- com comemoração, sobe 3 segundos depois de a tela aparecer, com o som e o confete já terminados;
+- sem comemoração (sessão extra ou "reduzir movimento" ligado), sobe depois de 1,5 segundo;
+- se o usuário tocar num botão da tela antes disso, o painel abre na hora e, depois da resposta, o app segue para o destino escolhido.
+
+**RN-018 — Ícone.** A notificação mostra a logo colorida do app ao lado do texto. O ícone pequeno, que o Android reduz a uma silhueta de uma cor, é um balão com o "n", como no favicon.
+
 ### Textos iniciais
+
+Título em negrito, seguido do corpo. "Inglês" é o idioma ativo; os números são exemplos.
 
 | Tipo | Variações |
 |---|---|
-| Primeira palavra | "Qual palavra em inglês te pegou hoje? Adicione e comece a praticar." · "Ouviu algo que não entendeu? Guarde aqui e a gente te ajuda a lembrar." · "Sua primeira palavra leva menos de um minuto. Vamos começar?" |
-| Diário, com cartões | "12 cartões esperando por você. Vamos estudar um pouco de inglês?" · "Uns minutinhos de inglês hoje? Seus 12 cartões estão prontos." · "Hora do inglês: 12 cartões para hoje." |
-| Diário, prática | "Revisões em dia! Que tal escrever uma frase em inglês?" · "Hoje não há cartões. Bom momento para usar o que você já aprendeu." · "Uma frase em inglês hoje? Suas palavras já estão prontas." |
-| Diário, genérico | "Uns minutinhos de inglês hoje?" · "Viu alguma palavra nova hoje? Guarde no Nexo." · "Que tal um pouco de inglês agora?" |
-| Ofensiva | "Sua ofensiva de 8 dias termina hoje. Um cartão já mantém." · "Ainda dá tempo: 8 dias seguidos e contando." · "Falta pouco para o dia 9. Vamos lá?" |
-| Volta | "Suas palavras estão te esperando. Que tal uma revisão curta?" · "Dá para recomeçar com poucos minutos de inglês." · "Bora retomar o inglês? Comece com um cartão." |
+| Primeira palavra | **Que palavra em inglês você quer aprender?** Adicione a primeira e comece a praticar. |
+| | **Ouviu algo que não entendeu?** Guarde aqui e a gente te ajuda a lembrar. |
+| | **Vamos começar seu vocabulário?** Sua primeira palavra leva menos de um minuto. |
+| Diário, com cartões | **12 cartões esperando por você** Vamos estudar um pouco de inglês? |
+| | **Uns minutinhos de inglês hoje?** Seus 12 cartões estão prontos. |
+| | **Hora do inglês** 12 cartões para hoje. |
+| Diário, sem cartões | **Revisões em dia!** Que tal escrever uma frase em inglês? |
+| | **Hoje não há cartões** Bom momento para usar o que você já aprendeu. |
+| | **Uma frase em inglês hoje?** Suas palavras já estão prontas. |
+| Diário, genérico | **Uns minutinhos de inglês hoje?** Veja por onde continuar. |
+| | **Viu alguma palavra nova hoje?** Guarde no Nexo antes de esquecer. |
+| | **Que tal um pouco de inglês agora?** Adicione uma palavra que você ouviu por aí. |
+| Ofensiva | (a) **Sua ofensiva de 8 dias termina hoje** Revise pelo menos um cartão para continuar. |
+| | (b) **Você já estudou 8 dias seguidos** Ainda dá tempo de manter a ofensiva hoje. |
+| | (c) **Falta pouco para 9 dias de ofensiva** Faça uma revisão rápida e chegue lá hoje. |
+| Volta | **Suas palavras estão te esperando** Que tal uma revisão curta? |
+| | **Dá para recomeçar com pouco** Alguns minutos de inglês já ajudam. |
+| | **Bora retomar o inglês?** Comece com um cartão. |
 
-O texto da ofensiva só fala em "um cartão" quando há cartões; sem eles, usa outra variação. Quantidades respeitam o singular ("1 cartão esperando por você").
+- **Ofensiva sem cartões a revisar:** o corpo de (a) vira "Escreva uma frase em inglês para continuar." e o de (c), "Escreva uma frase em inglês e chegue lá hoje.", com destino na prática. Sem termos para praticar, sai sempre (b).
+- **Singular:** "1 cartão esperando por você", "Seu cartão está pronto", "1 cartão para hoje".
+- **Evolução:** os textos ficam reunidos num só lugar, para serem ajustados com o uso. Quando houver outras atividades (histórias, diário), o aviso "sem cartões" pode sugeri-las.
 
 ## 5. Dados
 
@@ -200,12 +223,12 @@ Decisão no horário do lembrete, com lembretes ligados e sem estudo no dia:
 - **iPhone:** exige iOS 16.4 ou mais recente, app na Tela de Início e pedido feito a partir de um toque ([WebKit](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados)). O desenho atende a isso, mas a validação será só no Android, que é o que os usuários têm.
 - **Entrega não garantida:** economia de bateria e falta de rede podem atrasar ou impedir um aviso.
 - **ADR novo:** o envio agendado e o provedor de push são decisões de arquitetura, a registrar no blueprint.
-- **Mockups:** a oferta (início e fim da sessão) e a seção das configurações precisam de aprovação antes da implementação.
+- **Mockups:** aprovados em 2026-12-26 ([registro](../redesign/mockups.md)). A posição da logo e do ícone na notificação varia com o aparelho e a versão do Android: conferir num aparelho real.
 
 ## 10. Critérios de Aceite
 
 1. Numa conta sem termos, "Me lembre mais tarde" abre o pedido do sistema, e o convite chega no horário seguinte.
-2. A oferta aparece no fim da primeira sessão; "Agora não" não abre o pedido do sistema, e só há mais uma oferta, nas condições da RF-003.
+2. O painel aparece no fim da primeira sessão, só depois da comemoração, ou antes se o usuário tocar num botão; "Agora não" não abre o pedido do sistema, e só há mais uma oferta, nas condições da RF-003.
 3. Sem estudo no dia, o lembrete chega às 19h com a quantidade de cartões da tela inicial e abre a revisão.
 4. Com ofensiva de 2 dias ou mais e sem estudo, o segundo aviso chega às 21h30; com estudo, nenhum chega.
 5. Depois do último estudo, os avisos seguem a tabela da RN-007 e param após o 7º dia.
