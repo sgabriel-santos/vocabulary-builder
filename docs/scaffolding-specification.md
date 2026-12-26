@@ -74,11 +74,11 @@ Padrões de baixo impacto (task runner, hooks, logging, type checker, UI, lint, 
 ```
                 Internet (HTTPS 443 / HTTP 80 → redirect)
                                 │
-    DNS: vocab.gbs-software.com.br  →  IP da VPS (registro A)
+    DNS: nexo.gbs-software.com.br  →  IP da VPS (registro A)
                                 │
 ┌──────────────── VPS compartilhada (Ubuntu 26.04 + Docker) ──────────────────────┐
 │  Caddy do host (systemd, :80 :443, Let's Encrypt) ── borda de todas as apps     │
-│        │ vocab.gbs-software.com.br → 127.0.0.1:9001      (ADR 0013)             │
+│        │ nexo.gbs-software.com.br → 127.0.0.1:9001       (ADR 0013)             │
 │  ┌─────▼────────────────────────────────────────┐                               │
 │  │ web (Caddy + build do SPA)  127.0.0.1:9001→80│  ← único serviço com porta    │
 │  │   /api/*  → reverse_proxy api:8000           │                               │
@@ -385,7 +385,7 @@ Versões: as **linhas** abaixo são decisões; as versões exatas (patch/minor) 
 ```dotenv
 # ---------- Aplicação ----------
 APP_ENV=development              # development | test | production
-APP_DOMAIN=localhost             # Produção: vocab.gbs-software.com.br (checagem de Origin e smoke test)
+APP_DOMAIN=localhost             # Produção: nexo.gbs-software.com.br (checagem de Origin e smoke test)
 LOG_LEVEL=INFO                   # DEBUG | INFO | WARNING | ERROR
 LOG_FORMAT=console               # console (dev) | json (produção)
 
@@ -794,7 +794,7 @@ Fora de `/opt/vocab`: `~deploy/.config/rclone/rclone.conf` (credencial do R2, `c
 3. Garantir `rsync` e `curl` no host.
 4. Criar usuário `deploy` (grupo `docker`, **sem sudo**), com a chave pública de deploy em `authorized_keys` (opções `no-port-forwarding,no-agent-forwarding,no-X11-forwarding`). Não usar `command=`: o CI copia `deploy/` a cada deploy (o que um comando forçado bloquearia) e o grupo `docker` já equivale a root no host, então a restrição não protegeria nada. A proteção está no acesso à chave (seção 12.2). O `deploy.sh` valida o SHA recebido (`^[0-9a-f]{40}$`).
 5. Criar `/opt/vocab/.env` (`chmod 600`) e `/opt/vocab/deploy/secrets/postgres_password` (senha forte, `chmod 444`, dentro de `secrets/` com `chmod 700` e dono `deploy`; ver 5.4).
-6. DNS no Registro.br (zona `gbs-software.com.br`): registro `A` `vocab` → IP da VPS. Depois, bloco `vocab.gbs-software.com.br { reverse_proxy 127.0.0.1:9001 }` no `/etc/caddy/Caddyfile` do host, `caddy validate` e `systemctl reload caddy`.
+6. DNS no Registro.br (zona `gbs-software.com.br`): registro `A` `nexo` → IP da VPS. Depois, bloco `nexo.gbs-software.com.br { reverse_proxy 127.0.0.1:9001 }` no `/etc/caddy/Caddyfile` do host, `caddy validate` e `systemctl reload caddy`.
 7. Primeiro deploy via GitHub Actions; criar o usuário com `create-user`.
 8. **Na E1:** configurar o backup (11.7) e testar um restore.
 

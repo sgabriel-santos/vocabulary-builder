@@ -4,7 +4,7 @@
 >
 > **Status:** MVP concluído (2026-12-23); próximo ciclo: beta fechado.
 > **Versão do documento:** 1.12 — MVP encerrado: F-14 (exportação) removida, F-16 e a versão inicial da F-19 fora do roadmap (I-14), F-22 a F-24 criadas e roadmap refeito em ciclos (§3, §4, §5, §14). A 1.11 registrou a repaginação concluída, com as telas em produção (§5 F-12 e F-21, §13). A 1.10 registrou a repaginação e a parte inicial da F-12: ofensiva, meta do dia, contagens por estado e % de acertos (§5 F-12, §9.2, §10.5, §13, §14), com a decisão no [ADR 0020](adr/0020-study-days-recorded.md), e o nome provisório Nexo.
-> **Nome do app:** **Nexo**, provisório ([identidade](redesign/identity.md)); aparece na interface desde a repaginação. Repositório, pacotes, banco e domínio continuam "Vocabulary Builder".
+> **Nome do app:** **Nexo**, provisório ([identidade](redesign/identity.md)); aparece na interface desde a repaginação. O endereço de produção é `nexo.gbs-software.com.br`. Repositório, pacotes e banco continuam "Vocabulary Builder".
 > **Idioma do código:** inglês (nomes de variáveis, classes, tabelas, endpoints, commits). **Idioma da documentação e da interface:** português (pt-BR), com o conteúdo de estudo no idioma estudado (inglês ou coreano, F-21).
 
 ---

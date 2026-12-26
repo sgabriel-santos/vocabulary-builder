@@ -18,6 +18,8 @@ Alternativas avaliadas:
 
 ## Decisão
 
+> **Atualização (2026-12-26):** o domínio passou a ser `nexo.gbs-software.com.br`; o `vocab.gbs-software.com.br` citado abaixo foi desativado. A decisão não muda.
+
 - O **Caddy do host** termina o TLS de `vocab.gbs-software.com.br` (Let's Encrypt) e faz o redirect HTTP → HTTPS. Seu bloco é mínimo e configurado uma única vez, à mão:
   ```caddy
   vocab.gbs-software.com.br {

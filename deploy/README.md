@@ -6,7 +6,7 @@ Decisões: [ADR 0001](../docs/adr/0001-hosting-vps-compose-caddy.md) (VPS + Comp
 
 ```
 Internet ──HTTPS──▶ Caddy do host (systemd, :80 :443, Let's Encrypt; compartilhado)
-                     └── vocab.gbs-software.com.br ─▶ 127.0.0.1:9001
+                     └── nexo.gbs-software.com.br ──▶ 127.0.0.1:9001
                                                        │
 Projeto compose `vocab`:                               ▼
                     web (Caddy + SPA, só HTTP :80)   ← único serviço com porta, só em loopback
@@ -22,7 +22,7 @@ Projeto compose `vocab`:                               ▼
 
 | Item | Valor |
 |---|---|
-| Domínio | `vocab.gbs-software.com.br` |
+| Domínio | `nexo.gbs-software.com.br` |
 | Porta no host | `127.0.0.1:9001` (faixa 9001+ do guia da VPS) |
 | Diretório | `/opt/vocab` (fora de `/opt/gbs`, que é varrido pelo backup do GBS) |
 | Projeto compose | `vocab` (containers `vocab-<serviço>-1`, rede `vocab_default`, volume `vocab_db_data`) |
@@ -103,7 +103,7 @@ A chave **privada** vai só para o secret `DEPLOY_SSH_KEY` do Environment `produ
 
 ```dotenv
 APP_ENV=production
-APP_DOMAIN=vocab.gbs-software.com.br
+APP_DOMAIN=nexo.gbs-software.com.br
 LOG_LEVEL=INFO
 LOG_FORMAT=json
 POSTGRES_HOST=db
@@ -130,14 +130,14 @@ Chave do Gemini e variáveis do LLM: seção [7](#7-gemini-enriquecimento-por-ia
 
 ### 1.4 DNS (Registro.br)
 
-Na zona `gbs-software.com.br`: registro `A` `vocab` → IP da VPS. Confira antes de seguir: `dig +short vocab.gbs-software.com.br`. O Caddy do host só consegue emitir o certificado quando o domínio já aponta para a VPS.
+Na zona `gbs-software.com.br`: registro `A` `nexo` → IP da VPS. Confira antes de seguir: `dig +short nexo.gbs-software.com.br`. O Caddy do host só consegue emitir o certificado quando o domínio já aponta para a VPS.
 
 ### 1.5 Caddy do host
 
 Acrescente ao `/etc/caddy/Caddyfile` (sem o snippet `gbs_cliente`, que é do GBS):
 
 ```caddy
-vocab.gbs-software.com.br {
+nexo.gbs-software.com.br {
 	reverse_proxy 127.0.0.1:9001
 }
 ```
@@ -146,7 +146,7 @@ vocab.gbs-software.com.br {
 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile && systemctl reload caddy
 ```
 
-Se a config for inválida, o reload falha e a anterior continua no ar (o GBS não cai). Até o primeiro deploy, `https://vocab.gbs-software.com.br` responde `502`, porque ainda não há nada na `9001`. O certificado é emitido mesmo assim (`journalctl -u caddy --since "5 min ago"`).
+Se a config for inválida, o reload falha e a anterior continua no ar (o GBS não cai). Até o primeiro deploy, `https://nexo.gbs-software.com.br` responde `502`, porque ainda não há nada na `9001`. O certificado é emitido mesmo assim (`journalctl -u caddy --since "5 min ago"`).
 
 HTTPS, redirect HTTP → HTTPS e HTTP/3 são do Caddy do host. Headers de segurança, cache e fallback da SPA ficam no `frontend/Caddyfile` (versionado, dentro da imagem `web`).
 
@@ -165,7 +165,7 @@ O guia da VPS manda registrar toda aplicação nova. Atualize as seções 3 (`/o
    | `DEPLOY_SSH_KEY` | conteúdo de `~/.ssh/vocab-deploy` (chave privada) |
    | `DEPLOY_KNOWN_HOSTS` | saída de `ssh-keyscan -t ed25519 <host>`, **conferida** contra a fingerprint vista no console do VPS (`ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`) |
 
-3. Variáveis do Environment: `APP_DOMAIN` = `vocab.gbs-software.com.br` e `DEPLOY_USER` = `deploy`. O `DEPLOY_USER` é variável, não secret: o GitHub mascara nos logs todo texto igual ao valor de um secret, e "deploy" apareceria como `***`.
+3. Variáveis do Environment: `APP_DOMAIN` = `nexo.gbs-software.com.br` e `DEPLOY_USER` = `deploy`. O `DEPLOY_USER` é variável, não secret: o GitHub mascara nos logs todo texto igual ao valor de um secret, e "deploy" apareceria como `***`.
 4. Depois do primeiro push de imagens, conferir em **Packages** que `vocab-api` e `vocab-web` estão ligados ao repositório (o `LABEL org.opencontainers.image.source` das imagens faz isso). Sem a ligação, o `GITHUB_TOKEN` do deploy não consegue fazer `pull`.
 
 ## 3. Deploy
