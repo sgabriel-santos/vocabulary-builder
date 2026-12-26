@@ -30,7 +30,10 @@ describe("LanguageSwitcher", () => {
     await renderWithRouter(<LanguageSwitcher />);
     const user = userEvent.setup();
 
-    await user.click(await screen.findByRole("button", { name: "Idioma: Inglês" }));
+    const button = await screen.findByRole("button", { name: "Idioma: Inglês" });
+    // Bandeira e seta.
+    expect(button.querySelectorAll("svg")).toHaveLength(2);
+    await user.click(button);
 
     expect(screen.getByLabelText("12 cartões para revisar hoje")).toBeInTheDocument();
     expect(screen.getAllByRole("menuitemradio")).toHaveLength(2);

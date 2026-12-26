@@ -158,7 +158,9 @@ describe("múltipla escolha", () => {
       "data-result",
       "correct",
     );
-    expect(screen.getByRole("button", { name: /Again.*sugerida/ })).toBeInTheDocument();
+    const again = screen.getByRole("button", { name: /Again.*sugerida/ });
+    expect(again).toHaveClass("shadow-[0_3px_0_var(--destructive-strong)]");
+    expect(again).not.toHaveClass("shadow-[0_3px_0_var(--primary-strong)]");
   });
 
   it("Enter registra a sugerida e envia o exercício com choice_index", async () => {

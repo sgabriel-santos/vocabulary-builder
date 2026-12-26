@@ -75,7 +75,7 @@ export function LanguageSwitcher({ menuSide = "bottom" }: { menuSide?: "top" | "
       <Button
         variant="outline"
         size="sm"
-        className="gap-1 rounded-full px-2.5"
+        className="gap-1.5 rounded-full px-2.5"
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={`Idioma: ${activeName}`}
@@ -83,6 +83,8 @@ export function LanguageSwitcher({ menuSide = "bottom" }: { menuSide?: "top" | "
           setOpen((current) => !current);
         }}
       >
+        {/* `!`: o botão pequeno força 14px em todo SVG sem classe `size-`. */}
+        <Flag language={active} className="h-4! w-6!" />
         <span>{activeName}</span>
         <ChevronDownIcon className="text-muted-foreground size-4" />
       </Button>
