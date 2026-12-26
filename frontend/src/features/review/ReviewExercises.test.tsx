@@ -4,6 +4,7 @@ import { HttpResponse } from "msw";
 
 import type { components } from "@/api/schema";
 import { audioPlayer } from "@/features/audio/audio-player";
+import { soundEffects } from "@/features/audio/sound-effects";
 import { defaultSettings, http } from "@/test/handlers";
 import { renderWithRouter } from "@/test/render";
 import { server } from "@/test/server";
@@ -75,6 +76,7 @@ async function render(findText: string | RegExp = "give up") {
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
 });
 
 describe("múltipla escolha", () => {
@@ -409,5 +411,103 @@ describe("reconhecimento", () => {
     });
     expect(grades[0]?.exercise).toBeUndefined();
     expect(CARD_ID).toBe(recognitionCard().card_id);
+  });
+});
+
+describe("efeitos sonoros", () => {
+  function serveSettings(sound_effects: boolean) {
+    let served = false;
+    server.use(
+      http.get("/api/v1/settings", ({ response }) => {
+        served = true;
+        return response(200).json({ ...defaultSettings(), sound_effects });
+      }),
+    );
+    return async () => {
+      await vi.waitFor(() => {
+        expect(served).toBe(true);
+      });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    };
+  }
+
+  it.each([
+    [0, "correct1"],
+    [1, "wrong"],
+  ])(
+    "escolher a opção com a certa em %i toca %s; a nota não toca",
+    async (correct_index, sound) => {
+      const settled = serveSettings(true);
+      const play = vi.spyOn(soundEffects, "play").mockImplementation(() => undefined);
+      serveSession(session(multipleChoiceCard()));
+      captureReveal(ok({ correct_index, suggested_rating: "good" }));
+      server.use(
+        http.post("/api/v1/cards/{card_id}/reviews", ({ response }) =>
+          response.untyped(
+            HttpResponse.json({
+              review_id: REVIEW_ID,
+              session: session(reviewCard({ version: 9 })),
+            }),
+          ),
+        ),
+      );
+      const { user } = await render();
+      await settled();
+
+      await user.click(screen.getByRole("button", { name: "desistir" }));
+      await screen.findByText("to stop doing something");
+      expect(play.mock.calls).toEqual([[sound]]);
+
+      await user.keyboard("3");
+      await screen.findByRole("button", { name: /Toque para ver o verso/ });
+      expect(play).toHaveBeenCalledOnce();
+    },
+  );
+
+  it("reconhecimento: silêncio ao revelar, toque ao dar a nota", async () => {
+    const settled = serveSettings(true);
+    const play = vi.spyOn(soundEffects, "play").mockImplementation(() => undefined);
+    serveSession(session(reviewCard()));
+    server.use(
+      http.post("/api/v1/cards/{card_id}/reviews", ({ response }) =>
+        response.untyped(
+          HttpResponse.json({ review_id: REVIEW_ID, session: session(reviewCard({ version: 9 })) }),
+        ),
+      ),
+    );
+    const { user } = await render();
+    await settled();
+
+    await user.keyboard(" ");
+    expect(play).not.toHaveBeenCalled();
+    await user.keyboard("1");
+    await screen.findByRole("button", { name: /Toque para ver o verso/ });
+    expect(play.mock.calls).toEqual([["graded"]]);
+  });
+
+  it("escuta não tem som ao mostrar a resposta", async () => {
+    const settled = serveSettings(true);
+    const play = vi.spyOn(soundEffects, "play").mockImplementation(() => undefined);
+    serveSession(session(listeningCard(NO_AUDIO)));
+    captureReveal(ok({}));
+    const { user } = await render("Ouça a frase");
+    await settled();
+
+    await user.keyboard(" ");
+    await screen.findByText("to stop doing something");
+    expect(play).not.toHaveBeenCalled();
+  });
+
+  it("desligado nas configurações não toca", async () => {
+    const settled = serveSettings(false);
+    const play = vi.spyOn(soundEffects, "play").mockImplementation(() => undefined);
+    serveSession(session(multipleChoiceCard()));
+    captureReveal(ok({ correct_index: 0 }));
+    const { user } = await render();
+    await settled();
+
+    await user.click(screen.getByRole("button", { name: "desistir" }));
+    await screen.findByText("to stop doing something");
+    expect(play).not.toHaveBeenCalled();
   });
 });

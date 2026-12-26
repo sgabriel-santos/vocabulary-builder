@@ -47,6 +47,7 @@ import { useReviewHotkeys } from "./useReviewHotkeys";
 import type { ReviewCard } from "./session-query";
 import { cn } from "@/lib/utils";
 import { useReviewSession } from "./useReviewSession";
+import { useReviewSounds } from "./useReviewSounds";
 
 function frontAudios(card: ReviewCard | null) {
   const exercise = card?.exercise;
@@ -64,6 +65,9 @@ function autoplayMode(card: ReviewCard | null, switched: boolean): AutoplayMode 
 }
 
 export function ReviewSession({ extend }: { extend: boolean }) {
+  const settings = $api.useQuery("get", "/api/v1/settings");
+  // Desligado até as configurações carregarem: quem desativou não ouve nem o primeiro som.
+  const sounds = useReviewSounds(settings.data?.sound_effects === true);
   const {
     session,
     card,
@@ -88,8 +92,13 @@ export function ReviewSession({ extend }: { extend: boolean }) {
     undo,
     suspend,
     graded,
-  } = useReviewSession(extend);
+  } = useReviewSession(extend, sounds);
   const [menuOpen, setMenuOpen] = useState(false);
+  // Comemorada uma vez por visita: desfazer e terminar de novo não repete, nem os extras.
+  const [goalState, setGoalState] = useState<"idle" | "open" | "celebrated">("idle");
+  if (goalState === "idle" && (session.data?.summary.goal.remaining ?? 0) > 0) {
+    setGoalState("open");
+  }
   const [helpOpen, setHelpOpen] = useState(false);
 
   const exercise = card?.exercise;
@@ -103,7 +112,6 @@ export function ReviewSession({ extend }: { extend: boolean }) {
     enabled: !menuOpen && !helpOpen,
   });
 
-  const settings = $api.useQuery("get", "/api/v1/settings");
   useAutoplay({
     cardKey,
     revealed: answered,
@@ -195,7 +203,14 @@ export function ReviewSession({ extend }: { extend: boolean }) {
   if (!card) {
     return (
       <FocusFrame progress={null} actions={undoButton} finished>
-        <SessionSummary summary={summary} />
+        <SessionSummary
+          summary={summary}
+          celebrate={goalState === "open" && summary.goal.remaining === 0}
+          onShown={(celebrated) => {
+            sounds.ended(celebrated);
+            if (celebrated) setGoalState("celebrated");
+          }}
+        />
       </FocusFrame>
     );
   }

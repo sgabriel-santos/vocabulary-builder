@@ -21,6 +21,7 @@ import { formatUsd, formatUsdPrecise } from "@/features/enrichment/format";
 import { SESSION_KEY } from "@/features/review/session-query";
 import { errorMessage, extractApiError, messageFor } from "@/features/terms/error-messages";
 import { invalidateTerms } from "@/features/terms/useTermMutations";
+import { cn } from "@/lib/utils";
 import { preventImeEnter } from "@/lib/ime";
 import { useIsDesktop } from "@/lib/useIsDesktop";
 
@@ -128,24 +129,39 @@ function NumberSetting({ id, label, help, error, onChange, ...input }: NumberSet
   );
 }
 
-function AutoplaySwitch({
+function AudioSwitch({
   id,
   label,
+  help,
   checked,
   onChange,
 }: {
   id: string;
   label: string;
+  help?: string;
   checked: boolean;
   onChange: (checked: boolean) => void;
 }) {
   const labelId = `${id}-label`;
+  const helpId = `${id}-help`;
   return (
-    <label className="flex min-h-11 items-center gap-3.5">
-      <span id={labelId} className="flex-1 text-[0.9375rem] font-semibold">
-        {label}
+    <label className={cn("flex min-h-11 items-center gap-3.5", help && "pt-1.5")}>
+      <span className="flex flex-1 flex-col gap-0.5">
+        <span id={labelId} className="text-[0.9375rem] font-semibold">
+          {label}
+        </span>
+        {help && (
+          <span id={helpId} className="text-muted-foreground text-[0.8125rem] leading-[1.4]">
+            {help}
+          </span>
+        )}
       </span>
-      <Switch aria-labelledby={labelId} checked={checked} onCheckedChange={onChange} />
+      <Switch
+        aria-labelledby={labelId}
+        aria-describedby={help ? helpId : undefined}
+        checked={checked}
+        onCheckedChange={onChange}
+      />
     </label>
   );
 }
@@ -304,6 +320,7 @@ function SettingsFields({ settings }: { settings: Settings }) {
           ...globalReview,
           autoplay_term: values.autoplayTerm,
           autoplay_sentence: values.autoplaySentence,
+          sound_effects: values.soundEffects,
         },
       },
       {
@@ -420,7 +437,7 @@ function SettingsFields({ settings }: { settings: Settings }) {
           <Section>
             <h2 className="font-heading text-lg font-bold">Áudio</h2>
             <div className="flex flex-col gap-1">
-              <AutoplaySwitch
+              <AudioSwitch
                 id="autoplay-term"
                 label="Tocar o termo ao abrir o cartão"
                 checked={values.autoplayTerm}
@@ -428,12 +445,21 @@ function SettingsFields({ settings }: { settings: Settings }) {
                   set("autoplayTerm", checked);
                 }}
               />
-              <AutoplaySwitch
+              <AudioSwitch
                 id="autoplay-sentence"
                 label="Tocar a frase ao abrir o cartão"
                 checked={values.autoplaySentence}
                 onChange={(checked) => {
                   set("autoplaySentence", checked);
+                }}
+              />
+              <AudioSwitch
+                id="sound-effects"
+                label="Efeitos sonoros"
+                help="Ao acertar, errar e bater a meta do dia."
+                checked={values.soundEffects}
+                onChange={(checked) => {
+                  set("soundEffects", checked);
                 }}
               />
             </div>

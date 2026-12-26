@@ -219,4 +219,29 @@ describe("useAutoplayAfterAnswer", () => {
     });
     expect(urls()).toEqual([]);
   });
+
+  it("espera o efeito sonoro terminar", async () => {
+    let finish: () => void = () => undefined;
+    const effect = new Promise<void>((resolve) => (finish = resolve));
+    const { urls } = setupAfter({ answered: true, effectDone: () => effect });
+    expect(urls()).toEqual([]);
+
+    finish();
+    await effect;
+    expect(urls()).toEqual(["/api/v1/audio/front"]);
+  });
+
+  it("trocar de cartão durante o efeito cancela a frase", async () => {
+    let finish: () => void = () => undefined;
+    const effect = new Promise<void>((resolve) => (finish = resolve));
+    const { urls, rerender, initialProps } = setupAfter({
+      answered: true,
+      effectDone: () => effect,
+    });
+    rerender({ ...initialProps, answered: false, cardKey: "card-2:1" });
+
+    finish();
+    await effect;
+    expect(urls()).toEqual([]);
+  });
 });

@@ -1679,6 +1679,8 @@ export interface components {
             autoplay_term: boolean;
             /** Autoplay Sentence */
             autoplay_sentence: boolean;
+            /** Sound Effects */
+            sound_effects: boolean;
         };
         /** SettingsUpdateRequest */
         SettingsUpdateRequest: {
@@ -1703,6 +1705,11 @@ export interface components {
              * @description Ausente mantém o valor salvo
              */
             autoplay_sentence?: boolean | null;
+            /**
+             * Sound Effects
+             * @description Ausente mantém o valor salvo
+             */
+            sound_effects?: boolean | null;
         };
         /** SpeechFormsBrief */
         SpeechFormsBrief: {

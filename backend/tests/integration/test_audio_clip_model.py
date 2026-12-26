@@ -117,7 +117,7 @@ async def test_call_log_accepts_speech_synthesis(db_session: AsyncSession) -> No
     assert (log.operation, log.input_characters, log.term_id) == ("synthesize_speech", 42, None)
 
 
-async def test_autoplay_settings_default_to_off(db_session: AsyncSession) -> None:
+async def test_audio_settings_defaults(db_session: AsyncSession) -> None:
     user = await _user(db_session)
     db_session.add(UserSettings(user_id=user.id))
     await db_session.flush()
@@ -126,3 +126,4 @@ async def test_autoplay_settings_default_to_off(db_session: AsyncSession) -> Non
     assert settings is not None
     await db_session.refresh(settings)
     assert (settings.autoplay_term, settings.autoplay_sentence) == (False, False)
+    assert settings.sound_effects is True

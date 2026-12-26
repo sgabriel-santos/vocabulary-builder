@@ -29,6 +29,7 @@ const SETTINGS: Settings = {
   leech_lapses: 5,
   autoplay_term: false,
   autoplay_sentence: false,
+  sound_effects: true,
 };
 
 function serveSettings(initial: Settings = SETTINGS) {
@@ -117,6 +118,7 @@ describe("SettingsForm", () => {
         leech_lapses: 5,
         autoplay_term: false,
         autoplay_sentence: false,
+        sound_effects: true,
       },
     ]);
     expect(screen.getByText("US$ 0,0032 de US$ 0,75")).toBeInTheDocument();
@@ -314,6 +316,20 @@ describe("SettingsForm", () => {
       expect(sent[0]).toMatchObject({ autoplay_term: false, autoplay_sentence: true });
       expect(screen.getByRole("switch", { name: "Tocar a frase ao abrir o cartão" })).toBeChecked();
     });
+  });
+
+  it("efeitos sonoros vêm ligados; desligar e salvar envia o campo", async () => {
+    const sent = serveSettings();
+    await renderWithRouter(<SettingsForm />);
+    const user = userEvent.setup();
+    const effects = await screen.findByRole("switch", { name: "Efeitos sonoros" });
+    expect(effects).toBeChecked();
+
+    await user.click(effects);
+    await user.click(screen.getByRole("button", { name: "Salvar" }));
+
+    expect(await screen.findByText("Configurações salvas.")).toBeInTheDocument();
+    expect(sent[0]).toMatchObject({ sound_effects: false });
   });
 
   describe("alterações não salvas", () => {

@@ -37,6 +37,7 @@ class SettingsResponse(BaseModel):
     leech_lapses: int
     autoplay_term: bool
     autoplay_sentence: bool
+    sound_effects: bool
 
 
 class SettingsUpdateRequest(BaseModel):
@@ -50,3 +51,4 @@ class SettingsUpdateRequest(BaseModel):
     leech_lapses: int
     autoplay_term: bool | None = Field(default=None, description="Ausente mantém o valor salvo")
     autoplay_sentence: bool | None = Field(default=None, description="Ausente mantém o valor salvo")
+    sound_effects: bool | None = Field(default=None, description="Ausente mantém o valor salvo")

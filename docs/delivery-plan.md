@@ -229,6 +229,10 @@ Prioridades definidas pelo usuário em 2026-12-23. Têm precedência sobre as Fa
 
 **Objetivo:** deixar o app pronto para outras pessoas testarem, só por convite.
 
+**Antes dos convites (decidido em 2026-12-26):** efeitos sonoros na revisão ([F-08](project-overview.md#f-08--tipos-de-exercício-progressão)), para melhorar a experiência. A F-22 fica para depois.
+
+**A rever depois de alguns dias de uso: identidade sonora.** Ao testar do início ao fim (2026-12-26), os sons e a comemoração agradaram, mas o conjunto ainda não é reconhecível como "o som do Nexo". Pontos de partida: um motivo curto próprio que se repita nos sons principais e na abertura do app, e ouvir de novo as opções descartadas com o uso real em mente.
+
 | Ordem | Item | Escopo |
 |---|---|---|
 | 1 | Correções de experiência | Tirar marcas como "(a)" que entregam a opção certa; tradução da frase junto da frase no verso do cartão; animação nos botões de áudio ao tocar; animações discretas na revisão (resposta, troca de cartão, verso e progresso) |

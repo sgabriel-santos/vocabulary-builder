@@ -12,6 +12,7 @@ export interface FormValues {
   review: ReviewInputs;
   autoplayTerm: boolean;
   autoplaySentence: boolean;
+  soundEffects: boolean;
 }
 
 export function formValues(settings: Settings): FormValues {
@@ -22,6 +23,7 @@ export function formValues(settings: Settings): FormValues {
     review: reviewInputs(settings),
     autoplayTerm: settings.autoplay_term,
     autoplaySentence: settings.autoplay_sentence,
+    soundEffects: settings.sound_effects,
   };
 }
 
@@ -32,6 +34,7 @@ export function isDirty(values: FormValues, saved: FormValues): boolean {
     values.limit !== saved.limit ||
     values.autoplayTerm !== saved.autoplayTerm ||
     values.autoplaySentence !== saved.autoplaySentence ||
+    values.soundEffects !== saved.soundEffects ||
     REVIEW_FIELDS.some(({ field }) => values.review[field] !== saved.review[field])
   );
 }
@@ -50,5 +53,6 @@ export function mergeSaved(current: FormValues, sent: FormValues, saved: FormVal
     review,
     autoplayTerm: pick(current.autoplayTerm, sent.autoplayTerm, saved.autoplayTerm),
     autoplaySentence: pick(current.autoplaySentence, sent.autoplaySentence, saved.autoplaySentence),
+    soundEffects: pick(current.soundEffects, sent.soundEffects, saved.soundEffects),
   };
 }

@@ -328,6 +328,20 @@ async def test_autoplay_is_isolated_per_user(
     assert (body["autoplay_term"], body["autoplay_sentence"]) == (False, False)
 
 
+async def test_sound_effects_are_on_by_default(auth_client: AsyncClient) -> None:
+    before = (await auth_client.get(SETTINGS)).json()
+    saved = (await auth_client.put(SETTINGS, json=VALID)).json()
+
+    assert (before["sound_effects"], saved["sound_effects"]) == (True, True)
+
+
+async def test_put_turns_sound_effects_off_and_keeps_it(auth_client: AsyncClient) -> None:
+    await auth_client.put(SETTINGS, json=VALID | {"sound_effects": False})
+    await auth_client.put(SETTINGS, json=VALID | {"interests": "music"})
+
+    assert (await auth_client.get(SETTINGS)).json()["sound_effects"] is False
+
+
 # --- Idioma (F-21: RF-007, RN-003) ---
 
 
