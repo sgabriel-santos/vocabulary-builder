@@ -232,7 +232,7 @@ Prioridades definidas pelo usuário em 2026-12-23. Têm precedência sobre as Fa
 | Ordem | Item | Escopo |
 |---|---|---|
 | 1 | Correções de experiência | Tirar marcas como "(a)" que entregam a opção certa; tradução da frase junto da frase no verso do cartão; animação nos botões de áudio ao tocar; animações discretas na revisão (resposta, troca de cartão, verso e progresso) |
-| 2 | Tradução das frases de contexto | **Implementada; falta o deploy.** O worker traduz em segundo plano, em etapa própria, as frases de contexto novas, as existentes e as editadas; a tradução aparece no verso do cartão e na aba Origem ([FRD](context-translation/frd-context-translation.md)) |
+| 2 | Tradução das frases de contexto | ✅ Concluída em 2026-12-25 (PR #45). O worker traduz em segundo plano, em etapa própria, as frases de contexto novas, as existentes e as editadas; a tradução aparece no verso do cartão e na aba Origem ([FRD](context-translation/frd-context-translation.md), [blueprint](context-translation/blueprint-context-translation.md)). Conferida em produção na aba Origem com frases antigas em inglês; o verso do cartão, a edição da frase e o coreano são conferidos no uso |
 | 3 | F-23 | Reportar problema no conteúdo durante a revisão |
 | 4 | Domínio Nexo | `nexo.gbs-software.com.br` no lugar do subdomínio atual, com redirecionamento. Antes da F-22, porque o login com o Google e o e-mail dependem do domínio. Os usuários entram de novo e reinstalam a PWA |
 | 5 | F-22 | Convites, Google, "esqueci minha senha", limites de custo, exclusão de conta, política de privacidade e termos |
