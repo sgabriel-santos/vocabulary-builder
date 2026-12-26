@@ -23,7 +23,7 @@ def _occurrence(sentence: str | None, minutes: int, text: str = "gave up") -> Oc
 
 
 def test_system_prompt_is_loaded_from_versioned_file() -> None:
-    assert prompt_version(Language.KO) == "enrich_term.v4.ko"
+    assert prompt_version(Language.KO) == "enrich_term.v5.ko"
     assert "occurrence_senses" in system_prompt(Language.EN)
     assert 'Each example sentence has "sense"' in system_prompt(Language.EN)
     assert "{language_name}" not in system_prompt(Language.EN)

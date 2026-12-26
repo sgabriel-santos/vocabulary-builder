@@ -1,9 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { GlobeIcon } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Flag } from "@/features/languages/Flag";
 import { languageName } from "@/features/languages/languages";
 import { languagesQueryOptions } from "@/features/languages/useLanguages";
 import { useIsDesktop } from "@/lib/useIsDesktop";
@@ -35,7 +35,17 @@ export function CaptureScreen({
         <div className="flex flex-col gap-1">
           <h1 className="font-heading text-[1.75rem] font-bold">Adicionar termo</h1>
           <p className="text-muted-foreground">
-            {language && `Vai para o curso de ${language}. `}Tem vários?{" "}
+            {language && (
+              <>
+                Vai para o curso de{" "}
+                <Flag
+                  language={languages.active}
+                  className="mx-0.5 inline-block h-3.5 w-5.25 align-[-2px]"
+                />{" "}
+                {language}.{" "}
+              </>
+            )}
+            Tem vários?{" "}
             <Link to="/import" className="text-primary font-semibold underline underline-offset-2">
               Importe uma lista
             </Link>
@@ -50,7 +60,7 @@ export function CaptureScreen({
           actions={
             language && (
               <span className="text-muted-foreground flex items-center gap-1.5 text-[0.8125rem]">
-                <GlobeIcon aria-hidden="true" className="size-4" />
+                <Flag language={languages.active} className="h-3.5 w-5.25" />
                 {language}
               </span>
             )

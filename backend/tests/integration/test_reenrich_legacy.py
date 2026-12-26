@@ -136,7 +136,7 @@ async def test_estimate_sums_users_and_is_unknown_without_average_cost(
 
 async def _language_scenario(db: AsyncSession, user: User) -> None:
     await _term(db, user, "먹다", language=Language.KO, prompt_version="enrich_term.v3.ko")
-    await _term(db, user, "질투", language=Language.KO, prompt_version="enrich_term.v4.ko")
+    await _term(db, user, "질투", language=Language.KO, prompt_version="enrich_term.v5.ko")
     await _term(
         db, user, "소중하다", language=Language.KO, prompt_version="enrich_term.v3.ko", edited=True
     )

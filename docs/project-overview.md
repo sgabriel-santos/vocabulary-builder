@@ -419,6 +419,13 @@ Permite avisar que uma frase, tradução ou opção não faz sentido.
 - Um toque durante a revisão, com confirmação; motivo e comentário opcionais.
 - Guarda uma **cópia do que estava na tela** (usuário, idioma, termo, sentido, frase, tipo de exercício, opções, versão do prompt), porque o conteúdo pode ser gerado de novo depois.
 - Avaliação manual no início; automatizar só se o volume pedir.
+- **Adiada em 2026-12-25** para depois da F-22, antes do primeiro convite. Decisões já tomadas com o usuário, a detalhar no FRD:
+  - um aviso por cartão, só na revisão, pelo menu ⋯, antes e depois da resposta; motivos: frase, tradução, sentido que não combina com a frase, opções ou resposta, áudio, outro;
+  - os motivos são os mesmos em qualquer cartão e a confirmação não mostra conteúdo, para não revelar a resposta ([ADR 0016](adr/0016-review-scheduling-and-session.md));
+  - o cartão segue normal: nota, agendamento e meta não mudam;
+  - só registra, sem refazer nem corrigir o conteúdo;
+  - termo excluído mantém o aviso; conta excluída apaga os avisos;
+  - a forma de consultar e encerrar os avisos (consulta pronta no runbook, CLI ou tela) fica para o FRD.
 - Casos que motivaram: "skin" como verbo na frase, com o sentido do substantivo ("casca"); "you owe me" em frase incoerente; "(a)" só na opção certa.
 
 ### F-24 — Captura escrevendo em português
@@ -1163,7 +1170,7 @@ Limiares configuráveis e a calibrar com uso real.
 
 Têm prioridade sobre as Fases 2 a 5, que ficam como catálogo. Escopo e ordem no [`delivery-plan.md`](delivery-plan.md#depois-do-mvp).
 
-- **Ciclo 1 — Beta fechado:** correções de experiência, F-23, domínio Nexo, F-22 e F-24.
+- **Ciclo 1 — Beta fechado:** correções e ajustes de experiência, domínio Nexo, F-22, F-23 e F-24.
 - **Ciclo 2 — Prática com conteúdo e produção:** histórias (F-15), diário em texto (F-18), YouTube (I-01), fala gravada (I-10) e conversação com IA (I-15).
 
 ### Fase 2 — Pronúncia

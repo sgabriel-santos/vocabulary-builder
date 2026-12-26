@@ -14,6 +14,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.db.models import Card, GapSentence, Term, TermDistractors, TermEnrichment
+from app.application.exercises.prompt import PromptKind, version_prefix
 from app.domain.enrichment import day_start_utc
 from app.domain.exercises import ExerciseConfig, MaterialStatus
 from app.domain.review import CardSkill
@@ -23,6 +24,7 @@ logger = structlog.get_logger(__name__)
 
 _PENDING = MaterialStatus.PENDING.value
 _GENERATING = MaterialStatus.GENERATING.value
+_READY = MaterialStatus.READY.value
 _FAILED = MaterialStatus.FAILED.value
 
 
@@ -73,6 +75,13 @@ async def _reconcile_distractors(
         TermDistractors.enrichment_revision != current_revision,
         TermDistractors.status != _GENERATING,
     )
+    # Só refaz o que voltaria a ser mostrado; fora do degrau 1, espera o cartão descer.
+    old_prompt = and_(
+        TermDistractors.status == _READY,
+        ~TermDistractors.prompt_version.startswith(
+            version_prefix(PromptKind.DISTRACTORS), autoescape=True
+        ),
+    )
 
     deleted = await db.execute(
         delete(TermDistractors).where(
@@ -82,7 +91,7 @@ async def _reconcile_distractors(
     )
     reopened_stale = await db.execute(
         update(TermDistractors)
-        .where(TermDistractors.term_id.in_(desired_ids), stale_not_generating)
+        .where(TermDistractors.term_id.in_(desired_ids), or_(stale_not_generating, old_prompt))
         .values(
             enrichment_revision=current_revision,
             status=_PENDING,

@@ -99,7 +99,7 @@ O objetivo é levar cada termo do reconhecimento passivo à produção ativa, de
 
 **RN-004 — Opção certa da múltipla escolha.** A opção certa é a tradução curta em pt-BR do sentido em destaque no verso (RN-002 da E3). Quando não há sentido em destaque (frase sem sentido associado ou frente só com o termo), vale o sentido mais frequente. As opções são sempre em pt-BR, em qualquer idioma e nível.
 
-**RN-005 — Qualidade dos distratores.** Os 3 distratores são traduções curtas em pt-BR, do mesmo tipo do termo (verbo para verbo, expressão para expressão), plausíveis para quem não conhece o termo e **erradas para todos os sentidos** do termo: nenhum pode ser sinônimo ou tradução de algum sentido do enriquecimento vigente. São os mesmos para todos os sentidos do termo e são reusados em todas as apresentações, enquanto o enriquecimento não mudar.
+**RN-005 — Qualidade dos distratores.** Os 3 distratores são traduções curtas em pt-BR, do mesmo tipo do termo (verbo para verbo, expressão para expressão), plausíveis para quem não conhece o termo e **erradas para todos os sentidos** do termo: nenhum pode ser sinônimo ou tradução de algum sentido do enriquecimento vigente. Pelo menos dois têm tamanho parecido com o da opção certa do primeiro sentido, para o tamanho não entregar a resposta (2026-12-25). São os mesmos para todos os sentidos do termo e são reusados em todas as apresentações, enquanto o enriquecimento e a versão do prompt não mudarem.
 
 **RN-006 — Frase de lacuna.** A frase de lacuna:
 - treina o sentido da próxima frase do rodízio da frente (RN-001 e RN-002 da E3) no momento da geração; sem sentido associado, o sentido mais frequente;

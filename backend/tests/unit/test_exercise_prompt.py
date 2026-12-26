@@ -44,6 +44,7 @@ def test_distractors_prompt_lists_all_senses_and_translations() -> None:
     assert "Term: give up (phrasal_verb)" in prompt.user
     assert "1. (phrasal verb) to stop trying — desistir" in prompt.user
     assert "2. (phrasal verb) to stop a habit — largar, parar de" in prompt.user
+    assert "Correct option: desistir (8 characters)" in prompt.user
     assert prompt.translations == ("desistir", "largar, parar de")
     assert prompt.term_text == "give up"
 
@@ -102,7 +103,7 @@ def test_language_section_and_version_follow_the_language() -> None:
     assert "## English specifics" in en and "Korean" not in en.split("## English")[1]
     assert "never in Korean and never romanized" in distractors_ko
     assert "{language_name}" not in ko + en + distractors_ko
-    assert prompt_version(PromptKind.DISTRACTORS, Language.EN) == "distractors.v1.en"
+    assert prompt_version(PromptKind.DISTRACTORS, Language.EN) == "distractors.v2.en"
     assert prompt_version(PromptKind.GAP_SENTENCE, Language.KO) == "gap_sentence.v1.ko"
 
 

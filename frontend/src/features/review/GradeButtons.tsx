@@ -41,7 +41,9 @@ export function GradeButtons({ intervals, disabled, suggested, onGrade }: GradeB
               "border-2",
               filled && "border-transparent",
               !filled && value === "again" && "text-danger-text hover:text-danger-text",
-              filled && value === "again" && "bg-destructive hover:bg-destructive/80 text-white",
+              filled &&
+                value === "again" &&
+                "bg-destructive hover:bg-destructive/80 text-white shadow-[0_3px_0_var(--destructive-strong)]",
             )}
             onClick={() => {
               onGrade(value);
