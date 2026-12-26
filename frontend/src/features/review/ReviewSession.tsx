@@ -37,6 +37,7 @@ import { MultipleChoiceFront } from "./exercises/MultipleChoiceFront";
 import { Kbd } from "./Kbd";
 import {
   GRADE_HELP_TITLE,
+  HINT_ERROR_MESSAGE,
   REVEAL_ANSWER,
   REVEAL_ERROR_MESSAGE,
   SAVE_ERROR_MESSAGE,
@@ -77,7 +78,7 @@ export function ReviewSession({ extend }: { extend: boolean }) {
     recognition,
     exerciseReveal,
     chosenIndex,
-    revealFailed,
+    failedAction,
     reveal,
     choose,
     switchToRecognition,
@@ -215,9 +216,13 @@ export function ReviewSession({ extend }: { extend: boolean }) {
     );
   }
 
-  const errorMessage = (saveFailed || revealFailed) && (
+  const errorMessage = (saveFailed || failedAction) && (
     <p role="alert" className="text-danger-text text-sm">
-      {saveFailed ? SAVE_ERROR_MESSAGE : REVEAL_ERROR_MESSAGE}
+      {saveFailed
+        ? SAVE_ERROR_MESSAGE
+        : failedAction === "hint"
+          ? HINT_ERROR_MESSAGE
+          : REVEAL_ERROR_MESSAGE}
     </p>
   );
 

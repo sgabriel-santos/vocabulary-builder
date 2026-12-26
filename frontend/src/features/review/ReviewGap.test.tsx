@@ -121,6 +121,63 @@ describe("lacuna", () => {
     });
   });
 
+  function failHint(failures: number, fail: () => Response) {
+    let calls = 0;
+    server.use(
+      http.post("/api/v1/cards/{card_id}/exercise/hint", ({ response }) => {
+        calls += 1;
+        if (calls <= failures) return response.untyped(fail());
+        return response(200).json({ hints: ["g___", "u_"] });
+      }),
+    );
+    return () => calls;
+  }
+
+  it.each([
+    ["rede", () => HttpResponse.error()],
+    ["servidor", () => new HttpResponse(null, { status: 502 })],
+  ])("dica: falha passageira de %s é repetida sem mostrar erro", async (_, fail) => {
+    setup(gapCard(2));
+    const calls = failHint(1, fail);
+    const user = await render();
+
+    await user.click(screen.getByRole("button", { name: "Dica" }));
+
+    expect(await screen.findByText("g___", undefined, { timeout: 3000 })).toBeVisible();
+    expect(calls()).toBe(2);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("dica: falha que continua mostra a mensagem própria, mantém o texto e permite repetir", async () => {
+    setup(gapCard(2));
+    const calls = failHint(2, () => HttpResponse.error());
+    const user = await render();
+
+    await user.type(screen.getByLabelText("Lacuna 1"), "ga");
+    await user.click(screen.getByRole("button", { name: "Dica" }));
+
+    expect(await screen.findByRole("alert", undefined, { timeout: 3000 })).toHaveTextContent(
+      "Não foi possível carregar a dica. Tente de novo.",
+    );
+    expect(calls()).toBe(2);
+    expect(screen.getByLabelText("Lacuna 1")).toHaveValue("ga");
+
+    await user.click(screen.getByRole("button", { name: "Dica" }));
+    expect(await screen.findByText("g___")).toBeVisible();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("dica: resposta 4xx não é repetida", async () => {
+    setup(gapCard(2));
+    const calls = failHint(1, () => new HttpResponse(null, { status: 422 }));
+    const user = await render();
+
+    await user.click(screen.getByRole("button", { name: "Dica" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível carregar a dica.");
+    expect(calls()).toBe(1);
+  });
+
   it("close_form mostra a forma esperada", async () => {
     setup(gapCard(1), {
       result: "close_form",
