@@ -48,6 +48,27 @@ def test_distractors_invalid(raw: str) -> None:
         check_d(raw)
 
 
+def test_distractors_much_shorter_than_the_correct_option_are_rejected() -> None:
+    translations = ["ter condições financeiras ou tempo para algo, bancar"]
+
+    with pytest.raises(ExerciseValidationError, match="length gives the answer away"):
+        validate_distractors(
+            dist("imaginar", "completar", "agradecer"),
+            term_text="afford",
+            translations=translations,
+        )
+
+    options = ["encontrar uma solução para um problema", "pedir ajuda a alguém de confiança"]
+    assert validate_distractors(
+        dist(*options, "agradecer"), term_text="afford", translations=translations
+    ) == [*options, "agradecer"]
+
+
+def test_distractors_much_longer_than_the_correct_option_are_rejected() -> None:
+    with pytest.raises(ExerciseValidationError, match="length gives the answer away"):
+        check_d(dist("vontade de rir sem parar", "medo de falar em público", "raiva"))
+
+
 def gap(
     sentence: str = "Don't give it up now",
     parts: list[str] | None = None,

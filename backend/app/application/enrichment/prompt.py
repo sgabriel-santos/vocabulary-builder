@@ -14,7 +14,7 @@ _LANGUAGE_NAMES = {Language.EN: "English", Language.KO: "Korean"}
 
 
 def prompt_version(language: Language) -> str:
-    return f"enrich_term.v4.{language.value}"
+    return f"enrich_term.v5.{language.value}"
 
 
 @dataclass(frozen=True)
@@ -36,8 +36,8 @@ class EnrichmentPrompt:
 
 @cache
 def system_prompt(language: Language) -> str:
-    base = (_PROMPTS_DIR / "enrich_term_v4.md").read_text(encoding="utf-8")
-    section = (_PROMPTS_DIR / f"enrich_term_v4.{language.value}.md").read_text(encoding="utf-8")
+    base = (_PROMPTS_DIR / "enrich_term_v5.md").read_text(encoding="utf-8")
+    section = (_PROMPTS_DIR / f"enrich_term_v5.{language.value}.md").read_text(encoding="utf-8")
     return base.replace("{language_name}", _LANGUAGE_NAMES[language]) + "\n" + section
 
 

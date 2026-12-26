@@ -156,6 +156,31 @@ async def test_stale_ready_distractors_are_reopened_when_wanted(db_session: Asyn
     )
 
 
+async def test_distractors_of_an_old_prompt_are_reopened_only_in_tier1(
+    db_session: AsyncSession,
+) -> None:
+    user = await _user(db_session)
+    versions = {"old": "distractors.v1.en", "current": "distractors.v2.en"}
+    for text, version in versions.items():
+        term = await _term(db_session, user, text)
+        await make_card(db_session, term)
+        await make_term_distractors(db_session, term, prompt_version=version)
+    waiting = await _term(db_session, user, "waiting")
+    await make_card_in_tier(db_session, waiting, 3)
+    await make_term_distractors(db_session, waiting, prompt_version="distractors.v1.en")
+
+    await _run(db_session)
+
+    rows = await db_session.execute(
+        select(Term.text, TermDistractors.status).join(Term, Term.id == TermDistractors.term_id)
+    )
+    assert {text: status for text, status in rows} == {
+        "old": "pending",
+        "current": "ready",
+        "waiting": "ready",
+    }
+
+
 async def test_stale_distractors_are_deleted_when_not_wanted(db_session: AsyncSession) -> None:
     user = await _user(db_session)
     term = await _term(db_session, user)

@@ -19,7 +19,7 @@ You receive a {language_name} term the learner saved (a word, idiom, collocation
 - "part_of_speech": for example "verb", "noun", "adjective", "idiom".
 - "definition": simple {language_name}, with vocabulary suited to the learner's CEFR level. Do not use the term itself in its definition.
 - "definition_pt": the same definition in simple Brazilian Portuguese. Do not use the term itself in it.
-- "translation_pt": a short Brazilian Portuguese translation of that sense.
+- "translation_pt": a short Brazilian Portuguese translation of that sense: the words a Brazilian would say in its place, 1 to 4 words per alternative. Never a description of the meaning, which belongs in "definition_pt" (for "procrastinate": "adiar, enrolar", not "deixar para depois algo que precisa ser feito"). When there is no direct equivalent, use the closest short expression.
 
 ## Occurrence senses
 

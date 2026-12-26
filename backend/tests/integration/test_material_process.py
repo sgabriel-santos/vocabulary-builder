@@ -174,7 +174,7 @@ async def test_valid_distractors_become_ready(db_session: AsyncSession) -> None:
     assert reloaded is not None
     assert reloaded.status == "ready"
     assert reloaded.options == ["inveja", "vergonha", "raiva"]
-    assert (reloaded.model, reloaded.prompt_version) == ("fake-model", "distractors.v1.en")
+    assert (reloaded.model, reloaded.prompt_version) == ("fake-model", "distractors.v2.en")
     assert reloaded.processing_id is None and reloaded.ready_at == NOW
     (log,) = await _logs(db_session)
     assert (log.operation, log.term_id, log.processing_outcome) == (

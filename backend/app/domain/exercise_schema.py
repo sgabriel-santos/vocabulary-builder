@@ -13,7 +13,9 @@ from app.domain.exercises import (
     GAP_ANSWER_MAX,
     GAP_PARTS_MAX,
     GAP_PARTS_MIN,
+    length_gives_away,
     normalize_answer,
+    short_translation,
 )
 from app.domain.languages import Language
 from app.domain.llm_schema import format_validation_errors, simplify_json_schema
@@ -95,6 +97,13 @@ def validate_distractors(raw: str, *, term_text: str, translations: Sequence[str
             raise ExerciseValidationError(
                 f"distractor {item!r} is a translation or the term itself"
             )
+    # Referência: o primeiro sentido, que é o da opção certa quando nenhum está em destaque.
+    correct = short_translation(translations[0]) if translations else ""
+    if correct and length_gives_away(correct, items):
+        raise ExerciseValidationError(
+            f"the length gives the answer away: the correct option {correct!r} has "
+            f"{len(correct)} characters; write distractors of about that length"
+        )
     return items
 
 

@@ -189,7 +189,7 @@ async def test_success_stores_enrichment_and_logs_the_call(
     assert (enrichment.provider, enrichment.model, enrichment.prompt_version) == (
         "fake",
         "fake-model",
-        "enrich_term.v4.en",
+        "enrich_term.v5.en",
     )
     assert enrichment.payload["senses"][1]["translation_pt"] == "largar"
     assert "example_sentences" not in enrichment.payload
@@ -841,7 +841,7 @@ async def test_korean_term_is_processed_with_the_korean_schema(
     assert "## Korean" in llm.calls[0].system
     enrichment = await _enrichment(db_session, term.id)
     assert enrichment is not None
-    assert enrichment.prompt_version == "enrich_term.v4.ko"
+    assert enrichment.prompt_version == "enrich_term.v5.ko"
     assert enrichment.payload["romanization"] == "meokda"
     assert enrichment.payload["speech_forms"]["polite"] == "먹어요"
     assert "ipa_us" not in enrichment.payload

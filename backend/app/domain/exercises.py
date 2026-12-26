@@ -13,6 +13,9 @@ from app.domain.terms import collapse_ws, nfc, unify_quotes
 
 DISTRACTOR_COUNT = 3
 OPTION_COUNT = 4
+# Diferença de tamanho aceita entre a opção certa e uma errada: o maior dos dois.
+OPTION_LENGTH_SLACK = 6
+OPTION_LENGTH_RATIO = 0.4
 GAP_PARTS_MIN, GAP_PARTS_MAX = 1, 3
 GAP_ANSWER_MAX = 100
 TYPO_MIN_LETTERS = 4
@@ -117,6 +120,12 @@ def shuffled_options(correct: str, distractors: Sequence[str], seed: str) -> tup
     options = [correct, *distractors]
     random.Random(seed).shuffle(options)  # noqa: S311 - embaralhar é determinístico por semente
     return options, options.index(correct)
+
+
+def length_gives_away(correct: str, distractors: Sequence[str]) -> bool:
+    """A certa se destaca pelo tamanho quando menos de duas erradas têm tamanho parecido."""
+    tolerance = max(OPTION_LENGTH_SLACK, round(len(correct) * OPTION_LENGTH_RATIO))
+    return sum(abs(len(d) - len(correct)) <= tolerance for d in distractors) < 2
 
 
 def suggest_choice(is_correct: bool, steps: bool) -> Rating:

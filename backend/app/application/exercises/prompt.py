@@ -6,18 +6,20 @@ from enum import StrEnum
 from functools import cache
 from pathlib import Path
 
-from app.domain.exercises import PREVIOUS_GAP_SENTENCES
+from app.domain.exercises import PREVIOUS_GAP_SENTENCES, correct_option
 from app.domain.languages import Language
 from app.domain.review import AiSentenceSource, OccurrenceSource, SenseContent, select_front
 
 _PROMPTS_DIR = Path(__file__).parent / "prompts"
 _LANGUAGE_NAMES = {Language.EN: "English", Language.KO: "Korean"}
-_VERSION = "v1"
 
 
 class PromptKind(StrEnum):
     DISTRACTORS = "distractors"
     GAP_SENTENCE = "gap_sentence"
+
+
+_VERSIONS = {PromptKind.DISTRACTORS: "v2", PromptKind.GAP_SENTENCE: "v1"}
 
 
 @dataclass(frozen=True)
@@ -45,15 +47,19 @@ class GapPrompt:
 
 
 def prompt_version(kind: PromptKind, language: Language) -> str:
-    return f"{kind.value}.{_VERSION}.{language.value}"
+    return f"{version_prefix(kind)}{language.value}"
+
+
+def version_prefix(kind: PromptKind) -> str:
+    """Parte da versão comum a todos os idiomas."""
+    return f"{kind.value}.{_VERSIONS[kind]}."
 
 
 @cache
 def system_prompt(kind: PromptKind, language: Language) -> str:
-    base = (_PROMPTS_DIR / f"{kind.value}_{_VERSION}.md").read_text(encoding="utf-8")
-    section = (_PROMPTS_DIR / f"{kind.value}_{_VERSION}.{language.value}.md").read_text(
-        encoding="utf-8"
-    )
+    name = f"{kind.value}_{_VERSIONS[kind]}"
+    base = (_PROMPTS_DIR / f"{name}.md").read_text(encoding="utf-8")
+    section = (_PROMPTS_DIR / f"{name}.{language.value}.md").read_text(encoding="utf-8")
     return base.replace("{language_name}", _LANGUAGE_NAMES[language]) + section
 
 
@@ -85,9 +91,11 @@ def build_distractors_prompt(
     term_type: str | None,
     senses: Sequence[SenseContent],
 ) -> DistractorsPrompt:
+    correct = correct_option(senses, None)
     lines = [
         f"Language: {_LANGUAGE_NAMES[language]}",
         _term_line(term_text, term_type),
+        f"Correct option: {correct} ({len(correct)} characters)",
         "Senses (do not use any of these meanings or their synonyms):",
         *(_sense_line(i, s) for i, s in enumerate(senses, start=1)),
     ]
