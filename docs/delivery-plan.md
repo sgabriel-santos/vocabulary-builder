@@ -237,22 +237,19 @@ Prioridades definidas pelo usuário em 2026-12-23. Têm precedência sobre as Fa
 |---|---|---|
 | 1 | Correções de experiência | Tirar marcas como "(a)" que entregam a opção certa; tradução da frase junto da frase no verso do cartão; animação nos botões de áudio ao tocar; animações discretas na revisão (resposta, troca de cartão, verso e progresso) |
 | 2 | Tradução das frases de contexto | ✅ Concluída em 2026-12-25 (PR #45). O worker traduz em segundo plano, em etapa própria, as frases de contexto novas, as existentes e as editadas; a tradução aparece no verso do cartão e na aba Origem ([FRD](context-translation/frd-context-translation.md), [blueprint](context-translation/blueprint-context-translation.md)). Conferida em produção na aba Origem com frases antigas em inglês; o verso do cartão, a edição da frase e o coreano são conferidos no uso |
-| 3 | Ajustes de experiência | Bandeira no seletor de idioma e na tela Adicionar; sombra do botão Again sugerido; opção certa da múltipla escolha que se entregava pelo tamanho. **Pendente:** [colocações nas frases de exemplo](#colocações-nas-frases-de-exemplo-pendente) |
+| 3 | Ajustes de experiência | Bandeira no seletor de idioma e na tela Adicionar; sombra do botão Again sugerido; opção certa da múltipla escolha que se entregava pelo tamanho. ✅ Concluído em 2026-12-26; [colocações nas frases](#colocações-nas-frases-de-exemplo-descartado) testadas e descartadas |
 | 4 | Domínio Nexo | `nexo.gbs-software.com.br` no lugar do subdomínio atual, com redirecionamento. Antes da F-22, porque o login com o Google e o e-mail dependem do domínio. Os usuários entram de novo e reinstalam a PWA |
 | 5 | F-22 | Convites, Google, "esqueci minha senha", limites de custo, exclusão de conta, política de privacidade e termos |
 | 6 | F-23 | Reportar problema no conteúdo durante a revisão. Adiada em 2026-12-25 para depois da F-22, antes do primeiro convite: com dois usuários, o ganho agora é pequeno. Escopo já discutido no [overview](project-overview.md#f-23--reportar-problema-no-conteúdo) |
 | 7 | F-24 | Captura escrevendo em português |
 
-#### Colocações nas frases de exemplo (pendente)
+#### Colocações nas frases de exemplo (descartado)
 
-Registrado em 2026-12-25; a testar antes de decidir. As colocações do enriquecimento não têm relação com as frases, e só as frases entram na revisão: em "freaking", nenhuma das 4 colocações aparece nas frases vistas, e "freaking out" é de outro termo (*freak out*).
+Testado em 2026-12-26 e deixado de fora: o prompt atual (`enrich_term.v5`) foi mantido. A ideia era ligar as colocações do enriquecimento às frases de exemplo e exigir uma situação concreta em cada frase.
 
-- Só colocações do termo num dos sentidos listados; a lista continua na tela, como referência.
-- Cerca de metade das frases usa uma colocação, cada uma diferente; as outras ficam livres.
-- Toda frase tem uma situação concreta (quem, onde ou por quê), para não ficar genérica: "I waited forty minutes for the bus and it was freaking cold", não "It's freaking cold today".
-- Colocação não vira cartão; quem quiser estudar uma a adiciona como termo.
-- **Teste primeiro:** gerar a versão atual e a nova para cerca de 6 termos (com *freaking*, *afford* e alguns em coreano), só no ambiente local, e comparar as frases lado a lado com o usuário. O mesmo teste confere a tradução curta (`enrich_term.v5`) e os distratores (`distractors.v2`).
-- Depois do teste, decidir se os termos existentes são reprocessados, com a quantidade e o custo estimado.
+- **Teste:** 9 termos (5 em inglês, 4 em coreano), duas amostras por versão, com o Gemini no ambiente local.
+- **Resultado:** ganho pequeno. O prompt atual já usa colocações nas frases com frequência; o novo deu um pouco mais de contexto em alguns termos, e "freaking out" continuou na lista de *freaking* apesar da regra contra isso.
+- **Prompts em produção conferidos:** a tradução curta (`enrich_term.v5`) funciona, e os 18 conjuntos de distratores (`distractors.v2`) passaram na validação de primeira. Ressalvas: alguns distratores são fáceis de eliminar pelo sentido e 2 dos 54 saíram sem acento; rever só se incomodar no uso.
 
 **Operação, em paralelo:**
 - **Deploy:** a conexão SSH do GitHub Actions à VPS expira às vezes na porta 22, antes da autenticação (PRs #29, #39, #40 e #41); repetir o job resolve. Causa a confirmar na VPS (suspeita: bloqueio de IPs).

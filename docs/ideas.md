@@ -24,6 +24,8 @@ Caderno de ideias que surgiram durante o desenvolvimento e que **ainda não faze
 | [I-14](#i-14--descoberta-de-palavras-frequentes) | Descoberta de palavras frequentes | Em incubação (antiga E6) |
 | [I-15](#i-15--conversação-com-a-ia) | Conversação com a IA | Em incubação (ciclo 2) |
 | [I-16](#i-16--monitoramento-de-uso-e-custo) | Monitoramento de uso e custo | Em incubação (importante a partir do beta) |
+| [I-17](#i-17--lembretes-por-notificação-no-celular) | Lembretes por notificação no celular | Em incubação (a discutir em 2026-12-26) |
+| [I-18](#i-18--compartilhar-resultados-nas-redes-sociais) | Compartilhar resultados nas redes sociais | Em incubação (a discutir em 2026-12-26) |
 
 ---
 
@@ -445,3 +447,48 @@ O operador acompanha quanto cada usuário gasta e quais funcionalidades são usa
 - Excluir a conta apaga também os registros de custo (`ON DELETE CASCADE`); decidir na F-22 se o gasto anônimo é mantido.
 - Mostrar números, não conteúdo: diário, frases e gravações não aparecem no monitoramento. Informar a coleta na política de privacidade.
 - Alerta quando o gasto do dia passar de um valor.
+
+## I-17 — Lembretes por notificação no celular
+
+**Registrada em:** 2026-12-25 · **Status:** em incubação
+
+### Ideia
+
+Enviar notificações no celular para lembrar o usuário de usar o app.
+
+### O que já existe
+
+- O app é uma PWA com service worker, e os usuários atuais usam Android.
+- Os cartões a revisar, a meta do dia e a ofensiva já são calculados no servidor.
+- Lembretes ficaram fora do escopo da [repaginação](redesign/frd-redesign.md).
+
+### Para discutir ao retomar
+
+- **Quando avisar:** horário fixo escolhido pelo usuário, só com cartões a revisar ou só com a ofensiva em risco; não avisar quem já estudou no dia.
+- **Quantidade:** no máximo um por dia, para não virar incômodo, e como desligar.
+- **Permissão:** em que momento pedir, já que uma recusa é difícil de reverter.
+- **Texto:** o que dizer e se muda conforme a situação.
+- **Vários idiomas:** um aviso só ou um por curso.
+- **Técnica:** verificar o suporte atual a notificações push em PWA (Android e iPhone), quem dispara no horário (o worker) e o fuso do usuário. Exige ADR.
+- **Domínio Nexo:** a permissão e a inscrição valem por endereço; ativar antes da troca de domínio obrigaria a pedir de novo.
+
+## I-18 — Compartilhar resultados nas redes sociais
+
+**Registrada em:** 2026-12-25 · **Status:** em incubação
+
+### Ideia
+
+Compartilhar o resultado do fim da revisão nas redes sociais e ter um botão de compartilhar também na ofensiva. Outros apps usam essa estratégia para gerar engajamento nas redes.
+
+### O que já existe
+
+- O fim da sessão mostra a % de acertos; a tela da ofensiva mostra dias seguidos, recorde e total estudado.
+
+### Para discutir ao retomar
+
+- **Formato:** imagem pronta com a identidade do Nexo, texto com link ou os dois; proporção para stories e para feed.
+- **Conteúdo:** quais números aparecem e se o usuário escolhe. Nenhum dado pessoal nem frase sem ele ver antes.
+- **Onde e quando:** fim da revisão, ofensiva e marcos (ex.: 7, 30 e 100 dias).
+- **Para onde leva:** o beta é só por convite (F-22); decidir o que vê quem chega pelo link.
+- **Técnica:** verificar o suporte atual ao compartilhamento nativo do navegador com imagem e a alternativa no desktop (baixar ou copiar).
+- **Marca:** Nexo ainda é nome provisório; o que for publicado fica nas redes. Mockup aprovado antes de implementar.
