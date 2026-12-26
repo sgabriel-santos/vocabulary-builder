@@ -11,6 +11,7 @@ from sqlalchemy import (
     String,
     false,
     func,
+    true,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -67,6 +68,7 @@ class UserSettings(Base):
     )
     autoplay_term: Mapped[bool] = mapped_column(server_default=false())
     autoplay_sentence: Mapped[bool] = mapped_column(server_default=false())
+    sound_effects: Mapped[bool] = mapped_column(server_default=true())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )

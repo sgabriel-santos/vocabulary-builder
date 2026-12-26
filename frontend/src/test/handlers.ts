@@ -60,6 +60,7 @@ export function defaultSettings() {
     leech_lapses: 5,
     autoplay_term: false,
     autoplay_sentence: false,
+    sound_effects: true,
   };
 }
 

@@ -24,6 +24,14 @@ import {
   SESSION_KEY,
 } from "./session-query";
 import { useSuspendCard } from "./useCardMutations";
+import type { ReviewSounds } from "./useReviewSounds";
+
+const GAP_OUTCOME = {
+  correct: "correct",
+  close_form: "correct",
+  close_typo: "close",
+  wrong: "wrong",
+} as const;
 
 /** Fase do cartão atual: `front` até responder, `answered` com o verso e a nota à mostra. */
 interface CardState {
@@ -41,7 +49,7 @@ interface CardState {
  * (próximo cartão sem nova consulta; a contagem da navegação acompanha). O desfazer vale só
  * para a última nota e vive só no cliente: recarregar a tela o perde (RF-009).
  */
-export function useReviewSession(extend: boolean) {
+export function useReviewSession(extend: boolean, sounds?: ReviewSounds) {
   const queryClient = useQueryClient();
   const options = reviewSessionQueryOptions(extend);
   const session = useQuery(options);
@@ -73,7 +81,13 @@ export function useReviewSession(extend: boolean) {
   }
 
   const grade = $api.useMutation("post", "/api/v1/cards/{card_id}/reviews", {
-    onSuccess: (data) => {
+    onSuccess: (data, { body }) => {
+      const presented = body.exercise?.presented;
+      sounds?.graded({
+        corrected:
+          (presented === "multiple_choice" || presented === "gap") && !body.exercise?.switched,
+        last: data.session.card === null,
+      });
       replaceSession(data.session);
       setState(null);
       setLastReviewId(data.review_id);
@@ -151,6 +165,7 @@ export function useReviewSession(extend: boolean) {
     if (!t || busy || answered || exercise?.type !== "multiple_choice") return;
     update({ chosenIndex: index });
     actions.reveal(t, { kind: "choice", choice_index: index }, (data) => {
+      sounds?.answered(data.correct_index === index ? "correct" : "wrong");
       update({ answered: true, reveal: data, chosenIndex: index });
     });
   }
@@ -175,6 +190,7 @@ export function useReviewSession(extend: boolean) {
         hint_used: current?.hints != null,
       },
       (data) => {
+        if (data.result) sounds?.answered(GAP_OUTCOME[data.result]);
         update({ answered: true, reveal: data, gapParts: parts });
       },
     );

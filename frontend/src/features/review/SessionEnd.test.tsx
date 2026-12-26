@@ -2,8 +2,9 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 
+import { soundEffects } from "@/features/audio/sound-effects";
 import { progressQueryOptions } from "@/features/progress/queries";
-import { emptyProgress, http } from "@/test/handlers";
+import { defaultSettings, emptyProgress, http } from "@/test/handlers";
 import { renderWithRouter } from "@/test/render";
 import { server } from "@/test/server";
 
@@ -11,6 +12,8 @@ import { ReviewSession } from "./ReviewSession";
 import { reviewCard, session } from "./test-data";
 
 type Body = ReturnType<typeof session>;
+
+const REVIEW_ID = "55555555-5555-4555-8555-555555555555";
 
 function serve(body: Body) {
   server.use(http.get("/api/v1/review/session", ({ response }) => response(200).json(body)));
@@ -186,5 +189,65 @@ describe("Revisar sem cartão ao abrir", () => {
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Continuar revisando · 18" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Parar por hoje" })).toHaveAttribute("href", "/");
+  });
+});
+
+describe("som do fim da sessão", () => {
+  const OPEN_GOAL = { done: 13, total: 14, remaining: 1, beyond: 0 };
+  const MET_GOAL = { done: 14, total: 14, remaining: 0, beyond: 0 };
+
+  async function visit(goal: typeof OPEN_GOAL) {
+    const play = vi.spyOn(soundEffects, "play").mockImplementation(() => undefined);
+    let settings = false;
+    let current: Body = session(reviewCard(), { goal });
+    server.use(
+      http.get("/api/v1/settings", ({ response }) => {
+        settings = true;
+        return response(200).json(defaultSettings());
+      }),
+      http.get("/api/v1/review/session", ({ response }) => response(200).json(current)),
+      http.post("/api/v1/cards/{card_id}/reviews", ({ response }) => {
+        current = session(null, { goal: MET_GOAL });
+        return response.untyped(HttpResponse.json({ review_id: REVIEW_ID, session: current }));
+      }),
+      http.post("/api/v1/reviews/{review_id}/undo", ({ response }) => {
+        current = session(reviewCard({ version: 9 }), { goal });
+        return response(200).json(current);
+      }),
+    );
+    await open();
+    await screen.findByRole("group", { name: "Ações do cartão" });
+    await vi.waitFor(() => {
+      expect(settings).toBe(true);
+    });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const user = userEvent.setup();
+    const grade = async () => {
+      await user.keyboard(" ");
+      await user.keyboard("3");
+      await screen.findByRole("link", { name: "Voltar ao início" });
+    };
+    return { played: () => play.mock.calls.map(([effect]) => effect), user, grade };
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("bater a meta toca só a comemoração; desfazer e terminar de novo não a repete", async () => {
+    const { played, user, grade } = await visit(OPEN_GOAL);
+    await grade();
+    expect(played()).toEqual(["goal"]);
+
+    await user.click(screen.getByRole("button", { name: "Desfazer" }));
+    await screen.findByRole("group", { name: "Ações do cartão" });
+    await grade();
+    expect(played()).toEqual(["goal", "finish"]);
+  });
+
+  it("nos extras, com a meta já batida, toca o som curto", async () => {
+    const { played, grade } = await visit(MET_GOAL);
+    await grade();
+    expect(played()).toEqual(["finish"]);
   });
 });

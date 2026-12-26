@@ -4,6 +4,7 @@ import { HttpResponse } from "msw";
 
 import type { components } from "@/api/schema";
 import { audioPlayer } from "@/features/audio/audio-player";
+import { soundEffects } from "@/features/audio/sound-effects";
 import { defaultSettings, http } from "@/test/handlers";
 import { renderWithRouter } from "@/test/render";
 import { server } from "@/test/server";
@@ -154,6 +155,24 @@ describe("lacuna", () => {
       rating: "again",
       exercise: { presented: "gap", parts: ["x", "y"], hint_used: false },
     });
+  });
+
+  it.each([
+    ["correct", "correct1"],
+    ["close_form", "correct1"],
+    ["close_typo", "close"],
+    ["wrong", "wrong"],
+  ] as const)("resultado %s toca %s", async (result, sound) => {
+    setup(gapCard(1), { result, expected_parts: ["gave up"], suggested_rating: "good" });
+    const play = vi.spyOn(soundEffects, "play").mockImplementation(() => undefined);
+    const user = await render();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    await user.type(screen.getByLabelText("Lacuna 1"), "gave up{Enter}");
+    await screen.findByRole("status");
+
+    expect(play.mock.calls).toEqual([[sound]]);
+    play.mockRestore();
   });
 
   it("áudio só depois do envio, com autoplay_sentence ligado", async () => {

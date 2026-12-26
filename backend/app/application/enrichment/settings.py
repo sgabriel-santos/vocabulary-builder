@@ -22,18 +22,23 @@ async def get_settings(db: AsyncSession, user_id: uuid.UUID) -> ValidatedSetting
 
 
 @dataclass(frozen=True)
-class AutoplaySettings:
-    """RF-010 da E4: desligadas por padrão."""
+class AudioSettings:
+    """Reprodução automática desligada por padrão (RF-010 da E4); efeitos sonoros, ligados."""
 
-    term: bool = False
-    sentence: bool = False
+    autoplay_term: bool = False
+    autoplay_sentence: bool = False
+    sound_effects: bool = True
 
 
-async def get_autoplay_settings(db: AsyncSession, user_id: uuid.UUID) -> AutoplaySettings:
+async def get_audio_settings(db: AsyncSession, user_id: uuid.UUID) -> AudioSettings:
     row = await db.scalar(select(UserSettings).where(UserSettings.user_id == user_id))
     if row is None:
-        return AutoplaySettings()
-    return AutoplaySettings(term=row.autoplay_term, sentence=row.autoplay_sentence)
+        return AudioSettings()
+    return AudioSettings(
+        autoplay_term=row.autoplay_term,
+        autoplay_sentence=row.autoplay_sentence,
+        sound_effects=row.sound_effects,
+    )
 
 
 async def update_settings(
@@ -47,12 +52,13 @@ async def update_settings(
     *,
     autoplay_term: bool | None = None,
     autoplay_sentence: bool | None = None,
+    sound_effects: bool | None = None,
 ) -> None:
     """Globais e linha do idioma na mesma transação (§4.2).
 
     Não reprocessa termos nem altera cartões: valem dali em diante (RN-015 da E2 e da E3).
 
-    Autoplay `None` mantém o valor salvo (ou o padrão, na primeira gravação).
+    Opção de áudio `None` mantém o valor salvo (ou o padrão, na primeira gravação).
     """
     values: dict[str, object] = {
         "interests": settings.interests,
@@ -67,6 +73,8 @@ async def update_settings(
         values["autoplay_term"] = autoplay_term
     if autoplay_sentence is not None:
         values["autoplay_sentence"] = autoplay_sentence
+    if sound_effects is not None:
+        values["sound_effects"] = sound_effects
     await db.execute(
         update(UserLanguage)
         .where(UserLanguage.user_id == user_id, UserLanguage.language == language.value)

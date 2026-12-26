@@ -1,4 +1,4 @@
-"""Configurações do usuário com o gasto de hoje e o custo médio (RF-017, RF-018) e o autoplay."""
+"""Configurações do usuário com o gasto de hoje e o custo médio (RF-017, RF-018) e o áudio."""
 
 import uuid
 from dataclasses import dataclass
@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.enrichment.budget import avg_cost_per_term, spent_today
 from app.application.enrichment.settings import (
-    get_autoplay_settings,
+    get_audio_settings,
     get_settings,
     update_settings,
 )
@@ -51,12 +51,13 @@ class SettingsView:
     leech_lapses: int
     autoplay_term: bool
     autoplay_sentence: bool
+    sound_effects: bool
 
 
 async def get_settings_view(db: AsyncSession, user_id: uuid.UUID, now: datetime) -> SettingsView:
     settings = await get_settings(db, user_id)
     review = await get_global_review_settings(db, user_id)
-    autoplay = await get_autoplay_settings(db, user_id)
+    audio = await get_audio_settings(db, user_id)
     active = await get_active_language(db, user_id)
     values = await language_settings(db, user_id, active)
     return SettingsView(
@@ -74,8 +75,9 @@ async def get_settings_view(db: AsyncSession, user_id: uuid.UUID, now: datetime)
         desired_retention=review.desired_retention,
         mastered_stability_days=review.mastered_stability_days,
         leech_lapses=review.leech_lapses,
-        autoplay_term=autoplay.term,
-        autoplay_sentence=autoplay.sentence,
+        autoplay_term=audio.autoplay_term,
+        autoplay_sentence=audio.autoplay_sentence,
+        sound_effects=audio.sound_effects,
     )
 
 
@@ -95,6 +97,7 @@ async def save_settings(
     leech_lapses: int,
     autoplay_term: bool | None = None,
     autoplay_sentence: bool | None = None,
+    sound_effects: bool | None = None,
 ) -> SettingsView:
     code = parse_language(language)
     validated = validate_settings(interests=interests, daily_cost_limit_usd=daily_cost_limit_usd)
@@ -118,5 +121,6 @@ async def save_settings(
         now,
         autoplay_term=autoplay_term,
         autoplay_sentence=autoplay_sentence,
+        sound_effects=sound_effects,
     )
     return await get_settings_view(db, user_id, now)

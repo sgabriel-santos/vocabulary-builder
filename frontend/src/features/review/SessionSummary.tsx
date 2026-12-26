@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { TrophyIcon } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 
 import type { components } from "@/api/schema";
 import { FlameIcon } from "@/components/icons";
@@ -12,6 +13,7 @@ import { cn } from "@/lib/utils";
 
 import { ContinueButton } from "./ContinueButton";
 import { cards, tomorrowCards } from "./forecast";
+import { animateSessionEnd } from "./session-end-animation";
 
 type Summary = components["schemas"]["SessionSummarySchema"];
 
@@ -19,6 +21,7 @@ function Stat({ value, label, accent }: { value: string; label: string; accent?:
   return (
     <li className="bg-card flex-1 rounded-lg border px-1.5 py-3 lg:rounded-xl lg:px-2 lg:py-4.5">
       <span
+        data-end="number"
         className={cn(
           "font-heading block text-2xl leading-tight font-bold lg:text-[2.125rem]",
           accent && "text-success-text",
@@ -61,17 +64,51 @@ function Headline() {
 }
 
 /** Fim da sessão (RF-010): o que foi feito hoje, os acertos e a previsão de amanhã. */
-export function SessionSummary({ summary }: { summary: Summary }) {
+export function SessionSummary({
+  summary,
+  celebrate = false,
+  onShown,
+}: {
+  summary: Summary;
+  /** A meta foi batida nesta visita e ainda não foi comemorada. Só o valor da montagem conta. */
+  celebrate?: boolean;
+  onShown?: (celebrated: boolean) => void;
+}) {
+  const root = useRef<HTMLDivElement>(null);
+  const [celebrated] = useState(celebrate);
+  const shown = useRef(false);
+
+  useEffect(() => {
+    if (!shown.current) {
+      shown.current = true;
+      onShown?.(celebrated);
+    }
+  }, [celebrated, onShown]);
+  useEffect(
+    () => (root.current ? animateSessionEnd(root.current, celebrated) : undefined),
+    [celebrated],
+  );
+
   const { done_reviews, done_new, answers_today, correct_today, goal } = summary;
   const tomorrow = `amanhã: ~${String(tomorrowCards(summary))}`;
 
   return (
-    <div className="mx-auto flex w-full max-w-140 flex-col items-center gap-4.5 pb-14 text-center lg:gap-6 lg:pb-0">
+    <div
+      ref={root}
+      className="mx-auto flex w-full max-w-140 flex-col items-center gap-4.5 pb-14 text-center lg:gap-6 lg:pb-0"
+    >
       <span
         aria-hidden="true"
+        data-end="badge"
         className="bg-streak-soft text-streak relative flex size-33 items-center justify-center rounded-full"
       >
-        <FlameIcon className="size-19 fill-[#ffb199]" strokeWidth={1.8} />
+        <span
+          data-end="ring"
+          className="border-coral absolute inset-0 rounded-full border-4 opacity-0"
+        />
+        <span data-end="flame" className="origin-[50%_90%]">
+          <FlameIcon className="size-19 fill-[#ffb199]" strokeWidth={1.8} />
+        </span>
         <span className="bg-coral absolute top-2 right-0.5 size-3 rounded-full" />
         <span className="bg-primary absolute bottom-3.5 -left-1 size-2.25 rounded-full" />
         <span className="bg-highlight absolute top-7.5 left-1 size-1.75 rotate-20 rounded-[2px]" />
@@ -91,6 +128,7 @@ export function SessionSummary({ summary }: { summary: Summary }) {
       <div className="bg-card flex w-full items-center gap-3 rounded-xl border px-4 py-3.5 text-left">
         <span
           aria-hidden="true"
+          data-end="trophy"
           className="bg-success-soft text-success-text flex size-10 shrink-0 items-center justify-center rounded-[0.75rem]"
         >
           <TrophyIcon className="size-5.5" />

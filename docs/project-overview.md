@@ -207,6 +207,15 @@ Regra de progressão (proposta inicial, ajustável): o tipo de exercício aprese
 - Sem material pronto, o cartão cai no reconhecimento; um botão troca qualquer exercício para o reconhecimento, sem penalidade. A nota sugerida vem destacada e pode ser trocada.
 - Distratores e frases de lacuna são gerados **antes, pelo worker**, só para os cartões no degrau certo; a resposta fica no servidor até o usuário responder. Limiares em `EXERCISE_TIER2_DAYS` e `EXERCISE_TIER3_DAYS`.
 
+**Efeitos sonoros (2026-12-26)**, em marimba suave com um sino nos finais:
+
+- **Acerto, erro e "quase"** só na múltipla escolha e na lacuna, que têm correção automática. Escuta e reconhecimento são autoavaliação: têm um toque curto ao dar a nota, **igual para as quatro**, para não premiar a nota alta nem punir o Again. Assim, cada cartão tem um som só.
+- O tom sobe até o 3º acerto seguido e fica nele; errar ou quase acertar recomeça a sequência.
+- **Fim da sessão normal:** a meta é a própria fila do dia, então terminar é batê-la. Toca a comemoração, com animação em sincronia: os números sobem do zero, o foguinho salta, confete e troféu. Uma vez por visita: desfazer e terminar de novo não a repete.
+- **Fim dos extras** ("Continuar revisando"), com a meta já comemorada: um som mais curto, e só os números sobem. Com "reduzir movimento" no aparelho, a tela já aparece pronta.
+- Os efeitos têm canal próprio: não interrompem a pronúncia, tocam mais baixo se ela estiver tocando, e a reprodução automática espera o efeito terminar.
+- Ligados por padrão em todas as contas; a chave "Efeitos sonoros" fica em Configurações, no bloco Áudio.
+
 ### F-09 — Prática de pronúncia com avaliação por IA
 
 - O usuário vê uma palavra ou frase e grava sua fala pelo microfone.
@@ -743,6 +752,7 @@ erDiagram
   - **Implementado na E2** como tabela `user_settings` (1:1, colunas): `cefr_level` (padrão B1), `interests` (texto livre), `daily_cost_limit_usd` (padrão 0,50). Os demais itens entram como colunas nas entregas que os usarem.
   - **E3** acrescentou `desired_retention` (padrão 0,90; 0,80 a 0,97), `new_cards_per_day` (10; 0 a 50), `reviews_per_day` (100; 10 a 500), `mastered_stability_days` (60; 14 a 365) e `leech_lapses` (5; 2 a 20). Retenção vale para agendamentos futuros, limites na próxima montagem da sessão e limiares reclassificam na hora.
   - **E4** acrescentou `autoplay_term` e `autoplay_sentence` (reprodução automática na revisão, desligadas por padrão). As chamadas ao TTS entram em `provider_call_logs` com `operation = synthesize_speech` e `input_characters`.
+  - **Efeitos sonoros** (F-08) acrescentaram `sound_effects`, ligada por padrão.
 
 **UserLanguage** (F-21) — idioma em estudo, uma linha por idioma do usuário (tabela `user_languages`, PK `user_id, language`).
 - `language` (`en`, `ko`), `cefr_level` (padrão A1 ao adicionar), `new_cards_per_day` (10), `reviews_per_day` (100), `active` (no máximo um por usuário, por índice único parcial; pelo menos um, garantido pela migração e pela CLI), `created_at`, `updated_at`.

@@ -4,6 +4,7 @@ import type { components } from "@/api/schema";
 
 import { type AudioPlayer, audioPlayer } from "./audio-player";
 import { audioUrl } from "./audio-url";
+import { soundEffects } from "./sound-effects";
 
 type AudioRef = components["schemas"]["AudioRefOut"];
 
@@ -26,10 +27,31 @@ interface AutoplayOptions {
   /** `undefined` enquanto as configurações carregam. */
   settings: AutoplaySettings | undefined;
   player?: AudioPlayer;
+  effectDone?: () => Promise<void> | null;
 }
 
 // Eventos que contam como gesto do usuário para liberar mídia nos navegadores.
 const UNLOCK_EVENTS = ["touchend", "click", "keydown"] as const;
+
+/** Chama `callback` no primeiro gesto; devolve a limpeza. */
+export function onFirstGesture(callback: () => void): () => void {
+  function handle() {
+    remove();
+    callback();
+  }
+  function remove() {
+    for (const type of UNLOCK_EVENTS) window.removeEventListener(type, handle, true);
+  }
+  for (const type of UNLOCK_EVENTS) window.addEventListener(type, handle, true);
+  return remove;
+}
+
+/** A voz espera o efeito sonoro em andamento, para um não cobrir o outro. */
+function afterEffect(play: () => void, effectDone: () => Promise<void> | null) {
+  const pending = effectDone();
+  if (pending) void pending.then(play);
+  else play();
+}
 
 function readyUrl(audio: AudioRef | null | undefined): string | undefined {
   if (audio?.status !== "ready" || audio.clip_id === null) return undefined;
@@ -49,6 +71,7 @@ export function useAutoplay({
   front,
   settings,
   player = audioPlayer,
+  effectDone = soundEffects.whenDone,
 }: AutoplayOptions) {
   const settingsLoaded = settings !== undefined;
   const wantsAutoplay =
@@ -57,15 +80,9 @@ export function useAutoplay({
   // Libera o elemento de áudio no primeiro gesto, para o autoplay dos cartões seguintes (iOS).
   useEffect(() => {
     if (!wantsAutoplay) return;
-    function handle() {
+    return onFirstGesture(() => {
       player.unlock();
-      remove();
-    }
-    function remove() {
-      for (const type of UNLOCK_EVENTS) window.removeEventListener(type, handle, true);
-    }
-    for (const type of UNLOCK_EVENTS) window.addEventListener(type, handle, true);
-    return remove;
+    });
   }, [wantsAutoplay, player]);
 
   // Lê o estado atual sem que mudanças nele (revelar, recarregar configurações) toquem de novo.
@@ -85,7 +102,11 @@ export function useAutoplay({
         },
       });
     };
-    playAt(0);
+    if (queue.length === 0) return;
+    afterEffect(() => {
+      // Durante a espera o usuário pode ter tocado um áudio: não interrompe.
+      if (!isCancelled() && player.getNowPlaying() === null) playAt(0);
+    }, effectDone);
   });
 
   useEffect(() => {
@@ -104,6 +125,7 @@ interface AutoplayAfterAnswerOptions {
   audio: AudioRef | null | undefined;
   settings: AutoplaySettings | undefined;
   player?: AudioPlayer;
+  effectDone?: () => Promise<void> | null;
 }
 
 /** RF-011: ao responder a lacuna, toca a frase completa (uma vez por cartão), se `autoplay_sentence`. */
@@ -113,15 +135,26 @@ export function useAutoplayAfterAnswer({
   audio,
   settings,
   player = audioPlayer,
+  effectDone = soundEffects.whenDone,
 }: AutoplayAfterAnswerOptions) {
   const playedFor = useRef<string | null>(null);
+  const shownKey = useRef<string | null>(null);
   const url = readyUrl(audio);
   const enabled = settings?.autoplay_sentence === true;
+
+  useEffect(() => {
+    shownKey.current = cardKey;
+    return () => {
+      shownKey.current = null;
+    };
+  }, [cardKey]);
 
   useEffect(() => {
     if (cardKey === null || !answered || !enabled || url === undefined) return;
     if (playedFor.current === cardKey) return;
     playedFor.current = cardKey;
-    void player.play(url);
-  }, [cardKey, answered, enabled, url, player]);
+    afterEffect(() => {
+      if (shownKey.current === cardKey && player.getNowPlaying() === null) void player.play(url);
+    }, effectDone);
+  }, [cardKey, answered, enabled, url, player, effectDone]);
 }

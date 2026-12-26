@@ -46,5 +46,6 @@ async def save(
         leech_lapses=body.leech_lapses,
         autoplay_term=body.autoplay_term,
         autoplay_sentence=body.autoplay_sentence,
+        sound_effects=body.sound_effects,
     )
     return SettingsResponse.model_validate(view, from_attributes=True)
