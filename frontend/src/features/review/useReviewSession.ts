@@ -297,7 +297,8 @@ export function useReviewSession(extend: boolean, sounds?: ReviewSounds) {
     chosenIndex: current?.chosenIndex ?? null,
     hints: current?.hints ?? null,
     gapParts: current?.gapParts ?? null,
-    revealFailed: cardKey !== null && actions.failedKey === cardKey,
+    failedAction:
+      cardKey !== null && actions.failed?.cardKey === cardKey ? actions.failed.action : null,
     reveal,
     choose,
     switchToRecognition,

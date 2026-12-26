@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { $api } from "@/api/client";
+import { $api, ApiError } from "@/api/client";
 import { extractApiError } from "@/features/terms/error-messages";
 
 import { DELETED_MESSAGE, EXERCISE_STALE_MESSAGE, STALE_MESSAGE } from "../labels";
@@ -12,6 +12,15 @@ export type RevealInput =
   | { kind: "listening" }
   | { kind: "switch" }
   | { kind: "gap"; gap_sentence_id: string; parts: string[]; hint_used: boolean };
+
+const HINT_RETRY_DELAY_MS = 1000;
+
+/** Rede ou servidor: uma resposta 4xx não muda com nova tentativa. */
+function isTransient(error: unknown): boolean {
+  return !(error instanceof ApiError) || error.status >= 500;
+}
+
+type Action = "reveal" | "hint";
 
 interface Target {
   cardId: string;
@@ -25,10 +34,13 @@ interface Target {
  */
 export function useExerciseActions(refetch: () => void) {
   const mutation = $api.useMutation("post", "/api/v1/cards/{card_id}/exercise/reveal");
-  const hintMutation = $api.useMutation("post", "/api/v1/cards/{card_id}/exercise/hint");
-  const [failedKey, setFailedKey] = useState<string | null>(null);
+  const hintMutation = $api.useMutation("post", "/api/v1/cards/{card_id}/exercise/hint", {
+    retry: (failureCount, error) => failureCount < 1 && isTransient(error),
+    retryDelay: HINT_RETRY_DELAY_MS,
+  });
+  const [failed, setFailed] = useState<{ cardKey: string; action: Action } | null>(null);
 
-  function handleError(target: Target) {
+  function handleError(target: Target, action: Action) {
     return (error: unknown) => {
       const code = extractApiError(error)?.code;
       if (code === "card_stale" || code === "exercise_stale" || code === "card_not_found") {
@@ -41,21 +53,21 @@ export function useExerciseActions(refetch: () => void) {
         );
         refetch();
       } else {
-        setFailedKey(target.cardKey);
+        setFailed({ cardKey: target.cardKey, action });
       }
     };
   }
 
   function reveal(target: Target, input: RevealInput, onSuccess: (data: ExerciseReveal) => void) {
-    setFailedKey(null);
+    setFailed(null);
     mutation.mutate(
       { params: { path: { card_id: target.cardId } }, body: { ...input, version: target.version } },
-      { onSuccess, onError: handleError(target) },
+      { onSuccess, onError: handleError(target, "reveal") },
     );
   }
 
   function hint(target: Target, gapSentenceId: string, onSuccess: (hints: string[]) => void) {
-    setFailedKey(null);
+    setFailed(null);
     hintMutation.mutate(
       {
         params: { path: { card_id: target.cardId } },
@@ -65,10 +77,10 @@ export function useExerciseActions(refetch: () => void) {
         onSuccess: (data) => {
           onSuccess(data.hints);
         },
-        onError: handleError(target),
+        onError: handleError(target, "hint"),
       },
     );
   }
 
-  return { reveal, hint, pending: mutation.isPending || hintMutation.isPending, failedKey };
+  return { reveal, hint, pending: mutation.isPending || hintMutation.isPending, failed };
 }

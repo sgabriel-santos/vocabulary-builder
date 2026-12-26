@@ -47,6 +47,7 @@ export const MC_WRONG = "Resposta errada. A certa está marcada.";
 export const SUGGESTED_LABEL = "sugerida";
 export const EXERCISE_STALE_MESSAGE = "O cartão mudou. Carregando de novo.";
 export const REVEAL_ERROR_MESSAGE = "Não foi possível conferir a resposta. Tente de novo.";
+export const HINT_ERROR_MESSAGE = "Não foi possível carregar a dica. Tente de novo.";
 export const GAP_HINT = "Dica";
 export const GAP_SUBMIT = "Enviar";
 export const GAP_CORRECT = "Certo!";
