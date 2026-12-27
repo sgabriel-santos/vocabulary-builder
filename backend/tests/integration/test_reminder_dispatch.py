@@ -5,6 +5,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import pytest
 import pytest_asyncio
@@ -25,10 +26,12 @@ from app.application.progress.record import record_activity, release_activity
 from app.application.reminders import dispatch
 from app.application.reminders.dispatch import ReminderDispatcher, claim_slot
 from app.application.reminders.state import load_account_state
+from app.application.time_zone import report_time_zone
 from app.domain.enrichment import BUSINESS_TZ
 from app.domain.languages import Language
 from app.domain.push import PushOutcome, PushResult
 from app.domain.reminders import NoticeKind, ReminderSchedule, Slot
+from app.domain.time_zones import DeviceKind
 from tests.factories import (
     make_card,
     make_card_in_tier,
@@ -706,6 +709,44 @@ async def test_repeated_day_does_not_repeat_the_streak_notice(
 
     assert len(sender.sent) == 1
     assert [row.kind for row in await _slots(db_session, account.user)] == ["streak"]
+
+
+@pytest.mark.parametrize(("reported", "sent"), [("America/Sao_Paulo", 1), ("America/Bahia", 0)])
+async def test_first_report_of_brasilia_keeps_the_reminder_of_the_day(
+    db_session: AsyncSession,
+    dispatcher: ReminderDispatcher,
+    sender: FakePushSender,
+    clock: FakeClock,
+    reported: str,
+    sent: int,
+) -> None:
+    """Sair de nulo para Brasília não é troca; a Bahia tem a mesma hora, mas é outra região."""
+    account = await _make_account(db_session)
+    clock.advance(timedelta(minutes=5))
+
+    await report_time_zone(
+        db_session, account.user.id, clock.now(), reported=reported, device=DeviceKind.PHONE
+    )
+    await dispatcher.tick()
+
+    assert len(sender.sent) == sent
+
+
+async def test_first_term_and_activation_days_follow_the_account_zone(
+    db_session: AsyncSession,
+) -> None:
+    account = await _make_account(db_session, with_term=False)
+    # 0h30 em Brasília; em Manaus ainda é o dia anterior.
+    await make_term(db_session, account.user, "give up", created_at=_at(0, 30))
+
+    days = {}
+    for zone in (BUSINESS_TZ, ZoneInfo(MANAUS)):
+        prefs = ReminderSchedule(time(19), _at(0, 30), _at(0, 30), zone, None)
+        state = await load_account_state(db_session, account.user.id, prefs, _at(12))
+        days[zone.key] = (state.first_term_day, state.activated_day)
+
+    yesterday = TODAY - timedelta(days=1)
+    assert days == {BUSINESS_TZ.key: (TODAY, TODAY), MANAUS: (yesterday, yesterday)}
 
 
 async def test_day_already_studied_ahead_is_not_notified(

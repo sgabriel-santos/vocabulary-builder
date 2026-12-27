@@ -95,6 +95,25 @@ async def test_undo_after_switching_zones_releases_the_day_of_the_grade(
     assert await _days(db_session, user) == [(other_day, 1)]
 
 
+async def test_westward_switch_brings_back_the_counters_of_the_repeated_day(
+    auth_client: AsyncClient, db_session: AsyncSession, user: User, fake_clock: FakeClock
+) -> None:
+    a, b, c = [await _card(db_session, user, text, **_due(NOW)) for text in ("a", "b", "c")]
+    fake_clock.advance(-90 * MIN)  # 23:00 do dia 10 em Brasília
+    await _grade(auth_client, a.id, 1)
+    fake_clock.advance(70 * MIN)  # 00:10 do dia 11
+    await _grade(auth_client, b.id, 1)
+    await _grade(auth_client, c.id, 1)
+    assert await _done_today(auth_client) == 2
+
+    fake_clock.advance(20 * MIN)
+    await _move(db_session, user, MANAUS)
+
+    assert await _done_today(auth_client) == 1
+    fake_clock.advance(31 * MIN)  # 00:01 do dia 11 em Manaus
+    assert await _done_today(auth_client) == 2
+
+
 async def test_progress_turns_at_local_midnight(
     auth_client: AsyncClient, db_session: AsyncSession, user: User, fake_clock: FakeClock
 ) -> None:
