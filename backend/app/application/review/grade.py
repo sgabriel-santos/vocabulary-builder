@@ -40,7 +40,14 @@ from app.domain.exercises import (
     suggest_choice,
 )
 from app.domain.languages import Language
-from app.domain.review import ExerciseType, Rating, RatingSource, apply_grade, goal_queue_ids
+from app.domain.review import (
+    ExerciseType,
+    Rating,
+    RatingSource,
+    apply_grade,
+    business_date,
+    goal_queue_ids,
+)
 from app.ports.scheduler import Scheduler
 
 logger = structlog.get_logger(__name__)
@@ -128,6 +135,7 @@ async def grade_card(
         duration_ms=duration_ms,
         was_new=before.is_new,
         reviewed_at=now,
+        study_day=business_date(now),
         state_before=before.to_snapshot(),
         state_after=after.to_snapshot(),
         card_version_after=card.version,

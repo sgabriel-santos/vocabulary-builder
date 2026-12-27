@@ -40,7 +40,7 @@ from app.domain.exercises import ExerciseConfig, MaterialStatus
 from app.domain.languages import Language
 from app.domain.practice import SentenceEvaluation
 from app.domain.reminders import DEFAULT_REMINDER_TIME, NoticeKind, Slot
-from app.domain.review import ExerciseType, Phase, Rating, RatingSource
+from app.domain.review import ExerciseType, Phase, Rating, RatingSource, business_date
 from app.domain.terms import TermOrigin, display_text, normalize_term
 from tests.fakes.llm import enrichment_response, korean_enrichment_response
 
@@ -322,6 +322,7 @@ async def make_review_log(
         "duration_ms": 4000,
         "was_new": was_new,
         "reviewed_at": at,
+        "study_day": business_date(at),
         "state_before": snapshot,
         "state_after": snapshot,
         "card_version_after": card.version,
