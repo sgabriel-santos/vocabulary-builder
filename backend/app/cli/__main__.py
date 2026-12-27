@@ -5,18 +5,22 @@
 - reenrich-legacy [--language ko] [--dry-run]: enfileira os termos enriquecidos com um prompt
   antigo: sem idioma, os do prompt v1 (RF-019 da E3); com idioma, só os daquele idioma fora da
   versão atual do prompt (FRD da F-21, §12).
+- generate-vapid-keys --out <arquivo>: grava a chave privada do Web Push e imprime a pública.
 """
 
 import argparse
 import asyncio
 import getpass
+import os
 import sys
+from pathlib import Path
 
 from sqlalchemy import select
 
 from app.adapters.clock import SystemClock
 from app.adapters.db.engine import build_engine, build_sessionmaker
 from app.adapters.db.models import User
+from app.adapters.push.web_push import generate_vapid_keys
 from app.adapters.security.argon2_hasher import Argon2PasswordHasher
 from app.application.auth.create_user import create_user
 from app.application.auth.errors import InvalidUserInput, UserAlreadyExists
@@ -105,6 +109,23 @@ def cmd_reenrich_legacy(settings: Settings, *, dry_run: bool, language: Language
     return 0
 
 
+def cmd_generate_vapid_keys(out: Path) -> int:
+    private_key, public_key = generate_vapid_keys()
+    try:
+        # `O_EXCL`: trocar a chave invalida todos os aparelhos registrados.
+        descriptor = os.open(out, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except FileExistsError:
+        print(f"O arquivo {out} já existe; nada foi gravado.", file=sys.stderr)
+        return 1
+    except OSError as exc:
+        print(f"Não foi possível gravar {out}: {exc}", file=sys.stderr)
+        return 1
+    with os.fdopen(descriptor, "w") as file:
+        file.write(private_key)
+    print(f"VAPID_PUBLIC_KEY={public_key}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -123,8 +144,12 @@ def main(argv: list[str] | None = None) -> int:
     reenrich.add_argument(
         "--dry-run", action="store_true", help="só mostra a quantidade e o custo estimado"
     )
+    vapid = sub.add_parser("generate-vapid-keys", help="gera o par de chaves do Web Push")
+    vapid.add_argument("--out", type=Path, required=True, help="arquivo da chave privada (novo)")
     args = parser.parse_args(argv)
 
+    if args.command == "generate-vapid-keys":
+        return cmd_generate_vapid_keys(args.out)
     settings = get_settings()
     if args.command == "create-user":
         return cmd_create_user(settings, args.email)

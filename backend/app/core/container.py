@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.clock import SystemClock
 from app.adapters.llm.gemini import GeminiProvider
+from app.adapters.push.web_push import WebPushSender
 from app.adapters.scheduling.fsrs_scheduler import FsrsScheduler
 from app.adapters.security.argon2_hasher import Argon2PasswordHasher
 from app.adapters.storage.filesystem import FilesystemAudioStorage
@@ -27,6 +28,7 @@ from app.ports.audio_storage import AudioStorage
 from app.ports.clock import Clock
 from app.ports.llm import LLMProvider
 from app.ports.password_hasher import PasswordHasher
+from app.ports.push import PushSender
 from app.ports.scheduler import Scheduler
 from app.ports.tts import TTSProvider
 
@@ -156,4 +158,16 @@ def _practice_tts(credentials_file: Path | None, timeout_seconds: float) -> Goog
     return GoogleCloudTTS(
         credentials_file=credentials_file,
         timeout_seconds=timeout_seconds,
+    )
+
+
+def get_push_sender(settings: Settings) -> PushSender | None:
+    """None sem o par de chaves; quem envia confere se as duas combinam."""
+    if settings.vapid_private_key is None or settings.vapid_public_key is None:
+        return None
+    return WebPushSender(
+        private_key=settings.vapid_private_key.get_secret_value(),
+        subject=f"https://{settings.app_domain}",
+        clock=get_clock(),
+        timeout_seconds=settings.push_timeout_seconds,
     )

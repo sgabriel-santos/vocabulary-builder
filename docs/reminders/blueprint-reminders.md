@@ -512,6 +512,8 @@ Para testar no celular antes do deploy: chaves de desenvolvimento no `.env`; `ju
 - **Aceite:** RN-014 e RN-015 no nível do envio; §4.2; nenhum dado do aparelho em log.
 - **Testes:** unit, com `httpx.MockTransport` e um par de chaves gerado no teste — cabeçalhos; o corpo decifrado é o JSON enviado; assinatura válida com `aud` e `sub`; cada linha da tabela de resultados; `Retry-After` em segundos, em data e inválido; redirecionamento não seguido; validação do registro (http, IP, porta, domínio parecido como `fcm.googleapis.com.evil.com`, chaves curtas); logs capturados sem endpoint; CLI recusa sobrescrever e não imprime a privada; configuração vazia vira `None`.
 
+> **Ajuste na implementação (sessão 2):** `PushTarget`, `PushOutcome` e `PushResult` ficam em `domain/push.py`, com `repr` sem os dados do aparelho. O adapter baixa o logger do `httpx` para `WARNING`, porque em `INFO` ele registra a URL inteira (o endereço do aparelho). Se a assinatura VAPID falhar, o resultado é `REJECTED` (nada sai e o aparelho não é apagado).
+
 #### T-004 — Estado da conta e envio
 - **O que:** `application/reminders/{state,dispatch}.py` (§6.5); `goal_remaining` extraída.
 - **Dependências:** T-001, T-002, T-003. **Complexidade:** Alta.
@@ -525,6 +527,8 @@ Para testar no celular antes do deploy: chaves de desenvolvimento no `.env`; `ju
   - 410 apaga só aquele aparelho; dois aparelhos, um aceito e um recusado, repete só o segundo;
   - conta sem aparelho grava a linha e não envia; erro numa conta não impede as outras;
   - idioma ativo coreano sem termos, com inglês em uso: genérico, em coreano.
+
+> **Ajuste na implementação (sessão 2):** falha ao enviar para um aparelho (ou numa nova tentativa) é registrada como `reminder_send_failed`, só com o tipo do erro, sem traceback (os parâmetros do SQL levariam o endereço ao log), e não impede os demais aparelhos. `reminder_failed`, com traceback, fica para a decisão e a reserva.
 
 #### T-005 — Tarefa do worker e produção
 - **O que:** `workers/reminders.py`, montagem em `__main__.py`, secret `vapid_private_key` no serviço `worker` do `compose.prod.yaml`, `.env.example`.
