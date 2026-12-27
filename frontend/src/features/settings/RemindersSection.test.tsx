@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { delay } from "msw";
 
@@ -181,6 +181,38 @@ describe("RemindersSection", () => {
     expect(push.notification.requestPermission).toHaveBeenCalledTimes(1);
     expect(sent[0]).toMatchObject({ reminders_enabled: true });
     expect(await toggle()).toBeChecked();
+  });
+
+  it("o pedido abre no toque, sem esperar o salvamento, e não o segura", async () => {
+    const push = installFakePush();
+    push.notification.requestPermission.mockReturnValue(new Promise(() => undefined));
+    serve();
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let received = false;
+    server.use(
+      http.put("/api/v1/settings", async ({ response }) => {
+        received = true;
+        await gate;
+        return response(200).json({ ...defaultSettings(), reminders_enabled: true });
+      }),
+    );
+    await renderWithRouter(<SettingsForm />);
+    const user = userEvent.setup();
+
+    await user.click(await toggle());
+    // `fireEvent` é síncrono: um `await` antes do pedido faria a contagem ainda ser zero.
+    fireEvent.click(save());
+    expect(push.notification.requestPermission).toHaveBeenCalledTimes(1);
+
+    await waitFor(() => {
+      expect(received).toBe(true);
+    });
+    expect(screen.queryByText("Configurações salvas.")).not.toBeInTheDocument();
+    release();
+    expect(await screen.findByText("Configurações salvas.")).toBeInTheDocument();
   });
 
   it("no computador, salvar não pede permissão", async () => {

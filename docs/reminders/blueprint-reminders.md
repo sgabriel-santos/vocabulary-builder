@@ -86,7 +86,7 @@ A conta vem de `sessions.user_id`. Excluir a conta apaga as sessões e, com elas
 | `variant` | `SmallInteger` | sim | Rodízio |
 | `created_at` | `timestamptz` | não | |
 
-Únicos: (`user_id`, `day`, `slot`) e (`user_id`, `day`, `kind`); nulos não conflitam no segundo. Check: `kind`, `text_key` e `variant` todos nulos ou todos preenchidos. Sem limpeza: no máximo duas linhas por conta e dia, e o rodízio e a RN-004 usam o histórico.
+Únicos: (`user_id`, `day`, `slot`) e (`user_id`, `day`, `kind`); nulos não conflitam no segundo. Check: `kind`, `text_key` e `variant` todos nulos ou todos preenchidos; `slot` e `kind` só com os valores acima (migração `0015`, criada na revisão). Sem limpeza: no máximo duas linhas por conta e dia, e o rodízio e a RN-004 usam o histórico.
 
 ## 3. Componentes e Módulos
 
@@ -357,7 +357,7 @@ class ReminderDispatcher:                    # guarda as novas tentativas em mem
 | `REJECTED` | outros 4xx (ex.: 403 da chave VAPID) | não repete nem apaga; log de erro |
 
 - Antes de cada nova tentativa, reler do banco: lembretes ligados, dia ainda não estudado, aparelho ainda registrado com o mesmo endpoint **e a mesma conta**.
-- O envio é um aparelho por vez, com tempo limite de 10 s. Nenhuma transação fica aberta durante o envio.
+- O envio é um aparelho por vez, com tempo limite de 10 s no total. Conectar tem metade desse prazo, para a falha ao conectar continuar sendo `RETRY`; estourar o total é `UNCERTAIN`. Nenhuma transação fica aberta durante o envio.
 - Log: `user_id`, `slot`, `kind`, domínio do serviço, código HTTP, latência. Nunca endpoint, chaves nem texto.
 
 `load_account_state` usa `study_days` (com `summarize_streak`), `min(terms.created_at)` no dia de Brasília, `reminder_slots`, o idioma ativo, `goal_remaining` e `eligible_candidates`.
@@ -549,6 +549,8 @@ Para testar no celular antes do deploy: chaves de desenvolvimento no `.env`; `ju
 - **Testes:** api — estado padrão sem linha; `activate` liga e é idempotente; religar atualiza a ativação; `PUT /settings` sem os campos mantém; horário fora do padrão dá 422; oferta repetida e fora de ordem não soma; duas ofertas simultâneas somam uma; o mesmo endpoint em outra conta muda de dono; registro renovado na mesma sessão substitui; sair apaga o aparelho; sem sessão, 401; sem `Origin`, 403; a resposta nunca traz o endpoint; `test_isolation.py` com lembretes, ofertas e aparelhos da outra conta intactos.
 
 > **Ajuste na implementação (sessão 3):** `register_device` trava o endereço (`pg_advisory_xact_lock`) para dois registros simultâneos do mesmo aparelho não estourarem a unicidade, e troca o erro do banco por `DeviceRegistrationFailed`, porque a mensagem do SQLAlchemy levaria o endereço ao log. O horário fora do padrão em `PUT /settings` é recusado pelo schema (422 padrão do FastAPI, sem `ErrorCode` próprio).
+>
+> **Ajuste na revisão:** o 422 de corpo malformado, em toda a API, traz só `type`, `loc` e `msg`: o padrão do FastAPI devolvia o corpo enviado, com o endereço do aparelho.
 
 ### 7.5 Fase D — App
 
@@ -593,6 +595,7 @@ Para testar no celular antes do deploy: chaves de desenvolvimento no `.env`; `ju
 - **Aceite:** RF-002, RF-003, RF-004, RN-010, RN-011, RN-012, RN-017; critério 2.
 - **Testes:** Vitest, com relógio falso — 3 s e 1,5 s; toque nos três links antes do prazo e destino seguido depois de cada resposta; sem oferta, link normal; desfazer cancela; oferta registrada uma vez, inclusive no `StrictMode`; esperando, falha, negada e expirada; título com o número da ofensiva; outro celular só uma vez por conta; foco preso no painel e devolvido ao fechar.
 - **Ajuste na implementação:** o voltar do Android chega por `CloseWatcher` (o base-ui não o trata, e bloquear o histórico do router não cobre o app aberto direto na revisão); `SessionSummary` recebe `busy` para o painel não abrir com o "Desfazer" em andamento; o número da ofensiva da segunda oferta vem de `GET /progress` e, sem ele, a oferta não aparece nessa visita.
+- **Ajuste na revisão:** botões, espaçamentos e avisos alinhados aos quadros `Lembretes*`; o aviso verde do Início e do fim da sessão é o mesmo componente (`ReminderConfirmation`).
 
 ### 7.6 Fase E — Documentação e produção
 

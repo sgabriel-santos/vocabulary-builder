@@ -330,6 +330,27 @@ async def test_database_error_does_not_carry_the_endpoint(db_session: AsyncSessi
     assert caught.value.__suppress_context__
 
 
+@pytest.mark.parametrize("field", ["auth", "activate"])
+async def test_malformed_body_is_not_echoed(auth_client: AsyncClient, field: str) -> None:
+    body = _device()
+    del body[field]
+
+    response = await auth_client.put(DEVICE, json=body)
+
+    assert response.status_code == 422
+    (error,) = response.json()["detail"]
+    assert error["loc"] == ["body", field]
+    assert error.keys() == {"type", "loc", "msg"}
+
+
+async def test_too_long_endpoint_is_not_echoed(auth_client: AsyncClient) -> None:
+    response = await auth_client.put(DEVICE, json=_device(ENDPOINT + "x" * 10_000))
+
+    assert response.status_code == 422
+    assert "device-one" not in response.text
+    assert P256DH not in response.text
+
+
 async def test_responses_never_carry_the_endpoint(auth_client: AsyncClient) -> None:
     responses: list[Response] = [
         await auth_client.put(DEVICE, json=_device()),

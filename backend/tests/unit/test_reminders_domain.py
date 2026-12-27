@@ -101,6 +101,13 @@ def test_late_reminder_gives_way_to_the_streak_slot() -> None:
     assert slots(prefs, at(21, 30)) == [Slot.STREAK]
 
 
+@pytest.mark.parametrize("activated", [at(18), at(19)])
+def test_activation_until_the_reminder_time_is_notified_the_same_day(activated: datetime) -> None:
+    prefs = schedule(activated_at=activated, schedule_updated_at=activated)
+    assert slots(prefs, at(18, 59)) == []
+    assert slots(prefs, at(19)) == [Slot.REMINDER]
+
+
 def test_activation_after_the_reminder_time_keeps_only_the_streak_slot() -> None:
     prefs = schedule(activated_at=at(20), schedule_updated_at=at(20))
     assert slots(prefs, at(20)) == []

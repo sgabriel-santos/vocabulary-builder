@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { CheckIcon, TrophyIcon } from "lucide-react";
+import { TrophyIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import type { components } from "@/api/schema";
@@ -10,6 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { progressQueryOptions } from "@/features/progress/queries";
 import { days } from "@/features/progress/streak-text";
 import { formatHour } from "@/features/reminders/format";
+import { ReminderConfirmation } from "@/features/reminders/ReminderConfirmation";
 import { ReminderOfferPanel } from "@/features/reminders/ReminderOfferPanel";
 import { useReminderOffer } from "@/features/reminders/useReminderOffer";
 import { cn } from "@/lib/utils";
@@ -155,16 +156,9 @@ export function SessionSummary({
         </p>
       </div>
       {reminder.confirmedTime && (
-        <p
-          role="status"
-          className="bg-success-soft text-success-text flex w-full items-center gap-2.5 rounded-[0.875rem] px-3.5 py-3 text-left text-sm"
-        >
-          <CheckIcon aria-hidden="true" className="size-5 shrink-0" />
-          <span>
-            <b>Combinado!</b> Amanhã às {formatHour(reminder.confirmedTime)}, se você ainda não
-            tiver estudado.
-          </span>
-        </p>
+        <ReminderConfirmation>
+          Amanhã às {formatHour(reminder.confirmedTime)}, se você ainda não tiver estudado.
+        </ReminderConfirmation>
       )}
       {goal.beyond > 0 && (
         <div className="flex w-full flex-col">

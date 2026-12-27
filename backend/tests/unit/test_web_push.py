@@ -1,5 +1,6 @@
 """Adapter Web Push contra um serviço falso (RN-014, RN-015, blueprint §4.2)."""
 
+import asyncio
 import base64
 import json
 import logging
@@ -56,12 +57,12 @@ class _Device:
         return plain
 
 
-def _sender(handler: httpx.MockTransport) -> WebPushSender:
+def _sender(handler: httpx.MockTransport, timeout_seconds: float = 1) -> WebPushSender:
     return WebPushSender(
         private_key=PRIVATE_KEY,
         subject="https://localhost",
         clock=FakeClock(NOW),
-        timeout_seconds=1,
+        timeout_seconds=timeout_seconds,
         http_client=httpx.AsyncClient(transport=handler),
     )
 
@@ -153,6 +154,18 @@ async def test_result_table(response: httpx.Response | Exception, outcome: PushO
 async def test_retry_after(header: str, expected: timedelta | None) -> None:
     result = await _send(httpx.Response(429, headers={"Retry-After": header}))
     assert result.retry_after == expected
+
+
+async def test_timeout_covers_the_whole_send() -> None:
+    async def handler(request: httpx.Request) -> httpx.Response:
+        await asyncio.sleep(5)
+        return httpx.Response(201)
+
+    sender = _sender(httpx.MockTransport(handler), timeout_seconds=0.05)
+    result = await sender.send(_Device().target, MESSAGE, 60)
+
+    assert result.outcome is PushOutcome.UNCERTAIN
+    assert result.latency_ms is not None and result.latency_ms < 2_000
 
 
 async def test_redirect_is_not_followed() -> None:

@@ -4,6 +4,7 @@ from collections.abc import Awaitable, Callable
 from typing import cast
 
 from fastapi import FastAPI, Request, status
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app.api.v1.schemas.terms import ErrorInfo, ErrorResponse, TermRef
@@ -53,6 +54,14 @@ async def _validation(_: Request, exc: Exception) -> JSONResponse:
     err = cast(TermValidationError | EnrichmentInputError | PracticeInputError, exc)
     info = ErrorInfo.model_validate({"code": err.code.value, "field": err.field, "max": err.max})
     return _error(status.HTTP_422_UNPROCESSABLE_CONTENT, info)
+
+
+async def _request_validation(_: Request, exc: Exception) -> JSONResponse:
+    """O 422 padrão do FastAPI sem `input` e `ctx`: eles devolvem o que foi enviado, como a
+    senha do login e o endereço de push."""
+    errors = cast(RequestValidationError, exc).errors()
+    detail = [{key: error[key] for key in ("type", "loc", "msg")} for error in errors]
+    return JSONResponse({"detail": detail}, status.HTTP_422_UNPROCESSABLE_CONTENT)
 
 
 async def _language_validation(_: Request, exc: Exception) -> JSONResponse:
@@ -134,6 +143,7 @@ def _simple_handler(
 
 
 def register_term_error_handlers(app: FastAPI) -> None:
+    app.add_exception_handler(RequestValidationError, _request_validation)
     app.add_exception_handler(TermValidationError, _validation)
     app.add_exception_handler(EnrichmentInputError, _validation)
     app.add_exception_handler(PracticeInputError, _validation)

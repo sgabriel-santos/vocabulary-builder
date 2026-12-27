@@ -9,6 +9,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { languagesQueryOptions } from "@/features/languages/useLanguages";
 import { ACTIVATION_ERROR, formatHour } from "@/features/reminders/format";
 import { remindersQueryOptions } from "@/features/reminders/queries";
+import { ReminderConfirmation } from "@/features/reminders/ReminderConfirmation";
 import { useDevice } from "@/features/reminders/useDevice";
 
 const STEPS = [
@@ -27,15 +28,9 @@ function RemindLater() {
   if (activated) {
     const day = reminders.next_reminder === "today" ? "Hoje" : "Amanhã";
     return (
-      <p
-        role="status"
-        className="bg-success-soft text-success-text flex w-full items-center gap-2.5 rounded-[0.875rem] px-3.5 py-3 text-sm"
-      >
-        <CheckIcon aria-hidden="true" className="size-5 shrink-0" />
-        <span>
-          <b>Combinado!</b> {day} às {formatHour(reminders.reminder_time)} a gente te lembra.
-        </span>
-      </p>
+      <ReminderConfirmation>
+        {day} às {formatHour(reminders.reminder_time)} a gente te lembra.
+      </ReminderConfirmation>
     );
   }
 
@@ -46,7 +41,7 @@ function RemindLater() {
   return (
     <Button
       variant="ghost"
-      className="text-primary hover:text-primary w-full text-[0.9375rem]"
+      className="text-primary hover:text-primary font-heading w-full gap-2 text-[0.9375rem]"
       onClick={() => {
         void device.activate(publicKey).then((result) => {
           if (result === "active") setActivated(true);
@@ -54,7 +49,7 @@ function RemindLater() {
         });
       }}
     >
-      <BellIcon aria-hidden="true" />
+      <BellIcon aria-hidden="true" strokeWidth={2.2} className="size-4.5" />
       Me lembre mais tarde
     </Button>
   );

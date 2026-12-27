@@ -15,12 +15,14 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.adapters.db.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
+from app.adapters.db.base import Base, TimestampMixin, UUIDPrimaryKeyMixin, in_list
 from app.domain.reminders import (
     DEFAULT_REMINDER_TIME,
     OFFERS_MAX,
     REMINDER_TIME_MAX,
     REMINDER_TIME_MIN,
+    NoticeKind,
+    Slot,
 )
 
 
@@ -78,6 +80,8 @@ class ReminderSlot(UUIDPrimaryKeyMixin, Base):
     __table_args__ = (
         UniqueConstraint("user_id", "day", "slot"),
         UniqueConstraint("user_id", "day", "kind"),
+        CheckConstraint(in_list("slot", Slot), name="slot"),
+        CheckConstraint(in_list("kind", NoticeKind), name="kind"),
         CheckConstraint("num_nulls(kind, text_key, variant) IN (0, 3)", name="notice_all_or_none"),
     )
 

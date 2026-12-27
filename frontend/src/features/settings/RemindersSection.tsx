@@ -1,11 +1,4 @@
-import {
-  BellIcon,
-  BellOffIcon,
-  CheckIcon,
-  MonitorIcon,
-  TriangleAlertIcon,
-  type LucideIcon,
-} from "lucide-react";
+import { BellOffIcon, CheckIcon, SmartphoneIcon, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -29,10 +22,12 @@ const TIME_OPTIONS = Array.from({ length: 31 }, (_, index) => {
   return { value, label: value };
 });
 
+/** Fundo do aviso e cor do ícone e do título. */
 const TONES = {
-  success: "bg-success-soft text-success-text",
-  neutral: "bg-muted",
-  warning: "bg-warning-soft text-warning-text",
+  success: { box: "bg-success-soft", accent: "text-success-text" },
+  neutral: { box: "bg-background", accent: "text-foreground" },
+  muted: { box: "bg-background", accent: "text-muted-foreground" },
+  warning: { box: "bg-warning-soft", accent: "text-warning-text" },
 };
 
 const STATUS: Record<
@@ -42,25 +37,25 @@ const STATUS: Record<
   active: { tone: "success", icon: CheckIcon, title: "Este celular recebe os avisos" },
   inactive: {
     tone: "neutral",
-    icon: BellIcon,
+    icon: SmartphoneIcon,
     title: "Este celular ainda não recebe",
     text: "Falta permitir as notificações.",
   },
   blocked: {
     tone: "warning",
-    icon: TriangleAlertIcon,
+    icon: BellOffIcon,
     title: "Notificações bloqueadas",
     text: "Para liberar: Configurações do Android › Apps › Nexo › Notificações.",
   },
   unsupported: {
-    tone: "neutral",
+    tone: "muted",
     icon: BellOffIcon,
     title: "Este navegador não recebe avisos",
     text: "Abra o Nexo pelo app instalado no celular.",
   },
   computer: {
-    tone: "neutral",
-    icon: MonitorIcon,
+    tone: "muted",
+    icon: SmartphoneIcon,
     title: "Os avisos chegam só no celular",
     text: "Entre no Nexo pelo celular para ativar.",
   },
@@ -68,15 +63,15 @@ const STATUS: Record<
 
 function DeviceNotice({ status, action }: { status: DeviceStatus; action?: ReactNode }) {
   const { tone, icon: Icon, title, text } = STATUS[status];
+  const { box, accent } = TONES[tone];
   return (
-    <div
-      role="status"
-      className={cn("flex flex-wrap items-start gap-2.5 rounded-lg px-3.5 py-3", TONES[tone])}
-    >
-      <Icon aria-hidden="true" className="size-5 shrink-0" />
-      <div className="flex-[1_1_11rem] text-sm leading-[1.45]">
-        <p className="font-bold">{title}</p>
-        {text && <p>{text}</p>}
+    <div role="status" className={cn("flex flex-col gap-3 rounded-lg px-3.5 py-3", box)}>
+      <div className="flex gap-3">
+        <Icon aria-hidden="true" strokeWidth={2.2} className={cn("size-5.5 shrink-0", accent)} />
+        <div className="text-muted-foreground flex-1 text-sm leading-[1.4]">
+          <p className={cn("text-[0.9375rem] font-bold", accent)}>{title}</p>
+          {text && <p>{text}</p>}
+        </div>
       </div>
       {action}
     </div>
@@ -136,7 +131,7 @@ export function RemindersSection({
             <SelectTrigger
               aria-labelledby="reminder-time-label"
               aria-describedby={hasStreakNotice(time) ? "reminder-time-help" : undefined}
-              className="flex-none font-bold"
+              className="w-24.5 flex-none text-base font-bold data-[size=default]:h-11.5"
             >
               <SelectValue />
             </SelectTrigger>
@@ -155,7 +150,12 @@ export function RemindersSection({
           status={deviceStatus}
           action={
             deviceStatus === "inactive" && (
-              <Button type="button" variant="outline" onClick={onActivate}>
+              <Button
+                type="button"
+                variant="outline"
+                className="font-heading w-full border-2 text-[0.9375rem]"
+                onClick={onActivate}
+              >
                 Ativar neste celular
               </Button>
             )

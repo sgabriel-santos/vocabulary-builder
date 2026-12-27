@@ -63,7 +63,7 @@ export function ReminderOfferPanel({
         <DialogOverlay className="bg-foreground/50 supports-backdrop-filter:backdrop-blur-none" />
         <DialogPrimitive.Popup
           finalFocus={returnFocus}
-          className="bg-popover text-popover-foreground data-open:animate-in data-open:slide-in-from-bottom data-closed:animate-out data-closed:slide-out-to-bottom fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-dvh w-full max-w-140 flex-col items-center gap-3 overflow-y-auto rounded-t-[1.5rem] px-5 pt-5.5 pb-[calc(1.125rem+env(safe-area-inset-bottom))] text-center duration-200 outline-none motion-reduce:animate-none"
+          className="bg-popover text-popover-foreground data-open:animate-in data-open:slide-in-from-bottom data-closed:animate-out data-closed:slide-out-to-bottom fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-dvh w-full max-w-140 flex-col items-center gap-3.5 overflow-y-auto rounded-t-[1.5rem] px-5 pt-5.5 pb-[calc(1.125rem+env(safe-area-inset-bottom))] text-center duration-200 outline-none motion-reduce:animate-none"
         >
           <BalloonArt icon={BellIcon} badge={CheckIcon} className="size-23 lg:size-23" />
           <DialogPrimitive.Title className="font-heading text-2xl leading-tight font-bold">
@@ -72,16 +72,20 @@ export function ReminderOfferPanel({
           <DialogPrimitive.Description className="text-muted-foreground text-base">
             {body(kind, time)}
           </DialogPrimitive.Description>
-          <div className="mt-1 flex w-full flex-col gap-1">
-            {failed && (
-              <p role="alert" className="text-danger-text pb-1 text-sm">
-                {ACTIVATION_ERROR}
-              </p>
-            )}
-            <Button className="h-13 w-full text-base" disabled={waiting} onClick={onAccept}>
+          {failed && (
+            <p role="alert" className="text-danger-text text-sm leading-[1.4] font-semibold">
+              {ACTIVATION_ERROR}
+            </p>
+          )}
+          <div className="flex w-full flex-col gap-2 pt-1">
+            <Button size="lg" className="w-full" disabled={waiting} onClick={onAccept}>
               {waiting ? "Aguardando permissão…" : "Quero o lembrete"}
             </Button>
-            <Button variant="ghost" className="h-12 w-full text-base" onClick={onDismiss}>
+            <Button
+              variant="ghost"
+              className="text-primary hover:text-primary font-heading h-12 w-full text-base"
+              onClick={onDismiss}
+            >
               Agora não
             </Button>
           </div>

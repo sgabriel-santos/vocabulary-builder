@@ -260,6 +260,32 @@ describe("momento do painel", () => {
     expect(offers).toEqual([]);
   });
 
+  it("não abre com o 'Desfazer' ainda sem resposta", async () => {
+    installFakePush();
+    serveReminders({ offer: "first" });
+    const offers = captureOffers();
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      http.post("/api/v1/reviews/{review_id}/undo", async ({ response }) => {
+        await gate;
+        return response.untyped(HttpResponse.json(session(reviewCard())));
+      }),
+    );
+    const { user } = await finish();
+
+    await user.click(screen.getByRole("button", { name: "Desfazer" }));
+    await wait(4_000);
+    expect(panel()).not.toBeInTheDocument();
+
+    release();
+    await screen.findByRole("group", { name: "Ações do cartão" });
+    expect(panel()).not.toBeInTheDocument();
+    expect(offers).toEqual([]);
+  });
+
   it.each([
     ["no computador", { userAgent: "Mozilla/5.0 (X11; Linux x86_64)" }],
     ["com a permissão bloqueada", { permission: "denied" as const }],
@@ -323,6 +349,20 @@ describe("respostas", () => {
     await waitFor(() => {
       expect(panel()).not.toBeInTheDocument();
     });
+  });
+
+  it("tocar fora equivale a 'Agora não'", async () => {
+    const push = installFakePush();
+    const { user } = await openPanel();
+
+    const overlay = document.querySelector("[data-slot='dialog-overlay']");
+    if (!overlay) throw new Error("sem sobreposição");
+    await user.click(overlay);
+
+    await waitFor(() => {
+      expect(panel()).not.toBeInTheDocument();
+    });
+    expect(push.notification.requestPermission).not.toHaveBeenCalled();
   });
 
   it("o voltar do Android fecha o painel", async () => {

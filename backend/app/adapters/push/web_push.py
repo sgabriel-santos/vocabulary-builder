@@ -3,6 +3,7 @@
 `pywebpush` só cifra e `py-vapid` só assina; o envio é nosso, com `httpx`.
 """
 
+import asyncio
 import json
 import logging
 import time
@@ -40,7 +41,14 @@ class WebPushSender:
         self._private_key = private_key
         self._subject = subject
         self._clock = clock
-        self._http = http_client or httpx.AsyncClient(timeout=timeout_seconds)
+        self._timeout_seconds = timeout_seconds
+        # Conectar tem metade do prazo total: assim a falha ao conectar aparece como tal,
+        # e pode ser repetida, em vez de virar um envio incerto.
+        self._http = http_client or httpx.AsyncClient(
+            timeout=httpx.Timeout(
+                timeout_seconds, connect=timeout_seconds / 2, pool=timeout_seconds / 2
+            )
+        )
 
     async def send(self, target: PushTarget, message: PushMessage, ttl_seconds: int) -> PushResult:
         try:
@@ -62,9 +70,11 @@ class WebPushSender:
             # Chave do servidor inválida: nada saiu e o aparelho não tem culpa.
             return PushResult(PushOutcome.REJECTED)
         try:
-            response = await self._http.post(
-                target.endpoint, content=body, headers=headers, follow_redirects=False
-            )
+            # O tempo limite do httpx vale por fase; este, para o envio inteiro.
+            async with asyncio.timeout(self._timeout_seconds):
+                response = await self._http.post(
+                    target.endpoint, content=body, headers=headers, follow_redirects=False
+                )
         except httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout:
             return PushResult(PushOutcome.RETRY, latency_ms=_elapsed_ms(start))
         except Exception:

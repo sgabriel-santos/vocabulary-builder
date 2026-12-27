@@ -1,7 +1,7 @@
 from datetime import date, time
 
 import pytest
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -101,6 +101,20 @@ async def test_notice_columns_are_all_or_none(db_session: AsyncSession, missing:
     user = await _user(db_session)
     with pytest.raises(IntegrityError, match="ck_reminder_slots_notice_all_or_none"):
         await make_reminder_slot(db_session, user, DAY, **{missing: None})  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("column", ["slot", "kind"])
+async def test_rejects_unknown_slot_and_kind(db_session: AsyncSession, column: str) -> None:
+    user = await _user(db_session)
+    await make_reminder_slot(db_session, user, DAY)
+    with pytest.raises(IntegrityError, match=f"ck_reminder_slots_{column}"):
+        await db_session.execute(update(ReminderSlot).values({column: "other"}))
+
+
+@pytest.mark.parametrize("kind", list(NoticeKind))
+async def test_accepts_every_notice_kind(db_session: AsyncSession, kind: NoticeKind) -> None:
+    user = await _user(db_session)
+    await make_reminder_slot(db_session, user, DAY, kind=kind)
 
 
 async def test_endpoint_is_unique(db_session: AsyncSession) -> None:
