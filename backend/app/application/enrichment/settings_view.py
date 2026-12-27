@@ -2,7 +2,7 @@
 
 import uuid
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, time
 from decimal import Decimal
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -19,6 +19,7 @@ from app.application.languages.profile import (
     language_settings,
     studying_languages,
 )
+from app.application.reminders.preferences import get_reminder_choice, save_preferences
 from app.application.review.settings import get_global_review_settings
 from app.domain.enrichment import CefrLevel, validate_settings
 from app.domain.languages import (
@@ -52,6 +53,8 @@ class SettingsView:
     autoplay_term: bool
     autoplay_sentence: bool
     sound_effects: bool
+    reminders_enabled: bool
+    reminder_time: str
 
 
 async def get_settings_view(db: AsyncSession, user_id: uuid.UUID, now: datetime) -> SettingsView:
@@ -60,6 +63,7 @@ async def get_settings_view(db: AsyncSession, user_id: uuid.UUID, now: datetime)
     audio = await get_audio_settings(db, user_id)
     active = await get_active_language(db, user_id)
     values = await language_settings(db, user_id, active)
+    reminders = await get_reminder_choice(db, user_id)
     return SettingsView(
         language=LanguageSettingsView(
             language=active,
@@ -78,6 +82,8 @@ async def get_settings_view(db: AsyncSession, user_id: uuid.UUID, now: datetime)
         autoplay_term=audio.autoplay_term,
         autoplay_sentence=audio.autoplay_sentence,
         sound_effects=audio.sound_effects,
+        reminders_enabled=reminders.enabled,
+        reminder_time=reminders.reminder_time,
     )
 
 
@@ -98,6 +104,8 @@ async def save_settings(
     autoplay_term: bool | None = None,
     autoplay_sentence: bool | None = None,
     sound_effects: bool | None = None,
+    reminders_enabled: bool | None = None,
+    reminder_time: time | None = None,
 ) -> SettingsView:
     code = parse_language(language)
     validated = validate_settings(interests=interests, daily_cost_limit_usd=daily_cost_limit_usd)
@@ -111,6 +119,8 @@ async def save_settings(
     )
     if code not in await studying_languages(db, user_id):
         raise LanguageNotStudied(code.value)
+    # Sem commit próprio: entra na mesma transação do resto.
+    await save_preferences(db, user_id, now, enabled=reminders_enabled, reminder_time=reminder_time)
     await update_settings(
         db,
         user_id,

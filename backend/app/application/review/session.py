@@ -143,6 +143,17 @@ async def _upcoming_audio(
     return tuple(r for r in ready if r is not None and r.status == AudioUiStatus.READY)
 
 
+async def goal_remaining(
+    db: AsyncSession, user_id: uuid.UUID, language: Language, now: datetime
+) -> int:
+    """Quantos cartões faltam na meta de hoje do idioma, como no Início."""
+    settings = await get_review_settings(db, user_id, language)
+    cards = await review_candidates(db, user_id, language)
+    counters = await day_counters(db, user_id, now, language)
+    plan = plan_session([c for _, c in cards.values()], counters, settings, now)
+    return plan.summary.goal.remaining
+
+
 async def review_candidates(
     db: AsyncSession, user_id: uuid.UUID, language: Language
 ) -> dict[uuid.UUID, tuple[Card, CardCandidate]]:

@@ -559,7 +559,7 @@ Os ports de provedores externos do overview §8.2 (`LLMProvider`, `TTSProvider` 
 
 - `registerType: "prompt"`: componente no `__root.tsx` mostra "Nova versão disponível — atualizar".
 - Manifest: `name` e `short_name` "Nexo", `lang` "pt-BR", `display` "standalone", `start_url` "/", `theme_color`/`background_color` do tema, ícones 192, 512 e 512 maskable; `apple-touch-icon` no `index.html`.
-- Workbox `generateSW`: precache apenas do app shell (JS/CSS/HTML/ícones); **nenhum cache de `/api/*`** (`navigateFallbackDenylist: [/^\/api\//]`). Offline está fora do escopo (overview q12).
+- Service worker próprio (`src/sw/sw.ts`, estratégia `injectManifest`), por causa das notificações da F-25 ([ADR 0021](adr/0021-scheduled-reminders-web-push.md)): precache apenas do app shell (JS/CSS/HTML/ícones), eventos `push` e `notificationclick`; **nenhum cache de `/api/*`** (`denylist: [/^\/api\//]` na rota de navegação). Offline está fora do escopo (overview q12).
 
 ### 8.5 Dev server
 

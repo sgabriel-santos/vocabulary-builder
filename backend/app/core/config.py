@@ -72,6 +72,11 @@ class Settings(BaseSettings):
     gcp_tts_credentials_file: Path | None = None
     audio_storage_dir: Path = Path(".data/audio")
 
+    # Lembretes (Web Push). Sem as chaves, nada é enviado.
+    vapid_private_key: SecretStr | None = None
+    vapid_public_key: str | None = None
+    push_timeout_seconds: float = 10
+
     # Prática de frases (E5): avaliação e áudio da versão sugerida na própria API.
     practice_llm_timeout_seconds: float = 15
     practice_llm_thinking_level: Literal["minimal", "low", "medium", "high"] | None = "minimal"
@@ -90,6 +95,8 @@ class Settings(BaseSettings):
         "tts_voice_en",
         "tts_voice_ko",
         "practice_llm_thinking_level",
+        "vapid_private_key",
+        "vapid_public_key",
         mode="before",
     )
     @classmethod

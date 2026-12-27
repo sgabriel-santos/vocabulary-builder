@@ -1,16 +1,59 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { CheckIcon, PlusIcon, UploadIcon } from "lucide-react";
+import { BellIcon, CheckIcon, PlusIcon, UploadIcon } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
 
 import { BalloonArt } from "@/components/feedback/BalloonArt";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { languagesQueryOptions } from "@/features/languages/useLanguages";
+import { ACTIVATION_ERROR, formatHour } from "@/features/reminders/format";
+import { remindersQueryOptions } from "@/features/reminders/queries";
+import { ReminderConfirmation } from "@/features/reminders/ReminderConfirmation";
+import { useDevice } from "@/features/reminders/useDevice";
 
 const STEPS = [
   { title: "Adicione um termo", text: "Uma palavra ou expressão que você viu por aí." },
   { title: "A IA prepara o resto", text: "Tradução, frases de exemplo e áudio, em instantes." },
   { title: "Revise um pouco por dia", text: "O app escolhe a hora certa de mostrar cada termo." },
 ];
+
+/** "Me lembre mais tarde" (RF-001). Não conta como oferta (RN-011). */
+function RemindLater() {
+  const reminders = useQuery(remindersQueryOptions()).data;
+  const device = useDevice();
+  const [activated, setActivated] = useState(false);
+  if (!reminders) return null;
+
+  if (activated) {
+    const day = reminders.next_reminder === "today" ? "Hoje" : "Amanhã";
+    return (
+      <ReminderConfirmation>
+        {day} às {formatHour(reminders.reminder_time)} a gente te lembra.
+      </ReminderConfirmation>
+    );
+  }
+
+  const publicKey = reminders.vapid_public_key;
+  if (!publicKey || !reminders.first_word_available || reminders.status === "off") return null;
+  if (device.status !== "inactive") return null;
+
+  return (
+    <Button
+      variant="ghost"
+      className="text-primary hover:text-primary font-heading w-full gap-2 text-[0.9375rem]"
+      onClick={() => {
+        void device.activate(publicKey).then((result) => {
+          if (result === "active") setActivated(true);
+          else if (result === "failed") toast.error(ACTIVATION_ERROR);
+        });
+      }}
+    >
+      <BellIcon aria-hidden="true" strokeWidth={2.2} className="size-4.5" />
+      Me lembre mais tarde
+    </Button>
+  );
+}
 
 /** Início de uma conta sem termos no idioma ativo (FRD §7.1). */
 export function FirstSteps() {
@@ -48,6 +91,7 @@ export function FirstSteps() {
           <UploadIcon aria-hidden="true" className="text-primary" />
           Importar uma lista
         </Link>
+        <RemindLater />
       </div>
     </section>
   );

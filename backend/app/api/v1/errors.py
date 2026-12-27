@@ -4,6 +4,7 @@ from collections.abc import Awaitable, Callable
 from typing import cast
 
 from fastapi import FastAPI, Request, status
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app.api.v1.schemas.terms import ErrorInfo, ErrorResponse, TermRef
@@ -39,6 +40,7 @@ from app.application.terms.errors import OccurrenceNotFound, TermConflict, TermN
 from app.domain.enrichment import EnrichmentInputError
 from app.domain.languages import LanguageInputError
 from app.domain.practice import PracticeInputError
+from app.domain.push import InvalidPushTarget
 from app.domain.review import ReviewInputError
 from app.domain.terms import TermValidationError
 
@@ -52,6 +54,14 @@ async def _validation(_: Request, exc: Exception) -> JSONResponse:
     err = cast(TermValidationError | EnrichmentInputError | PracticeInputError, exc)
     info = ErrorInfo.model_validate({"code": err.code.value, "field": err.field, "max": err.max})
     return _error(status.HTTP_422_UNPROCESSABLE_CONTENT, info)
+
+
+async def _request_validation(_: Request, exc: Exception) -> JSONResponse:
+    """O 422 padrão do FastAPI sem `input` e `ctx`: eles devolvem o que foi enviado, como a
+    senha do login e o endereço de push."""
+    errors = cast(RequestValidationError, exc).errors()
+    detail = [{key: error[key] for key in ("type", "loc", "msg")} for error in errors]
+    return JSONResponse({"detail": detail}, status.HTTP_422_UNPROCESSABLE_CONTENT)
 
 
 async def _language_validation(_: Request, exc: Exception) -> JSONResponse:
@@ -111,6 +121,7 @@ _SIMPLE_ERRORS = {
     UndoUnavailable: (status.HTTP_409_CONFLICT, "undo_unavailable"),
     AudioNotFound: (status.HTTP_404_NOT_FOUND, "audio_not_found"),
     AudioNotFailed: (status.HTTP_409_CONFLICT, "audio_not_failed"),
+    InvalidPushTarget: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_push_subscription"),
     PracticeRequestInvalid: (status.HTTP_422_UNPROCESSABLE_CONTENT, "practice_request_invalid"),
     PracticeRoundNotFound: (status.HTTP_404_NOT_FOUND, "practice_round_not_found"),
     PracticeAttemptNotFound: (status.HTTP_404_NOT_FOUND, "practice_attempt_not_found"),
@@ -132,6 +143,7 @@ def _simple_handler(
 
 
 def register_term_error_handlers(app: FastAPI) -> None:
+    app.add_exception_handler(RequestValidationError, _request_validation)
     app.add_exception_handler(TermValidationError, _validation)
     app.add_exception_handler(EnrichmentInputError, _validation)
     app.add_exception_handler(PracticeInputError, _validation)

@@ -441,6 +441,15 @@ Permite avisar que uma frase, tradução ou opção não faz sentido.
 
 O usuário escreve em português o que quer dizer, e o app sugere expressões no idioma ativo para ele escolher. Promove a ideia [I-11](ideas.md#i-11--captura-escrevendo-em-português), que guarda as notas e as questões para o FRD.
 
+### F-25 — Lembretes por notificação
+
+Notificações no celular para o usuário voltar a estudar. Promove a ideia [I-17](ideas.md#i-17--lembretes-por-notificação-no-celular). [FRD](reminders/frd-reminders.md), [blueprint](reminders/blueprint-reminders.md), [ADR 0021](adr/0021-scheduled-reminders-web-push.md).
+
+- Quatro avisos: primeira palavra (conta sem termos), lembrete diário, ofensiva em perigo e volta após ausência.
+- O app oferece os lembretes no início sem termos e no fim da primeira sessão; as configurações só ajustam o horário ou desligam.
+- No máximo dois avisos por dia, nenhum para quem já estudou e silêncio depois do 7º dia sem estudo.
+- **Implementado:** Web Push enviado pelo `worker` numa tarefa própria, service worker próprio e registro por aparelho (tabelas `reminder_preferences`, `push_devices` e `reminder_slots`); operação no [runbook](../deploy/README.md#11-lembretes-f-25). Falta a validação em produção.
+
 ---
 
 ## 6. Requisitos não funcionais
@@ -1134,6 +1143,12 @@ Limiares configuráveis e a calibrar com uso real.
 - `PUT /languages/active` — troca o idioma ativo; `422 language_not_studied`.
 - Listas, captura, sessão de revisão e sorteio da prática usam o idioma ativo; `GET/PUT /settings` ganhou o bloco `language` (nível e limites do idioma ativo). O detalhe do termo traz `language`, `pronunciation`, `display_definition` e os campos específicos do idioma.
 
+**Lembretes (F-25)**
+- `GET /reminders` — situação dos lembretes, horário, oferta a mostrar e chave pública do Web Push.
+- `POST /reminders/offers` — registra a oferta mostrada.
+- `PUT /reminders/device` — registra o aparelho na sessão atual; `activate` liga os lembretes.
+- `GET/PUT /settings` ganhou `reminders_enabled` e `reminder_time`.
+
 **Progresso (F-12 inicial)**
 - `GET /progress` — ofensiva, recorde, total de dias e semana atual; da conta, não muda com o idioma ativo.
 - `GET /progress/calendar?month=AAAA-MM` — dias estudados do mês.
@@ -1180,7 +1195,7 @@ Limiares configuráveis e a calibrar com uso real.
 
 Têm prioridade sobre as Fases 2 a 5, que ficam como catálogo. Escopo e ordem no [`delivery-plan.md`](delivery-plan.md#depois-do-mvp).
 
-- **Ciclo 1 — Beta fechado:** correções e ajustes de experiência, domínio Nexo, F-22, F-23 e F-24.
+- **Ciclo 1 — Beta fechado:** correções e ajustes de experiência, domínio Nexo, F-25, F-22, F-23 e F-24.
 - **Ciclo 2 — Prática com conteúdo e produção:** histórias (F-15), diário em texto (F-18), YouTube (I-01), fala gravada (I-10) e conversação com IA (I-15).
 
 ### Fase 2 — Pronúncia

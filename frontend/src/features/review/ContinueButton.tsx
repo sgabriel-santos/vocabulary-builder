@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import type { MouseEvent } from "react";
 
 import { buttonVariants } from "@/components/ui/button";
 
@@ -6,14 +7,17 @@ import { buttonVariants } from "@/components/ui/button";
 export function ContinueButton({
   remaining,
   variant = "default",
+  onClick,
 }: {
   remaining: number;
   variant?: "default" | "outline";
+  onClick?: (event: MouseEvent) => void;
 }) {
   return (
     <Link
       to="/review"
       search={{ extend: true }}
+      onClick={onClick}
       className={buttonVariants({ variant, size: "lg" })}
     >
       Continuar revisando · {remaining}

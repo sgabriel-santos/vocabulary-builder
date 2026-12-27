@@ -48,7 +48,8 @@ Projeto compose `vocab`:                               ▼
     └── secrets/                     # chmod 700, dono deploy; criado à mão, nunca sobrescrito pelo deploy
         ├── postgres_password        # chmod 444 (ver "Segredos")
         ├── gemini_api_key           # chmod 444, worker e api (seções 7 e 10)
-        └── gcp_tts_credentials      # chmod 444, JSON da service account do TTS, worker e api (seções 9 e 10)
+        ├── gcp_tts_credentials      # chmod 444, JSON da service account do TTS, worker e api (seções 9 e 10)
+        └── vapid_private_key        # chmod 444, só o worker (seção 11)
 ```
 
 Fora de `/opt/vocab`: `~deploy/.config/rclone/rclone.conf` (credencial do R2, `chmod 600`) e as units em `/etc/systemd/system/vocab-backup.{service,timer}`.
@@ -124,7 +125,7 @@ sudo -u deploy sh -c 'umask 077; openssl rand -base64 32 | tr -d "\n" > /opt/voc
 chmod 444 /opt/vocab/deploy/secrets/postgres_password
 ```
 
-Chave do Gemini e variáveis do LLM: seção [7](#7-gemini-enriquecimento-por-ia). Credencial e variáveis do áudio: seção [9](#9-áudio-e4). Sem os arquivos `secrets/gemini_api_key` e `secrets/gcp_tts_credentials`, o `docker compose up` falha.
+Chave do Gemini e variáveis do LLM: seção [7](#7-gemini-enriquecimento-por-ia). Credencial e variáveis do áudio: seção [9](#9-áudio-e4). Chaves dos lembretes: seção [11](#11-lembretes-f-25). Sem os arquivos `secrets/gemini_api_key`, `secrets/gcp_tts_credentials` e `secrets/vapid_private_key`, o `docker compose up` falha.
 
 **Por que 444 e não 600:** sem Swarm, o Compose monta o arquivo de secret por bind mount, preservando dono e modo do host. O processo da `api` roda como `app` (uid 1000) dentro do container. Com `600`, ele só conseguiria ler o arquivo se o `deploy` também tivesse uid 1000. A proteção fica no diretório `secrets/` (`700`, dono `deploy`): nenhum outro usuário do host chega ao arquivo. A senha só é usada pelo Postgres na **primeira** inicialização do volume `db_data`; trocá-la depois exige `ALTER USER` no banco.
 
@@ -663,3 +664,85 @@ dc logs --tail=200 api | grep -E "practice_evaluated|practice_evaluation_failed|
 | A versão sugerida demora a ficar pronta em todo envio ("Áudio sendo gerado") | A síntese na `api` falha e o worker assume na vez dele | Ver `dc logs api \| grep practice_suggestion_audio` e a tabela da seção 9.2 |
 | Versão sugerida "Áudio sendo gerado" por muito tempo, com o clip em `generating` | A `api` caiu no meio de uma síntese; só a partida do worker devolve o clip para a fila | `dc restart worker` |
 | "Não foi possível salvar a gravação" | Volume sem escrita para a `api` ou disco cheio | `dc exec api touch /data/audio/.w && dc exec api rm /data/audio/.w`; `df -h` |
+
+## 11. Lembretes (F-25)
+
+Notificações por Web Push, enviadas pelo `worker` numa tarefa própria, fora das filas de IA ([ADR 0021](../docs/adr/0021-scheduled-reminders-web-push.md)). Precisam de um par de chaves VAPID: a privada só no `worker` (arquivo de secret), a pública na `api` e no `worker` (`.env`). Não há custo nem cadastro no serviço de push.
+
+### 11.1 Gerar e instalar as chaves (uma vez)
+
+**Antes do primeiro deploy com os lembretes:** sem o arquivo do secret, o `docker compose up` falha.
+
+Na sua máquina, na raiz do repositório:
+
+```bash
+mkdir -p ~/.config/vocab
+(cd backend && uv run python -m app.cli generate-vapid-keys --out ~/.config/vocab/vapid-prod)
+```
+
+O comando grava a privada no arquivo (não sobrescreve um existente) e imprime `VAPID_PUBLIC_KEY=...`. Guarde a pública e uma cópia da privada no gerenciador de senhas. Não reutilize o par de desenvolvimento.
+
+Copie o arquivo para `/opt/vocab/deploy/secrets/vapid_private_key` e, na VPS, como root:
+
+```bash
+chown deploy:deploy /opt/vocab/deploy/secrets/vapid_private_key
+chmod 444 /opt/vocab/deploy/secrets/vapid_private_key    # motivo na seção 1.3
+```
+
+Acrescente ao `/opt/vocab/.env`:
+
+```dotenv
+VAPID_PUBLIC_KEY=<a chave pública impressa>
+PUSH_TIMEOUT_SECONDS=10
+```
+
+**Não** ponha `VAPID_PRIVATE_KEY` no `.env`, nem vazia: a variável tem precedência sobre o arquivo de secret.
+
+### 11.2 Conferir
+
+```bash
+dc up -d worker api    # só se o .env mudou depois do deploy
+dc logs worker | grep -E 'reminders_started|vapid_keys'
+```
+
+Esperado: `reminders_started`. `vapid_keys_missing` indica chave ausente; `vapid_keys_mismatch`, privada e pública de pares diferentes. Nos dois casos, nada é enviado e o resto do worker segue. Sem `VAPID_PUBLIC_KEY`, o app esconde os lembretes.
+
+### 11.3 Trocar o par
+
+Só em caso de vazamento ou perda da chave: a troca invalida o registro de todos os aparelhos. Gere o par novo (11.1, com outro nome de arquivo), substitua o arquivo do secret e a `VAPID_PUBLIC_KEY` e recrie os containers:
+
+```bash
+dc up -d --force-recreate api worker
+```
+
+Cada aparelho se registra de novo, sem outra pergunta, na próxima vez que o app for aberto; até lá, não recebe avisos.
+
+### 11.4 Pausar
+
+Acrescente `VAPID_PRIVATE_KEY=` (vazia) ao `/opt/vocab/.env` e rode `dc up -d worker`: a variável vazia passa na frente do arquivo, o `worker` registra `vapid_keys_missing` e não envia. As telas continuam iguais. Para retomar, apague a linha e rode `dc up -d worker`. Os horários que passaram na pausa não são enviados depois.
+
+### 11.5 Consultas
+
+```bash
+# Avisos decididos por dia e tipo (kind vazio: decidido não avisar)
+dc exec db psql -U vocab vocab -c "select day, kind, count(*) from reminder_slots group by 1, 2 order by 1 desc, 2 limit 30"
+# Aparelhos registrados por conta, sem o endereço de envio
+dc exec db psql -U vocab vocab -c "select u.email, count(*) from push_devices d join sessions s on s.id = d.session_id join users u on u.id = s.user_id group by 1 order by 1"
+# Desfecho dos envios
+dc logs worker | grep -E '"reminder_'
+```
+
+Uma linha em `reminder_slots` quer dizer que o aviso foi reservado, não que chegou ao celular: o desfecho do envio está nos logs. Nunca copie o `endpoint` de `push_devices` para fora do banco.
+
+### 11.6 Problemas comuns
+
+| Sintoma | Causa | Correção |
+|---|---|---|
+| `docker compose up` falha citando `vapid_private_key` | Arquivo do secret ausente | 11.1 |
+| `vapid_keys_missing` | Arquivo vazio, `VAPID_PUBLIC_KEY` ausente ou `VAPID_PRIVATE_KEY=` no `.env` | 11.1; `dc up -d --force-recreate worker api` |
+| `vapid_keys_mismatch` | Privada e pública de pares diferentes | Restaurar o par guardado no gerenciador de senhas ou trocar o par (11.3) |
+| `reminder_rejected` com `status_code` 401 ou 403 | O serviço de push recusou a assinatura (par trocado, relógio errado) | Se o par mudou, abrir o app no aparelho; conferir o relógio da VPS (`timedatectl`) |
+| `reminder_sent`, mas nada no celular | Aviso com o app em foco, economia de bateria, sem rede ou notificações desligadas no Android | Conferir Configurações do Android › Apps › Nexo › Notificações e a situação em Configurações do app |
+| `reminder_device_gone` | Permissão removida ou app desinstalado: o registro foi apagado | Abrir o app e ativar de novo |
+| `reminder_uncertain` | Sem resposta do serviço de push; o aviso não é repetido, para não duplicar | Nenhuma |
+| Conta sem aviso nenhum | Lembretes desligados, já estudou no dia, silêncio após o 7º dia sem estudo ou nenhum aparelho registrado (sair da conta apaga o registro) | Conferir as consultas de 11.5 |

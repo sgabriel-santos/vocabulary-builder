@@ -24,7 +24,7 @@ Caderno de ideias que surgiram durante o desenvolvimento e que **ainda não faze
 | [I-14](#i-14--descoberta-de-palavras-frequentes) | Descoberta de palavras frequentes | Em incubação (antiga E6) |
 | [I-15](#i-15--conversação-com-a-ia) | Conversação com a IA | Em incubação (ciclo 2) |
 | [I-16](#i-16--monitoramento-de-uso-e-custo) | Monitoramento de uso e custo | Em incubação (importante a partir do beta) |
-| [I-17](#i-17--lembretes-por-notificação-no-celular) | Lembretes por notificação no celular | Em incubação (a discutir em 2026-12-26) |
+| [I-17](#i-17--lembretes-por-notificação-no-celular) | Lembretes por notificação no celular | Promovida: F-25 (ciclo 1) |
 | [I-18](#i-18--compartilhar-resultados-nas-redes-sociais) | Compartilhar resultados nas redes sociais | Em incubação (a discutir em 2026-12-26) |
 
 ---
@@ -450,7 +450,7 @@ O operador acompanha quanto cada usuário gasta e quais funcionalidades são usa
 
 ## I-17 — Lembretes por notificação no celular
 
-**Registrada em:** 2026-12-25 · **Status:** em incubação
+**Registrada em:** 2026-12-25 · **Status:** promovida em 2026-12-26 à funcionalidade F-25 ([FRD](reminders/frd-reminders.md)), que responde às questões abaixo
 
 ### Ideia
 

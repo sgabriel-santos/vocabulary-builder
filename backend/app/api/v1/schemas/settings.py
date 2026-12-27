@@ -6,6 +6,7 @@ from app.domain.enrichment import CefrLevel
 from app.domain.languages import Language
 
 _TEXT_FIELD_MAX = 10_000
+_REMINDER_TIME_PATTERN = r"^((0[6-9]|1[0-9]|20):(00|30)|21:00)$"
 
 
 class LanguageSettingsResponse(BaseModel):
@@ -38,6 +39,8 @@ class SettingsResponse(BaseModel):
     autoplay_term: bool
     autoplay_sentence: bool
     sound_effects: bool
+    reminders_enabled: bool
+    reminder_time: str
 
 
 class SettingsUpdateRequest(BaseModel):
@@ -52,3 +55,9 @@ class SettingsUpdateRequest(BaseModel):
     autoplay_term: bool | None = Field(default=None, description="Ausente mantém o valor salvo")
     autoplay_sentence: bool | None = Field(default=None, description="Ausente mantém o valor salvo")
     sound_effects: bool | None = Field(default=None, description="Ausente mantém o valor salvo")
+    reminders_enabled: bool | None = Field(default=None, description="Ausente mantém o valor salvo")
+    reminder_time: str | None = Field(
+        default=None,
+        pattern=_REMINDER_TIME_PATTERN,
+        description="HH:MM, de 06:00 a 21:00 em meias horas; ausente mantém o valor salvo",
+    )

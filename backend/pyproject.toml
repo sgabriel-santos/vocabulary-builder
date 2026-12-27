@@ -12,8 +12,10 @@ dependencies = [
     "google-genai>=3.7.0",
     "httpx>=0.29.0",
     "psycopg[binary]>=3.3.9",
+    "py-vapid>=1.9.6",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.3",
+    "pywebpush>=2.5.0",
     "sqlalchemy[asyncio]>=2.1.9",
     "structlog>=26.1.0",
     "tzdata>=2026.6",
@@ -48,6 +50,10 @@ select = ["E", "F", "I", "B", "UP", "SIM", "ASYNC", "S", "RUF"]
 strict = true
 plugins = ["pydantic.mypy"]
 files = ["app"]
+
+[[tool.mypy.overrides]]
+module = ["pywebpush.*", "py_vapid.*"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

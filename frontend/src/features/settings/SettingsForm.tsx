@@ -14,21 +14,25 @@ import { DetailSkeleton } from "@/components/feedback/skeletons";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { LogoutButton } from "@/features/auth/LogoutButton";
 import { formatUsd, formatUsdPrecise } from "@/features/enrichment/format";
+import { cancelActivation } from "@/features/reminders/device";
+import { ACTIVATION_ERROR } from "@/features/reminders/format";
+import { remindersQueryOptions } from "@/features/reminders/queries";
+import { useDevice } from "@/features/reminders/useDevice";
 import { SESSION_KEY } from "@/features/review/session-query";
 import { errorMessage, extractApiError, messageFor } from "@/features/terms/error-messages";
 import { invalidateTerms } from "@/features/terms/useTermMutations";
-import { cn } from "@/lib/utils";
 import { preventImeEnter } from "@/lib/ime";
 import { useIsDesktop } from "@/lib/useIsDesktop";
 
 import { parseCostLimit } from "./cost-limit";
 import { DiscardChangesDialog } from "./DiscardChangesDialog";
 import { formValues, isDirty, mergeSaved, type FormValues } from "./form-values";
+import { RemindersSection } from "./RemindersSection";
 import { parseReviewInputs, REVIEW_FIELDS, type ReviewField } from "./review-settings";
+import { SettingSwitch } from "./SettingSwitch";
 import { hasUnsavedSettings, setUnsavedSettings } from "./unsaved-settings";
 
 type Settings = components["schemas"]["SettingsResponse"];
@@ -129,43 +133,6 @@ function NumberSetting({ id, label, help, error, onChange, ...input }: NumberSet
   );
 }
 
-function AudioSwitch({
-  id,
-  label,
-  help,
-  checked,
-  onChange,
-}: {
-  id: string;
-  label: string;
-  help?: string;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-}) {
-  const labelId = `${id}-label`;
-  const helpId = `${id}-help`;
-  return (
-    <label className={cn("flex min-h-11 items-center gap-3.5", help && "pt-1.5")}>
-      <span className="flex flex-1 flex-col gap-0.5">
-        <span id={labelId} className="text-[0.9375rem] font-semibold">
-          {label}
-        </span>
-        {help && (
-          <span id={helpId} className="text-muted-foreground text-[0.8125rem] leading-[1.4]">
-            {help}
-          </span>
-        )}
-      </span>
-      <Switch
-        aria-labelledby={labelId}
-        aria-describedby={help ? helpId : undefined}
-        checked={checked}
-        onCheckedChange={onChange}
-      />
-    </label>
-  );
-}
-
 function SpendingSummary({ settings }: { settings: Settings }) {
   const spent = Number(settings.spent_today_usd);
   const limit = Number(settings.daily_cost_limit_usd);
@@ -219,21 +186,45 @@ function SettingsFields({ settings }: { settings: Settings }) {
   const [limitError, setLimitError] = useState<string>();
   const [reviewErrors, setReviewErrors] = useState<Partial<Record<ReviewField, string>>>({});
   const [advancedOpen, setAdvancedOpen] = useState(isDesktop);
-  const dirty = isDirty(values, saved);
-  const blocker = useBlocker({
-    shouldBlockFn: shouldBlock,
-    enableBeforeUnload: hasUnsavedSettings,
-    withResolver: true,
-  });
+  const publicKey = useQuery(remindersQueryOptions()).data?.vapid_public_key;
+  const device = useDevice();
   const save = $api.useMutation("put", "/api/v1/settings", {
     onSuccess: async (response) => {
       queryClient.setQueryData(SETTINGS_KEY, response);
       // Limite de custo muda o aviso da lista; limiares mudam o domínio; limites mudam a sessão.
       await Promise.all([
         invalidateTerms(queryClient),
+        queryClient.invalidateQueries({ queryKey: remindersQueryOptions().queryKey }),
         queryClient.invalidateQueries({ queryKey: SESSION_KEY }),
       ]);
     },
+  });
+  const [seen, setSeen] = useState(settings);
+  const [sent, setSent] = useState(saved);
+  // Ativar o aparelho liga os lembretes no servidor, fora do formulário.
+  if (settings !== seen) {
+    setSeen(settings);
+    if (
+      settings.reminders_enabled !== seen.reminders_enabled ||
+      settings.reminder_time !== seen.reminder_time
+    ) {
+      const { reminders, reminderTime } = formValues(settings);
+      // Salvando, a mudança pode ser a resposta: editado é o que difere do envio.
+      const base = save.isPending ? sent : saved;
+      setSaved({ ...saved, reminders, reminderTime });
+      setValues({
+        ...values,
+        reminders: values.reminders === base.reminders ? reminders : values.reminders,
+        reminderTime:
+          values.reminderTime === base.reminderTime ? reminderTime : values.reminderTime,
+      });
+    }
+  }
+  const dirty = isDirty(values, saved);
+  const blocker = useBlocker({
+    shouldBlockFn: shouldBlock,
+    enableBeforeUnload: hasUnsavedSettings,
+    withResolver: true,
   });
 
   useEffect(() => {
@@ -285,6 +276,12 @@ function SettingsFields({ settings }: { settings: Settings }) {
     save.reset();
   }
 
+  function activateThisDevice(key: string) {
+    void device.activate(key).then((result) => {
+      if (result === "failed") toast.error(ACTIVATION_ERROR);
+    });
+  }
+
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const parsedLimit = parseCostLimit(values.limit);
@@ -306,6 +303,14 @@ function SettingsFields({ settings }: { settings: Settings }) {
     ]);
     if (parsedLimit === undefined || parsedReview.values === undefined) return;
     const { new_cards_per_day, reviews_per_day, ...globalReview } = parsedReview.values;
+    const toggled = values.reminders !== saved.reminders;
+    // O pedido do sistema precisa do toque em "Salvar": nada de `await` antes daqui.
+    if (toggled && values.reminders && publicKey && device.status === "inactive") {
+      activateThisDevice(publicKey);
+    }
+    // Uma ativação sem resposta não pode religar depois o que foi desligado.
+    if (toggled && !values.reminders) cancelActivation();
+    setSent(values);
     save.mutate(
       {
         body: {
@@ -321,6 +326,11 @@ function SettingsFields({ settings }: { settings: Settings }) {
           autoplay_term: values.autoplayTerm,
           autoplay_sentence: values.autoplaySentence,
           sound_effects: values.soundEffects,
+          // Só o que mudou: uma tela desatualizada não desfaz o que o aparelho ligou.
+          ...(toggled && { reminders_enabled: values.reminders }),
+          ...(values.reminderTime !== saved.reminderTime && {
+            reminder_time: values.reminderTime,
+          }),
         },
       },
       {
@@ -358,6 +368,26 @@ function SettingsFields({ settings }: { settings: Settings }) {
     ));
 
   const interestsError = errorFor("interests");
+
+  // Sem chave pública o servidor não envia avisos: o bloco não aparece.
+  const reminders = publicKey ? (
+    <Section>
+      <RemindersSection
+        enabled={values.reminders}
+        time={values.reminderTime}
+        deviceStatus={values.reminders && saved.reminders ? device.status : undefined}
+        onEnabledChange={(enabled) => {
+          set("reminders", enabled);
+        }}
+        onTimeChange={(time) => {
+          set("reminderTime", time);
+        }}
+        onActivate={() => {
+          activateThisDevice(publicKey);
+        }}
+      />
+    </Section>
+  ) : null;
 
   return (
     <form
@@ -437,7 +467,7 @@ function SettingsFields({ settings }: { settings: Settings }) {
           <Section>
             <h2 className="font-heading text-lg font-bold">Áudio</h2>
             <div className="flex flex-col gap-1">
-              <AudioSwitch
+              <SettingSwitch
                 id="autoplay-term"
                 label="Tocar o termo ao abrir o cartão"
                 checked={values.autoplayTerm}
@@ -445,7 +475,7 @@ function SettingsFields({ settings }: { settings: Settings }) {
                   set("autoplayTerm", checked);
                 }}
               />
-              <AudioSwitch
+              <SettingSwitch
                 id="autoplay-sentence"
                 label="Tocar a frase ao abrir o cartão"
                 checked={values.autoplaySentence}
@@ -453,7 +483,7 @@ function SettingsFields({ settings }: { settings: Settings }) {
                   set("autoplaySentence", checked);
                 }}
               />
-              <AudioSwitch
+              <SettingSwitch
                 id="sound-effects"
                 label="Efeitos sonoros"
                 help="Ao acertar, errar e bater a meta do dia."
@@ -464,9 +494,13 @@ function SettingsFields({ settings }: { settings: Settings }) {
               />
             </div>
           </Section>
+
+          {!isDesktop && reminders}
         </div>
 
         <div className={COLUMN_CLASS}>
+          {isDesktop && reminders}
+
           <Section id="ai">
             <h2 className="font-heading text-lg font-bold">Uso de IA</h2>
             <SpendingSummary settings={settings} />

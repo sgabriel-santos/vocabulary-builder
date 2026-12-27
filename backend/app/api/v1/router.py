@@ -9,6 +9,7 @@ from app.api.v1 import (
     languages,
     practice,
     progress,
+    reminders,
     review,
     settings,
     terms,
@@ -25,3 +26,4 @@ api_v1_router.include_router(review.router)
 api_v1_router.include_router(audio.router)
 api_v1_router.include_router(practice.router)
 api_v1_router.include_router(progress.router)
+api_v1_router.include_router(reminders.router)
