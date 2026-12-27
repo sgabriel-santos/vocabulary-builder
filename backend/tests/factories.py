@@ -3,7 +3,7 @@
 import uuid
 from collections.abc import AsyncGenerator, Sequence
 from contextlib import asynccontextmanager
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -19,6 +19,9 @@ from app.adapters.db.models import (
     PracticeRound,
     PracticeRoundTerm,
     ProviderCallLog,
+    PushDevice,
+    ReminderPreferences,
+    ReminderSlot,
     ReviewLog,
     StudyDay,
     Term,
@@ -26,6 +29,7 @@ from app.adapters.db.models import (
     TermEnrichment,
     User,
     UserLanguage,
+    UserSession,
     UserSettings,
 )
 from app.application.session import SessionFactory
@@ -35,6 +39,7 @@ from app.domain.enrichment_schema import RESULT_MODELS, to_payload
 from app.domain.exercises import ExerciseConfig, MaterialStatus
 from app.domain.languages import Language
 from app.domain.practice import SentenceEvaluation
+from app.domain.reminders import DEFAULT_REMINDER_TIME, NoticeKind, Slot
 from app.domain.review import ExerciseType, Phase, Rating, RatingSource
 from app.domain.terms import TermOrigin, display_text, normalize_term
 from tests.fakes.llm import enrichment_response, korean_enrichment_response
@@ -456,3 +461,88 @@ async def make_practice_attempt(
     db.add(attempt)
     await db.flush()
     return attempt
+
+
+async def make_user_session(
+    db: AsyncSession, user: User, *, created_at: datetime = DEFAULT_CREATED_AT
+) -> UserSession:
+    session = UserSession(
+        user_id=user.id,
+        token_hash=uuid.uuid4().hex * 2,
+        created_at=created_at,
+        last_seen_at=created_at,
+        expires_at=created_at + timedelta(days=60),
+    )
+    db.add(session)
+    await db.flush()
+    return session
+
+
+async def make_reminder_preferences(
+    db: AsyncSession,
+    user: User,
+    *,
+    enabled: bool = True,
+    reminder_time: time = DEFAULT_REMINDER_TIME,
+    activated_at: datetime | None = DEFAULT_CREATED_AT,
+    schedule_updated_at: datetime | None = DEFAULT_CREATED_AT,
+    offers_count: int = 0,
+    last_offer_at: datetime | None = None,
+) -> ReminderPreferences:
+    preferences = ReminderPreferences(
+        user_id=user.id,
+        enabled=enabled,
+        reminder_time=reminder_time,
+        activated_at=activated_at,
+        schedule_updated_at=schedule_updated_at,
+        offers_count=offers_count,
+        last_offer_at=last_offer_at,
+    )
+    db.add(preferences)
+    await db.flush()
+    return preferences
+
+
+async def make_push_device(
+    db: AsyncSession,
+    session: UserSession,
+    *,
+    endpoint: str | None = None,
+    p256dh: str = "p256dh-key",
+    auth: str = "auth-secret",
+) -> PushDevice:
+    device = PushDevice(
+        session_id=session.id,
+        endpoint=endpoint or f"https://push.example.com/{uuid.uuid4().hex}",
+        p256dh=p256dh,
+        auth=auth,
+    )
+    db.add(device)
+    await db.flush()
+    return device
+
+
+async def make_reminder_slot(
+    db: AsyncSession,
+    user: User,
+    day: date,
+    *,
+    slot: Slot = Slot.REMINDER,
+    kind: NoticeKind | None = NoticeKind.DAILY,
+    text_key: str | None = "daily_cards",
+    variant: int | None = 0,
+    created_at: datetime = DEFAULT_CREATED_AT,
+) -> ReminderSlot:
+    """`kind=None` grava a decisão de não avisar, sem texto nem variação."""
+    row = ReminderSlot(
+        user_id=user.id,
+        day=day,
+        slot=slot.value,
+        kind=None if kind is None else kind.value,
+        text_key=None if kind is None else text_key,
+        variant=None if kind is None else variant,
+        created_at=created_at,
+    )
+    db.add(row)
+    await db.flush()
+    return row

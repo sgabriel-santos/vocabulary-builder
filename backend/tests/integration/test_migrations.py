@@ -6,7 +6,7 @@ import pytest
 from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.runtime.migration import MigrationContext
-from sqlalchemy import create_engine, delete, func, select, text
+from sqlalchemy import create_engine, delete, func, inspect, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -639,4 +639,18 @@ def test_migration_0012_downgrade_drops_translation_logs_and_table(postgres_url:
         command.upgrade(cfg, "head")
         with engine.begin() as conn:
             conn.execute(text("DELETE FROM users WHERE id = :u"), {"u": user_id})
+        engine.dispose()
+
+
+def test_migration_0014_creates_and_drops_the_reminder_tables(postgres_url: str) -> None:
+    cfg = alembic_config(postgres_url)
+    engine = create_engine(postgres_url)
+    tables = {"reminder_preferences", "push_devices", "reminder_slots"}
+    try:
+        command.downgrade(cfg, "0013")
+        assert not tables & set(inspect(engine).get_table_names())
+        command.upgrade(cfg, "0014")
+        assert tables <= set(inspect(engine).get_table_names())
+    finally:
+        command.upgrade(cfg, "head")
         engine.dispose()

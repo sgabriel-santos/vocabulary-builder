@@ -8,6 +8,7 @@ from app.adapters.db.models.occurrence import Occurrence
 from app.adapters.db.models.occurrence_translation import OccurrenceTranslation
 from app.adapters.db.models.practice import PracticeAttempt, PracticeRound, PracticeRoundTerm
 from app.adapters.db.models.provider_call_log import ProviderCallLog
+from app.adapters.db.models.reminder import PushDevice, ReminderPreferences, ReminderSlot
 from app.adapters.db.models.review_log import ReviewLog
 from app.adapters.db.models.session import UserSession
 from app.adapters.db.models.study_day import StudyDay
@@ -28,6 +29,9 @@ __all__ = [
     "PracticeRound",
     "PracticeRoundTerm",
     "ProviderCallLog",
+    "PushDevice",
+    "ReminderPreferences",
+    "ReminderSlot",
     "ReviewLog",
     "StudyDay",
     "Term",

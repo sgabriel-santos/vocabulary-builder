@@ -502,6 +502,8 @@ Para testar no celular antes do deploy: chaves de desenvolvimento no `.env`; `ju
   - textos: singular e plural, os dois idiomas, todas as variações antes de repetir, ofensiva sem cartões só com (b);
   - ofertas: cada linha de `offer_for`, com 2 e 3 dias de distância e ofensiva de 2 e 3.
 
+> **Ajuste na implementação (sessão 1):** a ofensiva sem cartões nem termos para praticar usa o `text_key` próprio `streak_idle`, com o texto (b) apenas. Assim `pick_variant(len(TEXTS[text_key]), ...)` vale para todos os textos, e o rodízio de `streak` não é afetado. `PushMessage` fica em `domain/reminder_texts.py`; `due_slots` recebe `ReminderSchedule` (preferências de uma conta ligada).
+
 ### 7.3 Fase B — Envio
 
 #### T-003 — Port, adapter Web Push, chaves e CLI
