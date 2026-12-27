@@ -61,6 +61,8 @@ export function defaultSettings() {
     autoplay_term: false,
     autoplay_sentence: false,
     sound_effects: true,
+    reminders_enabled: false,
+    reminder_time: "19:00",
   };
 }
 
@@ -100,6 +102,17 @@ export const handlers = [
   ),
   // A revisão consulta as configurações (autoplay) e aquece os áudios prontos.
   http.get("/api/v1/settings", ({ response }) => response(200).json(defaultSettings())),
+  // Sem chave pública o app esconde os lembretes.
+  http.get("/api/v1/reminders", ({ response }) =>
+    response(200).json({
+      status: "never",
+      reminder_time: "19:00",
+      offer: null,
+      first_word_available: false,
+      next_reminder: "today",
+      vapid_public_key: null,
+    }),
+  ),
   http.get("/api/v1/languages", ({ response }) =>
     response(200).json({
       active: "en",

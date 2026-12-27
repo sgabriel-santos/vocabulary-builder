@@ -1,3 +1,4 @@
+import uuid
 from datetime import timedelta
 
 from sqlalchemy import select
@@ -42,3 +43,10 @@ async def resolve_session(
         session.expires_at = session_expires_at(now, ttl)
         await db.commit()
     return AuthenticatedUser(id=user.id, email=user.email)
+
+
+async def find_session_id(db: AsyncSession, token: str) -> uuid.UUID | None:
+    session_id: uuid.UUID | None = await db.scalar(
+        select(UserSession.id).where(UserSession.token_hash == hash_session_token(token))
+    )
+    return session_id

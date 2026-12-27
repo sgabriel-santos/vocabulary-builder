@@ -1,6 +1,7 @@
 """Dependências compartilhadas da camada HTTP."""
 
 import random
+import uuid
 from datetime import timedelta
 from typing import Annotated
 
@@ -8,7 +9,7 @@ from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.auth.dto import AuthenticatedUser
-from app.application.auth.resolve_session import resolve_session
+from app.application.auth.resolve_session import find_session_id, resolve_session
 from app.application.languages.profile import get_active_language
 from app.application.practice.config import PracticeConfig
 from app.application.session import SessionFactory
@@ -114,6 +115,19 @@ async def current_user(
 
 
 CurrentUser = Annotated[AuthenticatedUser, Depends(current_user)]
+
+
+async def current_session_id(
+    request: Request, _: CurrentUser, db: DbSession, settings: SettingsDep
+) -> uuid.UUID:
+    token = request.cookies.get(settings.session_cookie_name, "")
+    session_id = await find_session_id(db, token)
+    if session_id is None:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not authenticated")
+    return session_id
+
+
+CurrentSessionId = Annotated[uuid.UUID, Depends(current_session_id)]
 
 
 async def active_language(user: CurrentUser, db: DbSession) -> Language:

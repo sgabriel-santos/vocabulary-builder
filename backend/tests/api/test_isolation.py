@@ -22,6 +22,8 @@ from app.adapters.db.models import (
     PracticeAttempt,
     PracticeRound,
     PracticeRoundTerm,
+    PushDevice,
+    ReminderPreferences,
     ReviewLog,
     Term,
     TermEnrichment,
@@ -38,9 +40,12 @@ from tests.factories import (
     make_enrichment,
     make_practice_attempt,
     make_practice_round,
+    make_push_device,
+    make_reminder_preferences,
     make_review_log,
     make_study_day,
     make_term,
+    make_user_session,
 )
 from tests.fakes.audio_storage import InMemoryAudioStorage
 
@@ -323,3 +328,37 @@ def _same_shape(probe_template: str, route_template: str) -> bool:
         return ["{}" if p.startswith("{") else p for p in path.split("/")]
 
     return shape(probe_template) == shape(route_template)
+
+
+async def test_reminders_offers_and_devices_of_the_other_user_stay_untouched(
+    auth_client: AsyncClient, db_session: AsyncSession, other_user: User
+) -> None:
+    session = await make_user_session(db_session, other_user)
+    await make_push_device(db_session, session, endpoint="https://fcm.googleapis.com/fcm/send/b")
+    await make_reminder_preferences(db_session, other_user, offers_count=1, last_offer_at=_AT)
+
+    state = await auth_client.get("/api/v1/reminders")
+    await auth_client.post("/api/v1/reminders/offers", json={"offer": "first"})
+    await auth_client.put(
+        "/api/v1/reminders/device",
+        json={
+            "endpoint": "https://fcm.googleapis.com/fcm/send/a",
+            "p256dh": "BAEB" + "AQEB" * 20 + "AQE",
+            "auth": "AgICAgICAgICAgICAgICAg",
+            "activate": True,
+        },
+    )
+
+    assert state.json()["status"] == "never"
+    row = (
+        await db_session.scalars(
+            select(ReminderPreferences)
+            .where(ReminderPreferences.user_id == other_user.id)
+            .execution_options(populate_existing=True)
+        )
+    ).one()
+    assert (row.enabled, row.offers_count, row.last_offer_at) == (True, 1, _AT)
+    endpoints = await db_session.scalars(
+        select(PushDevice.endpoint).where(PushDevice.session_id == session.id)
+    )
+    assert list(endpoints) == ["https://fcm.googleapis.com/fcm/send/b"]

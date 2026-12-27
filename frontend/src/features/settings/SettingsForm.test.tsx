@@ -30,6 +30,8 @@ const SETTINGS: Settings = {
   autoplay_term: false,
   autoplay_sentence: false,
   sound_effects: true,
+  reminders_enabled: false,
+  reminder_time: "19:00",
 };
 
 function serveSettings(initial: Settings = SETTINGS) {

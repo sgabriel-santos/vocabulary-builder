@@ -51,6 +51,7 @@ ErrorCode = Literal[
     "invalid_leech_threshold",
     "invalid_gap_parts",
     "exercise_stale",
+    "invalid_push_subscription",
     "card_not_found",
     "card_stale",
     "review_not_found",

@@ -1,5 +1,6 @@
 """Configurações do usuário: IA (nível, interesses, limite, gasto, custo médio), revisão e áudio."""
 
+from datetime import time
 from typing import Any
 
 from fastapi import APIRouter, status
@@ -47,5 +48,9 @@ async def save(
         autoplay_term=body.autoplay_term,
         autoplay_sentence=body.autoplay_sentence,
         sound_effects=body.sound_effects,
+        reminders_enabled=body.reminders_enabled,
+        reminder_time=None
+        if body.reminder_time is None
+        else time.fromisoformat(body.reminder_time),
     )
     return SettingsResponse.model_validate(view, from_attributes=True)

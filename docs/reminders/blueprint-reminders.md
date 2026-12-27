@@ -536,6 +536,8 @@ Para testar no celular antes do deploy: chaves de desenvolvimento no `.env`; `ju
 - **Aceite:** RN-016, critério 7.
 - **Testes:** integração — com um LLM falso preso num item, o aviso sai no horário; exceção numa volta não encerra a tarefa; `stop` espera o envio em curso; sem chaves ou com par errado, a tarefa não começa e o laço das filas segue. `docker compose config` do compose de produção válido.
 
+> **Ajuste na implementação (sessão 3):** a conferência das chaves e a criação da tarefa ficam em `start_reminders`, em `workers/reminders.py`, para serem testáveis fora do `__main__.py`.
+
 ### 7.4 Fase C — Contrato
 
 #### T-006 — API e client
@@ -543,6 +545,8 @@ Para testar no celular antes do deploy: chaves de desenvolvimento no `.env`; `ju
 - **Dependências:** T-001, T-002, T-003 (validação). **Complexidade:** Média.
 - **Aceite:** RF-003, RF-010, RN-011 a RN-013; critérios 6 e 8 do FRD.
 - **Testes:** api — estado padrão sem linha; `activate` liga e é idempotente; religar atualiza a ativação; `PUT /settings` sem os campos mantém; horário fora do padrão dá 422; oferta repetida e fora de ordem não soma; duas ofertas simultâneas somam uma; o mesmo endpoint em outra conta muda de dono; registro renovado na mesma sessão substitui; sair apaga o aparelho; sem sessão, 401; sem `Origin`, 403; a resposta nunca traz o endpoint; `test_isolation.py` com lembretes, ofertas e aparelhos da outra conta intactos.
+
+> **Ajuste na implementação (sessão 3):** `register_device` trava o endereço (`pg_advisory_xact_lock`) para dois registros simultâneos do mesmo aparelho não estourarem a unicidade, e troca o erro do banco por `DeviceRegistrationFailed`, porque a mensagem do SQLAlchemy levaria o endereço ao log. O horário fora do padrão em `PUT /settings` é recusado pelo schema (422 padrão do FastAPI, sem `ErrorCode` próprio).
 
 ### 7.5 Fase D — App
 

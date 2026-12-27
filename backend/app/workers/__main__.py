@@ -18,6 +18,7 @@ from app.core.container import (
 )
 from app.core.logging import configure_logging
 from app.workers.loop import run_worker
+from app.workers.reminders import start_reminders
 
 
 async def _main(settings: Settings) -> None:
@@ -36,9 +37,12 @@ async def _main(settings: Settings) -> None:
         )
 
     engine = build_engine(settings)
+    session_factory = build_sessionmaker(engine)
+    reminders: asyncio.Task[None] | None = None
     try:
+        reminders = start_reminders(settings, session_factory, stop=stop)
         await run_worker(
-            build_sessionmaker(engine),
+            session_factory,
             get_llm_provider(settings),
             get_tts_provider(settings),
             get_audio_storage(settings),
@@ -55,6 +59,9 @@ async def _main(settings: Settings) -> None:
             exercise_config=get_exercise_config(settings),
         )
     finally:
+        stop.set()
+        if reminders is not None:
+            await reminders  # o envio em curso termina antes de fechar o banco
         await engine.dispose()
 
 
