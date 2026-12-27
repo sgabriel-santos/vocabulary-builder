@@ -518,6 +518,38 @@ async def test_one_failing_account_does_not_stop_the_others(
     assert [p.target.endpoint for p in sender.sent] == [healthy.device.endpoint]
 
 
+@pytest.mark.parametrize(
+    "change",
+    [{"enabled": False}, {"reminder_time": time(20), "schedule_updated_at": _at(19)}],
+    ids=["disabled", "rescheduled"],
+)
+async def test_change_during_another_accounts_send_is_respected(
+    db_session: AsyncSession,
+    dispatcher: ReminderDispatcher,
+    sender: FakePushSender,
+    change: dict[str, Any],
+) -> None:
+    accounts = [
+        await _make_account(db_session, "first@example.com"),
+        await _make_account(db_session, "second@example.com"),
+    ]
+    first, second = sorted(accounts, key=lambda account: account.user.id)
+
+    async def _change_second() -> None:
+        await db_session.execute(
+            update(ReminderPreferences)
+            .where(ReminderPreferences.user_id == second.user.id)
+            .values(**change)
+        )
+
+    sender._on_call = _change_second
+
+    await dispatcher.tick()
+
+    assert [p.target.endpoint for p in sender.sent] == [first.device.endpoint]
+    assert await _slots(db_session, second.user) == []
+
+
 async def test_send_failure_keeps_the_other_device_and_hides_the_endpoint(
     db_session: AsyncSession,
     dispatcher: ReminderDispatcher,

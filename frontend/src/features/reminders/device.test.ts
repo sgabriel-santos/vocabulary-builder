@@ -89,6 +89,59 @@ describe("activateDevice", () => {
     expect(push.pushManager.subscribe).not.toHaveBeenCalled();
   });
 
+  it('"Agora não" durante a assinatura não envia o registro', async () => {
+    const push = installFakePush({ permission: "granted" });
+    const sent = serveDeviceRegistration();
+    push.pushManager.getSubscription.mockImplementation(() => {
+      cancelActivation();
+      return Promise.resolve(null);
+    });
+
+    await expect(activateDevice(USER_ID, PUBLIC_KEY)).resolves.toBe("dismissed");
+    expect(sent).toEqual([]);
+    expect(getMarker()).toBeNull();
+  });
+
+  it('"Agora não" aborta o envio em andamento', async () => {
+    installFakePush({ permission: "granted" });
+    let request: Request | undefined;
+    server.use(
+      http.put("/api/v1/reminders/device", async (info) => {
+        request = info.request;
+        await new Promise(() => undefined);
+        return info.response.untyped(new Response(null, { status: 500 }));
+      }),
+    );
+
+    const result = activateDevice(USER_ID, PUBLIC_KEY);
+    await vi.waitFor(() => {
+      expect(request).toBeDefined();
+    });
+    cancelActivation();
+
+    await expect(result).resolves.toBe("dismissed");
+    expect(getMarker()).toBeNull();
+  });
+
+  it("uma assinatura travada falha no prazo e libera a fila", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const push = installFakePush({ permission: "granted" });
+      const sent = serveDeviceRegistration();
+      push.pushManager.subscribe.mockReturnValueOnce(new Promise(() => undefined));
+
+      const stuck = activateDevice(USER_ID, PUBLIC_KEY);
+      await vi.advanceTimersByTimeAsync(20_000);
+      await expect(stuck).resolves.toBe("failed");
+      vi.useRealTimers();
+
+      await expect(activateDevice(USER_ID, PUBLIC_KEY)).resolves.toBe("active");
+      expect(sent).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("não registra nada se a conta saiu com o pedido do sistema aberto", async () => {
     const push = installFakePush();
     const sent = serveDeviceRegistration();
@@ -176,6 +229,21 @@ describe("syncDevice", () => {
     await syncDevice(USER_ID, () => Promise.resolve(null));
 
     expect(push.pushManager.subscribe).not.toHaveBeenCalled();
+  });
+
+  it("não liga se os lembretes foram recusados esperando a chave pública", async () => {
+    installFakePush({ permission: "granted" });
+    const sent = serveDeviceRegistration();
+    setMarker({ userId: USER_ID, state: "pending" });
+
+    const result = syncDevice(USER_ID, () => {
+      cancelActivation();
+      return publicKey();
+    });
+
+    await expect(result).resolves.toBe(false);
+    expect(sent).toEqual([]);
+    expect(getMarker()).toBeNull();
   });
 
   it("não registra se a conta saiu esperando a chave pública", async () => {

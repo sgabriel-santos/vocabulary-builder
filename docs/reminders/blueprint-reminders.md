@@ -530,6 +530,8 @@ Para testar no celular antes do deploy: chaves de desenvolvimento no `.env`; `ju
 
 > **Ajuste na implementação (sessão 2):** falha ao enviar para um aparelho (ou numa nova tentativa) é registrada como `reminder_send_failed`, só com o tipo do erro, sem traceback (os parâmetros do SQL levariam o endereço ao log), e não impede os demais aparelhos. `reminder_failed`, com traceback, fica para a decisão e a reserva.
 
+> **Ajuste depois da revisão:** as preferências da conta são relidas na sessão da reserva; desligar ou mudar o horário enquanto outras contas recebem já vale nessa volta.
+
 #### T-005 — Tarefa do worker e produção
 - **O que:** `workers/reminders.py`, montagem em `__main__.py`, secret `vapid_private_key` no serviço `worker` do `compose.prod.yaml`, `.env.example`.
 - **Dependências:** T-004. **Complexidade:** Média.
@@ -567,6 +569,8 @@ Para testar no celular antes do deploy: chaves de desenvolvimento no `.env`; `ju
 
 > **Ajuste na implementação (sessão 4):** a escuta de `OPEN_REMINDER` está em `features/reminders/open-reminder.ts`, chamada no módulo de `main.tsx`, para ser testável. Para a T-009 e a T-011, `device.ts` expõe `cancelActivation` ("Agora não") e `marker.ts` já tem `wasOffered`/`markOffered`; depois de `activateDevice`, atualizar com `refreshReminders`. Sair da conta durante um registro em andamento cancela o envio, para o aparelho não ir para a sessão errada. Vale também antes de o registro começar: o pedido do sistema ainda aberto (`activateDevice` devolve `dismissed`) e a espera da chave pública em `syncDevice`; o marcador fica.
 
+> **Ajuste depois da revisão:** `cancelActivation` vale em qualquer etapa, inclusive durante a assinatura, a sincronização de um marcador `pending` e o `PUT /reminders/device` (abortado). Cada operação da fila tem prazo total de 20 s, para uma chamada travada do navegador não impedir as próximas ativações.
+
 #### T-009 — Bloco nas configurações
 - **O que:** `RemindersSection.tsx`, `FormValues` com os dois campos, envio (§4.4, §6.10).
 - **Dependências:** T-008. **Complexidade:** Média.
@@ -574,6 +578,8 @@ Para testar no celular antes do deploy: chaves de desenvolvimento no `.env`; `ju
 - **Testes:** Vitest — cada situação do aparelho; escondido sem chave pública; mudar e descartar; salvar liga e abre o pedido uma vez; no computador não abre pedido; permissão negada mantém o salvamento; ajuda das 21h30 some a partir de 20h; bloco uma única vez no celular e no desktop.
 
 > **Ajuste na implementação (sessão 5):** o `PUT /settings` só leva `reminders_enabled` e `reminder_time` quando mudam, para uma tela desatualizada não desfazer o que o aparelho ligou; pelo mesmo motivo, o formulário acompanha os dois campos quando o servidor os muda. Salvar com o interruptor desligado chama `cancelActivation`, para um marcador `pending` não religar os lembretes na próxima abertura. A situação do aparelho vem de uma consulta (`useDevice`), invalidada também pelo `ReminderSync` depois de cada sincronização.
+
+> **Ajuste depois da revisão:** durante o salvamento, o formulário compara os lembretes com os valores enviados, e não com os salvos antes, para não desfazer o que foi editado enquanto salvava.
 
 #### T-010 — "Me lembre mais tarde"
 - **O que:** `FirstSteps.tsx` (§4.4).

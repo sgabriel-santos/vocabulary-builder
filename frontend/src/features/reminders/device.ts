@@ -7,15 +7,28 @@ export type DeviceStatus = "computer" | "unsupported" | "blocked" | "active" | "
 export type ActivationResult = "active" | "denied" | "dismissed" | "failed";
 
 const READY_TIMEOUT_MS = 10_000;
+const OPERATION_TIMEOUT_MS = 20_000;
 const LOGOUT_TIMEOUT_MS = 2_000;
 
-let activationAttempt = 0;
+let activation = new AbortController();
 let logoutCount = 0;
 // Uma operação de assinatura por vez: o toque e a sincronização podem chegar juntos.
 let queue: Promise<unknown> = Promise.resolve();
 
-function enqueue<T>(operation: () => Promise<T>): Promise<T> {
-  const result = queue.then(operation);
+/** O sinal aborta com `cancel` ou no fim do prazo: uma operação travada não prende a fila. */
+function enqueue<T>(
+  operation: (signal: AbortSignal) => Promise<T>,
+  cancel?: AbortSignal,
+): Promise<T> {
+  const result = queue.then(async () => {
+    const expired = new AbortController();
+    const signal = cancel ? AbortSignal.any([cancel, expired.signal]) : expired.signal;
+    try {
+      return await withTimeout(operation(signal), OPERATION_TIMEOUT_MS);
+    } finally {
+      expired.abort();
+    }
+  });
   queue = result.catch(() => undefined);
   return result;
 }
@@ -64,9 +77,14 @@ function sameKey(current: ArrayBuffer | null, expected: Uint8Array): boolean {
 }
 
 /** Assina (ou reaproveita a assinatura) e registra o aparelho na sessão atual. */
-export function registerDevice(publicKey: string, activate: boolean): Promise<void> {
+export function registerDevice(
+  publicKey: string,
+  activate: boolean,
+  cancel?: AbortSignal,
+): Promise<void> {
   const session = logoutCount;
-  return enqueue(async () => {
+  return enqueue(async (signal) => {
+    signal.throwIfAborted();
     const { pushManager } = await withTimeout(navigator.serviceWorker.ready, READY_TIMEOUT_MS);
     const key = decodeKey(publicKey);
     let subscription = await pushManager.getSubscription();
@@ -83,6 +101,7 @@ export function registerDevice(publicKey: string, activate: boolean): Promise<vo
       await subscription.unsubscribe();
       throw new Error("logged out");
     }
+    signal.throwIfAborted();
     const { endpoint, keys } = subscription.toJSON();
     await fetchClient.PUT("/api/v1/reminders/device", {
       body: {
@@ -91,34 +110,42 @@ export function registerDevice(publicKey: string, activate: boolean): Promise<vo
         auth: keys?.auth ?? "",
         activate,
       },
+      signal,
     });
-  });
+  }, cancel);
+}
+
+/** Cancela a ativação em andamento, em qualquer etapa, e abre a próxima. */
+function restartActivation(): AbortSignal {
+  activation.abort();
+  activation = new AbortController();
+  return activation.signal;
 }
 
 /** Precisa ser chamada direto no toque: o pedido do sistema não aceita um `await` antes. */
 export async function activateDevice(userId: string, publicKey: string): Promise<ActivationResult> {
-  const attempt = ++activationAttempt;
+  const signal = restartActivation();
   setMarker({ userId, state: "pending" });
   try {
     const permission = await Notification.requestPermission();
-    if (attempt !== activationAttempt) return "dismissed";
+    if (signal.aborted) return "dismissed";
     if (permission === "denied") {
       clearMarker();
       return "denied";
     }
     // Sem resposta: o marcador fica, e a sincronização registra se a permissão vier depois.
     if (permission === "default") return "dismissed";
-    await registerDevice(publicKey, true);
+    await registerDevice(publicKey, true, signal);
     setMarker({ userId, state: "active" });
     return "active";
   } catch {
-    return "failed";
+    return signal.aborted ? "dismissed" : "failed";
   }
 }
 
-/** "Agora não" enquanto o pedido do sistema espera: permissão dada depois não registra nada. */
+/** "Agora não" ou desligar: nem a permissão dada depois nem um registro em andamento ligam. */
 export function cancelActivation(): void {
-  activationAttempt += 1;
+  restartActivation();
   if (getMarker()?.state === "pending") clearMarker();
 }
 
@@ -139,6 +166,7 @@ export async function syncDevice(
 ): Promise<boolean> {
   if (!isSupported() || Notification.permission !== "granted") return false;
   const session = logoutCount;
+  const { signal } = activation;
   const marker = getMarker();
   if (!marker) return false;
   if (marker.userId !== userId) {
@@ -150,7 +178,9 @@ export async function syncDevice(
   // Saiu da conta esperando a chave: o registro iria para a sessão errada.
   if (!publicKey || session !== logoutCount) return false;
   const activate = marker.state === "pending";
-  await registerDevice(publicKey, activate);
+  // Recusou ou desligou esperando a chave.
+  if (activate && signal.aborted) return false;
+  await registerDevice(publicKey, activate, activate ? signal : undefined);
   if (activate) setMarker({ userId, state: "active" });
   return activate;
 }
@@ -159,7 +189,7 @@ export async function syncDevice(
 export async function unsubscribeOnLogout(): Promise<void> {
   logoutCount += 1;
   // Um pedido do sistema ainda aberto não pode registrar na sessão seguinte; o marcador fica.
-  activationAttempt += 1;
+  restartActivation();
   await withTimeout(removeSubscription(), LOGOUT_TIMEOUT_MS).catch(() => undefined);
 }
 

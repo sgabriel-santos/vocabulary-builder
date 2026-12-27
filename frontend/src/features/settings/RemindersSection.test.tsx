@@ -1,5 +1,6 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { delay } from "msw";
 
 import type { components } from "@/api/schema";
 import { getMarker, setMarker } from "@/features/reminders/marker";
@@ -230,6 +231,39 @@ describe("RemindersSection", () => {
     });
     expect(sent[0]).toMatchObject({ reminders_enabled: false });
     expect(getMarker()).toBeNull();
+  });
+
+  it("mantém o que foi desfeito enquanto salvava", async () => {
+    installFakePush({ userAgent: DESKTOP_AGENT });
+    serve();
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      http.put("/api/v1/settings", async ({ response }) => {
+        await gate;
+        return response(200).json({ ...defaultSettings(), reminders_enabled: true });
+      }),
+    );
+    await renderWithRouter(<SettingsForm />);
+    const user = userEvent.setup();
+
+    await user.click(await toggle());
+    // A resposta chega à tela antes de o salvamento terminar de atualizar as outras consultas.
+    server.use(
+      http.get("/api/v1/reminders", async ({ response }) => {
+        await delay(100);
+        return response.untyped(new Response(null, { status: 500 }));
+      }),
+    );
+    await user.click(save());
+    await user.click(await toggle());
+    release();
+
+    expect(await screen.findByText("Configurações salvas.")).toBeInTheDocument();
+    expect(await toggle()).not.toBeChecked();
+    expect(screen.getByText("Alterações não salvas")).toBeInTheDocument();
   });
 
   it("acompanha os lembretes ligados fora do formulário", async () => {

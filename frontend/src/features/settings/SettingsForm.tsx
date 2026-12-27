@@ -188,30 +188,6 @@ function SettingsFields({ settings }: { settings: Settings }) {
   const [advancedOpen, setAdvancedOpen] = useState(isDesktop);
   const publicKey = useQuery(remindersQueryOptions()).data?.vapid_public_key;
   const device = useDevice();
-  const [seen, setSeen] = useState(settings);
-  // Ativar o aparelho liga os lembretes no servidor, fora do formulário.
-  if (settings !== seen) {
-    setSeen(settings);
-    if (
-      settings.reminders_enabled !== seen.reminders_enabled ||
-      settings.reminder_time !== seen.reminder_time
-    ) {
-      const { reminders, reminderTime } = formValues(settings);
-      setSaved({ ...saved, reminders, reminderTime });
-      setValues({
-        ...values,
-        reminders: values.reminders === saved.reminders ? reminders : values.reminders,
-        reminderTime:
-          values.reminderTime === saved.reminderTime ? reminderTime : values.reminderTime,
-      });
-    }
-  }
-  const dirty = isDirty(values, saved);
-  const blocker = useBlocker({
-    shouldBlockFn: shouldBlock,
-    enableBeforeUnload: hasUnsavedSettings,
-    withResolver: true,
-  });
   const save = $api.useMutation("put", "/api/v1/settings", {
     onSuccess: async (response) => {
       queryClient.setQueryData(SETTINGS_KEY, response);
@@ -222,6 +198,33 @@ function SettingsFields({ settings }: { settings: Settings }) {
         queryClient.invalidateQueries({ queryKey: SESSION_KEY }),
       ]);
     },
+  });
+  const [seen, setSeen] = useState(settings);
+  const [sent, setSent] = useState(saved);
+  // Ativar o aparelho liga os lembretes no servidor, fora do formulário.
+  if (settings !== seen) {
+    setSeen(settings);
+    if (
+      settings.reminders_enabled !== seen.reminders_enabled ||
+      settings.reminder_time !== seen.reminder_time
+    ) {
+      const { reminders, reminderTime } = formValues(settings);
+      // Salvando, a mudança pode ser a resposta: editado é o que difere do envio.
+      const base = save.isPending ? sent : saved;
+      setSaved({ ...saved, reminders, reminderTime });
+      setValues({
+        ...values,
+        reminders: values.reminders === base.reminders ? reminders : values.reminders,
+        reminderTime:
+          values.reminderTime === base.reminderTime ? reminderTime : values.reminderTime,
+      });
+    }
+  }
+  const dirty = isDirty(values, saved);
+  const blocker = useBlocker({
+    shouldBlockFn: shouldBlock,
+    enableBeforeUnload: hasUnsavedSettings,
+    withResolver: true,
   });
 
   useEffect(() => {
@@ -307,6 +310,7 @@ function SettingsFields({ settings }: { settings: Settings }) {
     }
     // Uma ativação sem resposta não pode religar depois o que foi desligado.
     if (toggled && !values.reminders) cancelActivation();
+    setSent(values);
     save.mutate(
       {
         body: {

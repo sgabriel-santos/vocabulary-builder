@@ -81,33 +81,26 @@ class ReminderDispatcher:
         for user_id, prefs in await self._enabled_preferences():
             for window in due_slots(prefs, self._clock.now()):
                 try:
-                    await self._process(user_id, prefs, window)
+                    await self._process(user_id, window.slot)
                 except Exception:
                     logger.exception("reminder_failed", user_id=str(user_id), slot=window.slot)
 
     async def _enabled_preferences(self) -> list[tuple[uuid.UUID, ReminderSchedule]]:
         async with self._sessions() as db:
-            rows = await db.scalars(
-                select(ReminderPreferences)
-                .where(ReminderPreferences.enabled)
-                .order_by(ReminderPreferences.user_id)
-            )
-            return [
-                (
-                    row.user_id,
-                    ReminderSchedule(row.reminder_time, row.activated_at, row.schedule_updated_at),
-                )
-                for row in rows
-                # O banco já exige as duas datas em quem está ligado; o filtro é para o tipo.
-                if row.activated_at is not None and row.schedule_updated_at is not None
-            ]
+            return await _load_schedules(db)
 
-    async def _process(
-        self, user_id: uuid.UUID, prefs: ReminderSchedule, window: SlotWindow
-    ) -> None:
+    async def _process(self, user_id: uuid.UUID, slot: Slot) -> None:
         now = self._clock.now()
-        today = business_date(window.at)
         async with self._sessions() as db:
+            # Relidas aqui: os envios das contas anteriores podem ter demorado.
+            schedules = await _load_schedules(db, user_id)
+            if not schedules:
+                return
+            ((_, prefs),) = schedules
+            window = _find_window(prefs, slot, now)
+            if window is None:
+                return
+            today = business_date(window.at)
             if await _slot_exists(db, user_id, today, window.slot):
                 return
             state = await load_account_state(db, user_id, prefs, now)
@@ -208,6 +201,34 @@ class ReminderDispatcher:
                 )
             )
             await db.commit()
+
+
+async def _load_schedules(
+    db: AsyncSession, user_id: uuid.UUID | None = None
+) -> list[tuple[uuid.UUID, ReminderSchedule]]:
+    """Horários de quem está com os lembretes ligados: todas as contas ou só `user_id`."""
+    query = (
+        select(
+            ReminderPreferences.user_id,
+            ReminderPreferences.reminder_time,
+            ReminderPreferences.activated_at,
+            ReminderPreferences.schedule_updated_at,
+        )
+        .where(ReminderPreferences.enabled)
+        .order_by(ReminderPreferences.user_id)
+    )
+    if user_id is not None:
+        query = query.where(ReminderPreferences.user_id == user_id)
+    return [
+        (owner, ReminderSchedule(reminder_time, activated_at, schedule_updated_at))
+        for owner, reminder_time, activated_at, schedule_updated_at in await db.execute(query)
+        # O banco já exige as duas datas em quem está ligado; o filtro é para o tipo.
+        if activated_at is not None and schedule_updated_at is not None
+    ]
+
+
+def _find_window(prefs: ReminderSchedule, slot: Slot, now: datetime) -> SlotWindow | None:
+    return next((window for window in due_slots(prefs, now) if window.slot is slot), None)
 
 
 def _log_send_failure(delivery: _Delivery, exc: Exception) -> None:
