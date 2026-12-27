@@ -557,11 +557,15 @@ Para testar no celular antes do deploy: chaves de desenvolvimento no `.env`; `ju
 - **Aceite:** RF-009, RN-018, RN-019; atualização pelo aviso e `/api` fora do service worker, como hoje.
 - **Testes:** unit de `reminder.ts`, com `sw` falso — janela em foco não mostra; em segundo plano e sem janela mostra; corpo inválido usa o texto padrão; destino desconhecido vira `/`; clique com janela aberta, sem janela e com `focus()` recusado. Build: `dist/sw.js` existe, contém a exclusão de `/api/` e `SKIP_WAITING`, e a lista de precache só ganha o ícone novo.
 
+> **Ajuste na implementação (sessão 4):** o que o service worker e o app compartilham (os quatro destinos, a mensagem `OPEN_REMINDER` e a `tag`) fica em `src/lib/reminder.ts`, porque o app não pode importar de `src/sw` (tipos de `WebWorker`). No build, além do ícone, o precache ganha o trecho de JavaScript de `features/reminders/device`, que é código do app.
+
 #### T-008 — Permissão, registro e sincronização
 - **O que:** `features/reminders/{device,marker,queries}.ts`, `ReminderSync.tsx`, escuta em `main.tsx`, `useLogout` (§5, §6.7, §6.8).
 - **Dependências:** T-006, T-007. **Complexidade:** Alta.
 - **Aceite:** RF-009, RN-010, RN-012, RN-013; critério 8.
 - **Testes:** Vitest, com `Notification`, `PushManager` e `permissions` falsos — os quatro resultados de `activateDevice`; "Agora não" durante a espera; permissão concedida depois do prazo; cada linha da tabela de sincronização; chave VAPID trocada refaz a assinatura; sair funciona mesmo com `unsubscribe()` travado ou com erro; abrir o app não chama `requestPermission`; `localStorage` com lixo; aviso fechado ao voltar ao app; `OPEN_REMINDER` com alterações não salvas mostra o diálogo atual.
+
+> **Ajuste na implementação (sessão 4):** a escuta de `OPEN_REMINDER` está em `features/reminders/open-reminder.ts`, chamada no módulo de `main.tsx`, para ser testável. Para a T-009 e a T-011, `device.ts` expõe `cancelActivation` ("Agora não") e `marker.ts` já tem `wasOffered`/`markOffered`; depois de `activateDevice`, atualizar com `refreshReminders`. Sair da conta durante um registro em andamento cancela o envio, para o aparelho não ir para a sessão errada. Vale também antes de o registro começar: o pedido do sistema ainda aberto (`activateDevice` devolve `dismissed`) e a espera da chave pública em `syncDevice`; o marcador fica.
 
 #### T-009 — Bloco nas configurações
 - **O que:** `RemindersSection.tsx`, `FormValues` com os dois campos, envio (§4.4, §6.10).

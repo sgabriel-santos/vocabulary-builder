@@ -43,12 +43,13 @@ export default defineConfig(({ mode }) => {
             },
           ],
         },
-        workbox: {
+        strategies: "injectManifest",
+        srcDir: "src/sw",
+        filename: "sw.ts",
+        injectManifest: {
           globPatterns: ["**/*.{js,css,html,svg,png,ico,woff2,webmanifest}"],
           // Recortes de Hangul: baixados só quando a letra aparece (cache HTTP).
           globIgnores: ["**/ibm-plex-sans-kr-[0-9]*"],
-          // A API nunca é servida pelo service worker (offline fora do escopo).
-          navigateFallbackDenylist: [/^\/api\//],
         },
       }),
     ],
