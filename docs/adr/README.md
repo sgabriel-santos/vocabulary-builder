@@ -24,6 +24,7 @@ Decisões arquiteturais do Vocabulary Builder. Formato curto: Status, Data, Cont
 | [0018](0018-audio-storage-vps-volume.md) | Áudios no disco da VPS, servidos pela API | Aceita (atualizada na E5) |
 | [0019](0019-study-languages-as-courses.md) | Idiomas de estudo como cursos | Aceita |
 | [0020](0020-study-days-recorded.md) | Dias estudados gravados com contador | Aceita |
+| [0021](0021-scheduled-reminders-web-push.md) | Lembretes agendados no worker e Web Push com VAPID | Aceita |
 
 ## Template
 

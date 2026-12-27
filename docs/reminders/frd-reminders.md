@@ -35,7 +35,7 @@ O próprio app oferece os lembretes, no momento em que eles fazem sentido. As co
 
 **RF-003 — Segunda oferta.** Quem não ativou na primeira oferta recebe uma segunda, também no fim de uma sessão, com ofensiva de 3 dias ou mais e ao menos 3 dias depois da primeira. Não há terceira.
 
-**RF-004 — Outro celular.** Se a conta já tem lembretes ligados e o usuário entra em outro celular, a oferta aparece uma vez nesse aparelho, no fim de uma sessão.
+**RF-004 — Outro celular.** Se a conta já tem lembretes ligados e o usuário entra em outro celular, a oferta aparece uma vez nesse aparelho, no fim de uma sessão, com o título "Quer os lembretes neste celular também?".
 
 ### Avisos
 
@@ -62,6 +62,8 @@ Sem sessão válida, o login vem antes e leva ao mesmo destino.
 
 **RF-010 — Ajustar e desligar.** Uma seção "Lembretes" permite ligar, desligar e escolher o horário do lembrete diário. Ela também mostra a situação do aparelho em uso: recebendo, ainda não ativado (com botão para ativar), bloqueado (com a instrução para desbloquear) ou sem suporte.
 
+O liga/desliga e o horário valem ao salvar, como o resto da tela. Ligar num celular ainda sem permissão abre o pedido do sistema no mesmo toque em "Salvar". O botão para ativar o aparelho age na hora.
+
 ## 4. Regras de Negócio
 
 **RN-001 — Quem já estudou não é avisado.** A verificação é feita na hora do envio. Vale para todos os avisos.
@@ -81,17 +83,17 @@ A quantidade é a que a tela inicial mostraria, já com os limites diários.
 
 **RN-006 — Ofensiva em perigo.** Exige estudo ontem, ofensiva de 2 dias ou mais e nenhum estudo hoje. Não depende de haver cartões. Com o lembrete marcado para 20h ou mais tarde, os dois ficariam colados: sai um só, no horário do lembrete e com o texto da ofensiva.
 
-**RN-007 — Ausência.** Conta os dias desde o último dia estudado; para quem tem termos e nunca estudou, desde o dia em que adicionou o primeiro. Se os lembretes foram ativados depois dessa data, conta desde a ativação.
+**RN-007 — Ausência.** Conta os dias desde a referência: o último dia estudado; para quem tem termos e nunca estudou, desde o dia em que adicionou o primeiro. Se os lembretes foram ativados depois dessa data, conta desde a ativação.
 
 | Dias desde a referência | Aviso no horário do lembrete |
 |---|---|
-| 1 e 2 | Lembrete diário |
+| 0 a 2 | Lembrete diário |
 | 3 | Volta após ausência |
 | 4 a 6 | Nenhum |
 | 7 | Volta após ausência |
 | 8 ou mais | Nenhum |
 
-Voltar a estudar reinicia a contagem.
+O dia 0 é o de quem adicionou o primeiro termo ou ativou os lembretes hoje e ainda não estudou. Voltar a estudar reinicia a contagem, e religar os lembretes também.
 
 **RN-008 — Vários idiomas.** Os avisos são da conta, não do curso: um só, qualquer que seja o número de idiomas. O texto cita o idioma ativo.
 
@@ -106,9 +108,9 @@ Voltar a estudar reinicia a contagem.
 
 O "Me lembre mais tarde" do início não conta como oferta para o limite da RF-003. Sair da tela sem escolher equivale a "Agora não".
 
-**RN-012 — Resposta ao pedido do sistema.** Concedida: o aparelho é registrado e os lembretes ficam ligados. Negada: o app não insiste. Fechada ou expirada sem escolha: conta como a oferta feita; se a permissão for concedida depois pelo navegador, o aparelho é registrado.
+**RN-012 — Resposta ao pedido do sistema.** Concedida: o aparelho é registrado e os lembretes ficam ligados. Negada: o app não insiste, e a oferta fecha sem mensagem. Fechada ou expirada sem escolha: conta como a oferta feita; se a permissão for concedida depois pelo navegador, o aparelho é registrado.
 
-**RN-013 — Aparelho e conta.** O horário e o liga/desliga são da conta; a permissão é de cada aparelho. Todos os aparelhos registrados recebem o aviso. Sair da conta retira o registro do aparelho. Se outra conta entrar nele, o aparelho passa a ser só dela, e só depois que ela aceitar.
+**RN-013 — Aparelho e conta.** O horário e o liga/desliga são da conta; a permissão é de cada aparelho. Todos os aparelhos registrados recebem o aviso. Sair da conta retira o registro do aparelho. Se outra conta entrar nele, o aparelho passa a ser só dela, e só depois que ela aceitar. Quem volta à mesma conta no mesmo aparelho, com a permissão ainda concedida, recebe os avisos de novo sem outra pergunta.
 
 **RN-014 — Atraso e validade.** Se o envio atrasar, o aviso ainda sai por até 1 hora; depois, é descartado. Um aviso não entregue (celular desligado ou sem rede) perde a validade: o do horário do lembrete, às 21h30; o da ofensiva, no fim do dia.
 
@@ -122,6 +124,8 @@ O "Me lembre mais tarde" do início não conta como oferta para o limite da RF-0
 - se o usuário tocar num botão da tela antes disso, o painel abre na hora e, depois da resposta, o app segue para o destino escolhido.
 
 **RN-018 — Ícone.** A notificação mostra a logo colorida do app ao lado do texto. O ícone pequeno, que o Android reduz a uma silhueta de uma cor, é um balão com o "n", como no favicon.
+
+**RN-019 — App em uso.** Se o app estiver aberto e em foco no aparelho na hora do aviso, a notificação não aparece nele. Em segundo plano ou com a tela bloqueada, aparece. O aviso ocultado conta como enviado e não é repetido.
 
 ### Textos iniciais
 
@@ -156,7 +160,7 @@ Título em negrito, seguido do corpo. "Inglês" é o idioma ativo; os números s
 
 | Campo | Tipo | Obrigatório | Validação | Origem |
 |---|---|---|---|---|
-| Lembretes ligados | sim/não | sim | começa desligado; liga com a primeira permissão concedida | usuário |
+| Lembretes ligados | sim/não | sim | começa desligado; liga com a primeira permissão concedida ou nas configurações | usuário |
 | Horário do lembrete | hora | sim | 6h a 21h, de 30 em 30 minutos; padrão 19h | usuário |
 | Data da ativação | data e hora | não | — | sistema |
 | Ofertas feitas | quantidade e data da última | sim | 0 a 2 | sistema |
@@ -172,6 +176,7 @@ Lembretes da conta:
 | Estado | Evento | Próximo |
 |---|---|---|
 | Nunca ativado | Permissão concedida | Ligado |
+| Nunca ativado | Ligar nas configurações | Ligado, mesmo que o aparelho ainda não receba |
 | Nunca ativado | "Agora não" ou pedido sem resposta | Nunca ativado; resta no máximo uma oferta |
 | Nunca ativado | Permissão negada | Nunca ativado, sem novas ofertas naquele aparelho |
 | Ligado | Desligar nas configurações | Desligado |
@@ -192,6 +197,7 @@ Decisão no horário do lembrete, com lembretes ligados e sem estudo no dia:
 |---|---|
 | Estuda entre o lembrete e as 21h30 | O aviso da ofensiva não sai |
 | Estuda com o aviso ainda na tela | O aviso some ao abrir o app |
+| App aberto e em foco na hora do aviso | A notificação não aparece naquele aparelho e não é repetida; nos outros aparelhos da conta, aparece |
 | Os dois avisos sem leitura | O da ofensiva substitui o anterior |
 | Desfaz a única nota do dia | O dia deixa de ser estudado e os avisos voltam a valer |
 | Já estuda inglês e abre o curso de coreano | Não recebe "primeira palavra"; o lembrete é o genérico, em coreano |
@@ -200,7 +206,7 @@ Decisão no horário do lembrete, com lembretes ligados e sem estudo no dia:
 | Muda o horário depois de já ter sido avisado | Nada mais sai hoje no horário novo |
 | Permissão removida no Android ou no navegador | O registro inválido é apagado no envio seguinte; as configurações mostram "bloqueado" |
 | Registro renovado pelo navegador | O app o atualiza sozinho ao abrir |
-| Falha ao registrar o aparelho | "Não foi possível ativar os lembretes. Tente de novo." A oferta continua na tela |
+| Falha ao registrar o aparelho | "Não foi possível ativar os lembretes. Tente novamente." A oferta continua na tela |
 | Serviço de push fora do ar | Nova tentativa dentro da tolerância da RN-014, só se a recusa for certa; depois, descarte e log |
 | iPhone com o app aberto no Safari | Sem oferta: o iPhone só permite push com o app na Tela de Início |
 | Toque no aviso com alterações não salvas no app | A proteção atual contra perda de dados continua valendo |
@@ -235,7 +241,8 @@ Decisão no horário do lembrete, com lembretes ligados e sem estudo no dia:
 6. Mudar o horário e desligar valem já no próximo envio.
 7. Reiniciar o worker no horário do envio não duplica avisos.
 8. Sair da conta interrompe os avisos naquele aparelho, e uma conta nunca recebe os de outra.
-9. Validado em produção num Android com o app instalado e fechado.
+9. Com o app aberto e em foco no celular na hora do aviso, a notificação não aparece; com o app em segundo plano ou a tela bloqueada, aparece.
+10. Validado em produção num Android com o app instalado e fechado.
 
 ## 11. Questões em Aberto
 

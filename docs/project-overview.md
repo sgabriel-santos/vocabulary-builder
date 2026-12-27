@@ -443,7 +443,7 @@ O usuário escreve em português o que quer dizer, e o app sugere expressões no
 
 ### F-25 — Lembretes por notificação
 
-Notificações no celular para o usuário voltar a estudar. Promove a ideia [I-17](ideas.md#i-17--lembretes-por-notificação-no-celular). [FRD](reminders/frd-reminders.md).
+Notificações no celular para o usuário voltar a estudar. Promove a ideia [I-17](ideas.md#i-17--lembretes-por-notificação-no-celular). [FRD](reminders/frd-reminders.md), [blueprint](reminders/blueprint-reminders.md), [ADR 0021](adr/0021-scheduled-reminders-web-push.md).
 
 - Quatro avisos: primeira palavra (conta sem termos), lembrete diário, ofensiva em perigo e volta após ausência.
 - O app oferece os lembretes no início sem termos e no fim da primeira sessão; as configurações só ajustam o horário ou desligam.
