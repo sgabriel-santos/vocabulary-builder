@@ -13,6 +13,7 @@ Leia antes de começar:
 | Documento | Conteúdo |
 |---|---|
 | [`docs/project-overview.md`](docs/project-overview.md) | Visão, escopo (`F-xx`), domínio, arquitetura, roadmap, questões em aberto |
+| [`docs/how-it-works.md`](docs/how-it-works.md) | Diagramas do que está construído, por funcionalidade; atualizar quando um fluxo mudar |
 | [`docs/delivery-plan.md`](docs/delivery-plan.md) | Entregas do MVP (concluído) e próximos ciclos: beta fechado e prática (fatias verticais, cada uma termina em deploy) |
 | [`docs/scaffolding-specification.md`](docs/scaffolding-specification.md) | Especificação completa do scaffolding: estrutura, stack, convenções, testes, Docker, CI/CD, comandos |
 | [`docs/adr/`](docs/adr/README.md) | Decisões arquiteturais (ADRs) |
