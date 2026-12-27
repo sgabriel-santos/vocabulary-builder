@@ -37,7 +37,7 @@ Com esta funcionalidade, cada conta tem o seu fuso, detectado pelo celular, e tu
 
 **RF-003 — Lembretes na hora local.** O lembrete diário sai no horário escolhido, e o da ofensiva, às 21h30, ambos no fuso da conta. As contagens em dias dos avisos e das ofertas também seguem esse fuso.
 
-**RF-004 — Mostrar o fuso.** A seção Lembretes das configurações mostra o fuso da conta numa linha discreta, como "No horário de Manaus" (RN-008), logo abaixo de "Horário". Ela aparece com os lembretes ligados; desligados, não há horário a explicar.
+**RF-004 — Mostrar o fuso.** A seção Lembretes das configurações mostra o fuso da conta numa linha discreta, como "Horário do Amazonas" (RN-008), logo abaixo de "Horário". Ela aparece com os lembretes ligados; desligados, não há horário a explicar.
 
 **RF-005 — Atualizar as telas.** Quando o fuso da conta muda, os dados do dia que estão na tela são atualizados, sem recarregar o app e sem interromper uma sessão de revisão em andamento.
 
@@ -68,7 +68,7 @@ O computador não substitui porque o relógio dele pode estar em outro fuso, por
 - franquia mensal de áudio;
 - novas tentativas automáticas de geração de conteúdo que recomeçam a cada dia.
 
-**RN-008 — Nome do fuso.** O texto usa, em português, a cidade de referência da região: "No horário de Manaus". A região de São Paulo aparece como "Brasília", o nome habitual. Sem um nome conhecido, mostra a diferença para o horário universal, como "No horário UTC−4". A linha mostra o fuso **da conta**, também no computador.
+**RN-008 — Nome do fuso.** O texto usa o nome habitual do fuso em português, sem a palavra "Padrão": "Horário do Amazonas" para Manaus, "Horário de Brasília" para São Paulo, Belém ou Recife. Regiões com o mesmo fuso podem mostrar o mesmo nome. Sem um nome conhecido, mostra a diferença para o horário universal, como "Horário UTC−4". A linha mostra o fuso **da conta**, também no computador.
 
 **RN-009 — Privacidade.** Só a região de horário é guardada. O app não pede nem usa a localização do aparelho. O dado pertence à conta e é apagado com ela.
 
@@ -140,7 +140,7 @@ Exemplos, com a conta em Manaus:
 6. Mudar o fuso não gera dois avisos do mesmo tipo no mesmo dia.
 7. Desfazer uma nota depois de mudar o fuso desconta do dia certo.
 8. Os limites de gasto e a franquia de áudio continuam virando à meia-noite de Brasília.
-9. Com os lembretes ligados, a seção Lembretes mostra "No horário de Manaus" no celular e no computador.
+9. Com os lembretes ligados, a seção Lembretes mostra "Horário do Amazonas" no celular e no computador.
 10. Validado em produção, no Android, com uma conta em Manaus.
 
 ## 11. Questões em Aberto
