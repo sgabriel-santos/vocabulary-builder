@@ -414,12 +414,13 @@ O idioma estudado vira um **curso** ([FRD](multi-language/frd-multi-language.md)
 
 ### F-22 — Contas, convites e controle de acesso
 
-Abre o app para o beta fechado. Promove a ideia [I-13](ideas.md#i-13--cadastro-com-o-google-e-recuperação-de-senha). Detalhes no FRD; exige um ADR novo, porque muda o [ADR 0003](adr/0003-auth-password-server-side-sessions.md).
+Abre o app para o beta fechado. Promove a ideia [I-13](ideas.md#i-13--cadastro-com-o-google-e-recuperação-de-senha). Detalhes no [FRD](accounts/frd-accounts.md), em três entregas (convite e limites; e-mail e exclusão; Google); exige um ADR novo, porque muda o [ADR 0003](adr/0003-auth-password-server-side-sessions.md).
 
 - Cadastro **só por convite** (decidido em 2026-12-23), com senha ou com a conta do Google.
 - "Esqueci minha senha" por e-mail, com link de uso único e validade curta.
 - Limite de custo de IA por usuário e um limite global, definidos pelo operador.
 - Exclusão da própria conta e dos dados; política de privacidade e termos de uso.
+- Escolha guiada dos interesses, no cadastro e nas configurações, e ajuste da tela Ofensiva (alinhamento dos cartões e fuso no rodapé).
 
 ### F-23 — Reportar problema no conteúdo
 
