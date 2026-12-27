@@ -450,6 +450,13 @@ Notificações no celular para o usuário voltar a estudar. Promove a ideia [I-1
 - No máximo dois avisos por dia, nenhum para quem já estudou e silêncio depois do 7º dia sem estudo.
 - **Implementado:** Web Push enviado pelo `worker` numa tarefa própria, service worker próprio e registro por aparelho (tabelas `reminder_preferences`, `push_devices` e `reminder_slots`); operação no [runbook](../deploy/README.md#11-lembretes-f-25). Falta a validação em produção.
 
+### F-26 — Horário local
+
+Cada conta tem o seu fuso, detectado pelo celular, e tudo o que depende de "hoje" passa a segui-lo, no lugar do horário de Brasília. [FRD](local-time/frd-local-time.md).
+
+- Vale para dias estudados, ofensiva, limites diários, vencimentos e lembretes.
+- Limites de gasto com IA e a franquia de áudio continuam em Brasília.
+
 ---
 
 ## 6. Requisitos não funcionais
@@ -1195,7 +1202,7 @@ Limiares configuráveis e a calibrar com uso real.
 
 Têm prioridade sobre as Fases 2 a 5, que ficam como catálogo. Escopo e ordem no [`delivery-plan.md`](delivery-plan.md#depois-do-mvp).
 
-- **Ciclo 1 — Beta fechado:** correções e ajustes de experiência, domínio Nexo, F-25, F-22, F-23 e F-24.
+- **Ciclo 1 — Beta fechado:** correções e ajustes de experiência, domínio Nexo, F-25, F-26, F-22, F-23 e F-24.
 - **Ciclo 2 — Prática com conteúdo e produção:** histórias (F-15), diário em texto (F-18), YouTube (I-01), fala gravada (I-10) e conversação com IA (I-15).
 
 ### Fase 2 — Pronúncia
