@@ -707,6 +707,14 @@ dc logs worker | grep -E 'reminders_started|vapid_keys'
 
 Esperado: `reminders_started`. `vapid_keys_missing` indica chave ausente; `vapid_keys_mismatch`, privada e pública de pares diferentes. Nos dois casos, nada é enviado e o resto do worker segue. Sem `VAPID_PUBLIC_KEY`, o app esconde os lembretes.
 
+Para enviar um aviso de teste na hora, sem esperar o horário:
+
+```bash
+dc run --rm --no-deps worker python -m app.cli send-test-push <email>   # --delay muda a espera de 20 s
+```
+
+O comando mostra a situação da conta (ligado, horário, estudou hoje, avisos do dia, aparelhos) e envia a todos os aparelhos dela. Feche o app antes do envio: em foco, o aviso não aparece. Não grava nada nem conta como o lembrete do dia. `accepted (201)` quer dizer que o serviço de push aceitou; se nada aparecer no celular, ver 11.6. Só o `worker` tem a chave privada, por isso não funciona com `api`.
+
 ### 11.3 Trocar o par
 
 Só em caso de vazamento ou perda da chave: a troca invalida o registro de todos os aparelhos. Gere o par novo (11.1, com outro nome de arquivo), substitua o arquivo do secret e a `VAPID_PUBLIC_KEY` e recrie os containers:
@@ -745,4 +753,4 @@ Uma linha em `reminder_slots` quer dizer que o aviso foi reservado, não que che
 | `reminder_sent`, mas nada no celular | Aviso com o app em foco, economia de bateria, sem rede ou notificações desligadas no Android | Conferir Configurações do Android › Apps › Nexo › Notificações e a situação em Configurações do app |
 | `reminder_device_gone` | Permissão removida ou app desinstalado: o registro foi apagado | Abrir o app e ativar de novo |
 | `reminder_uncertain` | Sem resposta do serviço de push; o aviso não é repetido, para não duplicar | Nenhuma |
-| Conta sem aviso nenhum | Lembretes desligados, já estudou no dia, silêncio após o 7º dia sem estudo ou nenhum aparelho registrado (sair da conta apaga o registro) | Conferir as consultas de 11.5 |
+| Conta sem aviso nenhum | Lembretes desligados, já estudou no dia, silêncio após o 7º dia sem estudo ou nenhum aparelho registrado (sair da conta apaga o registro) | `send-test-push` (11.2) mostra a situação da conta; consultas em 11.5 |
