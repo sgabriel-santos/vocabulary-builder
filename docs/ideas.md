@@ -26,6 +26,7 @@ Caderno de ideias que surgiram durante o desenvolvimento e que **ainda não faze
 | [I-16](#i-16--monitoramento-de-uso-e-custo) | Monitoramento de uso e custo | Em incubação (importante a partir do beta) |
 | [I-17](#i-17--lembretes-por-notificação-no-celular) | Lembretes por notificação no celular | Promovida: F-25 (ciclo 1) |
 | [I-18](#i-18--compartilhar-resultados-nas-redes-sociais) | Compartilhar resultados nas redes sociais | Em incubação (a discutir em 2026-12-26) |
+| [I-19](#i-19--página-de-apresentação-landing-page) | Página de apresentação (landing page) | Em incubação |
 
 ---
 
@@ -492,3 +493,30 @@ Compartilhar o resultado do fim da revisão nas redes sociais e ter um botão de
 - **Para onde leva:** o beta é só por convite (F-22); decidir o que vê quem chega pelo link.
 - **Técnica:** verificar o suporte atual ao compartilhamento nativo do navegador com imagem e a alternativa no desktop (baixar ou copiar).
 - **Marca:** Nexo ainda é nome provisório; o que for publicado fica nas redes. Mockup aprovado antes de implementar.
+
+## I-19 — Página de apresentação (landing page)
+
+**Registrada em:** 2026-12-27 · **Status:** em incubação
+
+### Ideia
+
+Uma página pública que apresenta o app: a proposta, como se aprende com ele e um vídeo do sistema funcionando. Um botão leva ao login ou ao cadastro.
+
+### Motivação
+
+- Ser a porta de entrada para quem quer conhecer o app sem precisar criar uma conta. Hoje, quem abre o endereço vê só a tela de login.
+
+### O que já existe
+
+- O `README.md` já explica a proposta e o método em linguagem simples; serve de base para o texto.
+- A identidade visual está definida ([identidade](redesign/identity.md)).
+
+### Para discutir ao retomar
+
+- **Cadastro:** o beta é só por convite (F-22); decidir o que oferecer a quem chega sem convite (só apresentação, lista de espera, pedido de convite).
+- **Endereço:** na raiz do domínio, com o app em outro caminho, ou num endereço próprio. Mudar o endereço do app afeta quem já o instalou e a permissão de notificações, que vale por endereço.
+- **Vídeo:** gravação de tela ou feito com IA, duração, legenda e onde hospedar. Precisa mostrar o app real.
+- **Imagens:** capturas de tela com uma conta de demonstração, sem dados dos usuários; servem também para o `README.md`.
+- **Quem já tem conta:** se vai direto para o app quando a sessão está ativa.
+- **Relação com outras ideias:** é o destino natural dos links da [I-18](#i-18--compartilhar-resultados-nas-redes-sociais), e o mascote da [I-09](#i-09--mascote) também a cita.
+- **Marca:** Nexo ainda é nome provisório; resolver antes de divulgar. Mockup aprovado antes de implementar.
