@@ -40,8 +40,9 @@ from app.domain.exercises import ExerciseConfig, MaterialStatus
 from app.domain.languages import Language
 from app.domain.practice import SentenceEvaluation
 from app.domain.reminders import DEFAULT_REMINDER_TIME, NoticeKind, Slot
-from app.domain.review import ExerciseType, Phase, Rating, RatingSource, business_date
+from app.domain.review import ExerciseType, Phase, Rating, RatingSource
 from app.domain.terms import TermOrigin, display_text, normalize_term
+from app.domain.time_zones import DEFAULT_TIME_ZONE, local_date
 from tests.fakes.llm import enrichment_response, korean_enrichment_response
 
 DEFAULT_CREATED_AT = datetime(2025, 12, 1, 12, tzinfo=UTC)
@@ -322,7 +323,7 @@ async def make_review_log(
         "duration_ms": 4000,
         "was_new": was_new,
         "reviewed_at": at,
-        "study_day": business_date(at),
+        "study_day": local_date(at, DEFAULT_TIME_ZONE),
         "state_before": snapshot,
         "state_after": snapshot,
         "card_version_after": card.version,

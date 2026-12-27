@@ -34,7 +34,7 @@ def _response(view: ReminderView, settings: SettingsDep) -> RemindersResponse:
 async def read(
     user: CurrentUser, db: DbSession, clock: ClockDep, settings: SettingsDep
 ) -> RemindersResponse:
-    return _response(await get_reminders(db, user.id, clock.now()), settings)
+    return _response(await get_reminders(db, user.id, clock.now(), user.time_zone), settings)
 
 
 @router.post("/offers", response_model=RemindersResponse, responses=_UNAUTHORIZED)
@@ -45,7 +45,9 @@ async def offer_shown(
     clock: ClockDep,
     settings: SettingsDep,
 ) -> RemindersResponse:
-    return _response(await record_offer(db, user.id, body.offer, clock.now()), settings)
+    return _response(
+        await record_offer(db, user.id, body.offer, clock.now(), user.time_zone), settings
+    )
 
 
 @router.put(
@@ -66,6 +68,7 @@ async def register(
         user.id,
         session_id,
         clock.now(),
+        user.time_zone,
         endpoint=body.endpoint,
         p256dh=body.p256dh,
         auth=body.auth,

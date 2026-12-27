@@ -350,6 +350,7 @@ O `--fix-medium` se justifica pelo risco de contar atividade no dia errado e de 
   - unit — `due_slots` em Manaus às 19:00 e 21:30 locais; os quatro exemplos da §6.5; ativação e mudança de horário como antes; `validity` no fim do dia local; `offer_for` contando dias no fuso; horário de verão em `America/New_York` (2026-11-01) com um único horário no dia;
   - integração — `ReminderDispatcher` com duas contas em fusos diferentes: cada uma recebe na sua hora; dia repetido não repete aviso de nenhum tipo; dia futuro já estudado não recebe; conta sem fuso em Brasília; CLI com o fuso da conta;
   - o teste de contagem de consultas do envio continua valendo.
+- **Ajuste na implementação:** `get_reminders`, `record_offer` e `register_device` recebem `tz: ZoneInfo` vindo de `user.time_zone`, como as funções da T-003, e `ReminderView` já leva `time_zone`. `ReminderDiagnosis` ganhou `time_zone` para a CLI. Os testes de `business_date` viraram um caso de `local_date` em `test_time_zones.py`.
 
 ### 7.4 Fase C — Contrato
 

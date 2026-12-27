@@ -57,6 +57,13 @@ def test_local_date_depends_on_the_zone() -> None:
     assert local_date(moment, resolve_time_zone(None)) == date(2026, 12, 11)
 
 
+def test_day_turns_at_midnight_in_brasilia_without_a_zone() -> None:
+    before = datetime(2026, 12, 7, 2, 59, tzinfo=UTC)
+    after = datetime(2026, 12, 7, 3, 0, tzinfo=UTC)
+    assert local_date(before, DEFAULT_TIME_ZONE) == date(2026, 12, 6)
+    assert local_date(after, DEFAULT_TIME_ZONE) == date(2026, 12, 7)
+
+
 def test_local_date_refuses_naive_datetime() -> None:
     with pytest.raises(ValueError):
         local_date(datetime(2026, 12, 11), DEFAULT_TIME_ZONE)

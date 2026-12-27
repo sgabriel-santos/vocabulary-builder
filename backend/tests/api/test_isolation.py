@@ -362,3 +362,18 @@ async def test_reminders_offers_and_devices_of_the_other_user_stay_untouched(
         select(PushDevice.endpoint).where(PushDevice.session_id == session.id)
     )
     assert list(endpoints) == ["https://fcm.googleapis.com/fcm/send/b"]
+
+
+async def test_time_zone_of_the_other_user_stays_untouched(
+    auth_client: AsyncClient, db_session: AsyncSession, other_user: User
+) -> None:
+    other_user.time_zone = "Asia/Seoul"
+    await db_session.flush()
+
+    response = await auth_client.put(
+        "/api/v1/time-zone", json={"time_zone": "America/Manaus", "device": "phone"}
+    )
+
+    assert response.json() == {"time_zone": "America/Manaus", "changed": True}
+    await db_session.refresh(other_user)
+    assert (other_user.time_zone, other_user.time_zone_changed_at) == ("Asia/Seoul", None)

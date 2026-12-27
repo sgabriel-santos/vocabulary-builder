@@ -45,6 +45,7 @@ from tests.fakes.clock import FakeClock
 from tests.fakes.push import FakePushSender
 
 TODAY = date(2026, 1, 15)
+MANAUS = "America/Manaus"  # UTC-4: 19h lá são 20h em Brasília
 RETRY = PushResult(PushOutcome.RETRY, status_code=429)
 
 
@@ -245,7 +246,7 @@ async def test_late_reminder_in_danger_sends_a_single_streak_notice(
     state = await load_account_state(
         db_session,
         account.user.id,
-        ReminderSchedule(time(20), YESTERDAY, YESTERDAY),
+        ReminderSchedule(time(20), YESTERDAY, YESTERDAY, BUSINESS_TZ, None),
         clock.now(),
     )
     clock.advance(timedelta(hours=1, minutes=30))
@@ -634,3 +635,109 @@ async def test_slot_is_committed_before_the_send(
 
     assert seen == [1]
     assert len(sender.sent) == 1
+
+
+async def _move_to(
+    db: AsyncSession, user: User, time_zone: str | None, changed_at: datetime | None = None
+) -> None:
+    user.time_zone = time_zone
+    user.time_zone_changed_at = changed_at
+    await db.flush()
+
+
+async def test_each_account_is_notified_at_its_own_time(
+    db_session: AsyncSession,
+    dispatcher: ReminderDispatcher,
+    sender: FakePushSender,
+    clock: FakeClock,
+) -> None:
+    brasilia = await _make_account(db_session)
+    manaus = await _make_account(db_session, "manaus@example.com")
+    await _move_to(db_session, manaus.user, MANAUS)
+
+    await dispatcher.tick()
+    assert [push.target.endpoint for push in sender.sent] == [brasilia.device.endpoint]
+    clock.advance(timedelta(hours=1))
+    await dispatcher.tick()
+
+    assert [push.target.endpoint for push in sender.sent] == [
+        brasilia.device.endpoint,
+        manaus.device.endpoint,
+    ]
+    assert sender.sent[1].ttl_seconds == 150 * 60  # até as 21h30 de Manaus
+    (row,) = await _slots(db_session, manaus.user)
+    assert (row.day, row.slot) == (TODAY, "reminder")
+
+
+async def test_repeated_day_does_not_repeat_the_daily_reminder(
+    db_session: AsyncSession,
+    dispatcher: ReminderDispatcher,
+    sender: FakePushSender,
+    clock: FakeClock,
+) -> None:
+    account = await _make_account(db_session)
+    await dispatcher.tick()
+
+    clock.advance(timedelta(minutes=10))  # 18h10 em Manaus: as 19h de lá ainda vão chegar
+    await _move_to(db_session, account.user, MANAUS, clock.now())
+    clock.advance(timedelta(minutes=50))  # 19h em Manaus
+    await dispatcher.tick()
+
+    assert len(sender.sent) == 1
+    assert [row.kind for row in await _slots(db_session, account.user)] == ["daily"]
+
+
+async def test_repeated_day_does_not_repeat_the_streak_notice(
+    db_session: AsyncSession,
+    dispatcher: ReminderDispatcher,
+    sender: FakePushSender,
+    clock: FakeClock,
+) -> None:
+    account = await _make_account(db_session)
+    for days_ago in (1, 2):
+        await make_study_day(db_session, account.user, TODAY - timedelta(days=days_ago))
+    clock.advance(timedelta(hours=2, minutes=30))  # 21h30 em Brasília
+    await dispatcher.tick()
+
+    clock.advance(timedelta(minutes=5))
+    await _move_to(db_session, account.user, MANAUS, clock.now())
+    clock.advance(timedelta(minutes=55))  # 21h30 em Manaus
+    await dispatcher.tick()
+
+    assert len(sender.sent) == 1
+    assert [row.kind for row in await _slots(db_session, account.user)] == ["streak"]
+
+
+async def test_day_already_studied_ahead_is_not_notified(
+    db_session: AsyncSession,
+    dispatcher: ReminderDispatcher,
+    sender: FakePushSender,
+    clock: FakeClock,
+) -> None:
+    account = await _make_account(db_session)
+    # Estudou à 0h30 de Brasília do dia seguinte e depois foi para Manaus.
+    await make_study_day(db_session, account.user, TODAY + timedelta(days=1))
+    await _move_to(db_session, account.user, MANAUS, YESTERDAY)
+
+    clock.advance(timedelta(days=1, hours=1))
+    await dispatcher.tick()
+
+    assert sender.sent == []
+    assert [row.kind for row in await _slots(db_session, account.user)] == [None]
+
+
+async def test_zone_is_read_again_before_sending(
+    db_session: AsyncSession, clock: FakeClock
+) -> None:
+    first = await _make_account(db_session)
+    second = await _make_account(db_session, "second@example.com")
+    later, earlier = sorted([first, second], key=lambda a: a.user.id, reverse=True)
+
+    async def move_the_next_account() -> None:
+        await _move_to(db_session, later.user, MANAUS, clock.now())
+
+    sender = FakePushSender(on_call=move_the_next_account)
+    await ReminderDispatcher(single_session_factory(db_session), sender, clock).tick()
+
+    assert [push.target.endpoint for push in sender.sent] == [earlier.device.endpoint]
+    assert await _slots(db_session, later.user) == []

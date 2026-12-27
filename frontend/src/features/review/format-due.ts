@@ -1,4 +1,4 @@
-/** Próxima revisão no detalhe (§2.7); dias de calendário de Brasília, calculados pelo servidor. */
+/** Próxima revisão no detalhe (§2.7); dias de calendário no fuso da conta, calculados pelo servidor. */
 export function formatDue(dueInDays: number | null, suspended: boolean): string {
   if (suspended) return "Suspenso";
   if (dueInDays === null) return "Ainda não revisado";

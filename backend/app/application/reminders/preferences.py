@@ -4,6 +4,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import datetime, time
 from typing import Literal
+from zoneinfo import ZoneInfo
 
 import structlog
 from sqlalchemy import delete, func, select, update
@@ -12,7 +13,6 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.db.models import PushDevice, ReminderPreferences, StudyDay, Term
-from app.domain.enrichment import BUSINESS_TZ
 from app.domain.progress import summarize_streak
 from app.domain.push import InvalidPushTarget, PushTarget, service_host, validate_push_target
 from app.domain.reminders import (
@@ -22,7 +22,7 @@ from app.domain.reminders import (
     offer_for,
     reminder_status,
 )
-from app.domain.review import business_date
+from app.domain.time_zones import local_date
 
 logger = structlog.get_logger(__name__)
 
@@ -40,6 +40,7 @@ class ReminderView:
     offer: OfferKind | None
     first_word_available: bool
     next_reminder: Literal["today", "tomorrow"]
+    time_zone: str
 
 
 @dataclass(frozen=True)
@@ -61,7 +62,9 @@ async def get_reminder_choice(db: AsyncSession, user_id: uuid.UUID) -> ReminderC
     return ReminderChoice(row.enabled, _format_time(row.reminder_time))
 
 
-async def get_reminders(db: AsyncSession, user_id: uuid.UUID, now: datetime) -> ReminderView:
+async def get_reminders(
+    db: AsyncSession, user_id: uuid.UUID, now: datetime, tz: ZoneInfo
+) -> ReminderView:
     row = await _load(db, user_id)
     status = ReminderStatus.NEVER
     reminder_time = DEFAULT_REMINDER_TIME
@@ -72,17 +75,18 @@ async def get_reminders(db: AsyncSession, user_id: uuid.UUID, now: datetime) -> 
         reminder_time = row.reminder_time
         offers_count = row.offers_count
         last_offer_at = row.last_offer_at
-    today = business_date(now)
+    today = local_date(now, tz)
     days = set(await db.scalars(select(StudyDay.day).where(StudyDay.user_id == user_id)))
     has_terms = await db.scalar(select(Term.id).where(Term.user_id == user_id).limit(1))
     return ReminderView(
         status=status,
         reminder_time=_format_time(reminder_time),
         offer=offer_for(
-            status, offers_count, last_offer_at, summarize_streak(days, today).current, now
+            status, offers_count, last_offer_at, summarize_streak(days, today).current, now, tz
         ),
         first_word_available=has_terms is None and not days,
-        next_reminder="today" if now.astimezone(BUSINESS_TZ).time() < reminder_time else "tomorrow",
+        next_reminder="today" if now.astimezone(tz).time() < reminder_time else "tomorrow",
+        time_zone=tz.key,
     )
 
 
@@ -124,7 +128,7 @@ async def save_preferences(
 
 
 async def record_offer(
-    db: AsyncSession, user_id: uuid.UUID, offer: OfferKind, now: datetime
+    db: AsyncSession, user_id: uuid.UUID, offer: OfferKind, now: datetime, tz: ZoneInfo
 ) -> ReminderView:
     """Só a próxima oferta soma; repetida ou fora de ordem não muda nada."""
     await _ensure_row(db, user_id)
@@ -138,7 +142,7 @@ async def record_offer(
         .values(offers_count=previous + 1, last_offer_at=now, updated_at=now)
     )
     await db.commit()
-    return await get_reminders(db, user_id, now)
+    return await get_reminders(db, user_id, now, tz)
 
 
 async def register_device(
@@ -146,6 +150,7 @@ async def register_device(
     user_id: uuid.UUID,
     session_id: uuid.UUID,
     now: datetime,
+    tz: ZoneInfo,
     *,
     endpoint: str,
     p256dh: str,
@@ -164,7 +169,7 @@ async def register_device(
     if activate:
         await save_preferences(db, user_id, now, enabled=True)
     await db.commit()
-    return await get_reminders(db, user_id, now)
+    return await get_reminders(db, user_id, now, tz)
 
 
 async def _store_device(db: AsyncSession, session_id: uuid.UUID, target: PushTarget) -> None:

@@ -109,6 +109,7 @@ export function serveDeviceRegistration() {
         offer: null,
         first_word_available: false,
         next_reminder: "today",
+        time_zone: "America/Sao_Paulo",
         vapid_public_key: PUBLIC_KEY,
       });
     }),
@@ -129,6 +130,7 @@ export function serveReminders(overrides: Partial<Reminders> = {}) {
         offer: null,
         first_word_available: true,
         next_reminder: "today",
+        time_zone: "America/Sao_Paulo",
         vapid_public_key: PUBLIC_KEY,
         ...overrides,
       }),

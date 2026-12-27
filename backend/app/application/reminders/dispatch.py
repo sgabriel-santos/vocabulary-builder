@@ -17,6 +17,7 @@ from app.adapters.db.models import (
     ReminderPreferences,
     ReminderSlot,
     StudyDay,
+    User,
     UserSession,
 )
 from app.application.reminders.state import load_account_state
@@ -33,7 +34,7 @@ from app.domain.reminders import (
     retry_deadline,
     validity,
 )
-from app.domain.review import business_date
+from app.domain.time_zones import local_date, resolve_time_zone
 from app.ports.clock import Clock
 from app.ports.push import PushSender
 
@@ -100,7 +101,7 @@ class ReminderDispatcher:
             window = _find_window(prefs, slot, now)
             if window is None:
                 return
-            today = business_date(window.at)
+            today = local_date(window.at, prefs.time_zone)
             if await _slot_exists(db, user_id, today, window.slot):
                 return
             state = await load_account_state(db, user_id, prefs, now)
@@ -119,7 +120,7 @@ class ReminderDispatcher:
         if not claimed or notice is None or variant is None:
             return
         message = render(notice, state, variant)
-        valid_until = validity(window.slot, notice.kind, today)
+        valid_until = validity(window.slot, notice.kind, today, prefs.time_zone)
         for device in devices:
             await self._send(
                 _Delivery(
@@ -213,18 +214,27 @@ async def _load_schedules(
             ReminderPreferences.reminder_time,
             ReminderPreferences.activated_at,
             ReminderPreferences.schedule_updated_at,
+            User.time_zone,
+            User.time_zone_changed_at,
         )
+        .join(User, User.id == ReminderPreferences.user_id)
         .where(ReminderPreferences.enabled)
         .order_by(ReminderPreferences.user_id)
     )
     if user_id is not None:
         query = query.where(ReminderPreferences.user_id == user_id)
-    return [
-        (owner, ReminderSchedule(reminder_time, activated_at, schedule_updated_at))
-        for owner, reminder_time, activated_at, schedule_updated_at in await db.execute(query)
+    schedules: list[tuple[uuid.UUID, ReminderSchedule]] = []
+    for owner, reminder_time, activated_at, updated_at, zone, zone_changed_at in await db.execute(
+        query
+    ):
         # O banco já exige as duas datas em quem está ligado; o filtro é para o tipo.
-        if activated_at is not None and schedule_updated_at is not None
-    ]
+        if activated_at is None or updated_at is None:
+            continue
+        prefs = ReminderSchedule(
+            reminder_time, activated_at, updated_at, resolve_time_zone(zone), zone_changed_at
+        )
+        schedules.append((owner, prefs))
+    return schedules
 
 
 def _find_window(prefs: ReminderSchedule, slot: Slot, now: datetime) -> SlotWindow | None:

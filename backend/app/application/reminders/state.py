@@ -10,16 +10,16 @@ from app.adapters.db.models import ReminderSlot, StudyDay, Term
 from app.application.languages.profile import get_active_language
 from app.application.practice.draw import eligible_candidates
 from app.application.review.session import goal_remaining
-from app.domain.enrichment import BUSINESS_TZ
 from app.domain.progress import summarize_streak
 from app.domain.reminders import AccountState, NoticeKind, ReminderSchedule
-from app.domain.review import business_date
+from app.domain.time_zones import local_date
 
 
 async def load_account_state(
     db: AsyncSession, user_id: uuid.UUID, prefs: ReminderSchedule, now: datetime
 ) -> AccountState:
-    today = business_date(now)
+    tz = prefs.time_zone
+    today = local_date(now, tz)
     days = set(await db.scalars(select(StudyDay.day).where(StudyDay.user_id == user_id)))
     first_term_at = await db.scalar(
         select(func.min(Term.created_at)).where(Term.user_id == user_id)
@@ -44,11 +44,11 @@ async def load_account_state(
         studied_today=today in days,
         streak=summarize_streak(days, today).current,
         last_study_day=max((d for d in days if d <= today), default=None),
-        first_term_day=None if first_term_at is None else business_date(first_term_at),
-        activated_day=business_date(prefs.activated_at),
+        first_term_day=None if first_term_at is None else local_date(first_term_at, tz),
+        activated_day=local_date(prefs.activated_at, tz),
         first_word_day=first_word_day,
         kinds_today=frozenset(NoticeKind(k) for k in kinds if k is not None),
-        cards=await goal_remaining(db, user_id, language, now, BUSINESS_TZ),
+        cards=await goal_remaining(db, user_id, language, now, tz),
         can_practice=bool(await eligible_candidates(db, user_id, language)),
         language=language,
     )

@@ -1,6 +1,7 @@
 from dataclasses import replace
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -26,6 +27,8 @@ from app.domain.reminders import (
 TODAY = date(2026, 12, 23)
 SECOND = timedelta(seconds=1)
 EVENING = time(19)
+MANAUS = ZoneInfo("America/Manaus")
+NEW_YORK = ZoneInfo("America/New_York")
 
 
 def at(hour: int, minute: int = 0, second: int = 0, *, day: date = TODAY) -> datetime:
@@ -41,9 +44,17 @@ def schedule(
     *,
     activated_at: datetime | None = None,
     schedule_updated_at: datetime | None = None,
+    time_zone: ZoneInfo = BUSINESS_TZ,
+    time_zone_changed_at: datetime | None = None,
 ) -> ReminderSchedule:
     before = at(8, day=ago(10))
-    return ReminderSchedule(reminder_time, activated_at or before, schedule_updated_at or before)
+    return ReminderSchedule(
+        reminder_time,
+        activated_at or before,
+        schedule_updated_at or before,
+        time_zone,
+        time_zone_changed_at,
+    )
 
 
 def state(**overrides: Any) -> AccountState:
@@ -132,12 +143,80 @@ def test_day_is_the_brasilia_one_when_utc_has_already_turned() -> None:
 
 
 def test_validity_and_retry_deadline() -> None:
-    reminder_end = validity(Slot.REMINDER, NoticeKind.DAILY, TODAY)
-    merged_end = validity(Slot.REMINDER, NoticeKind.STREAK, TODAY)
+    reminder_end = validity(Slot.REMINDER, NoticeKind.DAILY, TODAY, BUSINESS_TZ)
+    merged_end = validity(Slot.REMINDER, NoticeKind.STREAK, TODAY, BUSINESS_TZ)
     assert reminder_end == at(21, 30)
     assert merged_end == at(0, day=TODAY + timedelta(days=1))
     assert retry_deadline(at(19), reminder_end) == at(20)
     assert retry_deadline(at(21), reminder_end) == at(21, 30)
+
+
+# --- Fuso da conta (RF-003, RN-005, RN-006) ---
+
+
+def in_zone(zone: ZoneInfo, hour: int, minute: int = 0, *, day: date = TODAY) -> datetime:
+    return datetime.combine(day, time(hour, minute), tzinfo=zone)
+
+
+@pytest.mark.parametrize(
+    ("now", "expected"),
+    [
+        (in_zone(MANAUS, 18), []),  # 19h em Brasília
+        (in_zone(MANAUS, 19), [Slot.REMINDER]),
+        (in_zone(MANAUS, 21, 30), [Slot.STREAK]),
+    ],
+)
+def test_windows_follow_the_account_zone(now: datetime, expected: list[Slot]) -> None:
+    assert slots(schedule(time_zone=MANAUS), now) == expected
+
+
+@pytest.mark.parametrize(
+    ("zone", "changed_at", "now", "expected"),
+    [
+        # Brasília -> Manaus às 19h10 de Brasília: o horário volta a chegar.
+        (MANAUS, at(19, 10), in_zone(MANAUS, 19), [Slot.REMINDER]),
+        # Manaus -> Brasília às 21h de Manaus (22h em Brasília): as 21h30 já passaram.
+        (BUSINESS_TZ, at(22), at(22), []),
+        # Manaus -> Brasília às 17h de Manaus (18h): sai às 19h de Brasília.
+        (BUSINESS_TZ, at(18), at(19), [Slot.REMINDER]),
+        # A troca depois do horário não dispara o que já passou.
+        (BUSINESS_TZ, at(19, 10), at(19, 15), []),
+    ],
+)
+def test_zone_change_does_not_fire_past_slots(
+    zone: ZoneInfo, changed_at: datetime, now: datetime, expected: list[Slot]
+) -> None:
+    prefs = schedule(time_zone=zone, time_zone_changed_at=changed_at)
+    assert slots(prefs, now) == expected
+
+
+def test_validity_ends_with_the_local_day() -> None:
+    tomorrow = TODAY + timedelta(days=1)
+    daily = validity(Slot.REMINDER, NoticeKind.DAILY, TODAY, MANAUS)
+    streak = validity(Slot.STREAK, NoticeKind.STREAK, TODAY, MANAUS)
+    assert daily == in_zone(MANAUS, 21, 30)
+    assert streak == in_zone(MANAUS, 0, day=tomorrow)
+
+
+@pytest.mark.parametrize(("zone", "offer"), [(BUSINESS_TZ, None), (MANAUS, OfferKind.SECOND)])
+def test_offers_count_days_in_the_account_zone(zone: ZoneInfo, offer: OfferKind | None) -> None:
+    last = at(0, 30, day=ago(2))  # em Manaus ainda era o dia anterior
+    assert offer_for(ReminderStatus.NEVER, 1, last, 3, at(12), zone) is offer
+
+
+def test_daylight_saving_day_has_a_single_reminder() -> None:
+    day = date(2026, 11, 1)  # Nova York volta de UTC-4 para UTC-5
+    start = datetime(2026, 11, 1, 4, tzinfo=UTC)
+    prefs = ReminderSchedule(EVENING, at(8), at(8), NEW_YORK, None)
+    prefs = replace(prefs, activated_at=start, schedule_updated_at=start)
+    windows = {
+        window
+        for quarter in range(4 * 25)
+        for window in due_slots(prefs, start + quarter * timedelta(minutes=15))
+        if window.slot is Slot.REMINDER
+    }
+    assert windows == {SlotWindow(Slot.REMINDER, datetime(2026, 11, 2, 0, tzinfo=UTC))}
+    assert in_zone(NEW_YORK, 19, day=day) == datetime(2026, 11, 2, 0, tzinfo=UTC)
 
 
 # --- Decisão ---
@@ -308,4 +387,4 @@ def test_offers(
     offer: OfferKind | None,
 ) -> None:
     last = None if days_since is None else at(23, 30, day=ago(days_since))
-    assert offer_for(status, count, last, streak, at(0, 30)) is offer
+    assert offer_for(status, count, last, streak, at(0, 30), BUSINESS_TZ) is offer

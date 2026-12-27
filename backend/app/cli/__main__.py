@@ -36,7 +36,6 @@ from app.application.reminders.diagnostics import (
 from app.core.config import Settings, get_settings
 from app.core.container import get_push_sender
 from app.domain.auth import normalize_email
-from app.domain.enrichment import BUSINESS_TZ
 from app.domain.languages import LANGUAGES, Language
 from app.domain.push import PushOutcome, service_host
 
@@ -146,13 +145,14 @@ async def _diagnose(settings: Settings, email: str) -> ReminderDiagnosis | None:
 
 
 def _print_diagnosis(diagnosis: ReminderDiagnosis) -> None:
-    now = SystemClock().now().astimezone(BUSINESS_TZ)
-    print(f"Agora em Brasília: {now:%H:%M}")
+    tz = diagnosis.time_zone
+    now = SystemClock().now().astimezone(tz)
+    print(f"Agora no fuso da conta ({tz.key}): {now:%H:%M}")
     print(f"Lembretes ligados: {'sim' if diagnosis.enabled else 'não'}")
     if diagnosis.reminder_time is not None:
         print(f"Horário: {diagnosis.reminder_time:%H:%M}")
     if diagnosis.schedule_updated_at is not None:
-        updated = diagnosis.schedule_updated_at.astimezone(BUSINESS_TZ)
+        updated = diagnosis.schedule_updated_at.astimezone(tz)
         print(f"Ligado ou alterado em: {updated:%d/%m %H:%M}")
     print(f"Estudou hoje: {'sim' if diagnosis.studied_today else 'não'}")
     slots = [f"{slot} ({kind or 'sem aviso'})" for slot, kind in diagnosis.slots_today]

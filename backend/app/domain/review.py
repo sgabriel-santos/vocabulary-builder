@@ -4,13 +4,13 @@ import re
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from enum import StrEnum
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from app.domain.enrichment import BUSINESS_TZ, CefrLevel, Frequency
+from app.domain.enrichment import CefrLevel, Frequency
 from app.domain.terms import unify_quotes
 from app.domain.time_zones import local_date
 
@@ -58,13 +58,6 @@ class RatingSource(StrEnum):
 
 
 _STEP_PHASES = {Phase.LEARNING, Phase.RELEARNING}
-
-
-def business_date(now: datetime) -> date:
-    """Data do dia de `now` em Brasília (RN-010)."""
-    if now.tzinfo is None:
-        raise ValueError("now must be timezone-aware")
-    return now.astimezone(BUSINESS_TZ).date()
 
 
 # --- Estado do cartão e nota (RN-004, RN-012) ---

@@ -9,8 +9,9 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.db.models import Card, ReviewLog, StudyDay, User, UserLanguage
-from app.domain.review import Phase, business_date
+from app.domain.review import Phase
 from app.domain.terms import TermStatus
+from app.domain.time_zones import DEFAULT_TIME_ZONE, local_date
 from tests.factories import make_card, make_enrichment, make_term
 from tests.fakes.clock import FakeClock
 
@@ -84,7 +85,7 @@ async def test_grades_add_up_on_the_same_day_and_undo_releases_it(
     now = fake_clock.now()
     a = await _card(db_session, user, "a", **_due(now))
     b = await _card(db_session, user, "b", **_due(now))
-    today = business_date(now)
+    today = local_date(now, DEFAULT_TIME_ZONE)
 
     first = await _grade(auth_client, a.id, 1)
     assert await _days(db_session, user) == [(today, 1)]
@@ -107,10 +108,10 @@ async def test_deleting_a_term_keeps_the_day_after_undoing_another_grade(
     graded_b = await _grade(auth_client, b.id, 1)
 
     assert (await auth_client.delete(f"/api/v1/terms/{a.term_id}")).status_code == 204
-    assert await _days(db_session, user) == [(business_date(now), 2)]
+    assert await _days(db_session, user) == [(local_date(now, DEFAULT_TIME_ZONE), 2)]
     await _undo(auth_client, graded_b["review_id"])
 
-    assert await _days(db_session, user) == [(business_date(now), 1)]
+    assert await _days(db_session, user) == [(local_date(now, DEFAULT_TIME_ZONE), 1)]
 
 
 async def test_undo_after_midnight_releases_the_day_of_the_grade(
@@ -122,10 +123,10 @@ async def test_undo_after_midnight_releases_the_day_of_the_grade(
     fake_clock.advance(late - start)
     a = await _card(db_session, user, "a", **_due(late))
     graded = await _grade(auth_client, a.id, 1)
-    assert await _days(db_session, user) == [(business_date(late), 1)]
+    assert await _days(db_session, user) == [(local_date(late, DEFAULT_TIME_ZONE), 1)]
 
     fake_clock.advance(2 * MIN)
-    assert business_date(fake_clock.now()) != business_date(late)
+    assert local_date(fake_clock.now(), DEFAULT_TIME_ZONE) != local_date(late, DEFAULT_TIME_ZONE)
     await _undo(auth_client, graded["review_id"])
 
     assert await _days(db_session, user) == []
