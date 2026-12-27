@@ -225,7 +225,7 @@ Saiba mais: [FRD da escada](exercise-ladder/frd-exercise-ladder.md); ADRs [0016]
 
 ## Prática com avaliação da IA
 
-A pessoa escreve uma frase usando de 1 a 4 termos sorteados, e a IA avalia (F-20). Depois, se quiser, grava a própria voz para comparar com a versão sugerida.
+A pessoa escreve uma frase usando de 2 a 4 termos sorteados, e a IA avalia (F-20). Depois, se quiser, grava a própria voz para comparar com a versão sugerida.
 
 ### Escrever e receber a avaliação
 
