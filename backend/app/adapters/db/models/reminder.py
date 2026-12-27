@@ -86,7 +86,7 @@ class ReminderSlot(UUIDPrimaryKeyMixin, Base):
     )
 
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
-    day: Mapped[date]  # dia de Brasília
+    day: Mapped[date]  # dia no fuso da conta
     slot: Mapped[str] = mapped_column(String(16))
     kind: Mapped[str | None] = mapped_column(String(16))
     text_key: Mapped[str | None] = mapped_column(String(24))

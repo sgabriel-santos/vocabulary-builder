@@ -155,6 +155,7 @@ async def search(
     page = await list_terms(
         db,
         user_id=user.id,
+        tz=user.time_zone,
         language=language,
         q=q,
         sort=sort,
@@ -185,7 +186,12 @@ async def detail(
     audio_config: AudioConfigDep,
 ) -> TermDetailResponse:
     term = await get_term(
-        db, user_id=user.id, term_id=term_id, now=clock.now(), audio_config=audio_config
+        db,
+        user_id=user.id,
+        term_id=term_id,
+        tz=user.time_zone,
+        now=clock.now(),
+        audio_config=audio_config,
     )
     return TermDetailResponse.model_validate(term, from_attributes=True)
 
@@ -208,6 +214,7 @@ async def update(
         db,
         clock,
         user_id=user.id,
+        tz=user.time_zone,
         term_id=term_id,
         term_raw=body.term if "term" in present else UNSET,
         notes_raw=body.notes if "notes" in present else UNSET,

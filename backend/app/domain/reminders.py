@@ -1,12 +1,12 @@
 """Regras puras dos lembretes: horários, decisão do aviso e ofertas (F-25). Sem I/O."""
 
 from dataclasses import dataclass
-from datetime import date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from enum import StrEnum
+from zoneinfo import ZoneInfo
 
-from app.domain.enrichment import BUSINESS_TZ
 from app.domain.languages import Language
-from app.domain.review import business_date
+from app.domain.time_zones import local_date
 
 DEFAULT_REMINDER_TIME = time(19, 0)
 REMINDER_TIME_MIN = time(6, 0)
@@ -55,6 +55,8 @@ class ReminderSchedule:
     reminder_time: time
     activated_at: datetime
     schedule_updated_at: datetime
+    time_zone: ZoneInfo
+    time_zone_changed_at: datetime | None
 
 
 @dataclass(frozen=True)
@@ -85,29 +87,38 @@ class Notice:
     target: str
 
 
-def _at(day: date, moment: time) -> datetime:
-    return datetime.combine(day, moment, tzinfo=BUSINESS_TZ)
+def _at(day: date, moment: time, tz: ZoneInfo) -> datetime:
+    # Em UTC: soma e comparação entre datas do mesmo fuso ignoram o horário de verão.
+    return datetime.combine(day, moment, tzinfo=tz).astimezone(UTC)
 
 
 def due_slots(prefs: ReminderSchedule, now: datetime) -> list[SlotWindow]:
     """Horários de hoje dentro da tolerância em `now`; o do lembrete vem antes."""
-    today = business_date(now)
-    reminder_at = _at(today, prefs.reminder_time)
-    streak_at = _at(today, STREAK_TIME)
+    tz = prefs.time_zone
+    today = local_date(now, tz)
+    reminder_at = _at(today, prefs.reminder_time, tz)
+    streak_at = _at(today, STREAK_TIME, tz)
+    changed_at = prefs.time_zone_changed_at
+
+    # Ativar, mudar o horário ou trocar o fuso não dispara o que já passou.
+    def armed(since: datetime, at: datetime) -> bool:
+        return since <= at and (changed_at is None or changed_at <= at)
+
     due: list[SlotWindow] = []
-    # Ativar ou mudar para um horário que já passou não dispara aviso hoje.
-    if prefs.schedule_updated_at <= reminder_at <= now < min(reminder_at + TOLERANCE, streak_at):
+    if armed(prefs.schedule_updated_at, reminder_at) and reminder_at <= now < min(
+        reminder_at + TOLERANCE, streak_at
+    ):
         due.append(SlotWindow(Slot.REMINDER, reminder_at))
-    if prefs.activated_at <= streak_at <= now < streak_at + TOLERANCE:
+    if armed(prefs.activated_at, streak_at) and streak_at <= now < streak_at + TOLERANCE:
         due.append(SlotWindow(Slot.STREAK, streak_at))
     return due
 
 
-def validity(slot: Slot, kind: NoticeKind, today: date) -> datetime:
+def validity(slot: Slot, kind: NoticeKind, today: date, tz: ZoneInfo) -> datetime:
     """Até quando um aviso não entregue ainda vale (RN-014)."""
     if kind is NoticeKind.STREAK:
-        return _at(today + timedelta(days=1), time.min)
-    return _at(today, STREAK_TIME)
+        return _at(today + timedelta(days=1), time.min, tz)
+    return _at(today, STREAK_TIME, tz)
 
 
 def retry_deadline(slot_at: datetime, valid_until: datetime) -> datetime:
@@ -170,6 +181,7 @@ def offer_for(
     last_offer_at: datetime | None,
     streak: int,
     now: datetime,
+    tz: ZoneInfo,
 ) -> OfferKind | None:
     if status is not ReminderStatus.NEVER:
         return None
@@ -179,7 +191,7 @@ def offer_for(
         offers_count == 1
         and last_offer_at is not None
         and streak >= SECOND_OFFER_STREAK
-        and (business_date(now) - business_date(last_offer_at)).days >= SECOND_OFFER_DAYS
+        and (local_date(now, tz) - local_date(last_offer_at, tz)).days >= SECOND_OFFER_DAYS
     ):
         return OfferKind.SECOND
     return None

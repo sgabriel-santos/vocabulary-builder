@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.adapters.db.models import Card, Occurrence, ReviewLog, Term, User
 from app.domain.review import Phase
 from app.domain.terms import TermStatus
+from app.domain.time_zones import DEFAULT_TIME_ZONE, local_date
 from tests.factories import make_card, make_enrichment, make_term
 from tests.fakes.clock import FakeClock
 
@@ -208,6 +209,7 @@ async def test_other_users_card_and_review_are_not_found(
         duration_ms=1,
         was_new=True,
         reviewed_at=theirs.due_at,
+        study_day=local_date(theirs.due_at, DEFAULT_TIME_ZONE),
         state_before={},
         state_after={},
         card_version_after=1,

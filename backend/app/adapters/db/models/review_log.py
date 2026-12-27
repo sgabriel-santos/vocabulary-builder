@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, String, false
@@ -19,7 +19,7 @@ class ReviewLog(UUIDPrimaryKeyMixin, Base):
         CheckConstraint(in_list("front_kind", FrontKind), name="front_kind"),
         CheckConstraint(in_list("suggested_rating", Rating), name="suggested_rating"),
         CheckConstraint("duration_ms >= 0", name="duration_ms_non_negative"),
-        Index("ix_review_logs_user_id_reviewed_at", "user_id", "reviewed_at"),
+        Index("ix_review_logs_user_id_study_day", "user_id", "study_day"),
         Index("ix_review_logs_card_id_reviewed_at", "card_id", "reviewed_at"),
     )
 
@@ -34,6 +34,9 @@ class ReviewLog(UUIDPrimaryKeyMixin, Base):
     duration_ms: Mapped[int]
     was_new: Mapped[bool]
     reviewed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # Dia em que a nota foi contada (RN-004). Sem padrão no modelo para o ORM recusar o
+    # esquecimento; o padrão da migração serve só à imagem anterior.
+    study_day: Mapped[date]
     state_before: Mapped[dict[str, Any]] = mapped_column(JSONB)
     state_after: Mapped[dict[str, Any]] = mapped_column(JSONB)
     card_version_after: Mapped[int]

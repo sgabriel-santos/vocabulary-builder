@@ -52,3 +52,7 @@ Service worker:
 - O registro só aceita endereços dos serviços de push conhecidos (Google, Mozilla, Apple e Microsoft), porque o servidor faz requisições a esse endereço. Um navegador com outro serviço exige incluir o domínio na lista.
 - O dado do aparelho nunca vai para o log; só o domínio do serviço e o código da resposta.
 - A migração `0014` só cria tabelas: a imagem anterior roda no schema novo.
+
+## Atualização (F-26, 2026-12-27)
+
+Os horários dos lembretes, inclusive o das 21h30, valem no fuso da conta ([ADR 0022](0022-account-time-zone.md)). Um horário que já tinha passado quando o fuso mudou não dispara.

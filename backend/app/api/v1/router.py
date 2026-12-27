@@ -13,6 +13,7 @@ from app.api.v1 import (
     review,
     settings,
     terms,
+    time_zone,
 )
 
 api_v1_router = APIRouter(prefix="/api/v1", dependencies=[Depends(verify_origin)])
@@ -27,3 +28,4 @@ api_v1_router.include_router(audio.router)
 api_v1_router.include_router(practice.router)
 api_v1_router.include_router(progress.router)
 api_v1_router.include_router(reminders.router)
+api_v1_router.include_router(time_zone.router)

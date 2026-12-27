@@ -121,6 +121,31 @@ describe("RemindersSection", () => {
     expect(sent[0]).not.toHaveProperty("reminders_enabled");
   });
 
+  it.each<[string, string, string | undefined]>([
+    ["no celular, antes das 20h", "19:00", undefined],
+    ["no computador, a partir das 20h", "20:00", DESKTOP_AGENT],
+  ])("mostra o fuso da conta abaixo do horário: %s", async (_, time, userAgent) => {
+    installFakePush({ userAgent });
+    serveReminders({ time_zone: "America/Manaus" });
+    serve({ reminders_enabled: true, reminder_time: time });
+    await renderWithRouter(<SettingsForm />);
+
+    expect(await screen.findByText("Horário do Amazonas")).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Horário" })).toHaveAccessibleDescription(
+      time < "20:00" ? `Horário do Amazonas ${STREAK_HELP}` : "Horário do Amazonas",
+    );
+  });
+
+  it("com os lembretes desligados não mostra o fuso", async () => {
+    installFakePush();
+    serveReminders({ time_zone: "America/Manaus" });
+    serve();
+    await renderWithRouter(<SettingsForm />);
+
+    await toggle();
+    expect(screen.queryByText("Horário do Amazonas")).not.toBeInTheDocument();
+  });
+
   it.each<[string, Parameters<typeof installFakePush>[0]]>([
     ["Este celular recebe os avisos", { permission: "granted", subscribedWith: [1, 2, 3] }],
     ["Este celular ainda não recebe", {}],

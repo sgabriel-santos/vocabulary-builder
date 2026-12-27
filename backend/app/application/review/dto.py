@@ -152,5 +152,5 @@ class CardReviewView:
     strength: int
     suspended: bool
     lapses: int
-    # Dias de Brasília até o vencimento (negativo = atrasado); `None` para cartão novo.
+    # Dias no fuso da conta até o vencimento (negativo = atrasado); `None` para cartão novo.
     due_in_days: int | None

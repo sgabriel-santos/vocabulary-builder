@@ -19,7 +19,7 @@ from app.adapters.db.models import (
 from app.application.audio.reconcile import reconcile_audio
 from app.application.enrichment.merge import merge_terms
 from app.domain.audio import AudioConfig, AudioStatus, storage_key
-from app.domain.enrichment import SentenceOrigin
+from app.domain.enrichment import BUSINESS_TZ, SentenceOrigin
 from app.domain.exercises import MaterialStatus
 from app.domain.languages import Language
 from app.domain.terms import TermStatus
@@ -272,6 +272,7 @@ async def test_merge_keeps_moved_texts_and_drops_the_absorbed_ones(
         absorbed_id=absorbed.id,
         target_id=target.id,
         target_text=target.text,
+        tz=BUSINESS_TZ,
         audio_config=_config(),
     )
     await _reconcile(db_session)

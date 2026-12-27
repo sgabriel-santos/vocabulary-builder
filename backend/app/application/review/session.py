@@ -7,8 +7,9 @@ próximo cartão e esta camada monta a frente, o verso e a prévia dos intervalo
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -45,7 +46,7 @@ from app.application.review.dto import (
 )
 from app.application.review.settings import get_review_settings
 from app.domain.audio import AudioConfig, AudioUiStatus, ui_status, voice_for
-from app.domain.enrichment import CefrLevel, Frequency, SentenceOrigin, day_start_utc
+from app.domain.enrichment import CefrLevel, Frequency, SentenceOrigin
 from app.domain.enrichment_schema import pronunciation
 from app.domain.exercises import ExerciseConfig, gap_segments
 from app.domain.languages import Language, displayed_definition
@@ -68,6 +69,7 @@ from app.domain.review import (
     select_front,
 )
 from app.domain.terms import TermStatus
+from app.domain.time_zones import local_date
 from app.domain.translations import visible_translation
 from app.ports.scheduler import Scheduler
 
@@ -90,6 +92,7 @@ async def get_session(
     *,
     user_id: uuid.UUID,
     language: Language,
+    tz: ZoneInfo,
     audio_config: AudioConfig,
     exercise_config: ExerciseConfig,
     extend: bool = False,
@@ -98,9 +101,14 @@ async def get_session(
     """`force_card_id`: cartão a mostrar no lugar do escolhido (desfazer), se for candidato."""
     settings = await get_review_settings(db, user_id, language)
     cards = await review_candidates(db, user_id, language)
-    counters = await day_counters(db, user_id, now, language)
+    counters = await day_counters(db, user_id, local_date(now, tz), language)
     plan = plan_session(
-        [candidate for _, candidate in cards.values()], counters, settings, now, extend=extend
+        [candidate for _, candidate in cards.values()],
+        counters,
+        settings,
+        now,
+        tz,
+        extend=extend,
     )
     next_id = force_card_id if force_card_id in cards else plan.next_card_id
     # Com o cartão forçado, o escolhido pelo plano é o provável seguinte.
@@ -144,13 +152,13 @@ async def _upcoming_audio(
 
 
 async def goal_remaining(
-    db: AsyncSession, user_id: uuid.UUID, language: Language, now: datetime
+    db: AsyncSession, user_id: uuid.UUID, language: Language, now: datetime, tz: ZoneInfo
 ) -> int:
     """Quantos cartões faltam na meta de hoje do idioma, como no Início."""
     settings = await get_review_settings(db, user_id, language)
     cards = await review_candidates(db, user_id, language)
-    counters = await day_counters(db, user_id, now, language)
-    plan = plan_session([c for _, c in cards.values()], counters, settings, now)
+    counters = await day_counters(db, user_id, local_date(now, tz), language)
+    plan = plan_session([c for _, c in cards.values()], counters, settings, now, tz)
     return plan.summary.goal.remaining
 
 
@@ -199,7 +207,7 @@ def _enum_or_none[E: (Frequency, CefrLevel)](enum: type[E], value: str | None) -
 
 
 async def day_counters(
-    db: AsyncSession, user_id: uuid.UUID, now: datetime, language: Language
+    db: AsyncSession, user_id: uuid.UUID, today: date, language: Language
 ) -> DayCounters:
     """RN-007: cartão apresentado novo hoje conta só nos novos, inclusive nas notas seguintes."""
     rows = await db.execute(
@@ -212,7 +220,7 @@ async def day_counters(
         )
         .where(
             ReviewLog.user_id == user_id,
-            ReviewLog.reviewed_at >= day_start_utc(now),
+            ReviewLog.study_day == today,
             ReviewLog.card_id.in_(
                 select(Card.id).join(Term, Term.id == Card.term_id).where(Term.language == language)
             ),

@@ -713,7 +713,13 @@ Para enviar um aviso de teste na hora, sem esperar o horário:
 dc run --rm --no-deps worker python -m app.cli send-test-push <email>   # --delay muda a espera de 20 s
 ```
 
-O comando mostra a situação da conta (ligado, horário, estudou hoje, avisos do dia, aparelhos) e envia a todos os aparelhos dela. Feche o app antes do envio: em foco, o aviso não aparece. Não grava nada nem conta como o lembrete do dia. `accepted (201)` quer dizer que o serviço de push aceitou; se nada aparecer no celular, ver 11.6. Só o `worker` tem a chave privada, por isso não funciona com `api`.
+O comando mostra a situação da conta (fuso e hora atual nele, ligado, horário, estudou hoje, avisos do dia, aparelhos) e envia a todos os aparelhos dela. Feche o app antes do envio: em foco, o aviso não aparece. Não grava nada nem conta como o lembrete do dia. `accepted (201)` quer dizer que o serviço de push aceitou; se nada aparecer no celular, ver 11.6. Só o `worker` tem a chave privada, por isso não funciona com `api`.
+
+Os horários valem no fuso da conta ([ADR 0022](../docs/adr/0022-account-time-zone.md)). Para consultar o fuso (vazio quer dizer Brasília):
+
+```bash
+dc exec db psql -U vocab vocab -c "select email, time_zone, time_zone_changed_at from users"
+```
 
 ### 11.3 Trocar o par
 

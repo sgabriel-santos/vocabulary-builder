@@ -12,6 +12,7 @@ from app.domain.auth import (
     session_expires_at,
     should_renew_session,
 )
+from app.domain.time_zones import resolve_time_zone
 from app.ports.clock import Clock
 
 
@@ -42,7 +43,9 @@ async def resolve_session(
         session.last_seen_at = now
         session.expires_at = session_expires_at(now, ttl)
         await db.commit()
-    return AuthenticatedUser(id=user.id, email=user.email)
+    return AuthenticatedUser(
+        id=user.id, email=user.email, time_zone=resolve_time_zone(user.time_zone)
+    )
 
 
 async def find_session_id(db: AsyncSession, token: str) -> uuid.UUID | None:

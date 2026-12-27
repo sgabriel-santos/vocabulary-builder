@@ -71,6 +71,23 @@ async def test_reports_today_and_only_the_account_devices(db_session: AsyncSessi
     assert "push.example.com" not in repr(diagnosis)
 
 
+async def test_today_is_the_one_of_the_account_zone(
+    db_session: AsyncSession, capsys: pytest.CaptureFixture[str]
+) -> None:
+    user = await _user(db_session)
+    user.time_zone = "Asia/Seoul"  # já é dia 16 lá
+    await make_reminder_preferences(db_session, user)
+    await make_study_day(db_session, user, TODAY)
+
+    diagnosis = await diagnose_reminders(db_session, user.email, NOW)
+
+    assert diagnosis is not None
+    assert not diagnosis.studied_today
+    assert diagnosis.time_zone.key == "Asia/Seoul"
+    cli._print_diagnosis(diagnosis)
+    assert "Agora no fuso da conta (Asia/Seoul): " in capsys.readouterr().out
+
+
 async def test_sends_the_test_message_once_per_device() -> None:
     targets = [PushTarget(f"https://push.example.com/{n}", "key", "auth") for n in range(2)]
     sender = FakePushSender([PushResult(PushOutcome.RETRY, status_code=429)])

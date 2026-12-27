@@ -60,6 +60,7 @@ async def edit(
     term = await edit_enrichment(
         db,
         user_id=user.id,
+        tz=user.time_zone,
         term_id=term_id,
         patch=patch,
         now=clock.now(),
@@ -148,7 +149,7 @@ async def reprocess(
     audio_config: AudioConfigDep,
 ) -> TermDetailResponse:
     term = await reprocess_term(
-        db, clock, user_id=user.id, term_id=term_id, audio_config=audio_config
+        db, clock, user_id=user.id, tz=user.time_zone, term_id=term_id, audio_config=audio_config
     )
     return _detail(term)
 
@@ -170,6 +171,7 @@ async def merge(
         db,
         clock,
         user_id=user.id,
+        tz=user.time_zone,
         absorbed_id=term_id,
         target_id=body.target_id,
         target_text=body.target_text,
@@ -191,6 +193,11 @@ async def dismiss(
     audio_config: AudioConfigDep,
 ) -> TermDetailResponse:
     term = await dismiss_merge(
-        db, user_id=user.id, term_id=term_id, now=clock.now(), audio_config=audio_config
+        db,
+        user_id=user.id,
+        tz=user.time_zone,
+        term_id=term_id,
+        now=clock.now(),
+        audio_config=audio_config,
     )
     return _detail(term)

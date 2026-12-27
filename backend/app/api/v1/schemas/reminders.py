@@ -13,6 +13,7 @@ class RemindersResponse(BaseModel):
     offer: OfferKind | None
     first_word_available: bool
     next_reminder: Literal["today", "tomorrow"]
+    time_zone: str
     vapid_public_key: str | None
 
 

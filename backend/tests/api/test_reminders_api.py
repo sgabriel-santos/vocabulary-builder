@@ -99,6 +99,7 @@ async def test_default_state_without_saved_preferences(
         "offer": "first",
         "first_word_available": True,
         "next_reminder": "today",
+        "time_zone": "America/Sao_Paulo",
         "vapid_public_key": None,
     }
     assert await db_session.scalar(select(ReminderPreferences.user_id)) is None
@@ -248,7 +249,7 @@ async def test_two_concurrent_offers_count_once(engine: AsyncEngine, committed_u
 
     async def _offer() -> None:
         async with sessionmaker() as db:
-            await record_offer(db, committed_user.id, OfferKind.FIRST, _at(10, 12))
+            await record_offer(db, committed_user.id, OfferKind.FIRST, _at(10, 12), BUSINESS_TZ)
 
     await asyncio.gather(_offer(), _offer())
 
@@ -320,6 +321,7 @@ async def test_database_error_does_not_carry_the_endpoint(db_session: AsyncSessi
             uuid.uuid4(),
             uuid.uuid4(),
             _at(10, 12),
+            BUSINESS_TZ,
             endpoint=ENDPOINT,
             p256dh=P256DH,
             auth=AUTH,

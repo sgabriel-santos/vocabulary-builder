@@ -2,6 +2,7 @@
 
 import json
 import uuid
+from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -141,6 +142,25 @@ async def test_evaluated_sentence_marks_the_day_and_resubmitting_adds_up(
     deleted = await auth_client.delete(f"/api/v1/practice/rounds/{first['round_id']}")
     assert deleted.status_code == 204
     assert await _study_counts(db_session) == [2]
+
+
+async def test_evaluated_sentence_marks_the_day_of_the_account_zone(
+    auth_client: AsyncClient,
+    db_session: AsyncSession,
+    user: User,
+    llm: FakeLLMProvider,
+    fake_clock: FakeClock,
+) -> None:
+    user.time_zone = "America/Manaus"
+    term = await _eligible(db_session, user, "give up")
+    llm.add(_response(1))
+    # 23:30 em Manaus, já dia seguinte em Brasília.
+    now = fake_clock.now()
+    fake_clock.advance(datetime(now.year, now.month, now.day + 1, 3, 30, tzinfo=UTC) - now)
+
+    await _submit(auth_client, {"term_ids": [str(term.id)], "text": "I gave up."})
+
+    assert list(await db_session.scalars(select(StudyDay.day))) == [now.date()]
 
 
 async def test_undoing_a_grade_keeps_the_day_of_an_evaluated_sentence(

@@ -2,8 +2,11 @@ import itertools
 import uuid
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
 
-from app.domain.enrichment import CefrLevel, Frequency
+import pytest
+
+from app.domain.enrichment import BUSINESS_TZ, CefrLevel, Frequency
 from app.domain.review import (
     CardCandidate,
     DayCounters,
@@ -83,7 +86,7 @@ def plan(
     *,
     extend: bool = False,
 ):  # type: ignore[no-untyped-def]
-    return plan_session(cards, counters or DayCounters(), settings, now, extend=extend)
+    return plan_session(cards, counters or DayCounters(), settings, now, BUSINESS_TZ, extend=extend)
 
 
 # --- prioridade (RN-006) ---
@@ -308,8 +311,11 @@ def test_tomorrow_forecast() -> None:
         new_card(5),
         new_card(6),
     ]
-    assert tomorrow_forecast(cards, SETTINGS, NOW) == (3, 2)
-    assert tomorrow_forecast(cards, replace(SETTINGS, new_cards_per_day=1), NOW) == (3, 1)
+    assert tomorrow_forecast(cards, SETTINGS, NOW, BUSINESS_TZ) == (3, 2)
+    assert tomorrow_forecast(cards, replace(SETTINGS, new_cards_per_day=1), NOW, BUSINESS_TZ) == (
+        3,
+        1,
+    )
 
     summary = plan(cards).summary
     assert (summary.tomorrow_reviews, summary.tomorrow_new) == (3, 2)
@@ -394,7 +400,7 @@ def graded(*ids: int, extras: tuple[int, ...] = (), reviews_done: int = 0) -> Da
 
 
 def goal(cards: list[CardCandidate], counters: DayCounters) -> DayGoal:
-    return day_goal(cards, counters, GOAL_SETTINGS, NOW)
+    return day_goal(cards, counters, GOAL_SETTINGS, NOW, BUSINESS_TZ)
 
 
 def done_card(n: int) -> CardCandidate:
@@ -404,7 +410,7 @@ def done_card(n: int) -> CardCandidate:
 def test_goal_counts_done_and_remaining_cards() -> None:
     settings = replace(GOAL_SETTINGS, reviews_per_day=12)
     cards = [done_card(n) for n in range(1, 9)] + due_reviews(4)
-    result = day_goal(cards, graded(*range(1, 9), reviews_done=8), settings, NOW)
+    result = day_goal(cards, graded(*range(1, 9), reviews_done=8), settings, NOW, BUSINESS_TZ)
     assert result == DayGoal(done=8, total=12, remaining=4, beyond=0)
 
 
@@ -450,7 +456,7 @@ def test_new_cards_blocked_after_an_extra_only_in_normal_mode() -> None:
 
     normal = plan(cards, counters)
     assert (normal.summary.new, normal.next_card_id) == (0, None)
-    assert goal_queue_ids(cards, counters, SETTINGS, NOW) == frozenset()
+    assert goal_queue_ids(cards, counters, SETTINGS, NOW, BUSINESS_TZ) == frozenset()
 
     extended = plan(cards, counters, extend=True)
     assert (extended.summary.new, extended.next_card_id) == (1, _id(2))
@@ -461,7 +467,7 @@ def test_new_cards_blocked_after_an_extra_only_in_normal_mode() -> None:
 
 def test_goal_queue_includes_steps_that_can_be_anticipated() -> None:
     cards = [review_card(1, due=NOW), step_card(2, due=NOW + timedelta(minutes=5))]
-    assert goal_queue_ids(cards, DayCounters(), SETTINGS, NOW) == {_id(1), _id(2)}
+    assert goal_queue_ids(cards, DayCounters(), SETTINGS, NOW, BUSINESS_TZ) == {_id(1), _id(2)}
 
 
 def test_summary_goal_and_answers_are_the_same_with_and_without_extend() -> None:
@@ -471,3 +477,29 @@ def test_summary_goal_and_answers_are_the_same_with_and_without_extend() -> None
     extended = plan(cards, counters, GOAL_SETTINGS, extend=True).summary
     assert normal.goal == extended.goal == DayGoal(done=1, total=10, remaining=9, beyond=6)
     assert (normal.answers_today, normal.correct_today) == (3, 2)
+
+
+# --- fuso da conta (F-26, RF-002) ---
+
+MANAUS = ZoneInfo("America/Manaus")
+# 23:30 em Manaus no dia 10; 00:30 do dia 11 em Brasília.
+BETWEEN_MIDNIGHTS = datetime(2026, 12, 11, 3, 30, tzinfo=UTC)
+
+
+@pytest.mark.parametrize(("tz", "due_today"), [(MANAUS, True), (BUSINESS_TZ, False)])
+def test_review_between_the_two_midnights_follows_the_zone(tz: ZoneInfo, due_today: bool) -> None:
+    now = datetime(2026, 12, 10, 15, 0, tzinfo=UTC)
+    cards = [review_card(1, due=BETWEEN_MIDNIGHTS)]
+
+    session = plan_session(cards, DayCounters(), SETTINGS, now, tz)
+
+    assert session.next_card_id == (_id(1) if due_today else None)
+    assert day_goal(cards, DayCounters(), SETTINGS, now, tz).total == int(due_today)
+
+
+@pytest.mark.parametrize(("tz", "reviews"), [(MANAUS, 1), (BUSINESS_TZ, 0)])
+def test_forecast_of_tomorrow_follows_the_zone(tz: ZoneInfo, reviews: int) -> None:
+    now = datetime(2026, 12, 9, 15, 0, tzinfo=UTC)
+    cards = [review_card(1, due=BETWEEN_MIDNIGHTS)]
+
+    assert tomorrow_forecast(cards, SETTINGS, now, tz)[0] == reviews

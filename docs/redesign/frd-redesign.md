@@ -21,6 +21,8 @@ As regras de agendamento, enriquecimento, exercícios e prática não mudam, exc
 - **Modo foco**: tela sem menu nem barra de navegação, usada na revisão.
 - **Celular** e **desktop**: os dois layouts dos mockups. A largura em que um vira o outro é decisão do blueprint.
 
+> **F-26:** o "dia de Brasília" deste documento passou a ser o dia no fuso da conta ([FRD](../local-time/frd-local-time.md)).
+
 ## 2. Atores
 
 | Ator | Papel |

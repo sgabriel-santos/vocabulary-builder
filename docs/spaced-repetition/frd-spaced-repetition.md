@@ -24,6 +24,8 @@ A revisão passa a ser a tela inicial do app. As telas são mobile-first, com os
 - **Dia**: começa à meia-noite no horário de Brasília (`America/Sao_Paulo`), como o limite de custo da E2 (RN-014 da E2).
 - **Sessão**: a sequência de cartões apresentada ao usuário num dia, montada pelas regras da seção 4.
 
+> **F-26:** o "dia de Brasília" deste documento passou a ser o dia no fuso da conta ([FRD](../local-time/frd-local-time.md)).
+
 ## 2. Atores
 
 | Ator | Papel |

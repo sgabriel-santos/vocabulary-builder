@@ -2,6 +2,7 @@
 
 import uuid
 from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -27,6 +28,7 @@ async def merge_terms(
     absorbed_id: uuid.UUID,
     target_id: uuid.UUID,
     target_text: str,
+    tz: ZoneInfo,
     audio_config: AudioConfig,
 ) -> TermDetail:
     """O alvo sobrevive com texto, origem e data; o absorvido é excluído. Tudo ou nada."""
@@ -75,7 +77,7 @@ async def merge_terms(
         await db.rollback()
         raise
     return await get_term(
-        db, user_id=user_id, term_id=target_id, now=clock.now(), audio_config=audio_config
+        db, user_id=user_id, term_id=target_id, now=clock.now(), tz=tz, audio_config=audio_config
     )
 
 
@@ -85,6 +87,7 @@ async def dismiss_merge(
     user_id: uuid.UUID,
     term_id: uuid.UUID,
     now: datetime,
+    tz: ZoneInfo,
     audio_config: AudioConfig,
 ) -> TermDetail:
     """Manter separados: a IA não volta a propor nem a trocar o texto (RN-007)."""
@@ -94,4 +97,6 @@ async def dismiss_merge(
     term.merge_target_id = None
     term.text_confirmed = True
     await db.commit()
-    return await get_term(db, user_id=user_id, term_id=term_id, now=now, audio_config=audio_config)
+    return await get_term(
+        db, user_id=user_id, term_id=term_id, now=now, tz=tz, audio_config=audio_config
+    )

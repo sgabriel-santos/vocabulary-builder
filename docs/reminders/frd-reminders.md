@@ -17,6 +17,8 @@ O próprio app oferece os lembretes, no momento em que eles fazem sentido. As co
 - **Pedido do sistema**: a janela do navegador ou do Android que concede a permissão. Uma recusa ali é difícil de reverter.
 - **Aparelho registrado**: celular ou tablet com permissão concedida e ligado à conta.
 
+> **F-26:** o "dia de Brasília" deste documento passou a ser o dia no fuso da conta ([FRD](../local-time/frd-local-time.md)).
+
 ## 2. Atores
 
 | Ator | Papel |

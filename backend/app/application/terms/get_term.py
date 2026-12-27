@@ -2,6 +2,7 @@ import dataclasses
 import uuid
 from datetime import datetime
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -69,6 +70,7 @@ async def get_term(
     user_id: uuid.UUID,
     term_id: uuid.UUID,
     now: datetime,
+    tz: ZoneInfo,
     audio_config: AudioConfig,
 ) -> TermDetail:
     term = await get_owned_term(db, user_id, term_id)
@@ -135,7 +137,7 @@ async def get_term(
         text_confirmed=term.text_confirmed,
         review=None
         if card is None
-        else card_review_view(card, await get_global_review_settings(db, user_id), now),
+        else card_review_view(card, await get_global_review_settings(db, user_id), now, tz),
         audio=term_audio,
         practice_rounds=await term_practice_rounds(db, user_id=user_id, term_id=term.id),
     )

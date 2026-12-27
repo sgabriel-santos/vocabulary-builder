@@ -6,6 +6,7 @@ from app.application.auth.dto import AuthenticatedUser
 from app.application.auth.errors import InvalidUserInput, UserAlreadyExists
 from app.application.languages.profile import ensure_default_language
 from app.domain.auth import normalize_email
+from app.domain.time_zones import resolve_time_zone
 from app.ports.clock import Clock
 from app.ports.password_hasher import PasswordHasher
 
@@ -32,4 +33,6 @@ async def create_user(
     db.add(user)
     await db.flush()
     await ensure_default_language(db, clock, user.id)
-    return AuthenticatedUser(id=user.id, email=user.email)
+    return AuthenticatedUser(
+        id=user.id, email=user.email, time_zone=resolve_time_zone(user.time_zone)
+    )

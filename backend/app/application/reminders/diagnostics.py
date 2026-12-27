@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, field
 from datetime import datetime, time
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,7 +18,7 @@ from app.adapters.db.models import (
 from app.domain.auth import normalize_email
 from app.domain.push import PushResult, PushTarget
 from app.domain.reminder_texts import PushMessage
-from app.domain.review import business_date
+from app.domain.time_zones import local_date, resolve_time_zone
 from app.ports.push import PushSender
 
 TEST_MESSAGE = PushMessage(
@@ -32,6 +33,7 @@ class ReminderDiagnosis:
     reminder_time: time | None  # None = nunca mexeu nos lembretes
     schedule_updated_at: datetime | None
     studied_today: bool
+    time_zone: ZoneInfo
     slots_today: list[tuple[str, str | None]]  # (horário, tipo); tipo None = decidido não avisar
     targets: list[PushTarget] = field(repr=False)
 
@@ -40,10 +42,16 @@ async def diagnose_reminders(
     db: AsyncSession, email: str, now: datetime
 ) -> ReminderDiagnosis | None:
     """None se a conta não existe."""
-    user_id = await db.scalar(select(User.id).where(User.email == normalize_email(email)))
-    if user_id is None:
+    account = (
+        await db.execute(
+            select(User.id, User.time_zone).where(User.email == normalize_email(email))
+        )
+    ).one_or_none()
+    if account is None:
         return None
-    today = business_date(now)
+    user_id, zone = account
+    tz = resolve_time_zone(zone)
+    today = local_date(now, tz)
     preferences = await db.get(ReminderPreferences, user_id)
     studied = await db.scalar(
         select(StudyDay.day).where(StudyDay.user_id == user_id, StudyDay.day == today)
@@ -64,6 +72,7 @@ async def diagnose_reminders(
         reminder_time=preferences.reminder_time if preferences else None,
         schedule_updated_at=preferences.schedule_updated_at if preferences else None,
         studied_today=studied is not None,
+        time_zone=tz,
         slots_today=[(slot, kind) for slot, kind in slots],
         targets=[PushTarget(row.endpoint, row.p256dh, row.auth) for row in devices],
     )

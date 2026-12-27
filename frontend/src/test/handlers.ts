@@ -110,8 +110,12 @@ export const handlers = [
       offer: null,
       first_word_available: false,
       next_reminder: "today",
+      time_zone: "America/Sao_Paulo",
       vapid_public_key: null,
     }),
+  ),
+  http.put("/api/v1/time-zone", ({ response }) =>
+    response(200).json({ time_zone: "America/Sao_Paulo", changed: false }),
   ),
   http.get("/api/v1/languages", ({ response }) =>
     response(200).json({

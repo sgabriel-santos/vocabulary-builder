@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/select";
 import type { DeviceStatus } from "@/features/reminders/device";
 import { hasStreakNotice } from "@/features/reminders/format";
+import { timeZoneLabel } from "@/features/time-zone/time-zone-label";
 import { cn } from "@/lib/utils";
 
 import { SettingSwitch } from "./SettingSwitch";
@@ -81,6 +82,8 @@ function DeviceNotice({ status, action }: { status: DeviceStatus; action?: React
 interface RemindersSectionProps {
   enabled: boolean;
   time: string;
+  /** Região do fuso da conta, mesmo no computador. */
+  timeZone: string;
   /** Só com os lembretes ligados e salvos. */
   deviceStatus: DeviceStatus | undefined;
   onEnabledChange: (enabled: boolean) => void;
@@ -91,11 +94,17 @@ interface RemindersSectionProps {
 export function RemindersSection({
   enabled,
   time,
+  timeZone,
   deviceStatus,
   onEnabledChange,
   onTimeChange,
   onActivate,
 }: RemindersSectionProps) {
+  const zoneLabel = timeZoneLabel(timeZone);
+  const streakNotice = hasStreakNotice(time);
+  const timeDescription = [zoneLabel && "reminder-time-zone", streakNotice && "reminder-time-help"]
+    .filter(Boolean)
+    .join(" ");
   return (
     <>
       <h2 className="font-heading text-lg font-bold">Lembretes</h2>
@@ -112,7 +121,15 @@ export function RemindersSection({
             <span id="reminder-time-label" className="text-[0.9375rem] font-bold">
               Horário
             </span>
-            {hasStreakNotice(time) && (
+            {zoneLabel && (
+              <span
+                id="reminder-time-zone"
+                className="text-muted-foreground text-[0.8125rem] leading-[1.4]"
+              >
+                {zoneLabel}
+              </span>
+            )}
+            {streakNotice && (
               <span
                 id="reminder-time-help"
                 className="text-muted-foreground text-[0.8125rem] leading-[1.4]"
@@ -130,7 +147,7 @@ export function RemindersSection({
           >
             <SelectTrigger
               aria-labelledby="reminder-time-label"
-              aria-describedby={hasStreakNotice(time) ? "reminder-time-help" : undefined}
+              aria-describedby={timeDescription || undefined}
               className="w-24.5 flex-none text-base font-bold data-[size=default]:h-11.5"
             >
               <SelectValue />

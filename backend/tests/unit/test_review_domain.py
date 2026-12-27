@@ -1,5 +1,5 @@
 import uuid
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 import pytest
@@ -18,7 +18,6 @@ from app.domain.review import (
     SenseContent,
     apply_grade,
     back_layout,
-    business_date,
     mastery,
     strength,
     validate_review_settings,
@@ -260,19 +259,6 @@ def test_integer_ranges(
         with pytest.raises(ReviewInputError) as exc:
             _validate(**{field: value})
         assert (exc.value.code, exc.value.field) == (code, field)
-
-
-# --- business_date (RN-010) ---
-
-
-def test_business_date_turns_at_midnight_in_brasilia() -> None:
-    assert business_date(datetime(2026, 12, 7, 2, 59, tzinfo=UTC)) == date(2026, 12, 6)
-    assert business_date(datetime(2026, 12, 7, 3, 0, tzinfo=UTC)) == date(2026, 12, 7)
-
-
-def test_business_date_requires_aware_datetime() -> None:
-    with pytest.raises(ValueError, match="timezone-aware"):
-        business_date(datetime(2026, 12, 7))
 
 
 def _senses() -> list[SenseContent]:

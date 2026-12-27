@@ -10,6 +10,7 @@ import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
+from zoneinfo import ZoneInfo
 
 import structlog
 from sqlalchemy import insert, select
@@ -41,6 +42,7 @@ from app.application.session import SessionFactory
 from app.domain.audio import AudioConfig
 from app.domain.languages import Language
 from app.domain.practice import TERM_COUNT_MAX, TERM_COUNT_MIN, validate_attempt_text
+from app.domain.time_zones import local_date
 from app.ports.audio_storage import AudioStorage
 from app.ports.clock import Clock
 from app.ports.llm import LLMProvider
@@ -73,9 +75,9 @@ class SubmitDeps:
 
 
 async def submit_attempt(
-    deps: SubmitDeps, *, user_id: uuid.UUID, cmd: SubmitCommand
+    deps: SubmitDeps, *, user_id: uuid.UUID, tz: ZoneInfo, cmd: SubmitCommand
 ) -> SubmitResult:
-    task = asyncio.create_task(_submit(deps, user_id, cmd))
+    task = asyncio.create_task(_submit(deps, user_id, tz, cmd))
     _INFLIGHT.add(task)
     task.add_done_callback(_forget)
     return await asyncio.shield(task)
@@ -88,7 +90,9 @@ def _forget(task: asyncio.Task[SubmitResult]) -> None:
         task.exception()
 
 
-async def _submit(deps: SubmitDeps, user_id: uuid.UUID, cmd: SubmitCommand) -> SubmitResult:
+async def _submit(
+    deps: SubmitDeps, user_id: uuid.UUID, tz: ZoneInfo, cmd: SubmitCommand
+) -> SubmitResult:
     _check_request(cmd)
     text = validate_attempt_text(cmd.text)
 
@@ -152,7 +156,7 @@ async def _submit(deps: SubmitDeps, user_id: uuid.UUID, cmd: SubmitCommand) -> S
             # A rodada foi excluída enquanto a IA avaliava: nada é gravado.
             await db.rollback()
             raise PracticeRoundNotFound from None
-        await record_activity(db, user_id, now)
+        await record_activity(db, user_id, local_date(now, tz))
         await db.commit()
 
     logger.info(

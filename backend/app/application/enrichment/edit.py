@@ -2,6 +2,7 @@
 
 import uuid
 from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -23,6 +24,7 @@ async def edit_enrichment(
     term_id: uuid.UUID,
     patch: EnrichmentPatch,
     now: datetime,
+    tz: ZoneInfo,
     audio_config: AudioConfig,
 ) -> TermDetail:
     """Permitida inclusive durante um reprocessamento: o resultado novo sobrescreve a edição."""
@@ -37,4 +39,6 @@ async def edit_enrichment(
     if patch.term_type is not None:
         term.term_type = patch.term_type
     await db.commit()
-    return await get_term(db, user_id=user_id, term_id=term_id, now=now, audio_config=audio_config)
+    return await get_term(
+        db, user_id=user_id, term_id=term_id, now=now, tz=tz, audio_config=audio_config
+    )

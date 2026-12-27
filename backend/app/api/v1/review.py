@@ -88,6 +88,7 @@ async def read_session(
         scheduler,
         clock.now(),
         user_id=user.id,
+        tz=user.time_zone,
         language=language,
         audio_config=audio_config,
         exercise_config=exercise_config,
@@ -116,6 +117,7 @@ async def grade(
         scheduler,
         clock.now(),
         user_id=user.id,
+        tz=user.time_zone,
         card_id=card_id,
         rating=body.rating,
         duration_ms=body.duration_ms,
@@ -226,6 +228,7 @@ async def undo(
         scheduler,
         clock.now(),
         user_id=user.id,
+        tz=user.time_zone,
         review_id=review_id,
         audio_config=audio_config,
         exercise_config=exercise_config,
@@ -243,6 +246,11 @@ async def update_card(
     card_id: uuid.UUID, body: CardUpdateRequest, user: CurrentUser, db: DbSession, clock: ClockDep
 ) -> CardReviewResponse:
     view = await set_suspended(
-        db, clock.now(), user_id=user.id, card_id=card_id, suspended=body.suspended
+        db,
+        clock.now(),
+        user_id=user.id,
+        tz=user.time_zone,
+        card_id=card_id,
+        suspended=body.suspended,
     )
     return CardReviewResponse.model_validate(view, from_attributes=True)

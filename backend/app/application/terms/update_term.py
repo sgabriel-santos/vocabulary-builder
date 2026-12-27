@@ -1,5 +1,6 @@
 import enum
 import uuid
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -64,6 +65,7 @@ async def update_term(
     term_id: uuid.UUID,
     term_raw: str | Unset | None = UNSET,
     notes_raw: str | Unset | None = UNSET,
+    tz: ZoneInfo,
     audio_config: AudioConfig,
 ) -> TermDetail:
     term = await get_owned_term(db, user_id, term_id, for_update=True)
@@ -95,5 +97,5 @@ async def update_term(
                 raise TermConflict(TermRef(other.id, other.text)) from exc
         raise
     return await get_term(
-        db, user_id=user_id, term_id=term_id, now=clock.now(), audio_config=audio_config
+        db, user_id=user_id, term_id=term_id, now=clock.now(), tz=tz, audio_config=audio_config
     )

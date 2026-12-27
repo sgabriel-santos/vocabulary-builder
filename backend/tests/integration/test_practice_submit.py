@@ -25,6 +25,7 @@ from app.application.practice.errors import PracticeRoundNotFound
 from app.application.practice.submit import SubmitCommand, SubmitDeps, submit_attempt
 from app.application.session import SessionFactory
 from app.domain.audio import AudioConfig
+from app.domain.enrichment import BUSINESS_TZ
 from app.domain.languages import Language
 from app.domain.review import Phase
 from app.ports.llm import LLMResult
@@ -119,7 +120,7 @@ async def test_leaving_the_screen_does_not_cancel_the_evaluation(
     deps = _deps(single_session_factory(db_session), llm, fake_clock)
     cmd = SubmitCommand(round_id=None, term_ids=[term.id], text="I gave up.")
 
-    request = asyncio.create_task(submit_attempt(deps, user_id=user.id, cmd=cmd))
+    request = asyncio.create_task(submit_attempt(deps, user_id=user.id, tz=BUSINESS_TZ, cmd=cmd))
     await gate.entered.wait()
     inflight = list(submit_module._INFLIGHT)
     request.cancel()  # o cliente saiu: a requisição é cancelada
@@ -147,7 +148,7 @@ async def test_term_deleted_during_the_evaluation_keeps_its_text(
     deps = _deps(single_session_factory(db_session), llm, fake_clock)
     cmd = SubmitCommand(round_id=None, term_ids=[gone.id, kept.id], text="I gave up.")
 
-    result = await submit_attempt(deps, user_id=user.id, cmd=cmd)
+    result = await submit_attempt(deps, user_id=user.id, tz=BUSINESS_TZ, cmd=cmd)
 
     rows = await db_session.execute(
         select(PracticeRoundTerm.position, PracticeRoundTerm.term_id, PracticeRoundTerm.term_text)
@@ -172,7 +173,7 @@ async def test_round_deleted_during_the_evaluation_saves_nothing(
     cmd = SubmitCommand(round_id=practice_round.id, term_ids=None, text="I gave up.")
 
     with pytest.raises(PracticeRoundNotFound):
-        await submit_attempt(deps, user_id=user.id, cmd=cmd)
+        await submit_attempt(deps, user_id=user.id, tz=BUSINESS_TZ, cmd=cmd)
 
     assert await _count(db_session, PracticeAttempt) == 0
     assert await _count(db_session, PracticeRound) == 0
@@ -209,8 +210,8 @@ async def test_concurrent_resubmits_create_two_attempts(
     cmd = SubmitCommand(round_id=practice_round.id, term_ids=None, text="I gave up.")
 
     both = asyncio.gather(
-        submit_attempt(deps, user_id=user.id, cmd=cmd),
-        submit_attempt(deps, user_id=user.id, cmd=cmd),
+        submit_attempt(deps, user_id=user.id, tz=BUSINESS_TZ, cmd=cmd),
+        submit_attempt(deps, user_id=user.id, tz=BUSINESS_TZ, cmd=cmd),
     )
     gate.release.set()
     first, second = await both
@@ -235,7 +236,7 @@ async def test_korean_round_evaluates_with_the_korean_system_prompt(
     deps = _deps(single_session_factory(db_session), llm, fake_clock)
     cmd = SubmitCommand(round_id=None, term_ids=[term.id], text="저는 밥을 먹었어요.")
 
-    await submit_attempt(deps, user_id=user.id, cmd=cmd)
+    await submit_attempt(deps, user_id=user.id, tz=BUSINESS_TZ, cmd=cmd)
 
     assert "must be written in Hangul" in llm.calls[0].system
     assert llm.calls[0].user.startswith("Language: Korean\n")

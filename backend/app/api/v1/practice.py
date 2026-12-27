@@ -108,6 +108,7 @@ async def create_attempt(
     result = await submit_attempt(
         deps,
         user_id=user.id,
+        tz=user.time_zone,
         cmd=SubmitCommand(round_id=body.round_id, term_ids=body.term_ids, text=body.text),
     )
     return SubmitOut.model_validate(result, from_attributes=True)

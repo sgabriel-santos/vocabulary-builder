@@ -693,6 +693,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/time-zone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Report */
+        put: operations["time-zone-report"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -951,6 +968,11 @@ export interface components {
             /** Studied */
             studied: boolean;
         };
+        /**
+         * DeviceKind
+         * @enum {string}
+         */
+        DeviceKind: "phone" | "computer";
         /** DrawOut */
         DrawOut: {
             /** Terms */
@@ -1483,6 +1505,8 @@ export interface components {
              * @enum {string}
              */
             next_reminder: "today" | "tomorrow";
+            /** Time Zone */
+            time_zone: string;
             /** Vapid Public Key */
             vapid_public_key: string | null;
         };
@@ -2068,6 +2092,19 @@ export interface components {
          * @enum {string}
          */
         TermVerdict: "good" | "awkward" | "wrong";
+        /** TimeZoneRequest */
+        TimeZoneRequest: {
+            /** Time Zone */
+            time_zone: string;
+            device: components["schemas"]["DeviceKind"];
+        };
+        /** TimeZoneResponse */
+        TimeZoneResponse: {
+            /** Time Zone */
+            time_zone: string;
+            /** Changed */
+            changed: boolean;
+        };
         /** UndoRequest */
         UndoRequest: {
             /**
@@ -4233,6 +4270,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "time-zone-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimeZoneRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeZoneResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

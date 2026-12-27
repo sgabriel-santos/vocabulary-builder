@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import structlog
 from sqlalchemy import select, update
@@ -40,7 +41,14 @@ from app.domain.exercises import (
     suggest_choice,
 )
 from app.domain.languages import Language
-from app.domain.review import ExerciseType, Rating, RatingSource, apply_grade, goal_queue_ids
+from app.domain.review import (
+    ExerciseType,
+    Rating,
+    RatingSource,
+    apply_grade,
+    goal_queue_ids,
+)
+from app.domain.time_zones import local_date
 from app.ports.scheduler import Scheduler
 
 logger = structlog.get_logger(__name__)
@@ -76,6 +84,7 @@ async def grade_card(
     rating: Rating,
     duration_ms: int,
     version: int,
+    tz: ZoneInfo,
     audio_config: AudioConfig,
     exercise_config: ExerciseConfig,
     extend: bool = False,
@@ -92,7 +101,7 @@ async def grade_card(
     settings = await get_global_review_settings(db, user_id)
     before = card_state(card)
     # Antes de aplicar a nota; só com `extend`, para não custar nada na sessão normal.
-    beyond_goal = extend and await _beyond_goal(db, user_id, card.id, language, now)
+    beyond_goal = extend and await _beyond_goal(db, user_id, card.id, language, now, tz)
     parts = await card_parts(db, card)
     front = parts.content.choice
     ex = exercise or GradeExercise(presented=ExerciseType.RECOGNITION)
@@ -111,6 +120,7 @@ async def grade_card(
     apply_state(card, after)
     card.version += 1
 
+    study_day = local_date(now, tz)
     log = ReviewLog(
         id=uuid.uuid7(),
         user_id=user_id,
@@ -128,13 +138,14 @@ async def grade_card(
         duration_ms=duration_ms,
         was_new=before.is_new,
         reviewed_at=now,
+        study_day=study_day,
         state_before=before.to_snapshot(),
         state_after=after.to_snapshot(),
         card_version_after=card.version,
         beyond_goal=beyond_goal,
     )
     db.add(log)
-    await record_activity(db, user_id, now)
+    await record_activity(db, user_id, study_day)
     await db.commit()
 
     logger.info(
@@ -149,6 +160,7 @@ async def grade_card(
         now,
         user_id=user_id,
         language=language,
+        tz=tz,
         audio_config=audio_config,
         exercise_config=exercise_config,
         extend=extend,
@@ -157,13 +169,19 @@ async def grade_card(
 
 
 async def _beyond_goal(
-    db: AsyncSession, user_id: uuid.UUID, card_id: uuid.UUID, language: Language, now: datetime
+    db: AsyncSession,
+    user_id: uuid.UUID,
+    card_id: uuid.UUID,
+    language: Language,
+    now: datetime,
+    tz: ZoneInfo,
 ) -> bool:
     """O cartão só apareceu por causa de "Continuar revisando" (RN-005)."""
     settings = await get_review_settings(db, user_id, language)
     cards = await review_candidates(db, user_id, language)
-    counters = await day_counters(db, user_id, now, language)
-    return card_id not in goal_queue_ids([c for _, c in cards.values()], counters, settings, now)
+    counters = await day_counters(db, user_id, local_date(now, tz), language)
+    queue = goal_queue_ids([c for _, c in cards.values()], counters, settings, now, tz)
+    return card_id not in queue
 
 
 async def _evaluate(

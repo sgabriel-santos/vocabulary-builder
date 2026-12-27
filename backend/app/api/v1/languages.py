@@ -33,7 +33,7 @@ _INVALID: dict[int | str, dict[str, Any]] = {
 
 
 async def _out(user: CurrentUser, db: DbSession, clock: ClockDep) -> LanguagesOut:
-    view = await get_languages_overview(db, user.id, clock.now())
+    view = await get_languages_overview(db, user.id, clock.now(), user.time_zone)
     return LanguagesOut(
         active=view.active,
         studying=[

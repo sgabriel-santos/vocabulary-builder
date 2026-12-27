@@ -11,8 +11,9 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.db.base import Base
-from app.adapters.db.models import User, UserSession
+from app.adapters.db.models import ReviewLog, User, UserSession
 from tests.conftest import alembic_config
+from tests.factories import make_card, make_term
 
 
 def test_migrations_downgrade_to_base_and_upgrade_to_head(postgres_url: str) -> None:
@@ -654,3 +655,90 @@ def test_migration_0014_creates_and_drops_the_reminder_tables(postgres_url: str)
     finally:
         command.upgrade(cfg, "head")
         engine.dispose()
+
+
+def test_migration_0016_keeps_old_reviews_on_the_brasilia_day(postgres_url: str) -> None:
+    cfg = alembic_config(postgres_url)
+    engine = create_engine(postgres_url)
+    user_id, term_id, card_id = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    insert = (
+        "INSERT INTO review_logs (id, user_id, card_id, rating, rating_source, exercise_type,"
+        " duration_ms, was_new, reviewed_at, state_before, state_after, card_version_after)"
+        " VALUES (gen_random_uuid(), :u, :c, 'good', 'user', 'recognition', 1, false, :at,"
+        " '{}', '{}', 1)"
+    )
+    days = text("SELECT study_day FROM review_logs WHERE user_id = :u ORDER BY reviewed_at")
+    command.downgrade(cfg, "0015")
+    try:
+        with engine.begin() as conn:
+            conn.execute(
+                text("INSERT INTO users (id, email, password_hash) VALUES (:id, :e, 'x')"),
+                {"id": user_id, "e": "a0016@example.com"},
+            )
+            conn.execute(
+                text(
+                    "INSERT INTO terms (id, user_id, language, text, normalized_text, origin)"
+                    " VALUES (:id, :u, 'en', 'a', 'a', 'manual')"
+                ),
+                {"id": term_id, "u": user_id},
+            )
+            conn.execute(
+                text(
+                    "INSERT INTO cards (id, user_id, term_id, due_at, term_ready_at)"
+                    " VALUES (:id, :u, :t, now(), now())"
+                ),
+                {"id": card_id, "u": user_id, "t": term_id},
+            )
+            # 02:59 UTC ainda é o dia anterior em Brasília; 03:00 UTC já é o dia.
+            for minute in (datetime(2026, 12, 10, 2, 59), datetime(2026, 12, 10, 3, 0)):
+                conn.execute(
+                    text(insert), {"u": user_id, "c": card_id, "at": minute.replace(tzinfo=UTC)}
+                )
+
+        expected = [date(2026, 12, 9), date(2026, 12, 10)]
+        for _ in range(2):
+            command.upgrade(cfg, "0016")
+            with engine.connect() as conn:
+                assert conn.scalars(days, {"u": user_id}).all() == expected
+            command.downgrade(cfg, "0015")
+
+        command.upgrade(cfg, "0016")
+        with engine.begin() as conn:
+            # A imagem anterior não grava a coluna.
+            conn.execute(
+                text(insert),
+                {"u": user_id, "c": card_id, "at": datetime(2027, 1, 1, tzinfo=UTC)},
+            )
+            today = conn.scalar(text("SELECT (now() AT TIME ZONE 'America/Sao_Paulo')::date"))
+            assert conn.scalars(days, {"u": user_id}).all() == [*expected, today]
+    finally:
+        command.upgrade(cfg, "head")
+        with engine.begin() as conn:
+            conn.execute(text("DELETE FROM users WHERE id = :u"), {"u": user_id})
+        engine.dispose()
+
+
+async def test_review_log_without_study_day_is_refused(db_session: AsyncSession) -> None:
+    user = User(email="study-day@example.com", password_hash="x")
+    db_session.add(user)
+    await db_session.flush()
+    term = await make_term(db_session, user, "give up")
+    card = await make_card(db_session, term, due_at=datetime(2026, 12, 10, tzinfo=UTC))
+    db_session.add(
+        ReviewLog(
+            user_id=user.id,
+            card_id=card.id,
+            rating="good",
+            rating_source="user",
+            exercise_type="recognition",
+            duration_ms=1,
+            was_new=True,
+            reviewed_at=card.due_at,
+            state_before={},
+            state_after={},
+            card_version_after=1,
+        )
+    )
+
+    with pytest.raises(IntegrityError, match="study_day"):
+        await db_session.flush()

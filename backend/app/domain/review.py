@@ -4,13 +4,15 @@ import re
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from enum import StrEnum
 from typing import Any
+from zoneinfo import ZoneInfo
 
-from app.domain.enrichment import BUSINESS_TZ, CefrLevel, Frequency
+from app.domain.enrichment import CefrLevel, Frequency
 from app.domain.terms import unify_quotes
+from app.domain.time_zones import local_date
 
 
 class CardSkill(StrEnum):
@@ -56,13 +58,6 @@ class RatingSource(StrEnum):
 
 
 _STEP_PHASES = {Phase.LEARNING, Phase.RELEARNING}
-
-
-def business_date(now: datetime) -> date:
-    """Data do dia de `now` em Brasília (RN-010)."""
-    if now.tzinfo is None:
-        raise ValueError("now must be timezone-aware")
-    return now.astimezone(BUSINESS_TZ).date()
 
 
 # --- Estado do cartão e nota (RN-004, RN-012) ---
@@ -356,11 +351,11 @@ def order_new(cards: Sequence[CardCandidate], now: datetime) -> list[CardCandida
 
 
 def tomorrow_forecast(
-    candidates: Sequence[CardCandidate], settings: ReviewSettings, now: datetime
+    candidates: Sequence[CardCandidate], settings: ReviewSettings, now: datetime, tz: ZoneInfo
 ) -> tuple[int, int]:
     """RF-012: (revisões vencidas até amanhã no estado atual, novos que entrariam amanhã)."""
-    tomorrow = business_date(now) + timedelta(days=1)
-    reviews = sum(1 for c in candidates if c.reps > 0 and business_date(c.due_at) <= tomorrow)
+    tomorrow = local_date(now, tz) + timedelta(days=1)
+    reviews = sum(1 for c in candidates if c.reps > 0 and local_date(c.due_at, tz) <= tomorrow)
     new = min(settings.new_cards_per_day, sum(1 for c in candidates if c.reps == 0))
     return reviews, new
 
@@ -385,9 +380,10 @@ def _queues(
     counters: DayCounters,
     settings: ReviewSettings,
     now: datetime,
+    tz: ZoneInfo,
     extend: bool,
 ) -> _Queues:
-    today = business_date(now)
+    today = local_date(now, tz)
     stepping = [c for c in candidates if c.reps > 0 and c.phase in _STEP_PHASES]
     minute_due = sorted((c for c in stepping if c.due_at <= now), key=lambda c: (c.due_at, c.id))
     minute_ahead = sorted(
@@ -398,7 +394,7 @@ def _queues(
         (
             c
             for c in candidates
-            if c.reps > 0 and c.phase == Phase.REVIEW and business_date(c.due_at) <= today
+            if c.reps > 0 and c.phase == Phase.REVIEW and local_date(c.due_at, tz) <= today
         ),
         key=lambda c: (-_relative_overdue(c, now), c.id),
     )
@@ -436,9 +432,10 @@ def _pick_next(
     counters: DayCounters,
     settings: ReviewSettings,
     now: datetime,
+    tz: ZoneInfo,
     extend: bool,
 ) -> CardCandidate | None:
-    return _choose(_queues(candidates, counters, settings, now, extend), counters)
+    return _choose(_queues(candidates, counters, settings, now, tz, extend), counters)
 
 
 def _queue_ids(queues: _Queues) -> frozenset[uuid.UUID]:
@@ -452,9 +449,10 @@ def goal_queue_ids(
     counters: DayCounters,
     settings: ReviewSettings,
     now: datetime,
+    tz: ZoneInfo,
 ) -> frozenset[uuid.UUID]:
     """Fila do modo normal: o que não está nela só aparece em "Continuar revisando"."""
-    return _queue_ids(_queues(candidates, counters, settings, now, extend=False))
+    return _queue_ids(_queues(candidates, counters, settings, now, tz, extend=False))
 
 
 def day_goal(
@@ -462,9 +460,10 @@ def day_goal(
     counters: DayCounters,
     settings: ReviewSettings,
     now: datetime,
+    tz: ZoneInfo,
 ) -> DayGoal:
     """RN-005: cartões distintos da fila do dia, sem os extras."""
-    queues = _queues(candidates, counters, settings, now, extend=False)
+    queues = _queues(candidates, counters, settings, now, tz, extend=False)
     queue = _queue_ids(queues)
     remaining = queue - counters.extra_ids
     done = counters.graded_ids - counters.extra_ids - remaining
@@ -477,22 +476,23 @@ def plan_session(
     counters: DayCounters,
     settings: ReviewSettings,
     now: datetime,
+    tz: ZoneInfo,
     *,
     extend: bool = False,
 ) -> SessionPlan:
-    queues = _queues(candidates, counters, settings, now, extend)
+    queues = _queues(candidates, counters, settings, now, tz, extend)
     next_card = _choose(queues, counters)
     upcoming = (
         None
         if next_card is None
         else _pick_next(
-            [c for c in candidates if c.id != next_card.id], counters, settings, now, extend
+            [c for c in candidates if c.id != next_card.id], counters, settings, now, tz, extend
         )
     )
 
     minute_due, reviews, new_today = queues.minute_due, queues.reviews, queues.new_today
     ahead_served = len(queues.minute_ahead) if not (minute_due or reviews or new_today) else 0
-    tomorrow_reviews, tomorrow_new = tomorrow_forecast(candidates, settings, now)
+    tomorrow_reviews, tomorrow_new = tomorrow_forecast(candidates, settings, now, tz)
     summary = SessionSummary(
         total=len(minute_due) + len(reviews) + len(new_today) + ahead_served,
         reviews=len(minute_due) + len(reviews) + ahead_served,
@@ -503,7 +503,7 @@ def plan_session(
         tomorrow_reviews=tomorrow_reviews,
         tomorrow_new=tomorrow_new,
         has_any_card=bool(candidates),
-        goal=day_goal(candidates, counters, settings, now),
+        goal=day_goal(candidates, counters, settings, now, tz),
         answers_today=counters.answers,
         correct_today=counters.correct,
     )

@@ -74,6 +74,7 @@ function captureOffers() {
         offer: null,
         first_word_available: false,
         next_reminder: "tomorrow",
+        time_zone: "America/Sao_Paulo",
         vapid_public_key: "AQID",
       });
     }),

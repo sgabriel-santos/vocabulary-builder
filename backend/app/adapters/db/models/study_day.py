@@ -16,5 +16,5 @@ class StudyDay(Base):
     user_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
     )
-    day: Mapped[date] = mapped_column(primary_key=True)  # dia de Brasília
+    day: Mapped[date] = mapped_column(primary_key=True)  # dia no fuso da conta
     activity_count: Mapped[int]
