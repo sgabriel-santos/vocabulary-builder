@@ -17,7 +17,7 @@ _UNAUTHORIZED: dict[int | str, dict[str, Any]] = {
 
 @router.get("", response_model=ProgressResponse, responses=_UNAUTHORIZED)
 async def read(user: CurrentUser, db: DbSession, clock: ClockDep) -> ProgressResponse:
-    view = await get_progress(db, user.id, clock.now())
+    view = await get_progress(db, user.id, clock.now(), user.time_zone)
     streak = view.streak
     return ProgressResponse(
         today=view.today,

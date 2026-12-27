@@ -1,6 +1,7 @@
 import uuid
 from datetime import datetime
 from typing import Any, Literal
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import ColumnElement, SQLColumnExpression, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -67,6 +68,7 @@ async def list_terms(
     status: StatusFilter = "all",
     mastery: MasteryFilter = "all",
     now: datetime,
+    tz: ZoneInfo,
 ) -> TermPage:
     settings = await get_global_review_settings(db, user_id)
     occ_stats = (
@@ -139,7 +141,7 @@ async def list_terms(
             term_type=row.term_type,
             main_translation=row.main_translation,
             merge_pending=row.merge_pending,
-            review=None if row.Card is None else _badge(row.Card, settings, now),
+            review=None if row.Card is None else _badge(row.Card, settings, now, tz),
         )
         for row in rows
     ]
@@ -159,10 +161,10 @@ async def list_terms(
     )
 
 
-def _badge(card: Card, settings: ReviewSettings, now: datetime) -> CardBadgeView:
+def _badge(card: Card, settings: ReviewSettings, now: datetime, tz: ZoneInfo) -> CardBadgeView:
     return CardBadgeView(
         mastery=card_mastery(card, settings),
         strength=card_strength(card, settings),
         suspended=card.suspended,
-        due_in_days=card_due_in_days(card, now),
+        due_in_days=card_due_in_days(card, now, tz),
     )

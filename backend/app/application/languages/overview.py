@@ -1,6 +1,7 @@
 import uuid
 from dataclasses import dataclass
 from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -24,14 +25,14 @@ class LanguagesOverview:
 
 
 async def get_languages_overview(
-    db: AsyncSession, user_id: uuid.UUID, now: datetime
+    db: AsyncSession, user_id: uuid.UUID, now: datetime, tz: ZoneInfo
 ) -> LanguagesOverview:
     studying = await studying_languages(db, user_id)
     return LanguagesOverview(
         active=await get_active_language(db, user_id),
         studying=[
             StudyingLanguage(
-                lang, LANGUAGES[lang].name_pt, await goal_remaining(db, user_id, lang, now)
+                lang, LANGUAGES[lang].name_pt, await goal_remaining(db, user_id, lang, now, tz)
             )
             for lang in studying
         ],

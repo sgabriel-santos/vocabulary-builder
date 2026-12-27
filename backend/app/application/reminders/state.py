@@ -10,6 +10,7 @@ from app.adapters.db.models import ReminderSlot, StudyDay, Term
 from app.application.languages.profile import get_active_language
 from app.application.practice.draw import eligible_candidates
 from app.application.review.session import goal_remaining
+from app.domain.enrichment import BUSINESS_TZ
 from app.domain.progress import summarize_streak
 from app.domain.reminders import AccountState, NoticeKind, ReminderSchedule
 from app.domain.review import business_date
@@ -47,7 +48,7 @@ async def load_account_state(
         activated_day=business_date(prefs.activated_at),
         first_word_day=first_word_day,
         kinds_today=frozenset(NoticeKind(k) for k in kinds if k is not None),
-        cards=await goal_remaining(db, user_id, language, now),
+        cards=await goal_remaining(db, user_id, language, now, BUSINESS_TZ),
         can_practice=bool(await eligible_candidates(db, user_id, language)),
         language=language,
     )

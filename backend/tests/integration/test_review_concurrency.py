@@ -13,6 +13,7 @@ from app.adapters.scheduling.fsrs_scheduler import FsrsScheduler
 from app.application.review.errors import CardStale
 from app.application.review.grade import grade_card
 from app.domain.audio import AudioConfig
+from app.domain.enrichment import BUSINESS_TZ
 from app.domain.exercises import ExerciseConfig
 from app.domain.languages import Language
 from app.domain.review import Rating
@@ -68,6 +69,7 @@ async def test_concurrent_grades_accept_only_one(
                     user_id=committed_card.user_id,
                     card_id=committed_card.id,
                     rating=rating,
+                    tz=BUSINESS_TZ,
                     duration_ms=1000,
                     version=committed_card.version,
                     exercise_config=ExerciseConfig(),
@@ -111,6 +113,7 @@ async def test_simultaneous_grades_of_two_cards_add_up_on_one_day(
                 user_id=card.user_id,
                 card_id=card.id,
                 rating=Rating.GOOD,
+                tz=BUSINESS_TZ,
                 duration_ms=1000,
                 version=1,
                 audio_config=_AUDIO,

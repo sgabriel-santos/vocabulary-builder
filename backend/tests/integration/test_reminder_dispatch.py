@@ -159,8 +159,8 @@ async def test_undone_grade_before_the_time_brings_the_reminder_back(
     db_session: AsyncSession, dispatcher: ReminderDispatcher, sender: FakePushSender
 ) -> None:
     account = await _make_account(db_session)
-    await record_activity(db_session, account.user.id, _at(10))
-    await release_activity(db_session, account.user.id, _at(10))
+    await record_activity(db_session, account.user.id, _at(10).date())
+    await release_activity(db_session, account.user.id, _at(10).date())
 
     await dispatcher.tick()
 
@@ -174,10 +174,10 @@ async def test_undone_grade_after_the_decision_sends_nothing(
     clock: FakeClock,
 ) -> None:
     account = await _make_account(db_session)
-    await record_activity(db_session, account.user.id, _at(10))
+    await record_activity(db_session, account.user.id, _at(10).date())
 
     await dispatcher.tick()
-    await release_activity(db_session, account.user.id, _at(10))
+    await release_activity(db_session, account.user.id, _at(10).date())
     clock.advance(timedelta(minutes=20))
     await dispatcher.tick()
 
@@ -372,7 +372,7 @@ async def test_retries_after_certain_refusal(
 
 
 async def _study(db: AsyncSession, account: _Account) -> None:
-    await record_activity(db, account.user.id, _at(19, 0, 30))
+    await record_activity(db, account.user.id, _at(19, 0, 30).date())
 
 
 async def _disable(db: AsyncSession, account: _Account) -> None:

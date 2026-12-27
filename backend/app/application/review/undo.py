@@ -2,6 +2,7 @@
 
 import uuid
 from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -25,6 +26,7 @@ async def undo_review(
     *,
     user_id: uuid.UUID,
     review_id: uuid.UUID,
+    tz: ZoneInfo,
     audio_config: AudioConfig,
     exercise_config: ExerciseConfig,
     extend: bool = False,
@@ -61,7 +63,7 @@ async def undo_review(
         )
     await db.delete(log)
     # O dia do log, não o de agora: uma nota das 23:59 desfeita às 00:01 libera o dia anterior.
-    await release_activity(db, user_id, log.reviewed_at)
+    await release_activity(db, user_id, log.study_day)
     await db.commit()
     return await get_session(
         db,
@@ -69,6 +71,7 @@ async def undo_review(
         now,
         user_id=user_id,
         language=language,
+        tz=tz,
         audio_config=audio_config,
         exercise_config=exercise_config,
         extend=extend,

@@ -3,13 +3,14 @@
 import uuid
 from dataclasses import dataclass
 from datetime import date, datetime
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.db.models import StudyDay
 from app.domain.progress import StreakSummary, summarize_streak
-from app.domain.review import business_date
+from app.domain.time_zones import local_date
 
 
 @dataclass(frozen=True)
@@ -18,8 +19,10 @@ class ProgressView:
     streak: StreakSummary
 
 
-async def get_progress(db: AsyncSession, user_id: uuid.UUID, now: datetime) -> ProgressView:
-    today = business_date(now)
+async def get_progress(
+    db: AsyncSession, user_id: uuid.UUID, now: datetime, tz: ZoneInfo
+) -> ProgressView:
+    today = local_date(now, tz)
     days = (await db.scalars(select(StudyDay.day).where(StudyDay.user_id == user_id))).all()
     return ProgressView(today=today, streak=summarize_streak(days, today))
 

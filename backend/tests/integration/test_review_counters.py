@@ -1,14 +1,16 @@
 """Contadores do dia da revisão (RN-007, RN-010)."""
 
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.db.models import Card, User
 from app.application.review.session import day_counters
+from app.domain.enrichment import BUSINESS_TZ
 from app.domain.languages import Language
 from app.domain.review import DayCounters, Rating
+from app.domain.time_zones import local_date
 from tests.factories import make_card, make_review_log, make_term, make_user_language
 
 # 09:00 em Brasília; o dia começou às 03:00 UTC.
@@ -20,7 +22,7 @@ async def _done(
     db: AsyncSession, user_id: uuid.UUID, now: datetime, language: Language
 ) -> DayCounters:
     """Só os contadores dos limites; os demais campos têm caso próprio."""
-    counters = await day_counters(db, user_id, now, language)
+    counters = await day_counters(db, user_id, local_date(now, BUSINESS_TZ), language)
     return DayCounters(new_done=counters.new_done, reviews_done=counters.reviews_done)
 
 
@@ -81,7 +83,7 @@ async def test_answers_and_marks_of_the_day(db_session: AsyncSession) -> None:
     await make_review_log(db_session, extra, DAY_START + timedelta(hours=1), beyond_goal=True)
     await make_review_log(db_session, extra, DAY_START + timedelta(hours=2))
 
-    counters = await day_counters(db_session, user.id, NOW, Language.EN)
+    counters = await day_counters(db_session, user.id, local_date(NOW, BUSINESS_TZ), Language.EN)
 
     assert counters.graded_ids == {goal.id, extra.id}
     assert counters.extra_ids == {extra.id}
@@ -108,3 +110,39 @@ async def test_counters_are_per_language(db_session: AsyncSession) -> None:
 
     assert await _done(db_session, user.id, NOW, Language.EN) == DayCounters(1, 0)
     assert await _done(db_session, user.id, NOW, Language.KO) == DayCounters(0, 1)
+
+
+async def test_counters_follow_the_recorded_study_day(db_session: AsyncSession) -> None:
+    user = await _user(db_session)
+    today = date(2026, 12, 3)
+    # O instante é o mesmo nos três: só o dia gravado na nota decide.
+    days = {"today": today, "yesterday": date(2026, 12, 2), "ahead": date(2026, 12, 4)}
+    for text, study_day in days.items():
+        card = await _card(db_session, user, text)
+        await make_review_log(db_session, card, NOW, study_day=study_day)
+
+    counters = await day_counters(db_session, user.id, today, Language.EN)
+
+    assert (counters.reviews_done, counters.answers) == (1, 1)
+
+
+async def test_westward_switch_keeps_the_grades_of_the_repeated_day(
+    db_session: AsyncSession,
+) -> None:
+    user = await _user(db_session)
+    before = await _card(db_session, user, "before midnight")
+    after = await _card(db_session, user, "after midnight")
+    saturday, sunday = date(2026, 12, 5), date(2026, 12, 6)
+    # 23:00 e 00:10 em Brasília; à 00:30 a conta passa para Manaus, onde ainda é sábado.
+    await make_review_log(
+        db_session, before, datetime(2026, 12, 6, 2, tzinfo=UTC), study_day=saturday
+    )
+    await make_review_log(
+        db_session, after, datetime(2026, 12, 6, 3, 10, tzinfo=UTC), study_day=sunday
+    )
+
+    on_saturday = await day_counters(db_session, user.id, saturday, Language.EN)
+    on_sunday = await day_counters(db_session, user.id, sunday, Language.EN)
+
+    assert on_saturday.graded_ids == {before.id}
+    assert on_sunday.graded_ids == {after.id}

@@ -2,6 +2,7 @@
 
 import uuid
 from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -33,6 +34,7 @@ async def reprocess_term(
     *,
     user_id: uuid.UUID,
     term_id: uuid.UUID,
+    tz: ZoneInfo,
     audio_config: AudioConfig,
 ) -> TermDetail:
     """A confirmação quando há edições manuais é feita pelo cliente."""
@@ -43,7 +45,9 @@ async def reprocess_term(
     await _ensure_budget(db, user_id, now)
     await request_processing(db, term, TriggerReason.MANUAL, now)
     await db.commit()
-    return await get_term(db, user_id=user_id, term_id=term_id, now=now, audio_config=audio_config)
+    return await get_term(
+        db, user_id=user_id, term_id=term_id, now=now, tz=tz, audio_config=audio_config
+    )
 
 
 async def reprocess_failed(

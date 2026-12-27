@@ -2,6 +2,7 @@
 
 import uuid
 from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import ColumnElement, case, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -18,10 +19,10 @@ from app.domain.review import (
     Phase,
     ReviewSettings,
     SchedulingState,
-    business_date,
     mastery,
     strength,
 )
+from app.domain.time_zones import local_date
 
 
 async def ensure_card(db: AsyncSession, term: Term, now: datetime) -> None:
@@ -110,12 +111,14 @@ def card_strength(card: Card, settings: ReviewSettings) -> int:
     )
 
 
-def card_due_in_days(card: Card, now: datetime) -> int | None:
-    """Dias de Brasília até a próxima revisão: nulo se novo, negativo se atrasado."""
-    return None if card.reps == 0 else (business_date(card.due_at) - business_date(now)).days
+def card_due_in_days(card: Card, now: datetime, tz: ZoneInfo) -> int | None:
+    """Dias no fuso da conta até a próxima revisão: nulo se novo, negativo se atrasado."""
+    return None if card.reps == 0 else (local_date(card.due_at, tz) - local_date(now, tz)).days
 
 
-def card_review_view(card: Card, settings: ReviewSettings, now: datetime) -> CardReviewView:
+def card_review_view(
+    card: Card, settings: ReviewSettings, now: datetime, tz: ZoneInfo
+) -> CardReviewView:
     return CardReviewView(
         card_id=card.id,
         version=card.version,
@@ -123,7 +126,7 @@ def card_review_view(card: Card, settings: ReviewSettings, now: datetime) -> Car
         strength=card_strength(card, settings),
         suspended=card.suspended,
         lapses=card.lapses,
-        due_in_days=card_due_in_days(card, now),
+        due_in_days=card_due_in_days(card, now, tz),
     )
 
 
