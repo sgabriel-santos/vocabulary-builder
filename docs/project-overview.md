@@ -448,6 +448,7 @@ Notificações no celular para o usuário voltar a estudar. Promove a ideia [I-1
 - Quatro avisos: primeira palavra (conta sem termos), lembrete diário, ofensiva em perigo e volta após ausência.
 - O app oferece os lembretes no início sem termos e no fim da primeira sessão; as configurações só ajustam o horário ou desligam.
 - No máximo dois avisos por dia, nenhum para quem já estudou e silêncio depois do 7º dia sem estudo.
+- **Implementado:** Web Push enviado pelo `worker` numa tarefa própria, service worker próprio e registro por aparelho (tabelas `reminder_preferences`, `push_devices` e `reminder_slots`); operação no [runbook](../deploy/README.md#11-lembretes-f-25). Falta a validação em produção.
 
 ---
 
@@ -1141,6 +1142,12 @@ Limiares configuráveis e a calibrar com uso real.
 - `POST /languages` — adiciona um idioma (`language`, `cefr_level` opcional, padrão A1); `409 language_already_studied`.
 - `PUT /languages/active` — troca o idioma ativo; `422 language_not_studied`.
 - Listas, captura, sessão de revisão e sorteio da prática usam o idioma ativo; `GET/PUT /settings` ganhou o bloco `language` (nível e limites do idioma ativo). O detalhe do termo traz `language`, `pronunciation`, `display_definition` e os campos específicos do idioma.
+
+**Lembretes (F-25)**
+- `GET /reminders` — situação dos lembretes, horário, oferta a mostrar e chave pública do Web Push.
+- `POST /reminders/offers` — registra a oferta mostrada.
+- `PUT /reminders/device` — registra o aparelho na sessão atual; `activate` liga os lembretes.
+- `GET/PUT /settings` ganhou `reminders_enabled` e `reminder_time`.
 
 **Progresso (F-12 inicial)**
 - `GET /progress` — ofensiva, recorde, total de dias e semana atual; da conta, não muda com o idioma ativo.

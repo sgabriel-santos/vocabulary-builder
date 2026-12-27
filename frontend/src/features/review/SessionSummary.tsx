@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { TrophyIcon } from "lucide-react";
+import { CheckIcon, TrophyIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import type { components } from "@/api/schema";
@@ -9,6 +9,9 @@ import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { progressQueryOptions } from "@/features/progress/queries";
 import { days } from "@/features/progress/streak-text";
+import { formatHour } from "@/features/reminders/format";
+import { ReminderOfferPanel } from "@/features/reminders/ReminderOfferPanel";
+import { useReminderOffer } from "@/features/reminders/useReminderOffer";
 import { cn } from "@/lib/utils";
 
 import { ContinueButton } from "./ContinueButton";
@@ -68,15 +71,20 @@ export function SessionSummary({
   summary,
   celebrate = false,
   onShown,
+  busy = false,
 }: {
   summary: Summary;
   /** A meta foi batida nesta visita e ainda não foi comemorada. Só o valor da montagem conta. */
   celebrate?: boolean;
   onShown?: (celebrated: boolean) => void;
+  /** "Desfazer" em andamento: a oferta de lembretes não abre por cima. */
+  busy?: boolean;
 }) {
   const root = useRef<HTMLDivElement>(null);
+  const headline = useRef<HTMLDivElement>(null);
   const [celebrated] = useState(celebrate);
   const shown = useRef(false);
+  const reminder = useReminderOffer({ celebrated, paused: busy });
 
   useEffect(() => {
     if (!shown.current) {
@@ -113,7 +121,10 @@ export function SessionSummary({
         <span className="bg-primary absolute bottom-3.5 -left-1 size-2.25 rounded-full" />
         <span className="bg-highlight absolute top-7.5 left-1 size-1.75 rotate-20 rounded-[2px]" />
       </span>
-      <Headline />
+      {/* Sem filhos focáveis: o diálogo focaria o primeiro deles, e não o título. */}
+      <div ref={headline} tabIndex={-1} className="outline-none">
+        <Headline />
+      </div>
       <ul className="flex w-full gap-2 lg:gap-3">
         <Stat value={String(done_reviews)} label={done_reviews === 1 ? "revisão" : "revisões"} />
         <Stat value={String(done_new)} label={done_new === 1 ? "novo" : "novos"} />
@@ -143,20 +154,59 @@ export function SessionSummary({
           </span>
         </p>
       </div>
+      {reminder.confirmedTime && (
+        <p
+          role="status"
+          className="bg-success-soft text-success-text flex w-full items-center gap-2.5 rounded-[0.875rem] px-3.5 py-3 text-left text-sm"
+        >
+          <CheckIcon aria-hidden="true" className="size-5 shrink-0" />
+          <span>
+            <b>Combinado!</b> Amanhã às {formatHour(reminder.confirmedTime)}, se você ainda não
+            tiver estudado.
+          </span>
+        </p>
+      )}
       {goal.beyond > 0 && (
         <div className="flex w-full flex-col">
-          <ContinueButton remaining={goal.beyond} variant="outline" />
+          <ContinueButton
+            remaining={goal.beyond}
+            variant="outline"
+            onClick={reminder.intercept({ to: "/review", search: { extend: true } })}
+          />
         </div>
       )}
       {/* No celular, na mesma faixa em que ficavam as notas. */}
       <div className="max-lg:bg-card flex w-full flex-col gap-2.5 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-10 max-lg:border-t max-lg:px-4 max-lg:pt-3.5 max-lg:pb-[calc(1.125rem+env(safe-area-inset-bottom))] lg:mt-2 lg:flex-row-reverse lg:gap-3 lg:[&>*]:flex-1">
-        <Link to="/" className={buttonVariants({ size: "lg" })}>
+        <Link
+          to="/"
+          onClick={reminder.intercept({ to: "/" })}
+          className={buttonVariants({ size: "lg" })}
+        >
           Voltar ao início
         </Link>
-        <Link to="/practice" className={buttonVariants({ variant: "outline", size: "lg" })}>
+        <Link
+          to="/practice"
+          onClick={reminder.intercept({ to: "/practice" })}
+          className={buttonVariants({ variant: "outline", size: "lg" })}
+        >
           Praticar frases
         </Link>
       </div>
+      {reminder.offer && (
+        <ReminderOfferPanel
+          open={reminder.open}
+          kind={reminder.offer.kind}
+          time={reminder.offer.time}
+          streak={reminder.offer.streak}
+          waiting={reminder.waiting}
+          failed={reminder.failed}
+          returnFocus={headline}
+          onAccept={() => {
+            reminder.accept();
+          }}
+          onDismiss={reminder.dismiss}
+        />
+      )}
     </div>
   );
 }

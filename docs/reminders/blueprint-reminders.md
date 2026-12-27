@@ -586,6 +586,7 @@ Para testar no celular antes do deploy: chaves de desenvolvimento no `.env`; `ju
 - **Dependências:** T-008. **Complexidade:** Média.
 - **Aceite:** RF-002, RF-003, RF-004, RN-010, RN-011, RN-012, RN-017; critério 2.
 - **Testes:** Vitest, com relógio falso — 3 s e 1,5 s; toque nos três links antes do prazo e destino seguido depois de cada resposta; sem oferta, link normal; desfazer cancela; oferta registrada uma vez, inclusive no `StrictMode`; esperando, falha, negada e expirada; título com o número da ofensiva; outro celular só uma vez por conta; foco preso no painel e devolvido ao fechar.
+- **Ajuste na implementação:** o voltar do Android chega por `CloseWatcher` (o base-ui não o trata, e bloquear o histórico do router não cobre o app aberto direto na revisão); `SessionSummary` recebe `busy` para o painel não abrir com o "Desfazer" em andamento; o número da ofensiva da segunda oferta vem de `GET /progress` e, sem ele, a oferta não aparece nessa visita.
 
 ### 7.6 Fase E — Documentação e produção
 

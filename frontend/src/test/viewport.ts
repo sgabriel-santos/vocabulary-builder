@@ -17,3 +17,20 @@ export function mockDesktop(width = 1440): void {
     spy.mockRestore();
   });
 }
+
+/** Liga "reduzir movimento". */
+export function mockReducedMotion(): void {
+  const spy = vi.spyOn(window, "matchMedia").mockImplementation((query) => {
+    return {
+      matches: query.includes("prefers-reduced-motion"),
+      media: query,
+      onchange: null,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      dispatchEvent: () => false,
+    } as unknown as MediaQueryList;
+  });
+  onTestFinished(() => {
+    spy.mockRestore();
+  });
+}

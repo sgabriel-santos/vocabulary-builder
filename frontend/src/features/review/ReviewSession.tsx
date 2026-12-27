@@ -206,6 +206,7 @@ export function ReviewSession({ extend }: { extend: boolean }) {
       <FocusFrame progress={null} actions={undoButton} finished>
         <SessionSummary
           summary={summary}
+          busy={submitting}
           celebrate={goalState === "open" && summary.goal.remaining === 0}
           onShown={(celebrated) => {
             sounds.ended(celebrated);
