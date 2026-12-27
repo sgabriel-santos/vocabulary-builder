@@ -6,6 +6,8 @@
   antigo: sem idioma, os do prompt v1 (RF-019 da E3); com idioma, só os daquele idioma fora da
   versão atual do prompt (FRD da F-21, §12).
 - generate-vapid-keys --out <arquivo>: grava a chave privada do Web Push e imprime a pública.
+- send-test-push <email> [--delay 20]: mostra a situação dos lembretes da conta e envia um aviso
+  de teste aos aparelhos dela. Precisa da chave privada: em produção, rodar no serviço `worker`.
 """
 
 import argparse
@@ -20,15 +22,23 @@ from sqlalchemy import select
 from app.adapters.clock import SystemClock
 from app.adapters.db.engine import build_engine, build_sessionmaker
 from app.adapters.db.models import User
-from app.adapters.push.web_push import generate_vapid_keys
+from app.adapters.push.web_push import generate_vapid_keys, vapid_keys_match
 from app.adapters.security.argon2_hasher import Argon2PasswordHasher
 from app.application.auth.create_user import create_user
 from app.application.auth.errors import InvalidUserInput, UserAlreadyExists
 from app.application.enrichment.reenrich_legacy import enqueue_legacy, estimate_legacy
 from app.application.languages.profile import ensure_default_language
+from app.application.reminders.diagnostics import (
+    ReminderDiagnosis,
+    diagnose_reminders,
+    send_test_push,
+)
 from app.core.config import Settings, get_settings
+from app.core.container import get_push_sender
 from app.domain.auth import normalize_email
+from app.domain.enrichment import BUSINESS_TZ
 from app.domain.languages import LANGUAGES, Language
+from app.domain.push import PushOutcome, service_host
 
 
 async def _create_user(settings: Settings, email: str, password: str) -> None:
@@ -126,6 +136,56 @@ def cmd_generate_vapid_keys(out: Path) -> int:
     return 0
 
 
+async def _diagnose(settings: Settings, email: str) -> ReminderDiagnosis | None:
+    engine = build_engine(settings)
+    try:
+        async with build_sessionmaker(engine)() as db:
+            return await diagnose_reminders(db, email, SystemClock().now())
+    finally:
+        await engine.dispose()
+
+
+def _print_diagnosis(diagnosis: ReminderDiagnosis) -> None:
+    now = SystemClock().now().astimezone(BUSINESS_TZ)
+    print(f"Agora em Brasília: {now:%H:%M}")
+    print(f"Lembretes ligados: {'sim' if diagnosis.enabled else 'não'}")
+    if diagnosis.reminder_time is not None:
+        print(f"Horário: {diagnosis.reminder_time:%H:%M}")
+    if diagnosis.schedule_updated_at is not None:
+        updated = diagnosis.schedule_updated_at.astimezone(BUSINESS_TZ)
+        print(f"Ligado ou alterado em: {updated:%d/%m %H:%M}")
+    print(f"Estudou hoje: {'sim' if diagnosis.studied_today else 'não'}")
+    slots = [f"{slot} ({kind or 'sem aviso'})" for slot, kind in diagnosis.slots_today]
+    print(f"Avisos decididos hoje: {', '.join(slots) or 'nenhum'}")
+    print(f"Aparelhos registrados: {len(diagnosis.targets)}", flush=True)
+
+
+async def _send_test_push(settings: Settings, email: str, delay: int) -> int:
+    diagnosis = await _diagnose(settings, email)
+    if diagnosis is None:
+        print("Conta não encontrada.", file=sys.stderr)
+        return 1
+    _print_diagnosis(diagnosis)
+    if not diagnosis.targets:
+        print("Nenhum aparelho para receber: ative os lembretes no celular.", file=sys.stderr)
+        return 1
+    sender = get_push_sender(settings)
+    private_key, public_key = settings.vapid_private_key, settings.vapid_public_key
+    if sender is None or private_key is None or public_key is None:
+        print("Chaves VAPID ausentes: em produção, rode no serviço worker.", file=sys.stderr)
+        return 1
+    if not vapid_keys_match(private_key.get_secret_value(), public_key):
+        print("As chaves VAPID são de pares diferentes.", file=sys.stderr)
+        return 1
+    print(f"Feche o app e bloqueie a tela: envio em {delay} segundos.", flush=True)
+    await asyncio.sleep(delay)
+    results = await send_test_push(sender, diagnosis.targets)
+    for target, result in zip(diagnosis.targets, results, strict=True):
+        status = result.status_code or "sem resposta"
+        print(f"{service_host(target.endpoint)}: {result.outcome.value} ({status})")
+    return 0 if all(r.outcome is PushOutcome.ACCEPTED for r in results) else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -146,6 +206,13 @@ def main(argv: list[str] | None = None) -> int:
     )
     vapid = sub.add_parser("generate-vapid-keys", help="gera o par de chaves do Web Push")
     vapid.add_argument("--out", type=Path, required=True, help="arquivo da chave privada (novo)")
+    test_push = sub.add_parser(
+        "send-test-push", help="mostra a situação dos lembretes da conta e envia um aviso de teste"
+    )
+    test_push.add_argument("email")
+    test_push.add_argument(
+        "--delay", type=int, default=20, help="segundos até o envio, para fechar o app"
+    )
     args = parser.parse_args(argv)
 
     if args.command == "generate-vapid-keys":
@@ -155,6 +222,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_create_user(settings, args.email)
     if args.command == "reenrich-legacy":
         return cmd_reenrich_legacy(settings, dry_run=args.dry_run, language=args.language)
+    if args.command == "send-test-push":
+        return asyncio.run(_send_test_push(settings, args.email, args.delay))
     return cmd_seed_dev(settings)
 
 
