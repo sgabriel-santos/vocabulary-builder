@@ -135,9 +135,18 @@ export function RemindersSection({
             >
               <SelectValue />
             </SelectTrigger>
-            <SelectContent alignItemWithTrigger={false} align="end">
+            <SelectContent
+              alignItemWithTrigger={false}
+              align="end"
+              className="max-h-[min(15.75rem,var(--available-height))] w-34 min-w-34 [scrollbar-width:thin] [scrollbar-color:var(--input)_transparent] p-1.5"
+            >
               {TIME_OPTIONS.map((option) => (
-                <SelectItem key={option.value} value={option.value}>
+                // A margem de rolagem faz a lista abrir com o horário atual no meio.
+                <SelectItem
+                  key={option.value}
+                  value={option.value}
+                  className="data-[selected]:bg-secondary data-[selected]:text-primary h-10 pl-3 text-base font-medium data-[selected]:scroll-my-25 data-[selected]:font-bold"
+                >
                   {option.label}
                 </SelectItem>
               ))}
