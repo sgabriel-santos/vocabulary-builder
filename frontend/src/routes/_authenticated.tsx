@@ -3,6 +3,7 @@ import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { meQueryOptions } from "@/api/client";
 import { AppShell } from "@/components/layout/AppShell";
 import { ReminderSync } from "@/features/reminders/ReminderSync";
+import { TimeZoneSync } from "@/features/time-zone/TimeZoneSync";
 
 export const Route = createFileRoute("/_authenticated")({
   beforeLoad: async ({ context, location }) => {
@@ -26,6 +27,7 @@ function AuthenticatedLayout() {
   return (
     <AppShell>
       <ReminderSync />
+      <TimeZoneSync />
       <Outlet />
     </AppShell>
   );

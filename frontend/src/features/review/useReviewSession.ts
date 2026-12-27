@@ -52,7 +52,13 @@ interface CardState {
 export function useReviewSession(extend: boolean, sounds?: ReviewSounds) {
   const queryClient = useQueryClient();
   const options = reviewSessionQueryOptions(extend);
-  const session = useQuery(options);
+  // Com um cartão na tela, a busca automática poderia trocá-lo e apagar a resposta aberta.
+  const noCard = (query: { state: { data?: ReviewSessionData } }) => !query.state.data?.card;
+  const session = useQuery({
+    ...options,
+    refetchOnWindowFocus: noCard,
+    refetchOnReconnect: noCard,
+  });
   const card = session.data?.card ?? null;
   // Versão no par: o mesmo cartão volta com outra versão (passo de minutos, recarga após 409).
   const cardKey = card ? `${card.card_id}:${String(card.version)}` : null;

@@ -53,3 +53,7 @@ A meta do dia ([FRD da repaginação](../redesign/frd-redesign.md), RN-005) usa 
 - **`review_logs.beyond_goal`** marca, ao gravar, a nota de um cartão que só apareceu por causa de "Continuar revisando"; depois da nota não há como distingui-lo de um cartão da meta. O cartão com alguma nota assim no dia fica fora da meta, inclusive quando volta em minutos. A verificação só roda com `extend`, sem custo na sessão normal.
 - **Novos depois dos extras:** se houve extra hoje, a sessão normal não oferece mais cartões novos até o dia seguinte; eles seguem em "Continuar revisando", como extras. Sem isso, zerar as vencidas liberaria os novos e reabriria uma meta já cumprida. Ajusta a RN-009 da E3. Desfazer o único extra do dia libera os novos de novo.
 - **Dias estudados** são a exceção ao "derivar na leitura": ficam gravados em `study_days` ([ADR 0020](0020-study-days-recorded.md)).
+
+## Atualização (F-26, 2026-12-27)
+
+O dia dos limites, dos contadores e dos vencimentos deixa de ser o de Brasília e passa a ser o do fuso da conta ([ADR 0022](0022-account-time-zone.md)). Os contadores do dia e o desfazer usam `review_logs.study_day`, gravado em cada nota.

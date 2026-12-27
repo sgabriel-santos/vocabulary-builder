@@ -29,3 +29,7 @@ Os registros que provam o estudo não são permanentes: `review_logs` é apagado
 - `activity_count` não é a quantidade de registros existentes: depois de exclusões, ele é maior. Não serve como estatística de revisões.
 - Dias cujos registros já tinham sido excluídos antes da migração não voltam.
 - A migração só acrescenta (tabela e coluna com valor padrão), então a imagem anterior roda no schema novo. Durante um rollback, porém, ela não grava os dias: ao voltar para a versão nova, é preciso recuperá-los pelos registros. O `downgrade` apaga a tabela e perde os dias que só existiam nela.
+
+## Atualização (F-26, 2026-12-27)
+
+`study_days.day` é o dia no fuso da conta, e não mais o de Brasília ([ADR 0022](0022-account-time-zone.md)). Os dias já gravados não são recalculados. No desfazer, o dia a descontar vem de `review_logs.study_day`, mesmo que o fuso tenha mudado depois da nota.

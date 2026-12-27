@@ -264,6 +264,8 @@ refreshDay():
 
 Na revisão, buscar a sessão de novo poderia trocar o cartão na tela. Marcá-la como desatualizada basta: a próxima nota já devolve a sessão calculada no fuso novo, e o Início busca ao abrir.
 
+> **Nota (sessão 4):** o `refetchType: "none"` só evita a busca da própria invalidação. Por isso `useReviewSession` também desliga a busca por foco e por reconexão enquanto há um cartão na tela; isso vale para qualquer volta ao app durante a revisão, não só na troca de fuso. Sem cartão (fim da sessão, fila vazia, erro), a busca continua.
+
 ### 6.7 `timeZoneLabel(zone, now = new Date()): string | null` (RN-008)
 
 1. Ler a parte `timeZoneName` de `Intl.DateTimeFormat("pt-BR", {timeZone: zone, timeZoneName: "longGeneric"}).formatToParts(now)` e tirar " Padrão". O nome já vem com "Horário".
@@ -388,6 +390,7 @@ O `--fix-medium` se justifica pelo risco de contar atividade no dia errado e de 
 - **FRDs anteriores:** nota de uma linha onde o dia de Brasília é definido (`spaced-repetition` RN-010, `redesign`, `reminders`), apontando para a F-26; o texto antigo fica.
 - **`deploy/README.md` §11:** saída nova do `send-test-push` e como consultar o fuso de uma conta. O trecho da franquia de áudio não muda.
 - **Dependências:** T-007. **Complexidade:** Baixa.
+- **Ajuste na implementação:** a linha do ADR 0022 na tabela do `AGENTS.md` não foi incluída, porque a execução autônoma não altera esse arquivo. Fica para o usuário aprovar (no PR ou antes dele).
 
 #### T-009 — Produção (operacional, do usuário)
 

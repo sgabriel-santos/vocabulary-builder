@@ -186,7 +186,8 @@ function SettingsFields({ settings }: { settings: Settings }) {
   const [limitError, setLimitError] = useState<string>();
   const [reviewErrors, setReviewErrors] = useState<Partial<Record<ReviewField, string>>>({});
   const [advancedOpen, setAdvancedOpen] = useState(isDesktop);
-  const publicKey = useQuery(remindersQueryOptions()).data?.vapid_public_key;
+  const account = useQuery(remindersQueryOptions()).data;
+  const publicKey = account?.vapid_public_key;
   const device = useDevice();
   const save = $api.useMutation("put", "/api/v1/settings", {
     onSuccess: async (response) => {
@@ -375,6 +376,7 @@ function SettingsFields({ settings }: { settings: Settings }) {
       <RemindersSection
         enabled={values.reminders}
         time={values.reminderTime}
+        timeZone={account.time_zone}
         deviceStatus={values.reminders && saved.reminders ? device.status : undefined}
         onEnabledChange={(enabled) => {
           set("reminders", enabled);

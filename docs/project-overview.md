@@ -456,6 +456,7 @@ Cada conta tem o seu fuso, detectado pelo celular, e tudo o que depende de "hoje
 
 - Vale para dias estudados, ofensiva, limites diários, vencimentos e lembretes.
 - Limites de gasto com IA e a franquia de áudio continuam em Brasília.
+- **Implementado:** `users.time_zone`, informado pelo app (`PUT /time-zone`), e a linha do fuso na seção Lembretes ([ADR 0022](adr/0022-account-time-zone.md)). Falta a validação em produção.
 
 ---
 
@@ -764,6 +765,7 @@ erDiagram
 
 **User**
 - `email`, `display_name`
+- `time_zone` (F-26): região IANA da conta, nula enquanto nenhum aparelho a informar (vale Brasília); `time_zone_changed_at` guarda a última troca.
 - `settings` (JSON): nível estimado, interesses, sotaque preferido, limites diários, metas, limiares de `mastered`/`leech`, retenção de gravações, parâmetros FSRS (retenção desejada).
   - **Implementado na E2** como tabela `user_settings` (1:1, colunas): `cefr_level` (padrão B1), `interests` (texto livre), `daily_cost_limit_usd` (padrão 0,50). Os demais itens entram como colunas nas entregas que os usarem.
   - **E3** acrescentou `desired_retention` (padrão 0,90; 0,80 a 0,97), `new_cards_per_day` (10; 0 a 50), `reviews_per_day` (100; 10 a 500), `mastered_stability_days` (60; 14 a 365) e `leech_lapses` (5; 2 a 20). Retenção vale para agendamentos futuros, limites na próxima montagem da sessão e limiares reclassificam na hora.
@@ -844,9 +846,10 @@ erDiagram
 - `fsrs_snapshot_before`, `fsrs_snapshot_after` (JSON, útil para auditoria e reotimização)
 - **Implementado na E3**: `user_id`, `card_id`, `rating`, `rating_source` (sempre `user`), `exercise_type` (sempre `recognition`), `front_kind` (`occurrence`, `ai_sentence` ou nulo = só o termo) e `front_ref_id` (sem FK: as frases da IA são trocadas a cada reprocessamento), `duration_ms`, `was_new` (primeira nota do cartão), `reviewed_at`, `state_before`/`state_after` (snapshot do agendamento, `reps`, `lapses` e `front_cursor`) e `card_version_after`. O desfazer da última nota restaura `state_before` e apaga o registro (única exceção à imutabilidade). `response_payload` fica para os exercícios com resposta (E4+).
 - **Repaginação** acrescentou `beyond_goal`: a nota foi dada num cartão que só apareceu por causa de "Continuar revisando" e fica fora da meta do dia.
+- **F-26** acrescentou `study_day`: o dia em que a nota contou, no fuso da conta; usado nos contadores do dia e no desfazer.
 
 **StudyDay** (F-12 inicial) — dia estudado da conta, em qualquer idioma (tabela `study_days`, PK `user_id, day`, [ADR 0020](adr/0020-study-days-recorded.md)).
-- `day` (data de Brasília), `activity_count` (notas e frases avaliadas; desfazer a nota subtrai, e com zero a linha é apagada). Não depende de cartões nem rodadas: excluir um termo ou uma rodada mantém o dia. Ofensiva e recorde são derivados na leitura.
+- `day` (data no fuso da conta, F-26; antes dela, de Brasília), `activity_count` (notas e frases avaliadas; desfazer a nota subtrai, e com zero a linha é apagada). Não depende de cartões nem rodadas: excluir um termo ou uma rodada mantém o dia. Ofensiva e recorde são derivados na leitura.
 
 **PronunciationAttempt**
 - `card_id` (opcional) e/ou `video_segment_id` (opcional)
@@ -976,9 +979,9 @@ Implementada na E3 (RN-013 e RN-014 do [FRD](spaced-repetition/frd-spaced-repeti
 **Implementado na E3** (só cartões de significado e exercício de reconhecimento; regras completas nas RN-001 a RN-010 do [FRD](spaced-repetition/frd-spaced-repetition.md)):
 
 - **Sem estado no servidor:** cada resposta (sessão, nota, desfazer) recalcula a sessão a partir do banco e devolve o próximo cartão completo ([ADR 0016](adr/0016-review-scheduling-and-session.md)).
-- **Ordem:** (1) passos de minutos vencidos, do mais antigo; (2) revisões vencidas (data de Brasília ≤ hoje), por atraso relativo ao intervalo; (3) novos intercalados uniformemente entre as revisões; (4) passos que vencem em até 20 min, antecipados quando não há outro cartão.
+- **Ordem:** (1) passos de minutos vencidos, do mais antigo; (2) revisões vencidas (data no fuso da conta ≤ hoje), por atraso relativo ao intervalo; (3) novos intercalados uniformemente entre as revisões; (4) passos que vencem em até 20 min, antecipados quando não há outro cartão.
 - **Novos:** termos que ficaram `ready` nos últimos 7 dias primeiro (do mais recente); depois por frequência, CEFR e antiguidade. Só entram se as revisões vencidas couberem no saldo do limite de revisões do dia.
-- **Contadores do dia** (zeram à meia-noite de Brasília): novos = cartões novos com a primeira nota no dia, e as notas seguintes desse cartão no mesmo dia contam **só** no limite de novos; revisões = cartões distintos já fora de novo com nota no dia. Desfazer desconta. Passos de minutos contam no limite de revisões, mas não ficam bloqueados por ele.
+- **Contadores do dia** (zeram à meia-noite no fuso da conta, F-26): novos = cartões novos com a primeira nota no dia, e as notas seguintes desse cartão no mesmo dia contam **só** no limite de novos; revisões = cartões distintos já fora de novo com nota no dia. Desfazer desconta. Passos de minutos contam no limite de revisões, mas não ficam bloqueados por ele.
 - **Avalanche:** revisões vencidas acima do limite ficam para "Continuar revisando", que ignora o limite de revisões, mas não traz novos além do limite. Desde a repaginação, depois de um cartão extra os novos só aparecem em "Continuar revisando" até o dia seguinte.
 - **Meta do dia** (repaginação): cartões distintos da fila do dia, feitos e restantes, por idioma; os extras ficam fora ([ADR 0016](adr/0016-review-scheduling-and-session.md)).
 - **Frente em rodízio:** frases de contexto das ocorrências; sem elas, frases da IA; sem nenhuma, só o termo. **Frases próprias não entram no rodízio.** O verso destaca o sentido da frase (`occurrences.sense_index` ou `example_sentences.sense_index`) e mostra a tradução dela, seja de contexto (`occurrence_translations`) ou da IA; na múltipla escolha e na escuta, a tradução só chega ao revelar.

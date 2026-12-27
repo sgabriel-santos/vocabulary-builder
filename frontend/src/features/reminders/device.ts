@@ -33,7 +33,7 @@ function enqueue<T>(
   return result;
 }
 
-function isPhoneOrTablet(): boolean {
+export function isPhoneOrTablet(): boolean {
   const { userAgent, maxTouchPoints } = navigator;
   if (/Android|iPhone|iPad/.test(userAgent)) return true;
   // O iPad moderno se apresenta como Mac.
