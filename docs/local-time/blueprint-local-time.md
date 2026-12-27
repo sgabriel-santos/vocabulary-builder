@@ -390,7 +390,7 @@ O `--fix-medium` se justifica pelo risco de contar atividade no dia errado e de 
 - **FRDs anteriores:** nota de uma linha onde o dia de Brasília é definido (`spaced-repetition` RN-010, `redesign`, `reminders`), apontando para a F-26; o texto antigo fica.
 - **`deploy/README.md` §11:** saída nova do `send-test-push` e como consultar o fuso de uma conta. O trecho da franquia de áudio não muda.
 - **Dependências:** T-007. **Complexidade:** Baixa.
-- **Ajuste na implementação:** a linha do ADR 0022 na tabela do `AGENTS.md` não foi incluída, porque a execução autônoma não altera esse arquivo. Fica para o usuário aprovar (no PR ou antes dele).
+- **Ajuste na implementação:** a linha do ADR 0022 na tabela do `AGENTS.md` entrou num commit à parte, porque a execução autônoma não altera esse arquivo.
 
 #### T-009 — Produção (operacional, do usuário)
 
