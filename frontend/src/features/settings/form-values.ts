@@ -13,6 +13,8 @@ export interface FormValues {
   autoplayTerm: boolean;
   autoplaySentence: boolean;
   soundEffects: boolean;
+  reminders: boolean;
+  reminderTime: string;
 }
 
 export function formValues(settings: Settings): FormValues {
@@ -24,6 +26,8 @@ export function formValues(settings: Settings): FormValues {
     autoplayTerm: settings.autoplay_term,
     autoplaySentence: settings.autoplay_sentence,
     soundEffects: settings.sound_effects,
+    reminders: settings.reminders_enabled,
+    reminderTime: settings.reminder_time,
   };
 }
 
@@ -35,6 +39,8 @@ export function isDirty(values: FormValues, saved: FormValues): boolean {
     values.autoplayTerm !== saved.autoplayTerm ||
     values.autoplaySentence !== saved.autoplaySentence ||
     values.soundEffects !== saved.soundEffects ||
+    values.reminders !== saved.reminders ||
+    values.reminderTime !== saved.reminderTime ||
     REVIEW_FIELDS.some(({ field }) => values.review[field] !== saved.review[field])
   );
 }
@@ -54,5 +60,7 @@ export function mergeSaved(current: FormValues, sent: FormValues, saved: FormVal
     autoplayTerm: pick(current.autoplayTerm, sent.autoplayTerm, saved.autoplayTerm),
     autoplaySentence: pick(current.autoplaySentence, sent.autoplaySentence, saved.autoplaySentence),
     soundEffects: pick(current.soundEffects, sent.soundEffects, saved.soundEffects),
+    reminders: pick(current.reminders, sent.reminders, saved.reminders),
+    reminderTime: pick(current.reminderTime, sent.reminderTime, saved.reminderTime),
   };
 }

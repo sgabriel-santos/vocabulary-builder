@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { meQueryOptions } from "@/api/client";
 
 import { closeReminderNotifications, syncDevice } from "./device";
-import { refreshReminders, remindersQueryOptions } from "./queries";
+import { DEVICE_STATUS_KEY, refreshReminders, remindersQueryOptions } from "./queries";
 
 /** Mantém o registro deste aparelho em dia; falha em silêncio e repete na próxima abertura. */
 export function ReminderSync() {
@@ -31,7 +31,9 @@ export function ReminderSync() {
     const sync = () => {
       syncDevice(userId, getPublicKey)
         .then((activated) => (activated ? refreshReminders(queryClient) : undefined))
-        .catch(() => undefined);
+        .catch(() => undefined)
+        // A permissão ou o registro podem ter mudado a situação mostrada na tela.
+        .finally(() => void queryClient.invalidateQueries({ queryKey: DEVICE_STATUS_KEY }));
     };
     sync();
 

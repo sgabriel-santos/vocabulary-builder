@@ -573,6 +573,8 @@ Para testar no celular antes do deploy: chaves de desenvolvimento no `.env`; `ju
 - **Aceite:** RF-010, RN-003, RN-010; critério 6.
 - **Testes:** Vitest — cada situação do aparelho; escondido sem chave pública; mudar e descartar; salvar liga e abre o pedido uma vez; no computador não abre pedido; permissão negada mantém o salvamento; ajuda das 21h30 some a partir de 20h; bloco uma única vez no celular e no desktop.
 
+> **Ajuste na implementação (sessão 5):** o `PUT /settings` só leva `reminders_enabled` e `reminder_time` quando mudam, para uma tela desatualizada não desfazer o que o aparelho ligou; pelo mesmo motivo, o formulário acompanha os dois campos quando o servidor os muda. Salvar com o interruptor desligado chama `cancelActivation`, para um marcador `pending` não religar os lembretes na próxima abertura. A situação do aparelho vem de uma consulta (`useDevice`), invalidada também pelo `ReminderSync` depois de cada sincronização.
+
 #### T-010 — "Me lembre mais tarde"
 - **O que:** `FirstSteps.tsx` (§4.4).
 - **Dependências:** T-008. **Complexidade:** Baixa.

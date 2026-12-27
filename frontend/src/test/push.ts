@@ -1,8 +1,12 @@
+import type { components } from "@/api/schema";
+
 import { http } from "./handlers";
 import { server } from "./server";
 
 export const PUBLIC_KEY = "AQID"; // bytes 1, 2, 3
 export const USER_ID = "user-1";
+
+type Reminders = components["schemas"]["RemindersResponse"];
 
 const ANDROID = "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/140 Mobile";
 
@@ -110,4 +114,24 @@ export function serveDeviceRegistration() {
     }),
   );
   return sent;
+}
+
+/** Sessão e lembretes como a API responde; a chave pública faz a tela mostrá-los. */
+export function serveReminders(overrides: Partial<Reminders> = {}) {
+  server.use(
+    http.get("/api/v1/auth/me", ({ response }) =>
+      response(200).json({ id: USER_ID, email: "ana@example.com" }),
+    ),
+    http.get("/api/v1/reminders", ({ response }) =>
+      response(200).json({
+        status: "never",
+        reminder_time: "19:00",
+        offer: null,
+        first_word_available: true,
+        next_reminder: "today",
+        vapid_public_key: PUBLIC_KEY,
+        ...overrides,
+      }),
+    ),
+  );
 }
