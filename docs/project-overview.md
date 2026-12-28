@@ -557,23 +557,7 @@ Cada conta tem o seu fuso, detectado pelo celular, e tudo o que depende de "hoje
 
 ### 8.1 Visão geral
 
-```mermaid
-flowchart LR
-    U[Usuário<br/>PWA React] -->|HTTPS / JSON| API[FastAPI]
-    U -->|upload de áudio| API
-    API --> DB[(PostgreSQL)]
-    API --> OS[(Object Storage<br/>S3/MinIO)]
-    API -->|enfileira| Q[[Fila de jobs]]
-    Q --> W[Worker]
-    W --> LLM[LLM]
-    W --> IMG[API de imagem]
-    W --> TTS[TTS]
-    W --> TR[Transcrição<br/>com timestamps]
-    W --> DB
-    W --> OS
-    API --> STT[Speech-to-text]
-    API --> PA[Avaliação de pronúncia]
-```
+Diagrama do que está construído: [Como funciona por dentro](how-it-works.md#visão-geral). Os itens abaixo descrevem o plano completo, inclusive o que ainda não existe (imagens, vídeos, pronúncia e diário).
 
 - A **API** atende o frontend: CRUD de termos, sessões de revisão, envio de respostas, upload de gravações.
 - O **worker** processa tarefas lentas: enriquecimento, geração de frases, imagens, TTS, ingestão e transcrição de vídeos, extração de termos, avaliação de diário e reavaliações em lote.
@@ -641,27 +625,11 @@ frontend/
 
 ### 8.4 Fluxo: captura e enriquecimento
 
-```mermaid
-sequenceDiagram
-    participant U as Usuário
-    participant API
-    participant DB
-    participant Q as Fila
-    participant W as Worker
-    participant LLM
-    U->>API: POST /terms (termo + contexto)
-    API->>DB: cria Term (status=pending) + Occurrence
-    API->>Q: enfileira enrich_term(term_id)
-    API-->>U: 201 (termo visível como "processando")
-    Q->>W: enrich_term
-    W->>LLM: prompt de enriquecimento (saída estruturada)
-    LLM-->>W: JSON
-    W->>W: valida com Pydantic
-    W->>DB: salva enriquecimento, frases, status=ready, cria Cards
-    W->>Q: enfileira generate_tts, generate_image (se aplicável)
-```
+Construído. Diagrama e explicação: [Captura e enriquecimento de um termo](how-it-works.md#captura-e-enriquecimento-de-um-termo).
 
 ### 8.5 Fluxo: revisão de pronúncia
+
+> **Plano inicial, ainda não construído (F-09).** O armazenamento desenhado aqui é anterior ao ADR [0018](adr/0018-audio-storage-vps-volume.md): rever ao especificar a funcionalidade.
 
 ```mermaid
 sequenceDiagram
@@ -681,6 +649,8 @@ sequenceDiagram
 ```
 
 ### 8.6 Fluxo: ingestão de vídeo e extração de termos
+
+> **Plano inicial, ainda não construído (F-17).** A fila e o armazenamento desenhados aqui são anteriores aos ADRs [0014](adr/0014-postgres-queue-and-worker-service.md) e [0018](adr/0018-audio-storage-vps-volume.md): rever ao especificar a funcionalidade.
 
 ```mermaid
 sequenceDiagram
@@ -705,6 +675,8 @@ sequenceDiagram
 
 ### 8.7 Fluxo: avaliação de entrada do diário
 
+> **Plano inicial, ainda não construído (F-18).** A fila e o armazenamento desenhados aqui são anteriores aos ADRs [0014](adr/0014-postgres-queue-and-worker-service.md) e [0018](adr/0018-audio-storage-vps-volume.md): rever ao especificar a funcionalidade.
+
 ```mermaid
 sequenceDiagram
     participant U as Usuário
@@ -728,6 +700,8 @@ sequenceDiagram
 > Proposta inicial. Nomes em inglês. Tipos indicativos. Todas as entidades têm `id` (UUID), `created_at` e `updated_at`, omitidos abaixo por brevidade.
 
 ### 9.1 Diagrama
+
+> **Mistura o que existe e o que é plano.** Ainda não têm tabela: `MEDIA_ASSET`, `TAG`, `PRONUNCIATION_ATTEMPT`, `JOB`, `LEARNER_PROFILE`, `KNOWN_WORD`, `KNOWLEDGE_EVENT`, `WORD_LIST`, `WORD_LIST_ENTRY`, `VIDEO`, `VIDEO_SEGMENT`, `TERM_CANDIDATE`, `JOURNAL_ENTRY`, `JOURNAL_EVALUATION` e `ERROR_PATTERN`. Os áudios ficam em `audio_clips`, e as filas, nas próprias tabelas dos itens.
 
 ```mermaid
 erDiagram

@@ -1,8 +1,51 @@
-# Vocabulary Builder
+<p align="center">
+  <img src="docs/redesign/assets/nexo-icon.svg" alt="Logo do Nexo: dois balões de fala, com as letras n e 넥" width="96">
+</p>
 
-PWA de uso pessoal que transforma palavras e expressões em inglês ou coreano anotadas no dia a dia em vocabulário ativo: captura, enriquecimento por IA, repetição espaçada (FSRS), pronúncia, diário e estúdio de vídeo. Na interface, o app se chama **Nexo** (nome provisório, [identidade](docs/redesign/identity.md)).
+<h1 align="center">Nexo</h1>
 
-Backend em FastAPI (Python 3.14) + PostgreSQL 18; frontend em React + Vite (Node 26). Visão, escopo e decisões ficam em [`docs/`](docs/) — comece pelo [`project-overview.md`](docs/project-overview.md) e pelos [ADRs](docs/adr/README.md).
+<p align="center">
+  Anote a palavra uma vez; o app transforma em vocabulário ativo.<br>
+  <a href="https://nexo.gbs-software.com.br/"><strong>nexo.gbs-software.com.br</strong></a>
+</p>
+
+O Nexo é um app para aprender vocabulário de **inglês** e **coreano**, feito para quem fala português. Você anota as palavras e expressões que encontra em vídeos, leituras e conversas, e ele cuida do resto: explica, dá exemplos, põe áudio e traz cada uma de volta na hora de revisar.
+
+Funciona no navegador e pode ser instalado no celular (PWA). É um projeto pessoal em uso, e **o acesso ainda não é aberto**: as contas são criadas manualmente, e o próximo passo é um beta fechado, por convite.
+
+## O problema
+
+Quem estuda um idioma anota muita palavra e revê pouca. A lista cresce, o contexto se perde e quase tudo é esquecido. O Nexo parte dessas anotações e faz o trabalho que costuma impedir o hábito: buscar significado, montar exemplos e decidir o que revisar hoje.
+
+## Como se aprende com ele
+
+1. **Anote com o contexto.** Guardar uma palavra leva segundos. A frase em que ela apareceu vai junto e ajuda a escolher o sentido certo.
+2. **Entenda.** A IA traz sentidos, tradução, pronúncia escrita e exemplos no seu nível e com os seus interesses. Tudo ganha áudio.
+3. **Revise na hora certa.** A repetição espaçada (algoritmo FSRS) estima quando você está perto de esquecer cada palavra e a traz de volta nesse momento. O que é difícil aparece mais; o que você já sabe, menos.
+4. **Suba de dificuldade.** Os exercícios acompanham a memória: primeiro escolher a tradução, depois entender de ouvido, por fim escrever a palavra que falta na frase.
+5. **Use.** Reconhecer uma palavra não é saber usá-la. Na prática, você escreve uma frase com termos sorteados, a IA corrige e sugere uma versão melhor, e você pode gravar a sua voz para comparar.
+6. **Volte todo dia, por pouco tempo.** Meta diária, ofensiva de dias seguidos e lembretes no celular, só quando você ainda não estudou.
+
+A IA prepara o material e dá retorno, mas não decide quando revisar: isso é do algoritmo e da nota que você dá.
+
+## O que vem por aí
+
+Em ordem aproximada: beta fechado com convites, histórias com as suas palavras, diário, vídeos do YouTube e prática de fala. Avaliação automática da pronúncia ainda não existe. Planos completos no [`delivery-plan.md`](docs/delivery-plan.md).
+
+## Documentação
+
+| Documento | Para quê |
+|---|---|
+| [`how-it-works.md`](docs/how-it-works.md) | Ver como cada parte funciona, com diagramas |
+| [`project-overview.md`](docs/project-overview.md) | Visão, escopo, domínio e roadmap |
+| [ADRs](docs/adr/README.md) | Decisões de arquitetura e seus motivos |
+| [`deploy/README.md`](deploy/README.md) | Operação em produção |
+
+---
+
+# Desenvolvimento
+
+Backend em FastAPI (Python 3.14) e PostgreSQL 18; frontend em React e Vite (Node 26). No repositório, nos pacotes e no banco, o projeto se chama **Vocabulary Builder**; Nexo é o nome do app, ainda provisório.
 
 ## Pré-requisitos
 
