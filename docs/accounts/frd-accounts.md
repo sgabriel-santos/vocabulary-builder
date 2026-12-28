@@ -133,7 +133,7 @@ Lista inicial, a validar no mockup: viagens, tecnologia, trabalho, estudos, sér
 
 **RN-010 — Limite global.** O padrão é **US$ 20 por mês**, no mês de Brasília, incluindo o gasto de contas já excluídas. A trava mensal da franquia de áudio continua à parte.
 
-**RN-011 — O que para.** Com qualquer dos dois limites atingido, termos e materiais novos esperam na fila, e a prática de frases e os pedidos de nova geração são recusados. Revisão, ofensiva, captura e tudo o que já foi gerado continuam. A fila volta sozinha quando o período vira ou o limite aumenta. Se os dois limites estiverem atingidos, vale a mensagem do global.
+**RN-011 — O que para.** Com qualquer dos dois limites atingido, termos e materiais novos esperam na fila, e a prática de frases e os pedidos de nova geração são recusados. Revisão, ofensiva, captura e tudo o que já foi gerado continuam. A fila volta sozinha quando o período vira ou o limite aumenta. Se os dois limites estiverem atingidos, vale a mensagem do global. Uma conta com limite zero também vê a mensagem do global, porque a IA dela não volta sozinha.
 
 | Limite | Mensagem |
 |---|---|
@@ -231,6 +231,7 @@ Confirmação do e-mail e aceite dos textos são independentes desse estado. A p
 |---|---|
 | Google já ligado a uma conta | Entra |
 | E-mail tem conta com senha, ainda não ligada | Pede a senha, liga e entra; não gasta convite |
+| E-mail tem conta já ligada a outro Google | Recusa com o aviso de falha; a ligação existente não muda |
 | Sem conta, com convite válido | Segue para idioma e nível (passo 2) |
 | Sem conta, sem convite válido | Aviso de beta fechado |
 | Conta suspensa | Aviso de conta suspensa |
@@ -280,7 +281,7 @@ Confirmação do e-mail e aceite dos textos são independentes desse estado. A p
 - **Projeto no Google em modo de teste:** enquanto os textos legais estiverem adiados, o projeto fica em "Testing". Pedindo só identificação e e-mail, [não há aviso nem cadastro prévio de cada pessoa](https://support.google.com/cloud/answer/15549945?hl=en). Passar para "In production" exige [o link da política de privacidade](https://support.google.com/cloud/answer/15549049?hl=en), e mostrar o nome e o logo do Nexo na tela do Google exige a verificação da marca; os dois ficam para a entrega C.
 - **Textos legais:** adiados para a entrega C; os rascunhos ficam no repositório, a validar pelo usuário. Não substituem a revisão de um advogado, sobretudo se o app virar comercial.
 - **Mockups:** todas as telas novas ou alteradas são desenhadas e aprovadas antes da implementação: convite inválido, cadastro, interesses (cadastro e configurações), aviso no login, uso de IA e limites atingidos, Ofensiva e Google (aprovados em 2026-12-28, em [mockups.md](../redesign/mockups.md)); faltam recuperação e troca de senha, confirmação de e-mail e exclusão.
-- **ADRs novos:** cadastro e identidade (revê o ADR 0003) e envio de e-mail, a registrar no blueprint.
+- **ADRs novos:** [cadastro e identidade](../adr/0023-invite-signup-google-identity.md) e [limites de gasto](../adr/0024-ai-spending-limits.md), registrados com o [blueprint da entrega A](blueprint-accounts.md); envio de e-mail, na entrega B.
 
 ## 10. Critérios de Aceite
 
