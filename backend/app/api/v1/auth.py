@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 
 from app.api.deps import ClockDep, CurrentUser, DbSession, HasherDep, SettingsDep, login_rate_limit
 from app.api.v1.schemas.auth import LoginRequest, MeResponse
+from app.api.v1.schemas.terms import ErrorResponse
 from app.application.auth import login as login_uc
 from app.application.auth import logout as logout_uc
 from app.application.auth.errors import InvalidCredentials
@@ -19,6 +20,10 @@ router = APIRouter(prefix="/auth", tags=["auth"])
     dependencies=[Depends(login_rate_limit)],
     responses={
         status.HTTP_401_UNAUTHORIZED: {"description": "Invalid email or password"},
+        status.HTTP_403_FORBIDDEN: {
+            "model": ErrorResponse,
+            "description": "Account suspended",
+        },
         status.HTTP_429_TOO_MANY_REQUESTS: {"description": "Too many login attempts"},
     },
 )

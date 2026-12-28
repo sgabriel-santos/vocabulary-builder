@@ -72,6 +72,7 @@ ErrorCode = Literal[
     "invalid_language",
     "language_not_studied",
     "language_already_studied",
+    "account_suspended",
 ]
 
 

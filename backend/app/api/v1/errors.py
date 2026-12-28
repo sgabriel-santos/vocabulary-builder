@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse
 
 from app.api.v1.schemas.terms import ErrorInfo, ErrorResponse, TermRef
 from app.application.audio.errors import AudioNotFailed, AudioNotFound
+from app.application.auth.errors import AccountSuspended
 from app.application.enrichment.errors import (
     AiBlocked,
     MergeStale,
@@ -112,6 +113,7 @@ async def _recording_too_large(_: Request, exc: Exception) -> JSONResponse:
 
 
 _SIMPLE_ERRORS = {
+    AccountSuspended: (status.HTTP_403_FORBIDDEN, "account_suspended"),
     NoEnrichment: (status.HTTP_409_CONFLICT, "no_enrichment"),
     TermProcessing: (status.HTTP_409_CONFLICT, "term_processing"),
     MergeStale: (status.HTTP_409_CONFLICT, "merge_stale"),

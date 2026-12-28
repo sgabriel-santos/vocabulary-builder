@@ -780,7 +780,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "term_required" | "term_no_alnum" | "too_long" | "invalid_url" | "invalid_timestamp" | "notes_overflow" | "batch_too_large" | "no_valid_lines" | "term_not_found" | "occurrence_not_found" | "term_conflict" | "field_required" | "invalid_sense" | "no_enrichment" | "term_processing" | "daily_limit_reached" | "ai_paused" | "merge_stale" | "no_merge_proposal" | "sentence_required" | "sentence_not_found" | "sentence_not_editable" | "invalid_cefr" | "invalid_cost_limit" | "invalid_retention" | "invalid_new_per_day" | "invalid_reviews_per_day" | "invalid_mastered_threshold" | "invalid_leech_threshold" | "invalid_gap_parts" | "exercise_stale" | "invalid_push_subscription" | "card_not_found" | "card_stale" | "review_not_found" | "undo_unavailable" | "audio_not_found" | "audio_not_failed" | "text_required" | "practice_request_invalid" | "practice_round_not_found" | "practice_attempt_not_found" | "recording_not_found" | "practice_terms_unavailable" | "evaluation_unavailable" | "recording_too_large" | "recording_unsupported" | "invalid_term_type" | "invalid_language" | "language_not_studied" | "language_already_studied";
+            code: "term_required" | "term_no_alnum" | "too_long" | "invalid_url" | "invalid_timestamp" | "notes_overflow" | "batch_too_large" | "no_valid_lines" | "term_not_found" | "occurrence_not_found" | "term_conflict" | "field_required" | "invalid_sense" | "no_enrichment" | "term_processing" | "daily_limit_reached" | "ai_paused" | "merge_stale" | "no_merge_proposal" | "sentence_required" | "sentence_not_found" | "sentence_not_editable" | "invalid_cefr" | "invalid_cost_limit" | "invalid_retention" | "invalid_new_per_day" | "invalid_reviews_per_day" | "invalid_mastered_threshold" | "invalid_leech_threshold" | "invalid_gap_parts" | "exercise_stale" | "invalid_push_subscription" | "card_not_found" | "card_stale" | "review_not_found" | "undo_unavailable" | "audio_not_found" | "audio_not_failed" | "text_required" | "practice_request_invalid" | "practice_round_not_found" | "practice_attempt_not_found" | "recording_not_found" | "practice_terms_unavailable" | "evaluation_unavailable" | "recording_too_large" | "recording_unsupported" | "invalid_term_type" | "invalid_language" | "language_not_studied" | "language_already_studied" | "account_suspended";
             /** Field */
             field?: string | null;
             /** Max */
@@ -1050,7 +1050,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "term_required" | "term_no_alnum" | "too_long" | "invalid_url" | "invalid_timestamp" | "notes_overflow" | "batch_too_large" | "no_valid_lines" | "term_not_found" | "occurrence_not_found" | "term_conflict" | "field_required" | "invalid_sense" | "no_enrichment" | "term_processing" | "daily_limit_reached" | "ai_paused" | "merge_stale" | "no_merge_proposal" | "sentence_required" | "sentence_not_found" | "sentence_not_editable" | "invalid_cefr" | "invalid_cost_limit" | "invalid_retention" | "invalid_new_per_day" | "invalid_reviews_per_day" | "invalid_mastered_threshold" | "invalid_leech_threshold" | "invalid_gap_parts" | "exercise_stale" | "invalid_push_subscription" | "card_not_found" | "card_stale" | "review_not_found" | "undo_unavailable" | "audio_not_found" | "audio_not_failed" | "text_required" | "practice_request_invalid" | "practice_round_not_found" | "practice_attempt_not_found" | "recording_not_found" | "practice_terms_unavailable" | "evaluation_unavailable" | "recording_too_large" | "recording_unsupported" | "invalid_term_type" | "invalid_language" | "language_not_studied" | "language_already_studied";
+            code: "term_required" | "term_no_alnum" | "too_long" | "invalid_url" | "invalid_timestamp" | "notes_overflow" | "batch_too_large" | "no_valid_lines" | "term_not_found" | "occurrence_not_found" | "term_conflict" | "field_required" | "invalid_sense" | "no_enrichment" | "term_processing" | "daily_limit_reached" | "ai_paused" | "merge_stale" | "no_merge_proposal" | "sentence_required" | "sentence_not_found" | "sentence_not_editable" | "invalid_cefr" | "invalid_cost_limit" | "invalid_retention" | "invalid_new_per_day" | "invalid_reviews_per_day" | "invalid_mastered_threshold" | "invalid_leech_threshold" | "invalid_gap_parts" | "exercise_stale" | "invalid_push_subscription" | "card_not_found" | "card_stale" | "review_not_found" | "undo_unavailable" | "audio_not_found" | "audio_not_failed" | "text_required" | "practice_request_invalid" | "practice_round_not_found" | "practice_attempt_not_found" | "recording_not_found" | "practice_terms_unavailable" | "evaluation_unavailable" | "recording_too_large" | "recording_unsupported" | "invalid_term_type" | "invalid_language" | "language_not_studied" | "language_already_studied" | "account_suspended";
             /** Field */
             field?: string | null;
             /** Max */
@@ -2190,6 +2190,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Account suspended */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
             };
             /** @description Validation Error */
             422: {

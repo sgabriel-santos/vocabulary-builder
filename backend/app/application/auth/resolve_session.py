@@ -19,7 +19,7 @@ from app.ports.clock import Clock
 async def resolve_session(
     db: AsyncSession, clock: Clock, *, token: str, ttl: timedelta
 ) -> AuthenticatedUser | None:
-    """Usuário dono da sessão, ou None se ela não existe ou expirou.
+    """Usuário dono da sessão, ou None se ela não existe, expirou ou a conta está suspensa.
 
     Renova a expiração deslizante no máximo uma vez por SESSION_RENEW_INTERVAL.
     """
@@ -34,6 +34,8 @@ async def resolve_session(
         return None
 
     session, user = row
+    if user.suspended_at is not None:
+        return None
     now = clock.now()
     if is_session_expired(session.expires_at, now):
         await db.delete(session)

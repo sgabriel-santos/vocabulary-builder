@@ -207,7 +207,7 @@ class ReminderDispatcher:
 async def _load_schedules(
     db: AsyncSession, user_id: uuid.UUID | None = None
 ) -> list[tuple[uuid.UUID, ReminderSchedule]]:
-    """Horários de quem está com os lembretes ligados: todas as contas ou só `user_id`."""
+    """Horários das contas ativas com os lembretes ligados: todas ou só `user_id`."""
     query = (
         select(
             ReminderPreferences.user_id,
@@ -218,7 +218,7 @@ async def _load_schedules(
             User.time_zone_changed_at,
         )
         .join(User, User.id == ReminderPreferences.user_id)
-        .where(ReminderPreferences.enabled)
+        .where(ReminderPreferences.enabled, User.suspended_at.is_(None))
         .order_by(ReminderPreferences.user_id)
     )
     if user_id is not None:

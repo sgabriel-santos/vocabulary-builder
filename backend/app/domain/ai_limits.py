@@ -5,6 +5,8 @@ from decimal import Decimal
 from enum import StrEnum
 
 DEFAULT_MONTHLY_COST_LIMIT = Decimal("20.00")
+# Teto da coluna `Numeric(8, 2)`.
+MONTHLY_COST_LIMIT_MAX = Decimal("999999.99")
 
 
 class AiBlock(StrEnum):
