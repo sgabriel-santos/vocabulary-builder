@@ -2,7 +2,6 @@
 
 import uuid
 from datetime import timedelta
-from decimal import Decimal
 
 import pytest
 from httpx import AsyncClient
@@ -109,15 +108,7 @@ async def test_reprocess_is_refused_when_daily_limit_is_reached(
 
     for response in (single, bulk):
         assert response.status_code == 409
-        detail = response.json()["detail"]
-        assert detail["code"] == code
-        if code == "ai_paused":
-            continue
-        # Decimais vêm como string; compara o valor, não a escala.
-        assert (Decimal(detail["spent"]), Decimal(detail["limit"])) == (
-            Decimal(spent),
-            Decimal(limit),
-        )
+        assert response.json()["detail"] == {"code": code}
     assert (await _reload(db_session, term.id)).status == TermStatus.FAILED
 
 

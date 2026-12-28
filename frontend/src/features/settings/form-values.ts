@@ -1,6 +1,6 @@
 import type { components } from "@/api/schema";
+import { orderTopics } from "@/features/interests/topics";
 
-import { costLimitInput } from "./cost-limit";
 import { REVIEW_FIELDS, reviewInputs, type ReviewInputs } from "./review-settings";
 
 type Settings = components["schemas"]["SettingsResponse"];
@@ -8,7 +8,7 @@ type Settings = components["schemas"]["SettingsResponse"];
 export interface FormValues {
   level: components["schemas"]["CefrLevel"];
   interests: string;
-  limit: string;
+  topics: string[];
   review: ReviewInputs;
   autoplayTerm: boolean;
   autoplaySentence: boolean;
@@ -21,7 +21,7 @@ export function formValues(settings: Settings): FormValues {
   return {
     level: settings.language.cefr_level,
     interests: settings.interests ?? "",
-    limit: costLimitInput(settings.daily_cost_limit_usd),
+    topics: orderTopics(settings.interest_topics),
     review: reviewInputs(settings),
     autoplayTerm: settings.autoplay_term,
     autoplaySentence: settings.autoplay_sentence,
@@ -31,11 +31,14 @@ export function formValues(settings: Settings): FormValues {
   };
 }
 
+// Os temas estão sempre na ordem da tela (`orderTopics`).
+const sameTopics = (a: string[], b: string[]) => a.join() === b.join();
+
 export function isDirty(values: FormValues, saved: FormValues): boolean {
   return (
     values.level !== saved.level ||
     values.interests !== saved.interests ||
-    values.limit !== saved.limit ||
+    !sameTopics(values.topics, saved.topics) ||
     values.autoplayTerm !== saved.autoplayTerm ||
     values.autoplaySentence !== saved.autoplaySentence ||
     values.soundEffects !== saved.soundEffects ||
@@ -55,7 +58,7 @@ export function mergeSaved(current: FormValues, sent: FormValues, saved: FormVal
   return {
     level: pick(current.level, sent.level, saved.level),
     interests: pick(current.interests, sent.interests, saved.interests),
-    limit: pick(current.limit, sent.limit, saved.limit),
+    topics: sameTopics(current.topics, sent.topics) ? saved.topics : current.topics,
     review,
     autoplayTerm: pick(current.autoplayTerm, sent.autoplayTerm, saved.autoplayTerm),
     autoplaySentence: pick(current.autoplaySentence, sent.autoplaySentence, saved.autoplaySentence),

@@ -1,6 +1,5 @@
 import uuid
 from datetime import datetime
-from decimal import Decimal
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -45,7 +44,6 @@ ErrorCode = Literal[
     "sentence_not_found",
     "sentence_not_editable",
     "invalid_cefr",
-    "invalid_cost_limit",
     "invalid_interest_topic",
     "invalid_retention",
     "invalid_new_per_day",
@@ -88,9 +86,6 @@ class ErrorInfo(BaseModel):
     field: str | None = None
     max: int | None = None
     existing_term: TermRef | None = None
-    # `daily_limit_reached`: gasto de hoje e limite, em US$.
-    spent: Decimal | None = None
-    limit: Decimal | None = None
     # `practice_terms_unavailable`: termos que deixaram de ser elegíveis.
     term_ids: list[uuid.UUID] | None = None
 
@@ -185,7 +180,6 @@ class TermPageResponse(BaseModel):
     items: list[TermListItemResponse]
     total: int
     failed_count: int
-    daily_limit_reached: bool
     ai_block: AiBlock | None
 
 

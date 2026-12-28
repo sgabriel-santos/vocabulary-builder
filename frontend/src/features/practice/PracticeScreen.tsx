@@ -121,7 +121,8 @@ export function PracticeScreen({ language = "en" }: { language?: Language }) {
   const [count, setCount] = useState<TermCount>(loadTermCount);
   const [state, setState] = useState<PracticeState>({ phase: "loading" });
   const [text, setText] = useState("");
-  const [submitError, setSubmitError] = useState<Pick<SubmitFailure, "message" | "retryable">>();
+  const [submitError, setSubmitError] =
+    useState<Pick<SubmitFailure, "message" | "retryable" | "limit">>();
   const draw = usePracticeDraw();
   const swap = usePracticeDraw();
   const submit = useSubmitAttempt();
@@ -419,6 +420,7 @@ export function PracticeScreen({ language = "en" }: { language?: Language }) {
             pending={submit.isPending}
             error={submitError?.message}
             retryable={submitError?.retryable ?? false}
+            limit={submitError?.limit}
             language={language}
           />
         </div>

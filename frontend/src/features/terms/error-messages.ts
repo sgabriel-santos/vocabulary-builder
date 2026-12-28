@@ -1,6 +1,6 @@
 import { ApiError } from "@/api/client";
 import type { components } from "@/api/schema";
-import { formatUsd } from "@/features/enrichment/format";
+import { LIMIT_DESCRIPTIONS, LIMIT_TITLES } from "@/features/ai-usage/limit-messages";
 
 export type ErrorInfo = components["schemas"]["ErrorInfo"];
 
@@ -62,13 +62,11 @@ export function messageFor(info: ErrorInfo): string {
     case "term_conflict":
       return `Já existe o termo ${info.existing_term?.text ?? ""}.`;
     case "daily_limit_reached":
-      return `Limite diário de IA atingido (${formatUsd(info.limit ?? "0")}). O enriquecimento volta amanhã ou ao aumentar o limite.`;
+      return `${LIMIT_TITLES.daily_limit}. ${LIMIT_DESCRIPTIONS.retry.daily_limit}`;
     case "ai_paused":
-      return "A IA está em pausa por enquanto. Tente de novo mais tarde.";
+      return `${LIMIT_TITLES.paused}. ${LIMIT_DESCRIPTIONS.retry.paused}`;
     case "term_processing":
       return "Este termo já está sendo processado.";
-    case "invalid_cost_limit":
-      return "Informe um valor entre US$ 0,00 e US$ 10,00.";
     case "invalid_cefr":
       return "Escolha um nível entre A1 e C2.";
     case "language_already_studied":

@@ -718,7 +718,7 @@ describe("TermDetail", () => {
       server.use(
         http.post("/api/v1/audio/{clip_id}/retry", ({ response }) =>
           response(409).json({
-            detail: { code: "daily_limit_reached", spent: "0.50", limit: "0.50" },
+            detail: { code: "daily_limit_reached" },
           }),
         ),
       );
@@ -729,10 +729,10 @@ describe("TermDetail", () => {
         .click(await screen.findByRole("button", { name: "Gerar áudio de novo" }));
 
       expect(
-        await screen.findByText(
-          "Limite diário de IA atingido (US$ 0,50). Tente amanhã ou aumente o limite nas configurações.",
-        ),
+        await screen.findByText("Você atingiu o limite diário de uso da IA"),
       ).toBeInTheDocument();
+      expect(screen.getByText("Tente de novo amanhã.")).toBeInTheDocument();
+      expect(screen.queryByText(/US\$/)).not.toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Gerar áudio de novo" })).toBeInTheDocument();
     });
 

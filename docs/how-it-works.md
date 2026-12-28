@@ -40,7 +40,7 @@ flowchart LR
 - **A API e o worker não conversam entre si.** Os dois se encontram no banco: a API grava o que precisa ser feito, e o worker procura trabalho a cada 5 segundos. A fila é o próprio dado: um termo "pendente" já é um item da fila.
 - **O que pode esperar vai para o worker.** Só a prática chama a IA direto da API, porque ali a pessoa está esperando a resposta na tela.
 - **O worker faz uma coisa por vez, nesta ordem de prioridade:** enriquecer termos, traduzir frases de contexto, preparar exercícios e gerar áudio. Os lembretes correm em paralelo, para não esperar essa fila.
-- **Há um limite diário de gasto com IA por conta.** Ao atingi-lo, as filas da conta param e continuam no dia seguinte, no horário de Brasília.
+- **O gasto com IA tem dois limites, definidos pelo operador:** um diário por conta e um mensal para todas, no horário de Brasília. Com o da conta atingido, as filas dela param e continuam no dia seguinte; com o global (ou limite zero), a IA fica em pausa. Nos dois casos a prática e os pedidos de nova geração são recusados com um aviso, e a revisão e a captura continuam ([ADR 0024](adr/0024-ai-spending-limits.md)). Conta suspensa não entra e não consome IA.
 
 Saiba mais: ADRs [0001](adr/0001-hosting-vps-compose-caddy.md) e [0013](adr/0013-shared-edge-caddy-on-host.md) (hospedagem), [0014](adr/0014-postgres-queue-and-worker-service.md) (fila e worker), [0015](adr/0015-llm-provider-gemini.md) (Gemini).
 
@@ -244,7 +244,7 @@ sequenceDiagram
     API-->>App: Termos sorteados (nada é gravado)
     U->>App: Escreve a frase e envia
     App->>API: Envia a frase
-    API->>DB: Termos ainda valem?<br/>Limite do dia já atingido?
+    API->>DB: Termos ainda valem?<br/>Limite de IA atingido?
     API->>IA: Frase, termos, sentidos e nível
     alt Avaliou
         IA-->>API: Uso de cada termo, correções<br/>e versão sugerida

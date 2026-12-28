@@ -200,9 +200,7 @@ async def test_retry_refused_with_daily_limit_reached(
     response = await auth_client.post(f"{AUDIO}/{clip.id}/retry")
 
     assert response.status_code == 409
-    assert response.json() == {
-        "detail": {"code": "daily_limit_reached", "spent": "0.10000000", "limit": "0.10"}
-    }
+    assert response.json() == {"detail": {"code": "daily_limit_reached"}}
     stored = await _stored(db_session, clip.id)
     assert (stored.status, stored.attempts) == ("failed", 3)
 

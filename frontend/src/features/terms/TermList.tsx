@@ -8,12 +8,13 @@ import { ErrorState } from "@/components/feedback/ErrorState";
 import { Notice } from "@/components/feedback/Notice";
 import { ListSkeleton } from "@/components/feedback/skeletons";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { LIMIT_DESCRIPTIONS, LIMIT_TITLES } from "@/features/ai-usage/limit-messages";
+import { toastRequestError } from "@/features/ai-usage/toast-error";
 import { isProcessing, POLL_INTERVAL_MS } from "@/features/enrichment/polling";
 import { useReprocessFailed } from "@/features/enrichment/useEnrichmentMutations";
 import { useIsDesktop, useIsWide } from "@/lib/useIsDesktop";
 import { cn } from "@/lib/utils";
 
-import { extractApiError, GENERIC_ERROR_MESSAGE, messageFor } from "./error-messages";
 import { hasChip } from "./filters";
 import type { TermListSearch } from "./search-params";
 import { FilterChips, SortSelect, TermSearch } from "./TermListToolbar";
@@ -95,8 +96,8 @@ export function TermList({
   // Contagem e limite valem para o usuário todo; a última página carregada é a mais recente.
   const summary = pages?.[pages.length - 1];
   const failedCount = summary?.failed_count ?? 0;
-  const limitReached =
-    (summary?.daily_limit_reached ?? false) && items.some((item) => isProcessing(item.status));
+  // O aviso só interessa com termo esperando na fila.
+  const block = items.some((item) => isProcessing(item.status)) ? summary?.ai_block : null;
   const filtered = status !== "all" || mastery !== "all";
   const noTerms = summary !== undefined && items.length === 0 && q === "" && !filtered;
   // Só o título: sem termos ou com falha na lista inteira. Com busca ou filtro, os controles ficam.
@@ -111,10 +112,7 @@ export function TermList({
         onSuccess: (data) => {
           toast.success(requeuedMessage(data.requeued));
         },
-        onError: (error) => {
-          const apiError = extractApiError(error);
-          toast.error(apiError ? messageFor(apiError) : GENERIC_ERROR_MESSAGE);
-        },
+        onError: toastRequestError,
       },
     );
   }
@@ -353,24 +351,26 @@ export function TermList({
         </>
       )}
 
-      {(limitReached || failedCount > 0) && (
+      {(block != null || failedCount > 0) && (
         <div className={cn("flex flex-col gap-2", !isDesktop && "my-2.5")}>
-          {limitReached && (
+          {block && (
             <Notice
               tone="warning"
-              title="Limite diário atingido"
-              description="Os termos restantes serão processados amanhã."
+              title={LIMIT_TITLES[block]}
+              description={LIMIT_DESCRIPTIONS.terms[block]}
               action={
-                <Link
-                  to="/settings"
-                  hash="ai"
-                  className={buttonVariants({
-                    variant: "ghost",
-                    className: "bg-card rounded-[0.75rem] px-3.5",
-                  })}
-                >
-                  Ver limite
-                </Link>
+                block === "daily_limit" ? (
+                  <Link
+                    to="/settings"
+                    hash="ai"
+                    className={buttonVariants({
+                      variant: "ghost",
+                      className: "bg-card rounded-[0.75rem] px-3.5",
+                    })}
+                  >
+                    Ver uso
+                  </Link>
+                ) : undefined
               }
             />
           )}

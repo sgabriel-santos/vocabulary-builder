@@ -83,11 +83,9 @@ async def test_changing_the_level_through_settings_swaps_the_display(
     term = await _term(db_session, user, "give up")
     settings = (await auth_client.get(SETTINGS)).json()
     language = settings["language"] | {"cefr_level": "B2"}
-    body = {
-        k: v for k, v in settings.items() if k not in ("spent_today_usd", "avg_cost_per_term_usd")
-    }
 
-    assert (await auth_client.put(SETTINGS, json=body | {"language": language})).status_code == 200
+    response = await auth_client.put(SETTINGS, json=settings | {"language": language})
+    assert response.status_code == 200
 
     sense = (await _detail(auth_client, term))["enrichment"]["payload"]["senses"][0]
     assert sense["display_definition"] == EN_DEF

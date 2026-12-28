@@ -1,9 +1,7 @@
 import { useState } from "react";
-import { toast } from "sonner";
-
 import type { components } from "@/api/schema";
+import { toastRequestError } from "@/features/ai-usage/toast-error";
 import { ConfirmDialog } from "@/features/terms/ConfirmDialog";
-import { errorMessage } from "@/features/terms/error-messages";
 
 import { useReprocessTerm } from "./useEnrichmentMutations";
 
@@ -29,7 +27,7 @@ export function useReprocess(term: TermDetail) {
         },
         onError: (error) => {
           setConfirming(false);
-          toast.error(errorMessage(error));
+          toastRequestError(error);
         },
       },
     );

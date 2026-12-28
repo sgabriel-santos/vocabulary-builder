@@ -1,4 +1,4 @@
-"""Configurações do usuário com o gasto de hoje e o custo médio (RF-017, RF-018) e o áudio."""
+"""Configurações do usuário com o uso de IA do dia (RF-009) e o áudio."""
 
 import uuid
 from dataclasses import dataclass
@@ -7,7 +7,7 @@ from decimal import Decimal
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.application.enrichment.budget import avg_cost_per_term, budget_status
+from app.application.enrichment.budget import budget_status
 from app.application.enrichment.settings import (
     get_audio_settings,
     get_settings,
@@ -54,9 +54,6 @@ class SettingsView:
     interests: str | None
     interest_topics: list[str]
     ai_usage: AiUsageView
-    daily_cost_limit_usd: Decimal
-    spent_today_usd: Decimal
-    avg_cost_per_term_usd: Decimal | None
     desired_retention: Decimal
     mastered_stability_days: int
     leech_lapses: int
@@ -86,9 +83,6 @@ async def get_settings_view(db: AsyncSession, user_id: uuid.UUID, now: datetime)
         interests=settings.interests,
         interest_topics=list(settings.interest_topics),
         ai_usage=AiUsageView(block=budget.block, percent=budget.usage_percent),
-        daily_cost_limit_usd=settings.daily_cost_limit_usd,
-        spent_today_usd=budget.spent,
-        avg_cost_per_term_usd=await avg_cost_per_term(db, user_id, now),
         desired_retention=review.desired_retention,
         mastered_stability_days=review.mastered_stability_days,
         leech_lapses=review.leech_lapses,

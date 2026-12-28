@@ -1,7 +1,7 @@
 """Configurações de IA (RF-017, RF-018, RN-015, RN-017) e de revisão (E3: RF-017, RN-015)."""
 
-import uuid
 from datetime import timedelta
+from decimal import Decimal
 from typing import Any
 
 import pytest
@@ -34,7 +34,6 @@ LANGUAGE = {"language": "en", "cefr_level": "B2", "new_cards_per_day": 10, "revi
 VALID = {
     "language": LANGUAGE,
     "interests": "  tecnologia, futebol ",
-    "daily_cost_limit_usd": "1.25",
     **REVIEW_DEFAULTS,
 }
 
@@ -52,9 +51,7 @@ async def test_get_returns_defaults_without_saved_settings(auth_client: AsyncCli
         "reviews_per_day": 100,
     }
     assert body["interests"] is None
-    assert float(body["daily_cost_limit_usd"]) == 0.2
-    assert float(body["spent_today_usd"]) == 0
-    assert body["avg_cost_per_term_usd"] is None
+    assert not [key for key in body if "usd" in key]
     assert body["interest_topics"] == []
     assert body["ai_usage"] == {"block": None, "percent": 0}
     assert {k: body[k] for k in REVIEW_DEFAULTS} == REVIEW_DEFAULTS
@@ -67,7 +64,6 @@ async def test_put_persists_and_get_reflects(auth_client: AsyncClient) -> None:
     assert saved.status_code == 200
     for body in (saved.json(), read.json()):
         assert (body["language"]["cefr_level"], body["interests"]) == ("B2", "tecnologia, futebol")
-        assert float(body["daily_cost_limit_usd"]) == 0.2
 
 
 async def test_put_clears_empty_interests(
@@ -192,24 +188,7 @@ async def test_changing_retention_keeps_card_due_dates(
     assert (stored.due_at, stored.stability, stored.version) == (due, 9.0, 1)
 
 
-async def test_spent_today_and_average_cost(
-    auth_client: AsyncClient, db_session: AsyncSession, user: User, fake_clock: FakeClock
-) -> None:
-    now = fake_clock.now()
-    first, second = uuid.uuid4(), uuid.uuid4()
-    await make_call_log(db_session, user, "0.002", now, processing_id=first, outcome="ready")
-    await make_call_log(db_session, user, "0.001", now, processing_id=second, outcome="ready")
-    await make_call_log(db_session, user, "0.003", now, processing_id=second, outcome="ready")
-    await make_call_log(db_session, user, "0.010", now - timedelta(days=2))
-
-    body = (await auth_client.get(SETTINGS)).json()
-
-    assert float(body["spent_today_usd"]) == pytest.approx(0.006)
-    # (0,002 + 0,001 + 0,003) / 2 processamentos concluídos.
-    assert float(body["avg_cost_per_term_usd"]) == pytest.approx(0.003)
-
-
-@pytest.mark.parametrize("limit", ["5.00", "10.01", "-0.01", None])
+@pytest.mark.parametrize("limit", ["5.00", "10.01", None])
 async def test_put_never_changes_the_daily_limit(
     auth_client: AsyncClient, db_session: AsyncSession, user: User, limit: str | None
 ) -> None:
@@ -218,7 +197,10 @@ async def test_put_never_changes_the_daily_limit(
     response = await auth_client.put(SETTINGS, json=VALID | {"daily_cost_limit_usd": limit})
 
     assert response.status_code == 200
-    assert response.json()["daily_cost_limit_usd"] == "0.30"
+    stored = await db_session.scalar(
+        select(UserSettings.daily_cost_limit_usd).where(UserSettings.user_id == user.id)
+    )
+    assert stored == Decimal("0.30")
 
 
 async def test_put_saves_topics_in_list_order_and_keeps_them_when_absent(
@@ -282,13 +264,11 @@ async def test_settings_are_isolated_per_user(
     auth_client: AsyncClient, db_session: AsyncSession, other_user: User, fake_clock: FakeClock
 ) -> None:
     await set_daily_limit(db_session, other_user, "9.00")
-    await make_call_log(db_session, other_user, "0.50", fake_clock.now(), outcome="ready")
+    await make_call_log(db_session, other_user, "0.10", fake_clock.now())
 
     body = (await auth_client.get(SETTINGS)).json()
 
-    assert float(body["daily_cost_limit_usd"]) == 0.2
-    assert float(body["spent_today_usd"]) == 0
-    assert body["avg_cost_per_term_usd"] is None
+    assert body["ai_usage"] == {"block": None, "percent": 0}
 
 
 async def test_settings_require_session(client: AsyncClient) -> None:

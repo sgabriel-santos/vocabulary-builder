@@ -64,7 +64,6 @@ class TermPage:
     total: int
     # Do usuário, independentes do filtro (RF-005, RN-014).
     failed_count: int
-    daily_limit_reached: bool
     ai_block: AiBlock | None
 
 

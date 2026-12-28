@@ -85,7 +85,7 @@ async def ensure_budget(db: AsyncSession, user_id: uuid.UUID, now: datetime) -> 
     """Pedidos manuais são recusados com um dos limites atingido (RN-011)."""
     budget = await budget_status(db, user_id, now)
     if budget.block is not None:
-        raise AiBlocked(budget.block, budget.spent, budget.limit)
+        raise AiBlocked(budget.block)
 
 
 async def avg_cost_per_term(db: AsyncSession, user_id: uuid.UUID, now: datetime) -> Decimal | None:

@@ -35,15 +35,10 @@ class AiUsageResponse(BaseModel):
 
 
 class SettingsResponse(BaseModel):
-    """Valores em US$ como string decimal, sem perda de precisão."""
-
     language: LanguageSettingsResponse
     interests: str | None
     interest_topics: list[str]
     ai_usage: AiUsageResponse
-    daily_cost_limit_usd: Decimal
-    spent_today_usd: Decimal
-    avg_cost_per_term_usd: Decimal | None
     desired_retention: Decimal
     mastered_stability_days: int
     leech_lapses: int
@@ -61,9 +56,6 @@ class SettingsUpdateRequest(BaseModel):
     interests: str | None = Field(default=None, max_length=_TEXT_FIELD_MAX)
     interest_topics: list[str] | None = Field(
         default=None, max_length=_TOPICS_MAX, description="Ausente mantém o valor salvo"
-    )
-    daily_cost_limit_usd: Decimal | None = Field(
-        default=None, description="Ignorado: o limite só muda pela CLI"
     )
     desired_retention: Decimal
     mastered_stability_days: int

@@ -828,12 +828,14 @@ Anote o resultado, a versão do Android e a do Chrome aqui, numa nota "Resultado
 - **Dependências:** T-006. **Complexidade:** Média.
 - **Aceite:** RN-011.
 - **Testes:** Vitest — cada célula da tabela; "Ver uso" só no limite da pessoa; na prática o texto digitado fica; nenhum "US$" nas mensagens.
+- **Ajuste na implementação:** os textos dos limites ficam em `limit-messages.ts`, e o toast amarelo, em `features/ai-usage/toast-error.ts`, para não haver dependência circular com `error-messages.ts`.
 
 #### T-009 — Configurações
 - **O que:** `AiUsageCard`, `InterestPicker`, `SettingsForm` e `form-values` (sai `limit`, entram os temas, com a mesma lógica de alterações não salvas); token `--border-strong`. Por último, **remover os campos antigos da API** (§4.1), `cost-limit.ts` e o que sobrar sem uso, e rodar `just gen-client`.
 - **Dependências:** T-006, T-008. **Complexidade:** Média.
 - **Aceite:** RF-005, RF-008, RF-009; critério 5.
 - **Testes:** Vitest — três estados do uso; barra vermelha só em 100%; marcar e desmarcar tema ativa e desativa "Alterações não salvas"; descartar; texto antigo preservado. api — a resposta não tem valores em dólar.
+- **Ajuste na implementação:** o campo livre tem o rótulo "Algo mais?" e o exemplo do passo 3 também nas configurações, pois o `InterestPicker` é o mesmo. `formatUsd`/`formatUsdPrecise` saíram junto com `cost-limit.ts`; o código `invalid_cost_limit` saiu do contrato, e `AiBlocked` passou a levar só o bloqueio. O valor de `--border-strong` no tema escuro não vem dos quadros.
 
 #### T-010 — Documentação do PR 1
 - **O que:** `deploy/README.md` (comandos da CLI; "Pausar" passa a ser `set-account-limit <email> 0` ou `set-global-limit 0`, nas seções 7.4 e 9.6; corrigir as menções ao limite de US$ 0,50 e à tela de configurações); `docs/how-it-works.md` (limite por conta e global); overview e plano de entregas.

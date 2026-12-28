@@ -7,7 +7,7 @@ from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from app.api.v1.schemas.terms import ErrorInfo, ErrorResponse, TermRef
+from app.api.v1.schemas.terms import ErrorCode, ErrorInfo, ErrorResponse, TermRef
 from app.application.audio.errors import AudioNotFailed, AudioNotFound
 from app.application.auth.errors import AccountSuspended
 from app.application.enrichment.errors import (
@@ -93,12 +93,9 @@ async def _conflict(_: Request, exc: Exception) -> JSONResponse:
 
 
 async def _ai_blocked(_: Request, exc: Exception) -> JSONResponse:
-    err = cast(AiBlocked, exc)
-    if err.block is AiBlock.PAUSED:
-        info = ErrorInfo(code="ai_paused")
-    else:
-        info = ErrorInfo(code="daily_limit_reached", spent=err.spent, limit=err.limit)
-    return _error(status.HTTP_409_CONFLICT, info)
+    paused = cast(AiBlocked, exc).block is AiBlock.PAUSED
+    code: ErrorCode = "ai_paused" if paused else "daily_limit_reached"
+    return _error(status.HTTP_409_CONFLICT, ErrorInfo(code=code))
 
 
 async def _practice_terms_unavailable(_: Request, exc: Exception) -> JSONResponse:

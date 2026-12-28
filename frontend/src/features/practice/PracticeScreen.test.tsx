@@ -321,35 +321,26 @@ describe("PracticeScreen", () => {
       expect(screen.queryByText(/não está mais disponível/)).not.toBeInTheDocument();
     });
 
-    it("IA em pausa mostra a mensagem, sem tentar de novo", async () => {
+    it.each([
+      [
+        "daily_limit_reached",
+        "Você atingiu o limite diário de uso da IA",
+        "A prática volta amanhã.",
+      ],
+      ["ai_paused", "A IA está em pausa por enquanto", "A prática volta em breve."],
+    ] as const)("%s vira um aviso e mantém o texto", async (code, title, description) => {
       serveDraws(THREE);
-      serveSubmit(apiErrorResponse(409, { code: "ai_paused" }));
+      serveSubmit(apiErrorResponse(409, { code }));
       const { user } = await renderScreen();
       await screen.findByText("term 1");
 
       await typeAndSubmit(user);
 
-      expect(await screen.findByRole("alert")).toHaveTextContent(
-        "A IA está em pausa por enquanto.",
-      );
-      expect(screen.queryByRole("button", { name: "Tentar de novo" })).not.toBeInTheDocument();
-    });
-
-    it("limite diário atingido mostra a mensagem e mantém o texto", async () => {
-      serveDraws(THREE);
-      serveSubmit(
-        apiErrorResponse(409, { code: "daily_limit_reached", spent: "0.50", limit: "0.50" }),
-      );
-      const { user } = await renderScreen();
-      await screen.findByText("term 1");
-
-      await typeAndSubmit(user);
-
-      expect(await screen.findByRole("alert")).toHaveTextContent(
-        "Limite diário de IA atingido. A prática volta amanhã.",
-      );
+      const notice = (await screen.findByText(title)).closest('[role="status"]');
+      expect(notice).toHaveTextContent(description);
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
       expect(screen.getByLabelText("Sua frase")).toHaveValue(TEXT);
-      // Tentar de novo não adianta até amanhã.
+      // Tentar de novo não adianta enquanto o limite vale.
       expect(screen.queryByRole("button", { name: "Tentar de novo" })).not.toBeInTheDocument();
     });
 

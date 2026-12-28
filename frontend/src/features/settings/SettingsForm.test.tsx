@@ -21,11 +21,8 @@ const SETTINGS: Settings = {
     reviews_per_day: 100,
   },
   interests: "tecnologia",
-  daily_cost_limit_usd: "0.50",
-  spent_today_usd: "0.0032",
   interest_topics: [],
   ai_usage: { block: null, percent: 0 },
-  avg_cost_per_term_usd: "0.0016",
   desired_retention: "0.90",
   mastered_stability_days: 60,
   leech_lapses: 5,
@@ -45,7 +42,7 @@ function serveSettings(initial: Settings = SETTINGS) {
       const body = (await request.json()) as {
         language: { cefr_level: Settings["language"]["cefr_level"] };
         interests: string | null;
-        daily_cost_limit_usd: string;
+        interest_topics: string[];
         desired_retention: string;
       };
       sent.push(body);
@@ -78,45 +75,66 @@ async function change(user: User) {
 }
 
 describe("SettingsForm", () => {
-  it("carrega os valores e mostra o gasto em pt-BR", async () => {
-    serveSettings();
+  it("carrega os valores e o uso do dia, sem valores em dólar", async () => {
+    serveSettings({ ...SETTINGS, ai_usage: { block: null, percent: 40 } });
     await renderWithRouter(<SettingsForm />);
 
     expect(await screen.findByRole("radiogroup", { name: "Nível em inglês" })).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "B1" })).toBeChecked();
-    expect(screen.getByLabelText("Interesses")).toHaveValue("tecnologia");
+    expect(screen.getByLabelText("Algo mais?")).toHaveValue("tecnologia");
     expect(screen.getByText("10/500")).toBeInTheDocument();
-    expect(screen.getByLabelText("Limite diário (US$)")).toHaveValue("0,50");
-    expect(screen.getByText("US$ 0,0032 de US$ 0,50")).toBeInTheDocument();
-    expect(screen.getByText("Custo médio por termo: US$ 0,0016")).toBeInTheDocument();
+    expect(screen.queryByText(/US\$|Limite diário/)).not.toBeInTheDocument();
   });
 
-  it("sem custo médio, mostra '—'", async () => {
-    serveSettings({ ...SETTINGS, avg_cost_per_term_usd: null, spent_today_usd: "0" });
+  it.each([
+    [{ block: null, percent: 40 }, "Uso de IA hoje", "40%", "bg-primary", /O uso zera todo dia/],
+    [
+      { block: "daily_limit" as const, percent: 100 },
+      "Uso de IA hoje",
+      "100%",
+      "bg-danger",
+      /ficam prontos a partir de amanhã/,
+    ],
+  ])("uso %o mostra porcentagem e barra", async (usage, label, percent, color, text) => {
+    serveSettings({ ...SETTINGS, ai_usage: usage });
     await renderWithRouter(<SettingsForm />);
 
-    expect(await screen.findByText("Custo médio por termo: —")).toBeInTheDocument();
-    expect(screen.getByText("US$ 0,00 de US$ 0,50")).toBeInTheDocument();
+    expect(await screen.findByText(label)).toBeInTheDocument();
+    expect(screen.getByText(percent)).toBeInTheDocument();
+    expect(screen.getByText(text)).toBeInTheDocument();
+    expect(screen.getByTestId("ai-usage-bar")).toHaveClass(color);
+    expect(screen.getByTestId("ai-usage-bar")).toHaveStyle({ width: percent });
   });
 
-  it("salva convertendo o limite e mostra a confirmação", async () => {
+  it("IA em pausa não mostra porcentagem nem barra", async () => {
+    serveSettings({ ...SETTINGS, ai_usage: { block: "paused", percent: null } });
+    await renderWithRouter(<SettingsForm />);
+
+    expect(await screen.findByText("IA em pausa")).toBeInTheDocument();
+    expect(
+      screen.getByText("Seus termos estão guardados e as revisões continuam."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/%$/)).not.toBeInTheDocument();
+    expect(screen.queryByTestId("ai-usage-bar")).not.toBeInTheDocument();
+  });
+
+  it("salva o texto e os temas e mostra a confirmação", async () => {
     const sent = serveSettings();
     await renderWithRouter(<SettingsForm />);
     const user = userEvent.setup();
 
     await user.click(await screen.findByRole("radio", { name: "C1" }));
-    await user.clear(screen.getByLabelText("Interesses"));
-    const limit = screen.getByLabelText("Limite diário (US$)");
-    await user.clear(limit);
-    await user.type(limit, "0,75");
-    await user.click(screen.getByRole("button", { name: "Salvar" }));
+    await user.clear(screen.getByLabelText("Algo mais?"));
+    await user.click(screen.getByRole("button", { name: "Música" }));
+    await user.click(screen.getByRole("button", { name: "Viagens" }));
+    await user.click(save());
 
     expect(await screen.findByText("Configurações salvas.")).toBeInTheDocument();
     expect(sent).toEqual([
       {
         language: { language: "en", cefr_level: "C1", new_cards_per_day: 10, reviews_per_day: 100 },
         interests: null,
-        daily_cost_limit_usd: "0.75",
+        interest_topics: ["travel", "music"],
         desired_retention: "0.90",
         mastered_stability_days: 60,
         leech_lapses: 5,
@@ -125,22 +143,42 @@ describe("SettingsForm", () => {
         sound_effects: true,
       },
     ]);
-    expect(screen.getByText("US$ 0,0032 de US$ 0,75")).toBeInTheDocument();
   });
 
-  it.each(["10,01", "abc", ""])("limite %j mostra a mensagem sem chamar a API", async (input) => {
-    const sent = serveSettings();
-    await renderWithRouter(<SettingsForm />);
-    const user = userEvent.setup();
+  describe("temas", () => {
+    it("marcar e desmarcar ativa e desativa as alterações não salvas", async () => {
+      serveSettings({ ...SETTINGS, interest_topics: ["music"] });
+      await renderWithRouter(<SettingsForm />);
+      const user = userEvent.setup();
+      const travel = await screen.findByRole("button", { name: "Viagens" });
+      expect(screen.getByRole("button", { name: "Música" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
 
-    const limit = await screen.findByLabelText("Limite diário (US$)");
-    await user.clear(limit);
-    if (input) await user.type(limit, input);
-    await user.click(screen.getByRole("button", { name: "Salvar" }));
+      await user.click(travel);
+      expect(travel).toHaveAttribute("aria-pressed", "true");
+      expect(bar()).toBeInTheDocument();
 
-    expect(screen.getByText("Informe um valor entre US$ 0,00 e US$ 10,00.")).toBeInTheDocument();
-    expect(limit).toHaveFocus();
-    expect(sent).toEqual([]);
+      await user.click(travel);
+      expect(bar()).not.toBeInTheDocument();
+    });
+
+    it("descartar volta aos temas salvos e preserva o texto antigo", async () => {
+      serveSettings();
+      await renderWithRouter(<SettingsForm />);
+      const user = userEvent.setup();
+
+      await user.click(await screen.findByRole("button", { name: "Jogos" }));
+      await user.click(screen.getByRole("button", { name: "Descartar" }));
+
+      expect(screen.getByRole("button", { name: "Jogos" })).toHaveAttribute(
+        "aria-pressed",
+        "false",
+      );
+      expect(screen.getByLabelText("Algo mais?")).toHaveValue("tecnologia");
+      expect(bar()).not.toBeInTheDocument();
+    });
   });
 
   it("mostra o erro do servidor no campo", async () => {
@@ -157,7 +195,7 @@ describe("SettingsForm", () => {
     await user.click(save());
 
     expect(await screen.findByText("Interesses aceita até 500 caracteres.")).toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: "Interesses" })).toHaveFocus();
+    expect(screen.getByRole("textbox", { name: "Algo mais?" })).toHaveFocus();
   });
 
   describe("seção do idioma", () => {
@@ -342,7 +380,7 @@ describe("SettingsForm", () => {
       await renderWithRouter(<SettingsForm />);
       const user = userEvent.setup();
 
-      await screen.findByLabelText("Interesses");
+      await screen.findByLabelText("Algo mais?");
       expect(bar()).not.toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "Salvar" })).not.toBeInTheDocument();
 
@@ -357,13 +395,14 @@ describe("SettingsForm", () => {
       await renderWithRouter(<SettingsForm />);
       const user = userEvent.setup();
 
-      const limit = await screen.findByLabelText("Limite diário (US$)");
-      await user.clear(limit);
+      await open(user);
+      const field = screen.getByLabelText("Retenção desejada");
+      await user.clear(field);
       await user.click(save());
       await user.click(screen.getByRole("button", { name: "Descartar" }));
 
-      expect(limit).toHaveValue("0,50");
-      expect(limit).not.toHaveAttribute("aria-invalid");
+      expect(field).toHaveValue("0,90");
+      expect(field).not.toHaveAttribute("aria-invalid");
       expect(bar()).not.toBeInTheDocument();
       expect(sent).toEqual([]);
     });
@@ -401,11 +440,11 @@ describe("SettingsForm", () => {
 
       await user.click(await screen.findByRole("radio", { name: "B2" }));
       await user.click(save());
-      await user.type(screen.getByLabelText("Interesses"), " e café");
+      await user.type(screen.getByLabelText("Algo mais?"), " e café");
       release();
 
       expect(await screen.findByText("Configurações salvas.")).toBeInTheDocument();
-      expect(screen.getByLabelText("Interesses")).toHaveValue("tecnologia e café");
+      expect(screen.getByLabelText("Algo mais?")).toHaveValue("tecnologia e café");
       expect(screen.getByRole("radio", { name: "B2" })).toBeChecked();
       expect(bar()).toBeInTheDocument();
     });

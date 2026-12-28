@@ -157,7 +157,6 @@ async def list_terms(
         items=items,
         total=total,
         failed_count=failed_count or 0,
-        daily_limit_reached=budget.block is not None,
         ai_block=budget.block,
     )
 

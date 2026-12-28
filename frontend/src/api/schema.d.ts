@@ -794,7 +794,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "term_required" | "term_no_alnum" | "too_long" | "invalid_url" | "invalid_timestamp" | "notes_overflow" | "batch_too_large" | "no_valid_lines" | "term_not_found" | "occurrence_not_found" | "term_conflict" | "field_required" | "invalid_sense" | "no_enrichment" | "term_processing" | "daily_limit_reached" | "ai_paused" | "merge_stale" | "no_merge_proposal" | "sentence_required" | "sentence_not_found" | "sentence_not_editable" | "invalid_cefr" | "invalid_cost_limit" | "invalid_interest_topic" | "invalid_retention" | "invalid_new_per_day" | "invalid_reviews_per_day" | "invalid_mastered_threshold" | "invalid_leech_threshold" | "invalid_gap_parts" | "exercise_stale" | "invalid_push_subscription" | "card_not_found" | "card_stale" | "review_not_found" | "undo_unavailable" | "audio_not_found" | "audio_not_failed" | "text_required" | "practice_request_invalid" | "practice_round_not_found" | "practice_attempt_not_found" | "recording_not_found" | "practice_terms_unavailable" | "evaluation_unavailable" | "recording_too_large" | "recording_unsupported" | "invalid_term_type" | "invalid_language" | "language_not_studied" | "language_already_studied" | "account_suspended";
+            code: "term_required" | "term_no_alnum" | "too_long" | "invalid_url" | "invalid_timestamp" | "notes_overflow" | "batch_too_large" | "no_valid_lines" | "term_not_found" | "occurrence_not_found" | "term_conflict" | "field_required" | "invalid_sense" | "no_enrichment" | "term_processing" | "daily_limit_reached" | "ai_paused" | "merge_stale" | "no_merge_proposal" | "sentence_required" | "sentence_not_found" | "sentence_not_editable" | "invalid_cefr" | "invalid_interest_topic" | "invalid_retention" | "invalid_new_per_day" | "invalid_reviews_per_day" | "invalid_mastered_threshold" | "invalid_leech_threshold" | "invalid_gap_parts" | "exercise_stale" | "invalid_push_subscription" | "card_not_found" | "card_stale" | "review_not_found" | "undo_unavailable" | "audio_not_found" | "audio_not_failed" | "text_required" | "practice_request_invalid" | "practice_round_not_found" | "practice_attempt_not_found" | "recording_not_found" | "practice_terms_unavailable" | "evaluation_unavailable" | "recording_too_large" | "recording_unsupported" | "invalid_term_type" | "invalid_language" | "language_not_studied" | "language_already_studied" | "account_suspended";
             /** Field */
             field?: string | null;
             /** Max */
@@ -1064,16 +1064,12 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "term_required" | "term_no_alnum" | "too_long" | "invalid_url" | "invalid_timestamp" | "notes_overflow" | "batch_too_large" | "no_valid_lines" | "term_not_found" | "occurrence_not_found" | "term_conflict" | "field_required" | "invalid_sense" | "no_enrichment" | "term_processing" | "daily_limit_reached" | "ai_paused" | "merge_stale" | "no_merge_proposal" | "sentence_required" | "sentence_not_found" | "sentence_not_editable" | "invalid_cefr" | "invalid_cost_limit" | "invalid_interest_topic" | "invalid_retention" | "invalid_new_per_day" | "invalid_reviews_per_day" | "invalid_mastered_threshold" | "invalid_leech_threshold" | "invalid_gap_parts" | "exercise_stale" | "invalid_push_subscription" | "card_not_found" | "card_stale" | "review_not_found" | "undo_unavailable" | "audio_not_found" | "audio_not_failed" | "text_required" | "practice_request_invalid" | "practice_round_not_found" | "practice_attempt_not_found" | "recording_not_found" | "practice_terms_unavailable" | "evaluation_unavailable" | "recording_too_large" | "recording_unsupported" | "invalid_term_type" | "invalid_language" | "language_not_studied" | "language_already_studied" | "account_suspended";
+            code: "term_required" | "term_no_alnum" | "too_long" | "invalid_url" | "invalid_timestamp" | "notes_overflow" | "batch_too_large" | "no_valid_lines" | "term_not_found" | "occurrence_not_found" | "term_conflict" | "field_required" | "invalid_sense" | "no_enrichment" | "term_processing" | "daily_limit_reached" | "ai_paused" | "merge_stale" | "no_merge_proposal" | "sentence_required" | "sentence_not_found" | "sentence_not_editable" | "invalid_cefr" | "invalid_interest_topic" | "invalid_retention" | "invalid_new_per_day" | "invalid_reviews_per_day" | "invalid_mastered_threshold" | "invalid_leech_threshold" | "invalid_gap_parts" | "exercise_stale" | "invalid_push_subscription" | "card_not_found" | "card_stale" | "review_not_found" | "undo_unavailable" | "audio_not_found" | "audio_not_failed" | "text_required" | "practice_request_invalid" | "practice_round_not_found" | "practice_attempt_not_found" | "recording_not_found" | "practice_terms_unavailable" | "evaluation_unavailable" | "recording_too_large" | "recording_unsupported" | "invalid_term_type" | "invalid_language" | "language_not_studied" | "language_already_studied" | "account_suspended";
             /** Field */
             field?: string | null;
             /** Max */
             max?: number | null;
             existing_term?: components["schemas"]["TermRef"] | null;
-            /** Spent */
-            spent?: string | null;
-            /** Limit */
-            limit?: string | null;
             /** Term Ids */
             term_ids?: string[] | null;
         };
@@ -1790,10 +1786,7 @@ export interface components {
              */
             correct_today: number;
         };
-        /**
-         * SettingsResponse
-         * @description Valores em US$ como string decimal, sem perda de precisão.
-         */
+        /** SettingsResponse */
         SettingsResponse: {
             language: components["schemas"]["LanguageSettingsResponse"];
             /** Interests */
@@ -1801,12 +1794,6 @@ export interface components {
             /** Interest Topics */
             interest_topics: string[];
             ai_usage: components["schemas"]["AiUsageResponse"];
-            /** Daily Cost Limit Usd */
-            daily_cost_limit_usd: string;
-            /** Spent Today Usd */
-            spent_today_usd: string;
-            /** Avg Cost Per Term Usd */
-            avg_cost_per_term_usd: string | null;
             /** Desired Retention */
             desired_retention: string;
             /** Mastered Stability Days */
@@ -1834,11 +1821,6 @@ export interface components {
              * @description Ausente mantém o valor salvo
              */
             interest_topics?: string[] | null;
-            /**
-             * Daily Cost Limit Usd
-             * @description Ignorado: o limite só muda pela CLI
-             */
-            daily_cost_limit_usd?: number | string | null;
             /** Desired Retention */
             desired_retention: number | string;
             /** Mastered Stability Days */
@@ -2054,8 +2036,6 @@ export interface components {
             total: number;
             /** Failed Count */
             failed_count: number;
-            /** Daily Limit Reached */
-            daily_limit_reached: boolean;
             ai_block: components["schemas"]["AiBlock"] | null;
         };
         /** TermPracticeOut */

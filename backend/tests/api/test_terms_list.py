@@ -58,7 +58,6 @@ async def test_list_returns_fields_and_total(
         ],
         "total": 1,
         "failed_count": 0,
-        "daily_limit_reached": False,
         "ai_block": None,
     }
 
@@ -70,7 +69,6 @@ async def test_list_empty(auth_client: AsyncClient) -> None:
         "items": [],
         "total": 0,
         "failed_count": 0,
-        "daily_limit_reached": False,
         "ai_block": None,
     }
 
@@ -375,22 +373,21 @@ async def test_failed_count_ignores_the_filter(
         assert body["failed_count"] == 1
 
 
-@pytest.mark.parametrize(("spent", "reached"), [("0.49", False), ("0.50", True)])
-async def test_daily_limit_reached_flag(
+@pytest.mark.parametrize(("spent", "block"), [("0.49", None), ("0.50", "daily_limit")])
+async def test_ai_block(
     auth_client: AsyncClient,
     db_session: AsyncSession,
     user: User,
     fake_clock: FakeClock,
     spent: str,
-    reached: bool,
+    block: str | None,
 ) -> None:
     await set_daily_limit(db_session, user, "0.50")
     await make_call_log(db_session, user, spent, fake_clock.now())
 
     body = (await auth_client.get(TERMS)).json()
 
-    assert body["daily_limit_reached"] is reached
-    assert body["ai_block"] == ("daily_limit" if reached else None)
+    assert body["ai_block"] == block
 
 
 async def test_invalid_status_filter_is_rejected(auth_client: AsyncClient) -> None:

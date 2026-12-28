@@ -1,7 +1,5 @@
 """Exceções dos casos de uso do enriquecimento (as de validação vêm de `domain.enrichment`)."""
 
-from decimal import Decimal
-
 from app.domain.ai_limits import AiBlock
 
 
@@ -14,13 +12,11 @@ class TermProcessing(Exception):
 
 
 class AiBlocked(Exception):
-    """Pedido de IA recusado; `spent` e `limit` são os da pessoa, no dia."""
+    """Pedido de IA recusado por um dos limites (RN-011)."""
 
-    def __init__(self, block: AiBlock, spent: Decimal, limit: Decimal) -> None:
-        super().__init__(block, spent, limit)
+    def __init__(self, block: AiBlock) -> None:
+        super().__init__(block)
         self.block = block
-        self.spent = spent
-        self.limit = limit
 
 
 class MergeStale(Exception):

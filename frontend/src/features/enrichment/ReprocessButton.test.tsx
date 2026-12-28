@@ -18,7 +18,7 @@ function serveReprocess(fail = false) {
       calls.count += 1;
       if (fail) {
         return response(409).json({
-          detail: { code: "daily_limit_reached", spent: "0.51", limit: "0.50" },
+          detail: { code: "daily_limit_reached" },
         });
       }
       return response(200).json(termDetail({ status: "pending" }));
@@ -69,16 +69,16 @@ describe("ReprocessButton", () => {
     });
   });
 
-  it("com o limite atingido, mostra a mensagem com o valor", async () => {
+  it("com o limite atingido, mostra o aviso sem valores", async () => {
     serveReprocess(true);
     await renderWithRouter(<ReprocessButton term={termDetail({ status: "failed" })} />);
 
     await userEvent.setup().click(screen.getByRole("button", { name: "Reprocessar" }));
 
     expect(
-      await screen.findByText(
-        "Limite diário de IA atingido (US$ 0,50). O enriquecimento volta amanhã ou ao aumentar o limite.",
-      ),
+      await screen.findByText("Você atingiu o limite diário de uso da IA"),
     ).toBeInTheDocument();
+    expect(screen.getByText("Tente de novo amanhã.")).toBeInTheDocument();
+    expect(screen.queryByText(/US\$/)).not.toBeInTheDocument();
   });
 });
