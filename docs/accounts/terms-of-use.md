@@ -1,6 +1,6 @@
 # Termos de uso (rascunho)
 
-> **Rascunho para validação**, parte da [F-22](frd-accounts.md). Os trechos entre colchetes precisam ser preenchidos.
+> **Rascunho para validação, adiado para a entrega C (2026-12-28)**, parte da [F-22](frd-accounts.md). Os trechos entre colchetes precisam ser preenchidos.
 
 **Versão 1 · em vigor desde [data]**
 

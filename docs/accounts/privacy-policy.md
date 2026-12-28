@@ -1,6 +1,6 @@
 # Política de privacidade (rascunho)
 
-> **Rascunho para validação.** Os trechos entre colchetes precisam ser preenchidos. O texto descreve o app com as três entregas da [F-22](frd-accounts.md) prontas; ao publicar cada uma, manter só o que já existe.
+> **Rascunho para validação, adiado para a entrega C (2026-12-28).** Os trechos entre colchetes precisam ser preenchidos. O texto descreve o app com as três entregas da [F-22](frd-accounts.md) prontas; ao publicar cada uma, manter só o que já existe.
 >
 > **A conferir antes de publicar:** registro de endereços IP no servidor web da VPS e por quanto tempo; prazo em que o Resend guarda as mensagens enviadas; modo de guarda dos registros no Google AI Studio.
 

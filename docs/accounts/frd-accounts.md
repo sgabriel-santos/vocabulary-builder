@@ -3,7 +3,7 @@
 > Item 7 do [Ciclo 1](../delivery-plan.md#ciclo-1--beta-fechado) do plano de entregas. Funcionalidade: **F-22**, promovida da ideia [I-13](../ideas.md#i-13--cadastro-com-o-google-e-recuperação-de-senha).
 > Muda o [ADR 0003](../adr/0003-auth-password-server-side-sessions.md) (contas só pela CLI, sem OAuth) e o limite de gasto do [FRD do enriquecimento](../term-enrichment/frd-term-enrichment.md) (RF-017 e RF-018).
 > Textos legais, em rascunho: [política de privacidade](privacy-policy.md) e [termos de uso](terms-of-use.md).
-> Decisões tomadas com o usuário em 2026-12-27.
+> Decisões tomadas com o usuário em 2026-12-27 e revistas em 2026-12-28, com os mockups: Google na entrega A, cadastro em três passos e textos legais adiados.
 
 ## 1. Visão Geral
 
@@ -22,11 +22,11 @@ Esta funcionalidade prepara o app para o beta fechado: a pessoa convidada cria a
 
 | Entrega | Conteúdo | Requisitos |
 |---|---|---|
-| **A — Convite e limites** | Convite, cadastro com senha, interesses, textos legais, limites de custo, suspensão de conta, tela Ofensiva | RF-001 a RF-012 |
+| **A — Convite, Google e limites** | Convite, cadastro com senha ou Google, interesses, limites de custo, suspensão de conta, tela Ofensiva | RF-001 a RF-005, RF-007 a RF-012, RF-019 a RF-021 |
 | **B — E-mail e exclusão** | Confirmação do e-mail, recuperação e troca de senha, exclusão da conta, alertas ao operador | RF-013 a RF-018 |
-| **C — Google** | Entrar e cadastrar-se com a conta do Google | RF-019 a RF-021 |
+| **C — Textos legais** (adiada) | Política, termos e aceite | RF-006 |
 
-Cada entrega termina em deploy. **O primeiro convite real só sai depois de A, B e da [F-23](../project-overview.md#f-23--reportar-problema-no-conteúdo).** A entrega C não bloqueia os convites.
+Cada entrega termina em deploy. **O primeiro convite real só sai depois de A, B e da [F-23](../project-overview.md#f-23--reportar-problema-no-conteúdo).** A entrega C fica para antes de abrir o cadastro a qualquer pessoa: durante o beta fechado, ninguém aceita textos nem declara idade no app.
 
 ## 2. Atores
 
@@ -34,7 +34,7 @@ Cada entrega termina em deploy. **O primeiro convite real só sai depois de A, B
 |---|---|
 | Pessoa convidada | Abre o convite e cria a conta. |
 | Usuário autenticado | Entra, troca a senha, escolhe interesses, vê o uso de IA, exclui a conta. |
-| Visitante sem convite | Vê o login, o aviso de beta fechado e os textos legais. |
+| Visitante sem convite | Vê o login e o aviso de beta fechado. |
 | Operador | Cria e cancela convites, define limites, suspende e exclui contas, recebe alertas. |
 | Serviço de e-mail (externo) | Entrega as mensagens do app. |
 | Google (externo) | Confirma a identidade de quem entra pela conta do Google. |
@@ -45,15 +45,22 @@ Cada entrega termina em deploy. **O primeiro convite real só sai depois de A, B
 
 **RF-001 — Gerenciar convites.** Pela CLI, o operador cria, lista e cancela convites. Ao criar, pode informar prazo, quantidade de contas e uma anotação (ex.: "Ana, inglês"). O link é mostrado só nesse momento. A lista traz anotação, prazo, situação, usos e as contas criadas com cada convite.
 
-**RF-002 — Abrir o convite.** Um convite válido abre a tela de cadastro. Um inválido mostra "Este convite não vale mais. Peça um novo a quem convidou você." e um botão para entrar.
+**RF-002 — Abrir o convite.** Um convite válido abre direto o cadastro; o login não tem opção de cadastrar. Um inválido mostra "Este convite não vale mais. Peça um novo a quem convidou você." e um botão para entrar.
 
-**RF-003 — Criar a conta.** O cadastro pede e-mail, senha, idioma que a pessoa vai estudar, nível e o aceite dos textos legais. Ao concluir, a sessão já fica iniciada e a pessoa segue para os interesses (RF-004). O fuso é detectado como na F-26.
+**RF-003 — Criar a conta.** São três passos:
+1. **Criar conta:** Google ou e-mail e senha. E-mail já usado e senha curta são avisados aqui.
+2. **O que você vai estudar?:** idioma e nível, com a explicação de cada nível. A tela avisa que dá para adicionar outros idiomas e mudar o nível depois. A conta é criada ao concluir este passo, já com a sessão iniciada. O fuso é detectado como na F-26.
+3. **Do que você gosta?:** os interesses (RF-004).
 
-**RF-004 — Escolher interesses.** Depois do cadastro, um passo opcional explica para que servem os interesses, mostra um exemplo do efeito e oferece temas para tocar, além de um campo livre. "Pular" leva ao início sem gravar nada.
+No passo 2, "Saiba mais" abre um painel com o que o nível influencia: as explicações dos termos (em português no A1 e no A2, no idioma estudado do B1 em diante) e o vocabulário das frases, com um exemplo no A2 e outro no C1. Ele também diz que qualquer termo pode ser adicionado, seja qual for o nível.
+
+**RF-004 — Escolher interesses.** O terceiro passo é opcional: oferece temas para tocar e um campo livre. "Saiba mais" abre um painel que compara uma frase sem interesses e outra com um tema. "Pular" leva ao início sem gravar nada.
+
+Os exemplos dos dois painéis são textos fixos do app, no idioma escolhido no passo 2 e com tradução em português.
 
 **RF-005 — Interesses nas configurações.** A seção Interesses usa a mesma escolha de temas e o campo livre, e informa que a mudança vale para frases novas.
 
-**RF-006 — Aceite dos textos legais.** A política e os termos são páginas públicas, ligadas ao login, ao cadastro e às configurações. Quem já tem conta e ainda não aceitou a versão vigente vê, ao abrir o app, uma tela com os links e as opções de aceitar ou sair. Não usa o app sem aceitar.
+**RF-006 — Aceite dos textos legais (entrega C, adiada).** A política e os termos são páginas públicas, ligadas ao login, ao cadastro e às configurações. Quem já tem conta e ainda não aceitou a versão vigente vê, ao abrir o app, uma tela com os links e as opções de aceitar ou sair. Não usa o app sem aceitar.
 
 **RF-007 — Visitante sem convite.** A tela de login informa que o app está em beta, só para convidados. Não há cadastro, pedido de convite nem lista de espera.
 
@@ -88,11 +95,11 @@ Cada entrega termina em deploy. **O primeiro convite real só sai depois de A, B
 - o limite global é atingido;
 - a franquia mensal de áudio acaba.
 
-### Entrega C — Google
+### Entrega A — Google
 
 **RF-019 — Entrar com o Google.** "Continuar com o Google" aparece no login e no cadastro. Com a conta já ligada, a sessão começa direto.
 
-**RF-020 — Criar a conta com o Google.** Com um convite válido, a pessoa se identifica no Google e completa idioma, nível e aceite, sem criar senha. Sem convite e sem conta, vê "O Nexo está em beta, só para convidados. Peça um convite para criar sua conta."
+**RF-020 — Criar a conta com o Google.** Com um convite válido, a pessoa se identifica no Google e segue para o passo 2 do cadastro, sem criar senha. Sem convite e sem conta, vê "O Nexo está em beta, só para convidados. Peça um convite para criar sua conta."
 
 **RF-021 — Ligar a uma conta existente.** Se o e-mail do Google já tem conta com senha, o app pede essa senha uma única vez. Depois disso, as duas formas funcionam.
 
@@ -102,7 +109,7 @@ Cada entrega termina em deploy. **O primeiro convite real só sai depois de A, B
 
 **RN-001 — Validade do convite.** Todo convite tem prazo. O padrão é de 7 dias e 1 conta; o operador pode mudar os dois na criação (ex.: 30 dias e 5 contas). O prazo é só do link: as contas criadas não expiram.
 
-**RN-002 — Consumo.** Um uso só é gasto quando a conta é criada. Abrir o link, ver a prévia numa conversa ou abandonar o cadastro não consome nada.
+**RN-002 — Consumo.** Um uso só é gasto quando a conta é criada. Abrir o link, ver a prévia numa conversa ou abandonar o cadastro antes do fim do passo 2 não consome nada.
 
 **RN-003 — Cancelamento.** Cancelar impede novos cadastros na hora e não afeta contas já criadas.
 
@@ -110,7 +117,7 @@ Cada entrega termina em deploy. **O primeiro convite real só sai depois de A, B
 
 **RN-005 — Uma conta por e-mail.** Maiúsculas e espaços nas pontas não diferenciam endereços. O cadastro com e-mail já usado avisa que a conta existe e oferece entrar; o convite não é gasto.
 
-**RN-006 — Aceite.** O aceite declara que a pessoa leu os textos e tem **18 anos ou mais**. Ficam gravadas a data e a versão. Uma mudança relevante nos textos pede novo aceite; correções de redação, não.
+**RN-006 — Aceite (entrega C).** O aceite declara que a pessoa leu os textos e tem **18 anos ou mais**. Ficam gravadas a data e a versão. Uma mudança relevante nos textos pede novo aceite; correções de redação, não.
 
 ### Interesses
 
@@ -130,10 +137,10 @@ Lista inicial, a validar no mockup: viagens, tecnologia, trabalho, estudos, sér
 
 | Limite | Mensagem |
 |---|---|
-| Da pessoa | "Você usou toda a IA de hoje. Seus termos novos ficam prontos a partir de amanhã." |
+| Da pessoa | "Você atingiu o limite diário de uso da IA. Seus termos novos ficam prontos a partir de amanhã." |
 | Global | "A IA está em pausa por enquanto. Seus termos estão guardados e as revisões continuam." |
 
-Na prática de frases, a mensagem fala da prática: "Você usou toda a IA de hoje. A prática volta amanhã." e "A IA está em pausa por enquanto. A prática volta em breve."
+Na prática de frases, a mensagem fala da prática: "Você atingiu o limite diário de uso da IA. A prática volta amanhã." e "A IA está em pausa por enquanto. A prática volta em breve."
 
 **RN-012 — Conta suspensa.** A suspensão encerra as sessões, impede o login e pausa a IA e os lembretes, sem apagar dados. "Sua conta está suspensa. Fale com quem convidou você." só aparece para quem acertou a senha ou se identificou pelo Google; com a senha errada, a resposta é a de sempre. Reativar devolve tudo como estava, e a pessoa entra de novo.
 
@@ -172,9 +179,9 @@ Os registros de custo ficam porque o limite global e a franquia de áudio somam 
 
 **RN-022 — Identidade.** Depois de ligada, a conta é reconhecida pelo identificador do Google, não pelo e-mail, que pode mudar. O app só aceita endereço que o Google informe como verificado; ele já entra confirmado. Pede só identificação e e-mail: nome, foto e contatos não são guardados.
 
-**RN-023 — Ligação segura.** O e-mail igual nunca basta para entrar numa conta com senha; é preciso informá-la (RF-021). Assim, quem cadastrou antes o endereço de outra pessoa não fica com acesso à conta dela. Quem não sabe a senha usa "Esqueci minha senha", que encerra as outras sessões.
+**RN-023 — Ligação segura.** O e-mail igual nunca basta para entrar numa conta com senha; é preciso informá-la (RF-021). Assim, quem cadastrou antes o endereço de outra pessoa não fica com acesso à conta dela. Quem não sabe a senha usa "Esqueci minha senha", que encerra as outras sessões (a partir da entrega B).
 
-**RN-024 — Conta só com Google.** Pode criar uma senha por "Esqueci minha senha". Enquanto não tiver uma, confirma a exclusão identificando-se de novo no Google, e "Trocar senha" dá lugar a "Criar senha", pelo mesmo link por e-mail.
+**RN-024 — Conta só com Google.** A partir da entrega B, pode criar uma senha por "Esqueci minha senha". Enquanto não tiver uma, confirma a exclusão identificando-se de novo no Google, e "Trocar senha" dá lugar a "Criar senha", pelo mesmo link por e-mail.
 
 ## 5. Dados de Entrada
 
@@ -187,7 +194,7 @@ Os registros de custo ficam porque o limite global e a franquia de áudio somam 
 | Senha | texto | sim, exceto com o Google | 8 caracteres ou mais | pessoa |
 | Idioma de estudo | escolha | sim | idiomas disponíveis no app | pessoa |
 | Nível | escolha | sim | A1 a C2 | pessoa |
-| Aceite | sim/não | sim | precisa ser "sim" | pessoa |
+| Aceite (entrega C) | sim/não | sim | precisa ser "sim" | pessoa |
 | Temas de interesse | lista | não | só temas da lista | pessoa |
 | Interesses, campo livre | texto | não | até 500 caracteres | pessoa |
 | Limite da pessoa | US$ por dia | sim | 0 a 10; padrão 0,20 | operador |
@@ -216,7 +223,7 @@ Esgotado, vencido e cancelado são finais: cria-se outro convite.
 | Ativa | Pessoa ou operador exclui | Excluída |
 | Suspensa | Operador exclui | Excluída |
 
-Confirmação do e-mail e aceite dos textos são independentes desse estado. Só a falta do aceite impede o uso.
+Confirmação do e-mail e aceite dos textos são independentes desse estado. A partir da entrega C, a falta do aceite impede o uso.
 
 **Entrar com o Google**
 
@@ -224,7 +231,7 @@ Confirmação do e-mail e aceite dos textos são independentes desse estado. Só
 |---|---|
 | Google já ligado a uma conta | Entra |
 | E-mail tem conta com senha, ainda não ligada | Pede a senha, liga e entra; não gasta convite |
-| Sem conta, com convite válido | Completa o cadastro |
+| Sem conta, com convite válido | Segue para idioma e nível (passo 2) |
 | Sem conta, sem convite válido | Aviso de beta fechado |
 | Conta suspensa | Aviso de conta suspensa |
 
@@ -266,12 +273,13 @@ Confirmação do e-mail e aceite dos textos são independentes desse estado. Só
 
 ## 9. Premissas e Dependências
 
-- **Contas existentes:** as duas mantêm senha, dados e limite. No primeiro acesso, aceitam os textos; na entrega B, veem o aviso para confirmar o e-mail. A criação de conta pela CLI continua, para desenvolvimento e emergências.
+- **Contas existentes:** as duas mantêm senha, dados e limite. Na entrega B, veem o aviso para confirmar o e-mail. A criação de conta pela CLI continua, para desenvolvimento e emergências.
 - **Custo de referência:** cerca de US$ 0,003 por termo com todos os materiais e de US$ 0,001 a 0,002 por frase avaliada ([ADR 0015](../adr/0015-llm-provider-gemini.md)). Dez termos e dez frases por dia dão perto de US$ 1,50 por mês. O limite de gasto do AI Studio continua como última proteção.
 - **Serviço de e-mail:** Resend, no plano grátis: [3.000 mensagens por mês, até 100 por dia](https://resend.com/docs/knowledge-base/account-quotas-and-limits), com domínio próprio. Exige registros no DNS de `gbs-software.com.br`. O envio não depende de haver uma caixa de entrada no domínio.
-- **Google na PWA do Android:** não encontramos documentação oficial que garanta a volta ao app instalado. A entrega C começa por um teste num aparelho real; o resultado decide se o botão aparece nele. No iPhone, o ADR 0003 registra que o login valeria só no navegador.
-- **Textos legais:** rascunhos a validar pelo usuário. Não substituem a revisão de um advogado, sobretudo se o app virar comercial.
-- **Mockups:** todas as telas novas ou alteradas são desenhadas e aprovadas antes da implementação: convite inválido, cadastro, interesses (cadastro e configurações), aceite, aviso no login, uso de IA e limites atingidos, Ofensiva, recuperação e troca de senha, confirmação de e-mail, exclusão e Google.
+- **Google na PWA do Android:** não encontramos documentação oficial que garanta a volta ao app instalado. A entrega A começa por um teste num aparelho real; o resultado decide se o botão aparece nele. No iPhone, o ADR 0003 registra que o login valeria só no navegador.
+- **Projeto no Google em modo de teste:** enquanto os textos legais estiverem adiados, o projeto fica em "Testing". Pedindo só identificação e e-mail, [não há aviso nem cadastro prévio de cada pessoa](https://support.google.com/cloud/answer/15549945?hl=en). Passar para "In production" exige [o link da política de privacidade](https://support.google.com/cloud/answer/15549049?hl=en), e mostrar o nome e o logo do Nexo na tela do Google exige a verificação da marca; os dois ficam para a entrega C.
+- **Textos legais:** adiados para a entrega C; os rascunhos ficam no repositório, a validar pelo usuário. Não substituem a revisão de um advogado, sobretudo se o app virar comercial.
+- **Mockups:** todas as telas novas ou alteradas são desenhadas e aprovadas antes da implementação: convite inválido, cadastro, interesses (cadastro e configurações), aviso no login, uso de IA e limites atingidos, Ofensiva e Google (aprovados em 2026-12-28, em [mockups.md](../redesign/mockups.md)); faltam recuperação e troca de senha, confirmação de e-mail e exclusão.
 - **ADRs novos:** cadastro e identidade (revê o ADR 0003) e envio de e-mail, a registrar no blueprint.
 
 ## 10. Critérios de Aceite
@@ -279,30 +287,30 @@ Confirmação do e-mail e aceite dos textos são independentes desse estado. Só
 **Entrega A**
 
 1. Um convite padrão cria uma conta e deixa de valer; um de 5 contas cria exatamente 5, mesmo com cadastros simultâneos.
-2. Vencido, esgotado, cancelado e inexistente mostram a mesma tela, e abrir o link sem concluir não gasta o convite.
-3. Quem escolhe coreano no cadastro começa no curso de coreano, no nível informado.
+2. Vencido, esgotado, cancelado e inexistente mostram a mesma tela, e abrir o link sem concluir o passo 2 não gasta o convite.
+3. Quem escolhe coreano no cadastro começa no curso de coreano, no nível informado, e vê os exemplos de "Saiba mais" em coreano, com tradução.
 4. Os temas escolhidos chegam à IA nas frases novas, e o texto de interesses das contas atuais é preservado.
-5. As contas atuais só usam o app depois do aceite, com data e versão gravadas.
-6. Nenhuma tela ou chamada permite à pessoa mudar o próprio limite.
-7. Com o limite da pessoa atingido, só a IA dela para; com o global, a de todos. Revisar e capturar continuam nos dois casos.
-8. Uma conta suspensa perde o acesso na hora em todos os aparelhos e não recebe lembretes; reativada, está intacta.
-9. Os três cartões da Ofensiva ficam alinhados, e o rodapé mostra o fuso da conta.
+5. Nenhuma tela ou chamada permite à pessoa mudar o próprio limite.
+6. Com o limite da pessoa atingido, só a IA dela para; com o global, a de todos. Revisar e capturar continuam nos dois casos.
+7. Uma conta suspensa perde o acesso na hora em todos os aparelhos e não recebe lembretes; reativada, está intacta.
+8. Os três cartões da Ofensiva ficam alinhados, e o rodapé mostra o fuso da conta.
+9. Com o e-mail de uma conta com senha, o Google só entra depois de informada essa senha, e nas vezes seguintes entra direto.
+10. Sem convite, o Google não cria conta.
+11. O login com o Google foi testado num Android com o app instalado, e o botão aparece só onde funciona.
 
 **Entrega B**
 
-10. A resposta de "Esqueci minha senha" é igual para e-mail com e sem conta.
-11. O link de nova senha funciona uma vez, vence em 1 hora e encerra as sessões abertas.
-12. A pessoa usa o app sem confirmar o e-mail, e o aviso some ao confirmar.
-13. Depois da exclusão, não resta no banco nem no armazenamento de arquivos dado ligado à pessoa, e o gasto do mês não muda.
-14. Os alertas de 80%, de 100% e da franquia chegam ao operador uma vez cada.
+12. A resposta de "Esqueci minha senha" é igual para e-mail com e sem conta.
+13. O link de nova senha funciona uma vez, vence em 1 hora e encerra as sessões abertas.
+14. A pessoa usa o app sem confirmar o e-mail, e o aviso some ao confirmar.
+15. Depois da exclusão, não resta no banco nem no armazenamento de arquivos dado ligado à pessoa, e o gasto do mês não muda.
+16. Os alertas de 80%, de 100% e da franquia chegam ao operador uma vez cada.
 
 **Entrega C**
 
-15. Com o e-mail de uma conta com senha, o Google só entra depois de informada essa senha, e nas vezes seguintes entra direto.
-16. Sem convite, o Google não cria conta.
-17. O login foi testado num Android com o app instalado, e o botão aparece só onde funciona.
+17. As contas só usam o app depois do aceite, com data e versão gravadas.
 
 ## 11. Questões em Aberto
 
-1. **E-mail de contato público**, citado na política e nos termos. Decidir e criar antes do primeiro convite; ainda não há caixa de entrada no domínio.
-2. **Google no app instalado:** depende do teste que abre a entrega C.
+1. **E-mail de contato público**, citado na política e nos termos. Decidir e criar antes da entrega C; ainda não há caixa de entrada no domínio.
+2. **Google no app instalado:** depende do teste que abre a entrega A.
