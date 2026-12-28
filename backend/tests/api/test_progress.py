@@ -107,6 +107,24 @@ async def test_progress_today_is_the_brasilia_day(
     assert (body["today"], body["situation"]) == (today, situation)
 
 
+@pytest.mark.parametrize(
+    ("saved", "expected"), [(None, "America/Sao_Paulo"), ("America/Manaus", "America/Manaus")]
+)
+async def test_progress_tells_the_account_time_zone(
+    auth_client: AsyncClient,
+    db_session: AsyncSession,
+    user: User,
+    saved: str | None,
+    expected: str,
+) -> None:
+    user.time_zone = saved
+    await db_session.flush()
+
+    body = await _progress(auth_client)
+
+    assert body["time_zone"] == expected
+
+
 async def test_progress_and_calendar_do_not_change_with_the_language(
     auth_client: AsyncClient, db_session: AsyncSession, user: User
 ) -> None:

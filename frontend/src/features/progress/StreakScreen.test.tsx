@@ -148,6 +148,22 @@ describe("StreakScreen", () => {
     expect(next()).toBeDisabled();
   });
 
+  it.each([
+    ["America/Manaus", "à meia-noite no horário do Amazonas."],
+    ["America/Sao_Paulo", "à meia-noite no horário de Brasília."],
+    ["Etc/GMT+4", "à meia-noite no horário UTC−4."],
+    ["Mars/Olympus_Mons", "à meia-noite."],
+  ])("o rodapé diz de quem é o horário (%s)", async (timeZone, ending) => {
+    server.use(
+      http.get("/api/v1/progress", ({ response }) =>
+        response(200).json({ ...emptyProgress(), time_zone: timeZone }),
+      ),
+    );
+    await open();
+
+    expect(await screen.findByText(/O dia vira/)).toHaveTextContent(`O dia vira ${ending}`);
+  });
+
   it("erro oferece nova tentativa", async () => {
     let calls = 0;
     server.use(

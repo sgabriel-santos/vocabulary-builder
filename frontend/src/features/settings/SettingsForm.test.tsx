@@ -23,6 +23,8 @@ const SETTINGS: Settings = {
   interests: "tecnologia",
   daily_cost_limit_usd: "0.50",
   spent_today_usd: "0.0032",
+  interest_topics: [],
+  ai_usage: { block: null, percent: 0 },
   avg_cost_per_term_usd: "0.0016",
   desired_retention: "0.90",
   mastered_stability_days: 60,

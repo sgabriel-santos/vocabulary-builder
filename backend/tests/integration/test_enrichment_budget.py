@@ -202,7 +202,7 @@ async def test_update_settings_creates_then_updates(db_session: AsyncSession) ->
         user.id,
         Language.EN,
         LanguageSettings(CefrLevel.B2, 10, 100),
-        ValidatedSettings("cycling", Decimal("1.00")),
+        "cycling",
         ReviewSettings(),
         NOW,
     )
@@ -213,12 +213,12 @@ async def test_update_settings_creates_then_updates(db_session: AsyncSession) ->
         user.id,
         Language.EN,
         LanguageSettings(CefrLevel.C1, 20, 200),
-        ValidatedSettings(None, Decimal("0")),
+        None,
         review,
         later,
     )
 
-    assert await get_settings(db_session, user.id) == ValidatedSettings(None, Decimal("0.00"))
+    assert await get_settings(db_session, user.id) == ValidatedSettings(None, Decimal("0.20"))
     assert await get_review_settings(db_session, user.id, Language.EN) == review
     assert (await language_settings(db_session, user.id, Language.EN)).cefr_level == CefrLevel.C1
     rows = (await db_session.scalars(select(UserSettings))).all()
@@ -239,7 +239,7 @@ async def test_update_settings_only_touches_the_given_language(db_session: Async
         user.id,
         Language.KO,
         LanguageSettings(CefrLevel.A2, 2, 30),
-        ValidatedSettings(None, Decimal("0.50")),
+        None,
         ReviewSettings(),
         NOW,
     )
@@ -268,7 +268,7 @@ async def test_update_settings_does_not_touch_terms(db_session: AsyncSession) ->
         user.id,
         Language.EN,
         LanguageSettings(CefrLevel.C2),
-        ValidatedSettings(None, Decimal("0.50")),
+        None,
         ReviewSettings(),
         NOW,
     )
@@ -285,7 +285,7 @@ async def test_settings_are_per_user(db_session: AsyncSession) -> None:
         other.id,
         Language.EN,
         LanguageSettings(CefrLevel.C2),
-        ValidatedSettings("x", Decimal("5.00")),
+        "x",
         ReviewSettings(),
         NOW,
     )

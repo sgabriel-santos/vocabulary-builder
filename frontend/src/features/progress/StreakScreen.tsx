@@ -5,6 +5,7 @@ import type { components } from "@/api/schema";
 import { ErrorState } from "@/components/feedback/ErrorState";
 import { CardSkeleton } from "@/components/feedback/skeletons";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { timeZoneLabel } from "@/features/time-zone/time-zone-label";
 import { useIsDesktop } from "@/lib/useIsDesktop";
 
 import { addMonths, monthOf } from "./month";
@@ -17,7 +18,7 @@ type Progress = components["schemas"]["ProgressResponse"];
 
 function Total({ value, label }: { value: number; label: string }) {
   return (
-    <div className="bg-card min-w-0 flex-1 rounded-xl border px-4 py-3.5">
+    <div className="bg-card flex min-w-0 flex-1 flex-col justify-center rounded-xl border px-4 py-3.5">
       <p className="font-heading text-2xl leading-tight font-bold">{days(value)}</p>
       <p className="text-muted-foreground text-sm">{label}</p>
     </div>
@@ -71,6 +72,12 @@ function Calendars({ today, first }: { today: string; first: string }) {
   );
 }
 
+function turnOfDay(timeZone: string): string {
+  const label = timeZoneLabel(timeZone);
+  const whose = label ? ` no ${label.charAt(0).toLowerCase()}${label.slice(1)}` : "";
+  return `O dia vira à meia-noite${whose}.`;
+}
+
 function Content({ progress }: { progress: Progress }) {
   const { situation, current_streak, best_streak, total_days, first_day, today } = progress;
   const support = situation === "studied_today" ? "Hoje já conta" : streakText(progress).support;
@@ -94,7 +101,8 @@ function Content({ progress }: { progress: Progress }) {
       </div>
       <Calendars today={today} first={monthOf(first_day ?? today)} />
       <p className="text-muted-foreground text-sm leading-[1.55]">
-        Uma revisão ou uma prática já marca o dia, em qualquer idioma. O dia vira à meia-noite.
+        Uma revisão ou uma prática já marca o dia, em qualquer idioma.{" "}
+        {turnOfDay(progress.time_zone)}
       </p>
     </>
   );

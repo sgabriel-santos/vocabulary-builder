@@ -24,7 +24,7 @@ from app.domain.enrichment import (
     decide_text,
     estimate_cost,
     trigger_effect,
-    validate_settings,
+    validate_interests,
 )
 from app.domain.enrichment_schema import (
     EnrichmentPatch,
@@ -519,62 +519,28 @@ def test_day_start_requires_timezone() -> None:
 # --- configurações (RF-017) ---
 
 
-def _settings(**overrides: Any) -> Any:
-    fields: dict[str, Any] = {
-        "interests": "  software, cycling  ",
-        "daily_cost_limit_usd": Decimal("0.5"),
-    }
-    return validate_settings(**(fields | overrides))
-
-
-def test_valid_settings_are_normalized() -> None:
-    settings = _settings()
-
-    assert settings.interests == "software, cycling"
-    assert settings.daily_cost_limit_usd == Decimal("0.50")
+def test_interests_are_trimmed() -> None:
+    assert validate_interests("  software, cycling  ") == "software, cycling"
 
 
 @pytest.mark.parametrize("interests", [None, "", "   "])
 def test_empty_interests_become_none(interests: str | None) -> None:
-    assert _settings(interests=interests).interests is None
+    assert validate_interests(interests) is None
 
 
-@pytest.mark.parametrize("limit", ["0", "0.00", "10", "10.00", "1.000"])
-def test_cost_limit_bounds_are_accepted(limit: str) -> None:
-    _settings(daily_cost_limit_usd=Decimal(limit))
-
-
-@pytest.mark.parametrize(
-    ("overrides", "code", "field", "max_"),
-    [
-        (
-            {"interests": "x" * (INTERESTS_MAX + 1)},
-            EnrichmentErrorCode.TOO_LONG,
-            "interests",
-            INTERESTS_MAX,
-        ),
-        *[
-            (
-                {"daily_cost_limit_usd": Decimal(value)},
-                EnrichmentErrorCode.INVALID_COST_LIMIT,
-                "daily_cost_limit_usd",
-                None,
-            )
-            for value in ["-0.01", "10.01", "0.001", "NaN", "Infinity"]
-        ],
-    ],
-)
-def test_invalid_settings_are_rejected(
-    overrides: dict[str, Any], code: EnrichmentErrorCode, field: str, max_: int | None
-) -> None:
+def test_interests_over_the_limit_are_rejected() -> None:
     with pytest.raises(EnrichmentInputError) as exc:
-        _settings(**overrides)
+        validate_interests("x" * (INTERESTS_MAX + 1))
 
-    assert (exc.value.code, exc.value.field, exc.value.max) == (code, field, max_)
+    assert (exc.value.code, exc.value.field, exc.value.max) == (
+        EnrichmentErrorCode.TOO_LONG,
+        "interests",
+        INTERESTS_MAX,
+    )
 
 
 def test_interests_at_limit_are_accepted() -> None:
-    assert _settings(interests="x" * INTERESTS_MAX).interests == "x" * INTERESTS_MAX
+    assert validate_interests("x" * INTERESTS_MAX) == "x" * INTERESTS_MAX
 
 
 # --- frases próprias (RF-008) ---

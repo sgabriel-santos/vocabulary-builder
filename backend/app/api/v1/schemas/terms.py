@@ -13,6 +13,7 @@ from app.api.v1.schemas.enrichment import (
 )
 from app.api.v1.schemas.practice import TermPracticeOut
 from app.api.v1.schemas.review import CardReviewResponse, TermReviewBadge
+from app.domain.ai_limits import AiBlock
 from app.domain.languages import Language
 from app.domain.terms import TermStatus, TermType
 
@@ -45,6 +46,7 @@ ErrorCode = Literal[
     "sentence_not_editable",
     "invalid_cefr",
     "invalid_cost_limit",
+    "invalid_interest_topic",
     "invalid_retention",
     "invalid_new_per_day",
     "invalid_reviews_per_day",
@@ -184,6 +186,7 @@ class TermPageResponse(BaseModel):
     total: int
     failed_count: int
     daily_limit_reached: bool
+    ai_block: AiBlock | None
 
 
 class OccurrenceResponse(BaseModel):

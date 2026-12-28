@@ -6,6 +6,7 @@ import { Notice } from "@/components/feedback/Notice";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { extractApiError } from "@/features/terms/error-messages";
 
 import { useLogin } from "./useLogin";
 import { preventImeEnter } from "@/lib/ime";
@@ -17,6 +18,9 @@ interface LoginFormProps {
 function errorNotice(error: unknown): { title: string; description?: string } {
   if (error instanceof ApiError && error.status === 401) {
     return { title: "E-mail ou senha inválidos", description: "Confira os dois e tente de novo." };
+  }
+  if (extractApiError(error)?.code === "account_suspended") {
+    return { title: "Sua conta está suspensa", description: "Fale com quem convidou você." };
   }
   if (error instanceof ApiError && error.status === 429) {
     return { title: "Muitas tentativas. Aguarde um minuto e tente de novo." };

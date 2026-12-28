@@ -17,6 +17,7 @@ from app.domain.terms import TermStatus
 from tests.factories import (
     make_call_log,
     make_card,
+    make_service_limits,
     make_term,
     make_user_language,
     set_daily_limit,
@@ -54,6 +55,8 @@ async def test_get_returns_defaults_without_saved_settings(auth_client: AsyncCli
     assert float(body["daily_cost_limit_usd"]) == 0.2
     assert float(body["spent_today_usd"]) == 0
     assert body["avg_cost_per_term_usd"] is None
+    assert body["interest_topics"] == []
+    assert body["ai_usage"] == {"block": None, "percent": 0}
     assert {k: body[k] for k in REVIEW_DEFAULTS} == REVIEW_DEFAULTS
 
 
@@ -64,10 +67,10 @@ async def test_put_persists_and_get_reflects(auth_client: AsyncClient) -> None:
     assert saved.status_code == 200
     for body in (saved.json(), read.json()):
         assert (body["language"]["cefr_level"], body["interests"]) == ("B2", "tecnologia, futebol")
-        assert body["daily_cost_limit_usd"] == "1.25"
+        assert float(body["daily_cost_limit_usd"]) == 0.2
 
 
-async def test_put_accepts_a_json_number_and_clears_empty_interests(
+async def test_put_clears_empty_interests(
     auth_client: AsyncClient,
 ) -> None:
     response = await auth_client.put(
@@ -75,13 +78,11 @@ async def test_put_accepts_a_json_number_and_clears_empty_interests(
         json={
             "language": LANGUAGE | {"cefr_level": "C1"},
             "interests": "  ",
-            "daily_cost_limit_usd": 0.5,
             **REVIEW_DEFAULTS,
         },
     )
 
     assert response.json()["interests"] is None
-    assert response.json()["daily_cost_limit_usd"] == "0.50"
 
 
 @pytest.mark.parametrize(
@@ -97,16 +98,8 @@ async def test_put_accepts_a_json_number_and_clears_empty_interests(
         ),
         ({"interests": "x" * 501}, {"code": "too_long", "field": "interests", "max": 500}),
         (
-            {"daily_cost_limit_usd": "10.01"},
-            {"code": "invalid_cost_limit", "field": "daily_cost_limit_usd"},
-        ),
-        (
-            {"daily_cost_limit_usd": "-0.01"},
-            {"code": "invalid_cost_limit", "field": "daily_cost_limit_usd"},
-        ),
-        (
-            {"daily_cost_limit_usd": "0.505"},
-            {"code": "invalid_cost_limit", "field": "daily_cost_limit_usd"},
+            {"interest_topics": ["music", "football"]},
+            {"code": "invalid_interest_topic", "field": "interest_topics"},
         ),
     ],
 )
@@ -214,6 +207,60 @@ async def test_spent_today_and_average_cost(
     assert float(body["spent_today_usd"]) == pytest.approx(0.006)
     # (0,002 + 0,001 + 0,003) / 2 processamentos concluídos.
     assert float(body["avg_cost_per_term_usd"]) == pytest.approx(0.003)
+
+
+@pytest.mark.parametrize("limit", ["5.00", "10.01", "-0.01", None])
+async def test_put_never_changes_the_daily_limit(
+    auth_client: AsyncClient, db_session: AsyncSession, user: User, limit: str | None
+) -> None:
+    await set_daily_limit(db_session, user, "0.30")
+
+    response = await auth_client.put(SETTINGS, json=VALID | {"daily_cost_limit_usd": limit})
+
+    assert response.status_code == 200
+    assert response.json()["daily_cost_limit_usd"] == "0.30"
+
+
+async def test_put_saves_topics_in_list_order_and_keeps_them_when_absent(
+    auth_client: AsyncClient,
+) -> None:
+    topics = {"interest_topics": ["music", "travel", "music"]}
+    saved = await auth_client.put(SETTINGS, json=VALID | topics)
+    kept = await auth_client.put(SETTINGS, json=VALID)
+    cleared = await auth_client.put(SETTINGS, json=VALID | {"interest_topics": []})
+
+    assert saved.json()["interest_topics"] == ["travel", "music"]
+    assert kept.json()["interest_topics"] == ["travel", "music"]
+    assert cleared.json()["interest_topics"] == []
+
+
+@pytest.mark.parametrize(
+    ("limit", "spent", "month_limit", "usage"),
+    [
+        ("0.50", "0.20", None, {"block": None, "percent": 40}),
+        ("0.50", "0.60", None, {"block": "daily_limit", "percent": 100}),
+        ("0.50", "0.20", "0.10", {"block": "paused", "percent": None}),
+        ("0", "0", None, {"block": "paused", "percent": None}),
+    ],
+)
+async def test_ai_usage(
+    auth_client: AsyncClient,
+    db_session: AsyncSession,
+    user: User,
+    fake_clock: FakeClock,
+    limit: str,
+    spent: str,
+    month_limit: str | None,
+    usage: dict[str, Any],
+) -> None:
+    await set_daily_limit(db_session, user, limit)
+    await make_call_log(db_session, user, spent, fake_clock.now())
+    if month_limit is not None:
+        await make_service_limits(db_session, month_limit)
+
+    body = (await auth_client.get(SETTINGS)).json()
+
+    assert body["ai_usage"] == usage
 
 
 async def test_put_does_not_reprocess_any_term(

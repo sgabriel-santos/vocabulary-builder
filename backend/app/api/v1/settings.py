@@ -1,4 +1,4 @@
-"""Configurações do usuário: IA (nível, interesses, limite, gasto, custo médio), revisão e áudio."""
+"""Configurações do usuário: IA (nível, interesses, uso, gasto, custo médio), revisão e áudio."""
 
 from datetime import time
 from typing import Any
@@ -41,7 +41,7 @@ async def save(
         new_cards_per_day=body.language.new_cards_per_day,
         reviews_per_day=body.language.reviews_per_day,
         interests=body.interests,
-        daily_cost_limit_usd=body.daily_cost_limit_usd,
+        interest_topics=body.interest_topics,
         desired_retention=body.desired_retention,
         mastered_stability_days=body.mastered_stability_days,
         leech_lapses=body.leech_lapses,

@@ -56,6 +56,7 @@ from app.domain.exercise_schema import (
     validate_gap_sentence,
 )
 from app.domain.exercises import MaterialStatus
+from app.domain.interests import interests_for_prompt
 from app.domain.languages import Language, displayed_definition
 from app.domain.review import AiSentenceSource, CardSkill, OccurrenceSource, SenseContent
 from app.ports.clock import Clock
@@ -266,7 +267,8 @@ async def _gap_prompt(
         for r in previous_rows
         if r.text is not None
     ]
-    interests = (await get_settings(db, term.user_id)).interests
+    settings = await get_settings(db, term.user_id)
+    interests = interests_for_prompt(settings.interest_topics, settings.interests)
     return build_gap_prompt(
         language=language,
         term_text=term.text,

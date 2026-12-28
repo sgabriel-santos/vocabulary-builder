@@ -52,6 +52,7 @@ from app.domain.enrichment_schema import (
     to_payload,
     validate_result,
 )
+from app.domain.interests import interests_for_prompt
 from app.domain.languages import Language
 from app.domain.terms import TermStatus, normalize_term
 from app.ports.clock import Clock
@@ -117,7 +118,7 @@ async def claim_next(db: AsyncSession, now: datetime) -> ClaimedTerm | None:
             for o in occurrences
         ],
         cefr_level=level.cefr_level.value,
-        interests=settings.interests,
+        interests=interests_for_prompt(settings.interest_topics, settings.interests),
     )
     claimed = ClaimedTerm(term.id, term.user_id, Language(term.language), processing_id, prompt)
     await db.commit()

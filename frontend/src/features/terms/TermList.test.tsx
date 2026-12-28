@@ -44,6 +44,7 @@ function serveTerms(all: Item[], { failedCount = 0, dailyLimitReached = false } 
         total: all.length,
         failed_count: failedCount,
         daily_limit_reached: dailyLimitReached,
+        ai_block: dailyLimitReached ? "daily_limit" : null,
       });
     }),
   );

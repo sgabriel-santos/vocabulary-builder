@@ -815,6 +815,7 @@ Anote o resultado, a versão do Android e a do Chrome aqui, numa nota "Resultado
 - **Dependências:** T-003. **Complexidade:** Média.
 - **Aceite:** RF-005, RF-009, RN-007, RN-008; critérios 4 e 5.
 - **Testes:** unit — ordem, repetidos, código desconhecido, só temas, só texto, os dois, nenhum; prompt idêntico ao atual sem temas. Integração — temas chegam ao prompt do enriquecimento e ao da lacuna, nos dois idiomas; salvar não põe nada na fila. api — `PUT` com `daily_cost_limit_usd` não muda o limite; `ai_usage` nos três estados; `/progress` com o fuso da conta e Brasília sem fuso.
+- **Ajuste na implementação:** `validate_settings` virou `validate_interests`, sem a validação do limite. O código `invalid_cost_limit` continua no contrato, sem uso pela API, até a T-009 tirar o campo da tela; até lá o campo de limite aparece, mas o valor é ignorado. `interest_topics` no `PUT` aceita no máximo 100 itens, só para limitar o corpo.
 
 #### T-007 — Ofensiva e login suspenso
 - **O que:** alinhamento e rodapé da Ofensiva; aviso de conta suspensa no `LoginForm` (§4.5).

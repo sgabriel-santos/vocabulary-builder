@@ -18,7 +18,7 @@ async def get_settings(db: AsyncSession, user_id: uuid.UUID) -> ValidatedSetting
     row = await db.scalar(select(UserSettings).where(UserSettings.user_id == user_id))
     if row is None:
         return ValidatedSettings(None, DEFAULT_DAILY_COST_LIMIT)
-    return ValidatedSettings(row.interests, row.daily_cost_limit_usd)
+    return ValidatedSettings(row.interests, row.daily_cost_limit_usd, tuple(row.interest_topics))
 
 
 @dataclass(frozen=True)
@@ -46,10 +46,11 @@ async def update_settings(
     user_id: uuid.UUID,
     language: Language,
     language_values: LanguageSettings,
-    settings: ValidatedSettings,
+    interests: str | None,
     review: ReviewSettings,
     now: datetime,
     *,
+    interest_topics: list[str] | None = None,
     autoplay_term: bool | None = None,
     autoplay_sentence: bool | None = None,
     sound_effects: bool | None = None,
@@ -58,17 +59,19 @@ async def update_settings(
 
     Não reprocessa termos nem altera cartões: valem dali em diante (RN-015 da E2 e da E3).
 
-    Opção de áudio `None` mantém o valor salvo (ou o padrão, na primeira gravação).
+    Temas ou opção de áudio `None` mantêm o valor salvo (ou o padrão, na primeira gravação).
+    O limite diário só muda pela CLI (RN-009).
     """
     values: dict[str, object] = {
-        "interests": settings.interests,
-        "daily_cost_limit_usd": settings.daily_cost_limit_usd,
+        "interests": interests,
         "desired_retention": review.desired_retention,
         "mastered_stability_days": review.mastered_stability_days,
         "leech_lapses": review.leech_lapses,
         # O upsert não dispara o onupdate do modelo.
         "updated_at": now,
     }
+    if interest_topics is not None:
+        values["interest_topics"] = interest_topics
     if autoplay_term is not None:
         values["autoplay_term"] = autoplay_term
     if autoplay_sentence is not None:

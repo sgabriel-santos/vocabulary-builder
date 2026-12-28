@@ -2,10 +2,12 @@ from decimal import Decimal
 
 from pydantic import BaseModel, Field
 
+from app.domain.ai_limits import AiBlock
 from app.domain.enrichment import CefrLevel
 from app.domain.languages import Language
 
 _TEXT_FIELD_MAX = 10_000
+_TOPICS_MAX = 100
 _REMINDER_TIME_PATTERN = r"^((0[6-9]|1[0-9]|20):(00|30)|21:00)$"
 
 
@@ -25,11 +27,20 @@ class LanguageSettingsUpdate(BaseModel):
     reviews_per_day: int
 
 
+class AiUsageResponse(BaseModel):
+    """`percent` é nulo com a IA em pausa."""
+
+    block: AiBlock | None
+    percent: int | None
+
+
 class SettingsResponse(BaseModel):
     """Valores em US$ como string decimal, sem perda de precisão."""
 
     language: LanguageSettingsResponse
     interests: str | None
+    interest_topics: list[str]
+    ai_usage: AiUsageResponse
     daily_cost_limit_usd: Decimal
     spent_today_usd: Decimal
     avg_cost_per_term_usd: Decimal | None
@@ -48,7 +59,12 @@ class SettingsUpdateRequest(BaseModel):
     # fica no domínio.
     language: LanguageSettingsUpdate
     interests: str | None = Field(default=None, max_length=_TEXT_FIELD_MAX)
-    daily_cost_limit_usd: Decimal
+    interest_topics: list[str] | None = Field(
+        default=None, max_length=_TOPICS_MAX, description="Ausente mantém o valor salvo"
+    )
+    daily_cost_limit_usd: Decimal | None = Field(
+        default=None, description="Ignorado: o limite só muda pela CLI"
+    )
     desired_retention: Decimal
     mastered_stability_days: int
     leech_lapses: int
