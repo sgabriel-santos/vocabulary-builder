@@ -6,6 +6,7 @@ import { extractApiError } from "@/features/terms/error-messages";
 
 export const TEXT_LENGTH_MESSAGE = "Escreva de 1 a 400 caracteres";
 export const DAILY_LIMIT_MESSAGE = "Limite diário de IA atingido. A prática volta amanhã.";
+export const AI_PAUSED_MESSAGE = "A IA está em pausa por enquanto. A prática volta em breve.";
 export const EVALUATION_FAILED_MESSAGE = "Não foi possível avaliar agora";
 
 export const ROUNDS_KEY = ["get", "/api/v1/practice/rounds"] as const;
@@ -29,6 +30,8 @@ export function submitFailure(error: unknown): SubmitFailure {
       return { message: undefined, unavailableTermIds: info.term_ids ?? [], retryable: false };
     case "daily_limit_reached":
       return { message: DAILY_LIMIT_MESSAGE, unavailableTermIds: [], retryable: false };
+    case "ai_paused":
+      return { message: AI_PAUSED_MESSAGE, unavailableTermIds: [], retryable: false };
     case "text_required":
     case "too_long":
       return { message: TEXT_LENGTH_MESSAGE, unavailableTermIds: [], retryable: false };

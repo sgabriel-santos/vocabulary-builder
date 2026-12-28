@@ -24,7 +24,7 @@ from app.adapters.db.models import (
     TermEnrichment,
     UserSettings,
 )
-from app.application.enrichment.budget import budget_status, within_daily_budget
+from app.application.enrichment.budget import budget_status, within_budget
 from app.application.enrichment.prompt import (
     EnrichmentPrompt,
     OccurrenceInput,
@@ -94,7 +94,7 @@ async def claim_next(db: AsyncSession, now: datetime) -> ClaimedTerm | None:
     term = await db.scalar(
         select(Term)
         .outerjoin(UserSettings, UserSettings.user_id == Term.user_id)
-        .where(Term.status == TermStatus.PENDING, within_daily_budget(Term.user_id, now))
+        .where(Term.status == TermStatus.PENDING, within_budget(Term.user_id, now))
         .order_by(Term.queued_at, Term.id)
         .limit(1)
         .with_for_update(of=Term, skip_locked=True)
@@ -144,7 +144,7 @@ async def run_processing(
     while True:
         budget = await budget_status(db, claimed.user_id, clock.now())
         await db.commit()  # não segura transação durante a chamada
-        if budget.reached:
+        if budget.block is not None:
             await release_to_queue(db, claimed)
             return None
 

@@ -400,7 +400,7 @@ async def test_term_without_card_or_deleted_is_unavailable(
     assert _error(response)["term_ids"] == ids
 
 
-@pytest.mark.parametrize("limit", ["0.01", "0"])
+@pytest.mark.parametrize("limit", ["0.01"])
 async def test_daily_limit_blocks_before_the_call(
     auth_client: AsyncClient,
     db_session: AsyncSession,

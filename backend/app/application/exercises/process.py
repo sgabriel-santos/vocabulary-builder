@@ -25,7 +25,7 @@ from app.adapters.db.models import (
     TermEnrichment,
     UserSettings,
 )
-from app.application.enrichment.budget import budget_status, within_daily_budget
+from app.application.enrichment.budget import budget_status, within_budget
 from app.application.enrichment.process import MAX_TRANSIENT_ATTEMPTS, ProcessingConfig
 from app.application.enrichment.settings import get_settings
 from app.application.exercises.prompt import (
@@ -122,7 +122,7 @@ async def claim_next_material(db: AsyncSession, now: datetime) -> ClaimedMateria
             .where(
                 TermDistractors.status == _PENDING,
                 TermDistractors.enrichment_revision == Term.enrichment_revision,
-                within_daily_budget(TermDistractors.user_id, now),
+                within_budget(TermDistractors.user_id, now),
             )
             .order_by(Card.due_at, TermDistractors.id)
             .limit(1)
@@ -139,7 +139,7 @@ async def claim_next_material(db: AsyncSession, now: datetime) -> ClaimedMateria
             .where(
                 GapSentence.status == _PENDING,
                 GapSentence.enrichment_revision == Term.enrichment_revision,
-                within_daily_budget(GapSentence.user_id, now),
+                within_budget(GapSentence.user_id, now),
             )
             .order_by(Card.due_at, GapSentence.id)
             .limit(1)
@@ -305,7 +305,7 @@ async def run_material(
     while True:
         budget = await budget_status(db, claimed.user_id, clock.now())
         await db.commit()  # não segura transação durante a chamada
-        if budget.reached:
+        if budget.block is not None:
             await _release_to_queue(db, claimed)
             return None
 

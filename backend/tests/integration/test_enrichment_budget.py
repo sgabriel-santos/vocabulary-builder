@@ -120,16 +120,16 @@ async def test_new_day_resets_spending(db_session: AsyncSession) -> None:
     assert await limit_reached(db_session, user.id, tomorrow) is False
 
 
-async def test_default_limit_is_fifty_cents(db_session: AsyncSession) -> None:
+async def test_default_limit_is_twenty_cents(db_session: AsyncSession) -> None:
     user = await _user(db_session)
-    await _call(db_session, user, "0.49")
+    await _call(db_session, user, "0.19")
 
     status = await budget_status(db_session, user.id, NOW)
 
-    assert (status.spent, status.limit, status.reached) == (
-        Decimal("0.49"),
-        Decimal("0.50"),
-        False,
+    assert (status.spent, status.limit, status.block) == (
+        Decimal("0.19"),
+        Decimal("0.20"),
+        None,
     )
 
 
@@ -190,7 +190,7 @@ async def test_settings_default_without_row(db_session: AsyncSession) -> None:
 
     settings = await get_settings(db_session, user.id)
 
-    assert settings == ValidatedSettings(None, Decimal("0.50"))
+    assert settings == ValidatedSettings(None, Decimal("0.20"))
 
 
 async def test_update_settings_creates_then_updates(db_session: AsyncSession) -> None:

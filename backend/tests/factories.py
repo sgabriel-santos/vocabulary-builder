@@ -7,6 +7,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from typing import Any
 
+from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.db.models import (
@@ -23,6 +24,7 @@ from app.adapters.db.models import (
     ReminderPreferences,
     ReminderSlot,
     ReviewLog,
+    ServiceLimits,
     StudyDay,
     Term,
     TermDistractors,
@@ -548,3 +550,9 @@ async def make_reminder_slot(
     db.add(row)
     await db.flush()
     return row
+
+
+async def make_service_limits(db: AsyncSession, monthly: str) -> None:
+    """A migração já grava a linha única: aqui só muda o valor."""
+    await db.execute(update(ServiceLimits).values(monthly_cost_limit_usd=Decimal(monthly)))
+    await db.flush()

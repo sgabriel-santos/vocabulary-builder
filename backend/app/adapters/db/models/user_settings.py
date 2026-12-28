@@ -9,10 +9,12 @@ from sqlalchemy import (
     Numeric,
     SmallInteger,
     String,
+    Text,
     false,
     func,
     true,
 )
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.adapters.db.base import Base
@@ -54,6 +56,7 @@ class UserSettings(Base):
         ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
     )
     interests: Mapped[str | None] = mapped_column(String(INTERESTS_MAX))
+    interest_topics: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default="{}")
     daily_cost_limit_usd: Mapped[Decimal] = mapped_column(
         Numeric(4, 2), server_default=str(DEFAULT_DAILY_COST_LIMIT)
     )

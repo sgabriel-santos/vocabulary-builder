@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse
 from app.api.v1.schemas.terms import ErrorInfo, ErrorResponse, TermRef
 from app.application.audio.errors import AudioNotFailed, AudioNotFound
 from app.application.enrichment.errors import (
-    DailyLimitReached,
+    AiBlocked,
     MergeStale,
     NoEnrichment,
     NoMergeProposal,
@@ -37,6 +37,7 @@ from app.application.review.errors import (
     UndoUnavailable,
 )
 from app.application.terms.errors import OccurrenceNotFound, TermConflict, TermNotFound
+from app.domain.ai_limits import AiBlock
 from app.domain.enrichment import EnrichmentInputError
 from app.domain.languages import LanguageInputError
 from app.domain.practice import PracticeInputError
@@ -90,9 +91,12 @@ async def _conflict(_: Request, exc: Exception) -> JSONResponse:
     return _error(status.HTTP_409_CONFLICT, ErrorInfo(code="term_conflict", existing_term=existing))
 
 
-async def _daily_limit(_: Request, exc: Exception) -> JSONResponse:
-    err = cast(DailyLimitReached, exc)
-    info = ErrorInfo(code="daily_limit_reached", spent=err.spent, limit=err.limit)
+async def _ai_blocked(_: Request, exc: Exception) -> JSONResponse:
+    err = cast(AiBlocked, exc)
+    if err.block is AiBlock.PAUSED:
+        info = ErrorInfo(code="ai_paused")
+    else:
+        info = ErrorInfo(code="daily_limit_reached", spent=err.spent, limit=err.limit)
     return _error(status.HTTP_409_CONFLICT, info)
 
 
@@ -154,6 +158,6 @@ def register_term_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(TermNotFound, _term_not_found)
     app.add_exception_handler(OccurrenceNotFound, _occurrence_not_found)
     app.add_exception_handler(TermConflict, _conflict)
-    app.add_exception_handler(DailyLimitReached, _daily_limit)
+    app.add_exception_handler(AiBlocked, _ai_blocked)
     for exc_type, (status_code, code) in _SIMPLE_ERRORS.items():
         app.add_exception_handler(exc_type, _simple_handler(status_code, code))

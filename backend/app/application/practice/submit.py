@@ -18,8 +18,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.db.models import Card, PracticeAttempt, PracticeRound, PracticeRoundTerm, Term
-from app.application.enrichment.budget import budget_status
-from app.application.enrichment.errors import DailyLimitReached
+from app.application.enrichment.budget import ensure_budget
 from app.application.languages.profile import get_active_language, language_settings
 from app.application.practice.config import PracticeConfig
 from app.application.practice.draw import term_senses
@@ -103,9 +102,7 @@ async def _submit(
             terms = await _drawn_terms(db, user_id, cmd.term_ids)
         else:  # inalcançável: `_check_request` já recusou
             raise PracticeRequestInvalid
-        budget = await budget_status(db, user_id, deps.clock.now())
-        if budget.reached:
-            raise DailyLimitReached(budget.spent, budget.limit)
+        await ensure_budget(db, user_id, deps.clock.now())
         senses = await term_senses(db, [t.term_id for t in terms if t.term_id is not None])
         language = await _terms_language(db, user_id, cmd, terms)
         cefr = (await language_settings(db, user_id, language)).cefr_level.value

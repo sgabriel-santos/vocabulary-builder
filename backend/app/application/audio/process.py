@@ -13,12 +13,13 @@ from enum import StrEnum
 from typing import Any
 
 import structlog
-from sqlalchemy import func, insert, select, update
+from sqlalchemy import insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.db.models import AudioClip, ProviderCallLog, UserSettings
 from app.adapters.db.models.provider_call_log import ERROR_MESSAGE_MAX
 from app.application.audio.usage import free_tier_reached, month_characters
+from app.application.enrichment.budget import within_budget
 from app.application.session import SessionFactory
 from app.domain.audio import (
     MAX_AUDIO_ATTEMPTS,
@@ -28,7 +29,7 @@ from app.domain.audio import (
     storage_key,
     tts_cost,
 )
-from app.domain.enrichment import DEFAULT_DAILY_COST_LIMIT, ProviderOperation, day_start_utc
+from app.domain.enrichment import ProviderOperation
 from app.ports.audio_storage import AudioStorage
 from app.ports.clock import Clock
 from app.ports.tts import TTSConfigError, TTSError, TTSProvider, TTSResult, TTSTransientError
@@ -69,7 +70,7 @@ _free_tier_logged_for: datetime | None = None
 async def claim_next_audio(
     db: AsyncSession, now: datetime, config: AudioConfig
 ) -> ClaimedAudio | None:
-    """Reserva o próximo clip da fila, pulando usuários com o limite do dia atingido."""
+    """Reserva o próximo clip da fila, pulando usuários sem saldo de IA (RN-011)."""
     global _free_tier_logged_for
     if await free_tier_reached(db, now, config):
         month = month_start_utc(now)
@@ -79,20 +80,10 @@ async def claim_next_audio(
         await db.commit()  # nada a gravar; só encerra a transação
         return None
 
-    spent_today = (
-        select(func.coalesce(func.sum(ProviderCallLog.estimated_cost_usd), 0))
-        .where(
-            ProviderCallLog.user_id == AudioClip.user_id,
-            ProviderCallLog.created_at >= day_start_utc(now),
-        )
-        .correlate(AudioClip)
-        .scalar_subquery()
-    )
-    daily_limit = func.coalesce(UserSettings.daily_cost_limit_usd, DEFAULT_DAILY_COST_LIMIT)
     clip = await db.scalar(
         select(AudioClip)
         .outerjoin(UserSettings, UserSettings.user_id == AudioClip.user_id)
-        .where(AudioClip.status == AudioStatus.PENDING, spent_today < daily_limit)
+        .where(AudioClip.status == AudioStatus.PENDING, within_budget(AudioClip.user_id, now))
         .order_by(AudioClip.queued_at, AudioClip.id)
         .limit(1)
         .with_for_update(of=AudioClip, skip_locked=True)

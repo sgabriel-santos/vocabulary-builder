@@ -9,8 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.adapters.db.models import AudioClip
 from app.application.audio.errors import AudioNotFailed, AudioNotFound
 from app.application.audio.lookup import AudioRef
-from app.application.enrichment.budget import budget_status
-from app.application.enrichment.errors import DailyLimitReached
+from app.application.enrichment.budget import ensure_budget
 from app.domain.audio import AudioStatus, AudioUiStatus
 
 
@@ -27,9 +26,7 @@ async def retry_audio(
         raise AudioNotFound
     if clip.status != AudioStatus.FAILED:
         raise AudioNotFailed
-    budget = await budget_status(db, user_id, now)
-    if budget.reached:
-        raise DailyLimitReached(budget.spent, budget.limit)
+    await ensure_budget(db, user_id, now)
     clip.status = AudioStatus.PENDING.value
     clip.attempts = 0
     clip.last_error_code = None

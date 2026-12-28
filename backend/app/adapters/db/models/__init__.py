@@ -10,6 +10,7 @@ from app.adapters.db.models.practice import PracticeAttempt, PracticeRound, Prac
 from app.adapters.db.models.provider_call_log import ProviderCallLog
 from app.adapters.db.models.reminder import PushDevice, ReminderPreferences, ReminderSlot
 from app.adapters.db.models.review_log import ReviewLog
+from app.adapters.db.models.service_limits import ServiceLimits
 from app.adapters.db.models.session import UserSession
 from app.adapters.db.models.study_day import StudyDay
 from app.adapters.db.models.term import Term
@@ -33,6 +34,7 @@ __all__ = [
     "ReminderPreferences",
     "ReminderSlot",
     "ReviewLog",
+    "ServiceLimits",
     "StudyDay",
     "Term",
     "TermDistractors",

@@ -63,6 +63,8 @@ export function messageFor(info: ErrorInfo): string {
       return `Já existe o termo ${info.existing_term?.text ?? ""}.`;
     case "daily_limit_reached":
       return `Limite diário de IA atingido (${formatUsd(info.limit ?? "0")}). O enriquecimento volta amanhã ou ao aumentar o limite.`;
+    case "ai_paused":
+      return "A IA está em pausa por enquanto. Tente de novo mais tarde.";
     case "term_processing":
       return "Este termo já está sendo processado.";
     case "invalid_cost_limit":

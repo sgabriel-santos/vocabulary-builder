@@ -321,6 +321,20 @@ describe("PracticeScreen", () => {
       expect(screen.queryByText(/não está mais disponível/)).not.toBeInTheDocument();
     });
 
+    it("IA em pausa mostra a mensagem, sem tentar de novo", async () => {
+      serveDraws(THREE);
+      serveSubmit(apiErrorResponse(409, { code: "ai_paused" }));
+      const { user } = await renderScreen();
+      await screen.findByText("term 1");
+
+      await typeAndSubmit(user);
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "A IA está em pausa por enquanto.",
+      );
+      expect(screen.queryByRole("button", { name: "Tentar de novo" })).not.toBeInTheDocument();
+    });
+
     it("limite diário atingido mostra a mensagem e mantém o texto", async () => {
       serveDraws(THREE);
       serveSubmit(

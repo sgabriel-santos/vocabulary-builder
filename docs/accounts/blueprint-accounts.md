@@ -794,6 +794,8 @@ Anote o resultado, a versão do Android e a do Chrome aqui, numa nota "Resultado
   - integração: gasto de **outra** conta atinge o global e para enriquecimento, tradução, material e áudio; limite da pessoa para só a dela; aumentar o limite ou virar o dia ou o mês libera; mês de Brasília na virada em UTC; limite atingido entre a reserva e a segunda chamada devolve o termo à fila; conta suspensa é pulada;
   - api: prática, reprocessar, reprocessar falhas e áudio recusam com o código certo nos dois limites; revisar e capturar funcionam nos dois; versão sugerida fica pendente com o global atingido.
 
+**Ajuste na implementação (sessão 1):** `AiBlocked` leva também o gasto e o limite da pessoa, porque `daily_limit_reached` continua devolvendo os dois campos até a T-009. Além do caso em `messageFor`, `useSubmitAttempt` ganhou o caso `ai_paused` (mensagem sem "Tentar de novo"), para que o limite zero não apareça como falha da avaliação antes da T-008. `daily_limit_reached` da lista de termos passa a valer para qualquer bloqueio.
+
 #### T-004 — Suspensão
 - **O que:** `application/accounts/suspend.py`, as quatro barreiras da §5.2, 403 no login.
 - **Dependências:** T-002, T-003. **Complexidade:** Média.

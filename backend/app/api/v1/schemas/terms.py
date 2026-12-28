@@ -37,6 +37,7 @@ ErrorCode = Literal[
     "no_enrichment",
     "term_processing",
     "daily_limit_reached",
+    "ai_paused",
     "merge_stale",
     "no_merge_proposal",
     "sentence_required",

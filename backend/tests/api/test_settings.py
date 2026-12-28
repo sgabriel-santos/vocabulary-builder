@@ -51,7 +51,7 @@ async def test_get_returns_defaults_without_saved_settings(auth_client: AsyncCli
         "reviews_per_day": 100,
     }
     assert body["interests"] is None
-    assert float(body["daily_cost_limit_usd"]) == 0.5
+    assert float(body["daily_cost_limit_usd"]) == 0.2
     assert float(body["spent_today_usd"]) == 0
     assert body["avg_cost_per_term_usd"] is None
     assert {k: body[k] for k in REVIEW_DEFAULTS} == REVIEW_DEFAULTS
@@ -239,7 +239,7 @@ async def test_settings_are_isolated_per_user(
 
     body = (await auth_client.get(SETTINGS)).json()
 
-    assert float(body["daily_cost_limit_usd"]) == 0.5
+    assert float(body["daily_cost_limit_usd"]) == 0.2
     assert float(body["spent_today_usd"]) == 0
     assert body["avg_cost_per_term_usd"] is None
 

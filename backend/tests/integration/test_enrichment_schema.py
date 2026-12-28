@@ -170,7 +170,7 @@ async def test_user_settings_defaults(db_session: AsyncSession) -> None:
     await db_session.refresh(settings)
 
     assert settings.interests is None
-    assert settings.daily_cost_limit_usd == Decimal("0.50")
+    assert settings.daily_cost_limit_usd == Decimal("0.20")
 
 
 @pytest.mark.parametrize("limit", [Decimal("0.00"), Decimal("10.00")])

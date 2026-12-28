@@ -23,7 +23,7 @@ from app.adapters.db.models import (
     TermEnrichment,
     UserSettings,
 )
-from app.application.enrichment.budget import budget_status, within_daily_budget
+from app.application.enrichment.budget import budget_status, within_budget
 from app.application.enrichment.process import MAX_TRANSIENT_ATTEMPTS, ProcessingConfig
 from app.application.languages.profile import language_settings
 from app.application.llm_log import log_llm_call
@@ -105,7 +105,7 @@ async def claim_next_translation(db: AsyncSession, now: datetime) -> ClaimedTran
             .where(
                 OccurrenceTranslation.status == _PENDING,
                 eligible_sentence(),
-                within_daily_budget(Term.user_id, now),
+                within_budget(Term.user_id, now),
             )
             .order_by(Occurrence.captured_at.desc(), OccurrenceTranslation.id)
             .limit(1)
@@ -196,7 +196,7 @@ async def run_translation(
     while True:
         budget = await budget_status(db, claimed.user_id, clock.now())
         await db.commit()  # não segura transação durante a chamada
-        if budget.reached:
+        if budget.block is not None:
             await _release_to_queue(db, claimed)
             logger.info("translation_paused_by_daily_limit", row_id=str(claimed.row_id))
             return TranslationOutcome.PAUSED
