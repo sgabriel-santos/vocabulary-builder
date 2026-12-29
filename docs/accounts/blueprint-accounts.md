@@ -576,8 +576,8 @@ if flow.invite_id:  convite válido? grava a identidade → SIGNUP; senão → I
 ### 6.7 Quando mostrar o botão do Google (critério 11)
 
 ```ts
-// Preenchido com o resultado da T-001.
-const WORKS_INSTALLED = { android: false, desktop: false };
+// Resultado da T-001 (2026-12-28).
+const WORKS_INSTALLED = { android: true, desktop: true };
 visível = options.google && (!instalado || WORKS_INSTALLED[plataforma])
 ```
 
@@ -772,6 +772,8 @@ nexo-teste.gbs-software.com.br {
 | 1 a 3 passam (e o 4, se feito) | `WORKS_INSTALLED.android = true` |
 | Volta no navegador, perde cookie ou trava | `android = false`: o botão só aparece no navegador. O resto não muda |
 | Computador passa / não passa | `desktop = true` / `false` |
+
+> **Resultado do teste (2026-12-28):** passou nos cenários 1 a 3 e no computador, sempre "VOLTOU como APP" com os dois cookies "ok". O cenário 4 (outro Android) não foi feito. Android 15 com Chrome 159.0.8154.112; computador com Chrome 159.0.8154.113. Portanto, `WORKS_INSTALLED = { android: true, desktop: true }`. O ambiente de teste já foi removido.
 
 Anote o resultado, a versão do Android e a do Chrome aqui, numa nota "Resultado do teste". Depois, remova o bloco do Caddy, `/srv/nexo-teste`, o registro DNS, a URI `nexo-teste` do cliente e o app de teste do celular.
 
