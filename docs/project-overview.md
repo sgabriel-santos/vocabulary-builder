@@ -1137,7 +1137,7 @@ Limiares configuráveis e a calibrar com uso real.
 - `GET/PUT /settings` ganhou `reminders_enabled` e `reminder_time`.
 
 **Progresso (F-12 inicial)**
-- `GET /progress` — ofensiva, recorde, total de dias e semana atual; da conta, não muda com o idioma ativo.
+- `GET /progress` — ofensiva, recorde, total de dias e a faixa de 7 dias do cartão; da conta, não muda com o idioma ativo.
 - `GET /progress/calendar?month=AAAA-MM` — dias estudados do mês.
 - `GET /terms/counts` — termos do idioma ativo por filtro da lista.
 - O `summary` da sessão, da nota e do desfazer ganhou `goal` (`done`, `total`, `remaining`, `beyond`), `answers_today` e `correct_today`; em `GET /languages`, `due_count` é o `goal.remaining` de cada idioma.

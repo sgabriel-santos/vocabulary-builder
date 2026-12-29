@@ -27,24 +27,32 @@ describe("streakText", () => {
 describe("WeekStrip", () => {
   const { week } = emptyProgress();
 
-  it("diz a data e se o dia foi estudado, com hoje tracejado", () => {
-    render(<WeekStrip week={week} today="2026-12-22" />);
+  it("diz a data e a situação de cada dia, com hoje tracejado", () => {
+    const pending = week.map((day) => ({ ...day, studied: day.date === "2026-12-22" }));
+    render(<WeekStrip week={pending} today="2026-12-23" />);
 
     const items = screen.getAllByRole("listitem");
     expect(items).toHaveLength(7);
-    expect(items[0]).toHaveTextContent("segunda-feira, 21 de dezembro: não estudado");
-    expect(items[1]).toHaveTextContent("Hoje, terça-feira, 22 de dezembro: não estudado");
+    expect(items[0]).toHaveTextContent("terça-feira, 22 de dezembro: estudado");
+    expect(items[1]).toHaveTextContent("Hoje, quarta-feira, 23 de dezembro: não estudado");
     expect(items[1]).toHaveAttribute("aria-current", "date");
     expect(items[1]?.lastElementChild).toHaveClass("border-dashed");
+    expect(items[2]).toHaveTextContent("quinta-feira, 24 de dezembro: por vir");
   });
 
   it("marca hoje como estudado sem o tracejado", () => {
     const studied = week.map((day) => ({ ...day, studied: day.date === "2026-12-22" }));
     render(<WeekStrip week={studied} today="2026-12-22" />);
 
-    const today = screen.getAllByRole("listitem")[1];
+    const today = screen.getAllByRole("listitem")[0];
     expect(today).toHaveTextContent("Hoje, terça-feira, 22 de dezembro: estudado");
     expect(today?.lastElementChild).not.toHaveClass("border-dashed");
+  });
+
+  it("troca a letra de hoje por Hoje", () => {
+    render(<WeekStrip week={week} today="2026-12-22" />);
+
+    expect(screen.getAllByText("Hoje")).toHaveLength(1);
   });
 });
 

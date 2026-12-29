@@ -48,7 +48,7 @@ As regras de agendamento, enriquecimento, exercícios e prática não mudam, exc
 ### Início e progresso
 
 **RF-006 — Início.** Para o idioma ativo, mostra:
-- o cartão da ofensiva, com a semana atual de segunda a domingo (RF-008);
+- o cartão da ofensiva, com uma faixa de 7 dias (RF-008);
 - a meta do dia, com quantos cartões foram feitos e o total (RN-005);
 - o botão "Revisar · *N* cartões", com os restantes de hoje;
 - o atalho para praticar;
@@ -66,7 +66,7 @@ As regras de agendamento, enriquecimento, exercícios e prática não mudam, exc
 | Nunca estudou | "Comece sua ofensiva" | "Uma revisão ou prática por dia já conta" |
 | Hoje superou o recorde anterior | "*N* dias de ofensiva" | "Novo recorde!" |
 
-Na semana, os dias estudados ficam marcados, o dia de hoje fica em destaque e, se ainda não foi estudado, tracejado. Com *N* = 1, o texto usa o singular.
+A faixa tem 7 dias e começa no primeiro dia da ofensiva atual (sem ofensiva, em hoje); a partir do sétimo dia, mostra os 7 dias até hoje. Assim, um círculo vazio depois de hoje é um dia por vir, nunca um dia perdido, que só aparece no calendário (mudança de 2026-12-28; antes era a semana de segunda a domingo). Os dias estudados ficam marcados, o dia de hoje leva o rótulo "Hoje", fica em destaque e, se ainda não foi estudado, tracejado. Com *N* = 1, o texto usa o singular.
 
 **RF-009 — Calendário da ofensiva.** Tocar no cartão abre a tela "Ofensiva", com a ofensiva atual, o recorde, o total de dias estudados e o calendário do mês. Os dias estudados ficam marcados, e os seguidos aparecem ligados por uma faixa. O celular mostra um mês, e o desktop, dois. A navegação vai do mês do primeiro dia estudado até o mês atual. Tocar num dia não faz nada.
 

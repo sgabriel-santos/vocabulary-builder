@@ -52,8 +52,25 @@ def test_streak_ignores_future_days_and_duplicates() -> None:
     assert summarize_streak([TODAY + timedelta(days=1)], TODAY).situation == StreakSituation.NEVER
 
 
-@pytest.mark.parametrize("today", [date(2026, 12, 21), date(2026, 12, 27)])  # segunda e domingo
-def test_week_goes_from_monday_to_sunday(today: date) -> None:
-    week = summarize_streak([today], today).week
-    assert [d.date for d in week] == [date(2026, 12, 21) + timedelta(days=n) for n in range(7)]
-    assert [d for d in week if d.studied] == [DayMark(today, True)]
+@pytest.mark.parametrize(
+    ("days", "start", "studied"),
+    [
+        ([], 0, 0),  # nunca estudou
+        (ago(0), 0, 1),
+        (ago(0, 1, 2), 2, 3),
+        (ago(1, 2), 2, 2),  # hoje ainda não estudado
+        (ago(2, 3, 4), 0, 0),  # ofensiva perdida: recomeça em hoje
+        (ago(0, 1, 3, 4), 1, 2),  # os dias antes do buraco ficam de fora
+        (ago(*range(1, 7)), 6, 6),
+        (ago(*range(7)), 6, 7),
+        (ago(*range(1, 8)), 6, 6),
+        (ago(*range(8)), 6, 7),
+    ],
+)
+def test_week_starts_with_the_streak_and_then_slides(
+    days: list[date], start: int, studied: int
+) -> None:
+    first = TODAY - timedelta(days=start)
+    assert summarize_streak(days, TODAY).week == tuple(
+        DayMark(first + timedelta(days=n), n < studied) for n in range(7)
+    )

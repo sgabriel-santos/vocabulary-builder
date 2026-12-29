@@ -35,7 +35,7 @@ export function emptyProgress() {
     best_streak: 0,
     total_days: 0,
     first_day: null,
-    week: [21, 22, 23, 24, 25, 26, 27].map((day) => ({
+    week: [22, 23, 24, 25, 26, 27, 28].map((day) => ({
       date: `2026-12-${String(day)}`,
       studied: false,
     })),

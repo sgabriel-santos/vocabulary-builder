@@ -30,7 +30,7 @@ Com esta funcionalidade, cada conta tem o seu fuso, detectado pelo celular, e tu
 
 **RF-002 — Dia de estudo no fuso da conta.** Seguem o dia do usuário:
 
-- dias estudados, ofensiva, recorde e a semana mostrada na tela inicial;
+- dias estudados, ofensiva, recorde e a faixa de dias mostrada na tela inicial;
 - limites diários de cartões novos e de revisões, e os contadores do dia;
 - cartões que vencem hoje e a contagem para amanhã;
 - prazos mostrados em dias, como a próxima revisão de um termo.
