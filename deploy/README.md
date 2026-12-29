@@ -774,3 +774,48 @@ Uma linha em `reminder_slots` quer dizer que o aviso foi reservado, não que che
 | `reminder_device_gone` | Permissão removida ou app desinstalado: o registro foi apagado | Abrir o app e ativar de novo |
 | `reminder_uncertain` | Sem resposta do serviço de push; o aviso não é repetido, para não duplicar | Nenhuma |
 | Conta sem aviso nenhum | Lembretes desligados, já estudou no dia, silêncio após o 7º dia sem estudo ou nenhum aparelho registrado (sair da conta apaga o registro) | `send-test-push` (11.2) mostra a situação da conta; consultas em 11.5 |
+
+## 12. Monitoramento (F-27)
+
+Erros, tempos e logs do app, da `api` e do `worker` vão ao Sentry ([ADR 0025](../docs/adr/0025-monitoring-sentry.md)). Sem DSN, nada é enviado.
+
+### 12.1 Criar os projetos (uma vez)
+
+1. Criar a organização em [sentry.io](https://sentry.io) com a região de dados na **União Europeia** (não dá para trocar depois).
+2. Criar dois projetos: `nexo-api` (FastAPI, usado pela `api` e pelo `worker`) e `nexo-web` (React, o app).
+3. Em cada projeto, em **Settings → Security & Privacy**, ativar *Prevent Storing of IP Addresses*.
+4. Criar um *organization auth token* para o envio dos source maps.
+5. Criar um monitor de disponibilidade para `https://nexo.gbs-software.com.br/api/v1/health` e conferir que os alertas chegam ao seu e-mail.
+
+### 12.2 Variáveis
+
+Na VPS, em `/opt/vocab/.env`:
+
+```dotenv
+SENTRY_DSN=<DSN do projeto FastAPI>
+```
+
+Depois, `dc up -d --force-recreate api worker` (seção [3](#3-deploy)). O `SENTRY_RELEASE` vem do `compose.prod.yaml`.
+
+No GitHub, em **Settings → Secrets and variables → Actions**, no nível do **repositório** (o job que constrói as imagens não usa o Environment `production`):
+
+| Nome | Tipo | Valor |
+|---|---|---|
+| `SENTRY_DSN_WEB` | variável | DSN do projeto React (vai no JavaScript; não é segredo) |
+| `SENTRY_ORG` | variável | slug da organização |
+| `SENTRY_PROJECT` | variável | slug do projeto React |
+| `SENTRY_AUTH_TOKEN` | secret | token do passo 4 |
+
+Os valores do app entram no build: valem a partir do próximo deploy por push (um rollback por `workflow_dispatch` usa a imagem já publicada). Sem o token, o build funciona e não envia source maps. Uma falha no envio não derruba o build: confira o passo `build-push-action` do `vocab-web` se as pilhas aparecerem minificadas.
+
+### 12.3 Ler um erro
+
+- **Issues:** agrupa os erros. A tag `service` separa `api` e `worker`; o app fica no projeto React. A mensagem das exceções não é enviada: use o tipo, a pilha e os logs do mesmo rastro (*trace*).
+- **`request_failed`** (app): requisição que estourou o tempo, falhou na rede ou respondeu 5xx. Ver as tags `kind`, `method` e `route` e, no contexto `request_failure`, `waited_ms` (quanto esperou), `since_visible_ms` (tempo desde que o app voltou à tela; baixo indica conexão morta no segundo plano) e `connection`. No máximo um evento por grupo por minuto em cada aparelho; sem internet, nada é relatado.
+- **`server_error_response`** (API): resposta 5xx sem exceção não tratada.
+- **Conta:** o usuário é só o id interno; para saber quem é, consultar a tabela `users`.
+
+### 12.4 Desligar
+
+- `api` e `worker`: esvaziar `SENTRY_DSN` no `.env` e `dc up -d --force-recreate api worker`.
+- App: apagar a variável `SENTRY_DSN_WEB` e refazer o último deploy por push (**Re-run all jobs**).

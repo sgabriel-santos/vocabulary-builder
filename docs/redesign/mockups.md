@@ -44,6 +44,8 @@ Terceira etapa da repaginação, depois do [levantamento](audit-current-ui.md) e
 
 - **Calendário da ofensiva:** abre pelo cartão da ofensiva. Mostra dias seguidos, recorde, total estudado e o mês com os dias marcados, ligados por uma faixa quando são seguidos. O desktop mostra dois meses. Só informa se houve estudo no dia, sem detalhar o que foi feito. Dias estudados em coral suave e só o dia de hoje em coral cheio (escolhido entre quatro opções, porque o laranja forte destoava da paleta); a semana do Início segue as mesmas cores.
 
+- **Conexão lenta ou sem resposta (F-27, 2026-12-28):** a abertura mostra logo, "nexo" e três pontos em fundo claro (a variante violeta foi descartada, porque o Android já abre o app com fundo claro); depois de 4 s, "Está demorando mais que o normal"; telas próprias para sem internet e sem resposta. Na revisão, a opção tocada fica marcada com um indicador enquanto é conferida, e o botão de nota mostra o indicador sem mudar a largura. Quadros e comportamento no [blueprint](../reliability/blueprint-reliability.md) (§3.5).
+
 ## Cenários alternativos
 
 Todo estado vazio ou de erro diz o que aconteceu e oferece a próxima ação. A ilustração reaproveita os dois balões do logo, com um ícone por situação.

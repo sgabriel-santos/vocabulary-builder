@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 
 import { $api } from "@/api/client";
 import { unsubscribeOnLogout } from "@/features/reminders/device";
+import { setMonitoringUser } from "@/lib/monitoring";
 
 export function useLogout() {
   const queryClient = useQueryClient();
@@ -12,6 +13,7 @@ export function useLogout() {
     onSettled: async () => {
       await unsubscribeOnLogout();
       queryClient.clear();
+      setMonitoringUser(null);
       void navigate({ to: "/login" });
     },
   });

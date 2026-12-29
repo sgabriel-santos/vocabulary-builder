@@ -244,6 +244,13 @@ Mockups aprovados em 2026-12-28, canvas "Mockups do Nexo", faixa "Conexão lenta
 - **Aceite:** R7, D6; build sem token funciona; nenhum `.map` em `/srv`; o token não aparece em `docker history`; aumento do JavaScript inicial (gzip) medido e registrado no resumo.
 - **Testes:** os da §3.4; um evento por grupo por minuto; offline não relata; cancelamento não relata; tentativa que falha e depois dá certo é relatada; ids trocados na rota; conta definida ao entrar e limpa ao sair.
 
+- **Notas de implementação (2026-12-28):**
+  - Como no servidor, a mensagem de todas as exceções é retirada, e evento e span são reconstruídos a partir de listas do que é permitido. As integrações são listadas uma a uma.
+  - Ficam desligados os spans de recursos da página, tarefas longas, métricas da página (LCP, CLS, INP) e tempos por fase da requisição: os nomes saem de elementos da tela e de endereços, e a espera pelos tempos atrasava o fim do span. Logs do app não são enviados.
+  - Nomes de tela só saem se forem uma rota conhecida; o resto vira `unmatched`.
+  - Os source maps só são gerados quando há `SENTRY_AUTH_TOKEN`. As variáveis e o secret do GitHub são do **repositório**, porque o job de build não usa o Environment `production`.
+  - JavaScript inicial (gzip): de 123,4 kB para 181,6 kB (+58,2 kB).
+
 #### T-006 — Documentação
 
 - `docs/project-overview.md`: F-27 e a linha de observabilidade; `docs/delivery-plan.md`: item da F-27 antes do PR 2 da F-22; `docs/scaffolding-specification.md`: `core/monitoring.py`.

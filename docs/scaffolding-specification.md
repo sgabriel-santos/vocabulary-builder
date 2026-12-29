@@ -172,6 +172,7 @@ vocabulary-builder/
 │   │   │   ├── config.py            # Settings (pydantic-settings)
 │   │   │   ├── logging.py           # Configuração do structlog
 │   │   │   ├── middleware.py        # Request-id, logging de acesso
+│   │   │   ├── monitoring.py        # Envio ao Sentry, só com os dados permitidos (ADR 0025)
 │   │   │   ├── rate_limit.py        # Rate limit em memória para o login
 │   │   │   └── container.py         # Composition root: providers (clock, hasher, sessão de DB)
 │   │   ├── cli/

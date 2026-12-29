@@ -55,6 +55,14 @@ jobs:
           tags: ghcr.io/sgabriel-santos/${{ matrix.image.name }}:${{ github.sha }}
           cache-from: type=gha,scope=${{ matrix.image.name }}
           cache-to: type=gha,mode=max,scope=${{ matrix.image.name }}
+          # Só o `web` usa; sem os valores, o app é construído sem monitoramento
+          build-args: |
+            VITE_SENTRY_DSN=${{ vars.SENTRY_DSN_WEB }}
+            VITE_RELEASE=${{ github.sha }}
+            SENTRY_ORG=${{ vars.SENTRY_ORG }}
+            SENTRY_PROJECT=${{ vars.SENTRY_PROJECT }}
+          secrets: |
+            sentry_auth_token=${{ secrets.SENTRY_AUTH_TOKEN }}
 
   deploy:
     needs: build-and-push

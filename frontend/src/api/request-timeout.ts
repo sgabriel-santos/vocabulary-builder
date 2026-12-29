@@ -1,3 +1,5 @@
+import { reportRequestFailure, type RequestFailureKind } from "@/lib/monitoring";
+
 /** A API não respondeu dentro do limite; o cancelamento por quem chamou continua `AbortError`. */
 export class RequestTimeoutError extends Error {
   constructor() {
@@ -32,18 +34,30 @@ export async function fetchWithTimeout(
   ms = timeoutFor(request.method, new URL(request.url).pathname),
 ): Promise<Response> {
   const timeout = AbortSignal.timeout(ms);
+  const startedAt = performance.now();
+  const report = (kind: RequestFailureKind) => {
+    reportRequestFailure({
+      kind,
+      method: request.method,
+      url: request.url,
+      waitedMs: performance.now() - startedAt,
+    });
+  };
   try {
     const response = await globalThis.fetch(request, {
       signal: AbortSignal.any([request.signal, timeout]),
     });
     const body = await response.arrayBuffer();
+    if (response.status >= 500) report("http_5xx");
     return new Response(NULL_BODY_STATUSES.includes(response.status) ? null : body, {
       status: response.status,
       statusText: response.statusText,
       headers: response.headers,
     });
   } catch (error) {
-    if (timeout.aborted && !request.signal.aborted) throw new RequestTimeoutError();
+    if (request.signal.aborted) throw error;
+    report(timeout.aborted ? "timeout" : "network");
+    if (timeout.aborted) throw new RequestTimeoutError();
     throw error;
   }
 }
