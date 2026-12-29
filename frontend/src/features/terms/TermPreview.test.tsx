@@ -102,10 +102,9 @@ describe("TermPreview", () => {
   ] as const)(
     "na fila com o bloqueio %s, não promete o termo em instantes",
     async (block, text) => {
-      serveDetail({ status: "pending" });
-      await renderWithRouter(<TermPreview termId={TERM_ID} block={block} />);
+      await renderPreview({ status: "pending", ai_block: block });
 
-      expect(await screen.findByText(text)).toBeInTheDocument();
+      expect(screen.getByText(text)).toBeInTheDocument();
     },
   );
 

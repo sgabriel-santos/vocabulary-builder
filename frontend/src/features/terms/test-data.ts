@@ -38,6 +38,7 @@ export function termDetail(overrides: Partial<TermDetail> = {}): TermDetail {
     created_at: "2026-03-01T12:00:00Z",
     occurrences: [],
     status: "ready",
+    ai_block: null,
     enrichment: null,
     sentences: [],
     merge_proposal: null,

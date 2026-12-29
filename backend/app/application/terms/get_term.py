@@ -16,6 +16,7 @@ from app.adapters.db.models import (
     TermEnrichment,
 )
 from app.application.audio.lookup import AudioRef, audio_refs
+from app.application.enrichment.budget import budget_status
 from app.application.languages.profile import language_settings
 from app.application.practice.history import term_practice_rounds
 from app.application.review.cards import card_review_view
@@ -32,6 +33,7 @@ from app.domain.audio import AudioConfig, voice_for
 from app.domain.enrichment import CefrLevel, SentenceOrigin
 from app.domain.enrichment_schema import pronunciation
 from app.domain.languages import Language, displayed_definition
+from app.domain.terms import TermStatus
 
 
 async def _merge_proposal(db: AsyncSession, term: Term) -> MergeProposalView | None:
@@ -113,6 +115,9 @@ async def get_term(
         term_audio = refs.get(term.text)
         occurrence_views = [_with_context_audio(o, refs) for o in occurrence_views]
         sentence_views = [dataclasses.replace(s, audio=refs.get(s.text)) for s in sentence_views]
+    ai_block = (
+        (await budget_status(db, user_id, now)).block if term.status == TermStatus.PENDING else None
+    )
     language = Language(term.language)
     level = (await language_settings(db, user_id, language)).cefr_level
     return TermDetail(
@@ -123,6 +128,7 @@ async def get_term(
         created_at=term.created_at,
         occurrences=occurrence_views,
         status=term.status,
+        ai_block=ai_block,
         enrichment=EnrichmentView(
             payload=_read_payload(enrichment.payload, language, level),
             edited_by_user=enrichment.edited_by_user,

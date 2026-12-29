@@ -5,7 +5,6 @@ import type { components } from "@/api/schema";
 import { ErrorState } from "@/components/feedback/ErrorState";
 import { DetailSkeleton } from "@/components/feedback/skeletons";
 import { buttonVariants } from "@/components/ui/button";
-import type { AiBlock } from "@/features/ai-usage/limit-messages";
 import { AudioButton } from "@/features/audio/AudioButton";
 import { FREQUENCY_LABELS, REGISTER_LABELS, TERM_TYPE_LABELS } from "@/features/enrichment/labels";
 import { isProcessing, POLL_INTERVAL_MS } from "@/features/enrichment/polling";
@@ -24,21 +23,21 @@ function reviewText({ suspended, due_in_days }: NonNullable<Detail["review"]>): 
   return due_in_days < 0 ? ` · ${due}` : ` · próxima ${due}`;
 }
 
-function statusText(status: Detail["status"], block: AiBlock | null | undefined): string | null {
-  if (status === "pending") return `Na fila. ${readyText(block)}.`;
+function statusText({ status, ai_block }: Detail): string | null {
+  if (status === "pending") return `Na fila. ${readyText(ai_block)}.`;
   if (status === "enriching") return `Preparando… ${readyText(null)}.`;
   if (status === "failed") return "Não foi possível preparar.";
   if (status === "unrecognized") return "Não reconhecido. Confira a grafia.";
   return null;
 }
 
-function PreviewBody({ term, block }: { term: Detail; block: AiBlock | null | undefined }) {
+function PreviewBody({ term }: { term: Detail }) {
   const payload = term.enrichment?.payload;
   const [sense] = payload?.senses ?? [];
   const example =
     term.occurrences.find((occurrence) => occurrence.context_sentence)?.context_sentence ??
     term.sentences[0]?.text;
-  const status = statusText(term.status, block);
+  const status = statusText(term);
 
   return (
     <>
@@ -101,13 +100,7 @@ function PreviewBody({ term, block }: { term: Detail; block: AiBlock | null | un
 }
 
 /** Painel lateral do desktop largo: o mesmo dado do detalhe, resumido. */
-export function TermPreview({
-  termId,
-  block,
-}: {
-  termId: string;
-  block?: AiBlock | null | undefined;
-}) {
+export function TermPreview({ termId }: { termId: string }) {
   const query = $api.useQuery(
     "get",
     "/api/v1/terms/{term_id}",
@@ -132,7 +125,7 @@ export function TermPreview({
           }}
         />
       )}
-      {query.data && <PreviewBody term={query.data} block={block} />}
+      {query.data && <PreviewBody term={query.data} />}
       <Link
         to="/terms/$termId"
         params={{ termId }}

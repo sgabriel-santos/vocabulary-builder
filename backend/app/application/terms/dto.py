@@ -114,6 +114,7 @@ class TermDetail:
     created_at: datetime
     occurrences: list[OccurrenceView]
     status: str
+    ai_block: AiBlock | None  # só para termo na fila
     enrichment: EnrichmentView | None
     sentences: list[SentenceView]
     merge_proposal: MergeProposalView | None

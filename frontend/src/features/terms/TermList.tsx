@@ -9,6 +9,7 @@ import { Notice } from "@/components/feedback/Notice";
 import { ListSkeleton } from "@/components/feedback/skeletons";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { LIMIT_DESCRIPTIONS, LIMIT_TITLES } from "@/features/ai-usage/limit-messages";
+import { UsageLink } from "@/features/ai-usage/UsageLink";
 import { toastRequestError } from "@/features/ai-usage/toast-error";
 import { isProcessing, POLL_INTERVAL_MS } from "@/features/enrichment/polling";
 import { useReprocessFailed } from "@/features/enrichment/useEnrichmentMutations";
@@ -359,20 +360,7 @@ export function TermList({
               tone="warning"
               title={LIMIT_TITLES[block]}
               description={LIMIT_DESCRIPTIONS.terms[block]}
-              action={
-                block === "daily_limit" ? (
-                  <Link
-                    to="/settings"
-                    hash="ai"
-                    className={buttonVariants({
-                      variant: "ghost",
-                      className: "bg-card rounded-[0.75rem] px-3.5",
-                    })}
-                  >
-                    Ver uso
-                  </Link>
-                ) : undefined
-              }
+              action={block === "daily_limit" ? <UsageLink /> : undefined}
             />
           )}
           {failedCount > 0 && (
@@ -416,7 +404,7 @@ export function TermList({
   return (
     <div className="flex min-h-dvh items-stretch">
       <div className="min-w-0 flex-1 px-7 py-6">{content}</div>
-      {current && <TermPreview key={current} termId={current} block={block} />}
+      {current && <TermPreview key={current} termId={current} />}
     </div>
   );
 }

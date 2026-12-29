@@ -1978,6 +1978,8 @@ export interface components {
             /** Occurrences */
             occurrences: components["schemas"]["OccurrenceResponse"][];
             status: components["schemas"]["TermStatus"];
+            /** @description Limite de IA que segura o termo; nulo fora da fila */
+            ai_block: components["schemas"]["AiBlock"] | null;
             enrichment: components["schemas"]["EnrichmentResponse"] | null;
             /** Sentences */
             sentences: components["schemas"]["SentenceResponse"][];

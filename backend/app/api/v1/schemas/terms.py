@@ -211,6 +211,9 @@ class TermDetailResponse(BaseModel):
     created_at: datetime
     occurrences: list[OccurrenceResponse]
     status: TermStatus
+    ai_block: AiBlock | None = Field(
+        description="Limite de IA que segura o termo; nulo fora da fila"
+    )
     enrichment: EnrichmentResponse | None
     sentences: list[SentenceResponse]
     merge_proposal: MergeProposalResponse | None

@@ -416,6 +416,22 @@ describe("TermDetail", () => {
       },
     );
 
+    it.each([
+      ["daily_limit", "Você atingiu o limite diário de uso da IA", /a partir de amanhã/, 1],
+      ["paused", "A IA está em pausa por enquanto", /quando a IA voltar/, 0],
+    ] as const)("na fila com o bloqueio %s", async (ai_block, title, text, links) => {
+      serveDetail({ status: "pending", ai_block });
+      const { container } = await renderWithRouter(<TermDetail termId={TERM_ID} />, { path: PATH });
+
+      expect(await screen.findByText(title)).toBeInTheDocument();
+      expect(screen.getByText(text)).toBeInTheDocument();
+      expect(screen.queryByText("Preparando este termo")).not.toBeInTheDocument();
+      expect(screen.queryAllByRole("link", { name: "Ver uso" })).toHaveLength(links);
+      const placeholders = container.querySelectorAll("[data-slot=skeleton]");
+      expect(placeholders).toHaveLength(7);
+      for (const placeholder of placeholders) expect(placeholder).toHaveClass("animate-none");
+    });
+
     it("reprocessando mantém o conteúdo anterior", async () => {
       serveDetail({ status: "enriching", enrichment: enrichment() });
       await renderWithRouter(<TermDetail termId={TERM_ID} />, { path: PATH });
