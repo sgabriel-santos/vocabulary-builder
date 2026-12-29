@@ -24,6 +24,7 @@ interface MonitoringOptions {
 }
 
 const REQUEST_FAILED = "request_failed";
+const CHUNK_FAILED = "chunk_failed";
 const UNMATCHED = "unmatched";
 const FAILURE_INTERVAL_MS = 60_000;
 const ID_SEGMENT =
@@ -171,6 +172,18 @@ export function reportRequestFailure({ kind, method, url, waitedMs }: RequestFai
   });
 }
 
+/** Um arquivo do app não carregou. Do erro sai só o nome do arquivo, gerado no build. */
+export function reportChunkFailure(error: unknown): void {
+  if (!Sentry.getClient() || !navigator.onLine) return;
+  const message = error instanceof Error ? error.message : "";
+  const file = /\/assets\/[\w.-]+/.exec(message)?.[0] ?? UNMATCHED;
+  Sentry.captureMessage(CHUNK_FAILED, {
+    level: "error",
+    fingerprint: [CHUNK_FAILED],
+    tags: { file },
+  });
+}
+
 /** Rota da API com os ids trocados por `{id}`, sem query string. */
 function apiRoute(url: unknown): string {
   if (typeof url !== "string") return UNMATCHED;
@@ -189,13 +202,15 @@ function withoutQuery(value: string | undefined): string | undefined {
 
 function cleanEvent(event: ErrorEvent, routeName: (value: unknown) => string): ErrorEvent {
   const clean = pick(event, EVENT_KEYS) as unknown as ErrorEvent;
-  clean.tags = pick(event.tags ?? {}, ["kind", "method", "route"]) as NonNullable<
+  clean.tags = pick(event.tags ?? {}, ["kind", "method", "route", "file"]) as NonNullable<
     ErrorEvent["tags"]
   >;
   clean.transaction = routeName(event.transaction);
   // O navegador e o sistema saem do `User-Agent`.
   clean.request = { headers: { "User-Agent": navigator.userAgent } };
-  if (event.message === REQUEST_FAILED) clean.message = REQUEST_FAILED;
+  if (event.message === REQUEST_FAILED || event.message === CHUNK_FAILED) {
+    clean.message = event.message;
+  }
   if (event.user?.id) clean.user = { id: event.user.id };
   const { trace, request_failure: failure } = event.contexts ?? {};
   clean.contexts = {

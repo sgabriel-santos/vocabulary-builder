@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Logo } from "@/components/brand/Logo";
 import { Button } from "@/components/ui/button";
 import { chunkFailed } from "@/lib/preload-error";
+import { reloadPage } from "@/lib/reload-page";
 
 import { BalloonArt } from "./BalloonArt";
 
@@ -54,7 +55,7 @@ export function OpeningError() {
 
   const retry = useCallback(() => {
     // O navegador guarda a falha de um `import()`: só recarregando o arquivo é pedido de novo.
-    if (chunkFailed()) window.location.reload();
+    if (chunkFailed()) reloadPage();
     else void router.invalidate();
   }, [router]);
 
@@ -67,7 +68,7 @@ export function OpeningError() {
 
   return (
     <main className="bg-background relative flex min-h-dvh flex-col items-center justify-center px-6">
-      <p className="font-heading text-primary absolute inset-x-0 top-7 text-center text-[1.625rem] font-bold tracking-[-0.03em] lg:top-10">
+      <p className="font-heading text-primary absolute inset-x-0 top-7 text-center text-[1.625rem] leading-tight font-bold tracking-[-0.03em] lg:top-10">
         nexo
       </p>
       <div role="alert" className="flex w-full flex-col items-center gap-3 text-center">
@@ -75,6 +76,7 @@ export function OpeningError() {
           icon={offline ? WifiOff : Server}
           badge={offline ? X : ClockHands}
           tone="muted"
+          outline="stroke-background"
         />
         <h1 className="font-heading mt-1 text-2xl leading-tight font-bold text-balance lg:text-[1.75rem]">
           {offline ? "Você está sem internet" : "O Nexo não respondeu"}

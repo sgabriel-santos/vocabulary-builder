@@ -6,7 +6,7 @@ import { routeTree } from "@/routeTree.gen";
 import { server } from "@/test/server";
 import { queryClient } from "@/api/query-client";
 
-import { initMonitoring, setMonitoringUser } from "./monitoring";
+import { initMonitoring, reportChunkFailure, setMonitoringUser } from "./monitoring";
 
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 const TERM_ID = "22222222-2222-4222-8222-222222222222";
@@ -185,6 +185,21 @@ it("sem internet ou com cancelamento, não relata", async () => {
   await flush();
 
   expect(occurrences('"message":"request_failed"')).toBe(0);
+});
+
+it("arquivo que não carregou sai só com o nome do arquivo", async () => {
+  reportChunkFailure(
+    new TypeError(
+      "Failed to fetch dynamically imported module: https://marker-phrase/assets/review-a_B1-2.js?q=marker-search",
+    ),
+  );
+  reportChunkFailure(new Error("marker-term"));
+  await flush();
+
+  expect(occurrences('"message":"chunk_failed"')).toBe(2);
+  expect(sent()).toContain('"file":"/assets/review-a_B1-2.js"');
+  expect(sent()).toContain('"file":"unmatched"');
+  for (const marker of MARKERS) expect(sent()).not.toContain(marker);
 });
 
 it("a conta sai dos eventos depois de sair", async () => {

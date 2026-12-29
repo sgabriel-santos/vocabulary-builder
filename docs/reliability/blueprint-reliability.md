@@ -152,7 +152,7 @@ Agrupado por `kind`, `method` e `route`. No máximo um evento por grupo por minu
 |---|---|
 | Id interno da conta | E-mail, nome, IP |
 | Rota, método, status, tempo | Query string (a busca de termos e o `redirect` do login ficam nela), corpo, cookies, cabeçalhos |
-| Tipo do erro e pilha de chamadas | Valores de variáveis locais e parâmetros SQL |
+| Tipo do erro e pilha de chamadas; nome do arquivo do app que não carregou | Valores de variáveis locais e parâmetros SQL |
 | Campos de log permitidos: `event`, `level`, `request_id`, `method`, `path`, `status`, `duration_ms`, `server_ms`, `latency_ms`, `error_code`, `error_type`, `kind`, `outcome`, `reason`, `attempts`, `service`, `model` | Demais campos, inclusive `error_message`, `error`, `key` e `stack` |
 | Versão do app, navegador e sistema | Termos, frases, prompts, respostas da IA, gravações, tela |
 
@@ -283,6 +283,8 @@ Mockups aprovados em 2026-12-28, canvas "Mockups do Nexo", faixa "Conexão lenta
 - O erro fica em `_authenticated` e na raiz; por isso um erro de renderização de uma tela também mostra "O Nexo não respondeu".
 - Limite conhecido: se o próprio JavaScript de entrada não carregar, não há `vite:preloadError` e a tela estática fica, com o aviso de demora.
 - `/login` também usa a abertura como `pendingComponent`: aberto direto, ficava em branco até o arquivo da rota chegar (correção da revisão; na raiz não resolve).
+- Cada arquivo que não carrega vira o evento `chunk_failed` no Sentry, só com o nome do arquivo (`/assets/...`), que é gerado no build e não contém dado do usuário. O `TypeError` que o router levanta em seguida continua chegando, ao lado dele.
+- O CSS da fonte coreana (`fonts-ko`) é opcional: se falhar, é relatado, mas não recarrega a página.
 
 #### T-009 — Espera na revisão
 
@@ -296,6 +298,7 @@ Mockups aprovados em 2026-12-28, canvas "Mockups do Nexo", faixa "Conexão lenta
 - O aviso de 4 s vale para toda requisição da conferência, inclusive a dica e a troca para reconhecimento. Na múltipla escolha fica logo abaixo das opções, acima de "Trocar para reconhecimento"; nos demais, no lugar da mensagem de erro.
 - O botão da nota tocada deixa de ficar esmaecido na hora; o indicador, o nome "Salvando a nota <nota>" e o anúncio ao leitor de tela entram juntos, depois de 300 ms.
 - Ao trocar para reconhecimento depois de uma falha na conferência, a opção tocada antes deixa de contar como escolhida, para não aparecer como em conferência.
+- Se a conferência falhar, a opção tocada continua marcada, sem o indicador (R3); os botões voltam a funcionar.
 
 #### T-010 — Validação (operacional)
 
