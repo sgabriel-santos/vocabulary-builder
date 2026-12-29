@@ -13,6 +13,7 @@ import { renderWithRouter } from "@/test/render";
 import { server } from "@/test/server";
 
 import { REPROCESS_HINT } from "./labels";
+import { hasOpenAnswer } from "./open-answer";
 import { ReviewSession } from "./ReviewSession";
 import { CARD_ID, NO_AUDIO, recognitionCard, reviewCard, session, TERM_ID } from "./test-data";
 
@@ -143,6 +144,18 @@ describe("ReviewSession", () => {
     expect(screen.getByRole("button", { name: "Good · 4 d" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Easy · 9 d" })).toBeInTheDocument();
     expect(screen.queryByText(REPROCESS_HINT)).not.toBeInTheDocument();
+  });
+
+  it("com a resposta na tela, o app não pode recarregar sozinho", async () => {
+    serveSession(session(reviewCard()));
+    const { user, unmount } = await renderSession();
+    expect(hasOpenAnswer()).toBe(false);
+
+    await user.keyboard(" ");
+    expect(hasOpenAnswer()).toBe(true);
+
+    unmount();
+    expect(hasOpenAnswer()).toBe(false);
   });
 
   it("espaço revela o verso", async () => {

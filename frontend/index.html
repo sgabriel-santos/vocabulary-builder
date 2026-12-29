@@ -8,9 +8,129 @@
     <meta name="theme-color" content="#5B4BDB" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Nexo</title>
+    <!-- Tela de abertura, antes do JavaScript. O `OpeningScreen` usa as mesmas classes. -->
+    <style>
+      body {
+        margin: 0;
+      }
+      .opening {
+        box-sizing: border-box;
+        min-height: 100vh;
+        min-height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        background: #f7f7fb;
+        color: #22184f;
+        font-family: "IBM Plex Sans Variable", system-ui, sans-serif;
+      }
+      .opening svg {
+        width: 132px;
+        height: 132px;
+      }
+      .opening-name {
+        font-family: "Space Grotesk Variable", "IBM Plex Sans Variable", system-ui, sans-serif;
+        font-size: 44px;
+        font-weight: 700;
+        letter-spacing: -0.03em;
+        line-height: 1.1;
+      }
+      .opening-dots {
+        display: flex;
+        gap: 8px;
+        margin-top: 28px;
+      }
+      .opening-dots span {
+        width: 10px;
+        height: 10px;
+        border-radius: 99px;
+        background: #5b4bdb;
+        animation: opening-dot 1.2s ease-in-out infinite;
+      }
+      .opening-dots span:nth-child(2) {
+        opacity: 0.6;
+        animation-delay: 0.16s;
+      }
+      .opening-dots span:nth-child(3) {
+        opacity: 0.3;
+        animation-delay: 0.32s;
+      }
+      .opening-text {
+        margin: 20px 0 0;
+        min-height: 48px;
+        max-width: 260px;
+        font-size: 16px;
+        line-height: 1.5;
+        text-align: center;
+        text-wrap: balance;
+        color: #5e5a78;
+      }
+      .opening-late {
+        visibility: hidden;
+        animation: opening-late 0s 4s forwards;
+      }
+      @keyframes opening-dot {
+        0%,
+        80%,
+        100% {
+          opacity: 0.3;
+        }
+        40% {
+          opacity: 1;
+        }
+      }
+      @keyframes opening-late {
+        to {
+          visibility: visible;
+        }
+      }
+      @media (min-width: 1024px) {
+        .opening svg {
+          width: 168px;
+          height: 168px;
+        }
+        .opening-name {
+          font-size: 56px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .opening-dots span {
+          animation: none;
+        }
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="opening">
+        <svg viewBox="0 0 64 64" aria-hidden="true">
+          <path
+            d="M7 14a6 6 0 0 1 6-6h20a6 6 0 0 1 6 6v14a6 6 0 0 1-6 6H20l-7 6v-6.3A6 6 0 0 1 7 28z"
+            fill="#5B4BDB"
+          />
+          <path
+            d="M16.5 24.5V14.08H19.11V15.45H19.48Q19.74 14.9 20.43 14.41Q21.12 13.92 22.53 13.92Q23.75 13.92 24.66 14.47Q25.57 15.03 26.08 16.01Q26.58 16.98 26.58 18.28V24.5H23.94V18.49Q23.94 17.32 23.36 16.73Q22.78 16.14 21.71 16.14Q20.49 16.14 19.82 16.95Q19.15 17.76 19.15 19.21V24.5Z"
+            fill="#FFFFFF"
+          />
+          <path
+            d="M58 32a6 6 0 0 0-6-6H31a6 6 0 0 0-6 6v14a6 6 0 0 0 6 6h13l7 6v-6.3a6 6 0 0 0 7-5.7z"
+            fill="#FF7A59"
+            stroke="#F7F7FB"
+            stroke-width="2.5"
+          />
+          <path
+            d="M47.84 32.76V41.75H45.66V32.76ZM42.47 37.53H39.77V35.66H42.47V32.98H44.59V41.56H42.47ZM41.47 40.68Q39.2 41.21 36.11 41.21H34.9V33.79H37.05V39.32Q39.26 39.3 41.19 38.84ZM37.44 42.53H47.84V48.65H45.6V44.45H37.44Z"
+            fill="#FFFFFF"
+          />
+        </svg>
+        <span class="opening-name">nexo</span>
+        <div class="opening-dots" role="status" aria-label="Carregando">
+          <span></span><span></span><span></span>
+        </div>
+        <p class="opening-text opening-late">Está demorando mais que o normal. Ainda tentando…</p>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

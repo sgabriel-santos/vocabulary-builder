@@ -2,6 +2,7 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 
 import { meQueryOptions } from "@/api/client";
 import { Logo } from "@/components/brand/Logo";
+import { OpeningScreen } from "@/components/feedback/OpeningScreen";
 import { LoginForm } from "@/features/auth/LoginForm";
 import { isSafeRedirect } from "@/features/auth/safe-redirect";
 
@@ -25,6 +26,10 @@ export const Route = createFileRoute("/login")({
     }
   },
   component: LoginPage,
+  // Sem isto, abrir direto aqui fica em branco enquanto o arquivo da rota não chega.
+  pendingComponent: OpeningScreen,
+  pendingMs: 0,
+  pendingMinMs: 0,
 });
 
 function LoginPage() {

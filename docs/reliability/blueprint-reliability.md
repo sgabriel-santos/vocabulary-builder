@@ -276,6 +276,14 @@ Mockups aprovados em 2026-12-28, canvas "Mockups do Nexo", faixa "Conexão lenta
 - **Aceite:** R2, R4, R5; igual aos quadros em 360 px e no desktop.
 - **Testes:** 401 leva ao login; 500, timeout e falha de rede mostram "O Nexo não respondeu" sem trocar a URL; sem internet mostra a tela própria e o evento `online` abre o app; aviso aos 4 s; "Tentar de novo" funciona; `preloadError` recarrega uma vez só e não recarrega nos dois casos protegidos; os testes de `route-errors.test.tsx` continuam valendo.
 
+**Notas da implementação (sessão 5):**
+
+- O aviso de 4 s também existe na tela estática do `index.html` (só CSS), para o caso de o JavaScript demorar. Na primeira tela, o tempo conta desde a navegação.
+- O tratamento do `vite:preloadError` sempre cancela o evento: sem isso, o `lazyRouteComponent` do TanStack Router recarrega por conta própria e ignora os dois casos protegidos. Depois de uma falha assim, "Tentar de novo" recarrega a página.
+- O erro fica em `_authenticated` e na raiz; por isso um erro de renderização de uma tela também mostra "O Nexo não respondeu".
+- Limite conhecido: se o próprio JavaScript de entrada não carregar, não há `vite:preloadError` e a tela estática fica, com o aviso de demora.
+- `/login` também usa a abertura como `pendingComponent`: aberto direto, ficava em branco até o arquivo da rota chegar (correção da revisão; na raiz não resolve).
+
 #### T-009 — Espera na revisão
 
 - **O que:** §3.5, revisão.
