@@ -15,6 +15,7 @@ import {
   UNDO_ERROR_MESSAGE,
   UNDO_UNAVAILABLE_MESSAGE,
 } from "./labels";
+import { setOpenAnswer } from "./open-answer";
 import { useExerciseActions } from "./exercises/useExerciseActions";
 import {
   type ExerciseReveal,
@@ -119,6 +120,12 @@ export function useReviewSession(extend: boolean, sounds?: ReviewSounds) {
   const current = state !== null && state.key === cardKey ? state : null;
   const answered = current?.answered ?? false;
   const switched = current?.switched ?? false;
+  useEffect(() => {
+    setOpenAnswer(answered);
+    return () => {
+      setOpenAnswer(false);
+    };
+  }, [answered]);
   const exercise = card?.exercise;
 
   let recognition: RecognitionCard | null = null;
@@ -205,6 +212,8 @@ export function useReviewSession(extend: boolean, sounds?: ReviewSounds) {
   function switchToRecognition() {
     const t = target();
     if (!t || busy || answered) return;
+    // Depois de uma falha, a opção tocada antes não pode aparecer como em conferência.
+    update({ chosenIndex: null });
     actions.reveal(t, { kind: "switch" }, (data) => {
       update({ switched: true, reveal: data, chosenIndex: null });
     });
@@ -313,6 +322,8 @@ export function useReviewSession(extend: boolean, sounds?: ReviewSounds) {
     submitGap,
     submit,
     submitting: busy,
+    checking: actions.pending,
+    savingRating: grade.isPending ? grade.variables.body.rating : null,
     saveFailed: cardKey !== null && failedKey === cardKey && !grade.isPending,
     canUndo: lastReviewId !== null,
     undo,

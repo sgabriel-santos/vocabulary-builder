@@ -44,6 +44,7 @@ import {
 } from "./labels";
 import { ReviewEmptyState } from "./ReviewEmptyState";
 import { SessionSummary } from "./SessionSummary";
+import { SlowNotice } from "./SlowNotice";
 import { useReviewHotkeys } from "./useReviewHotkeys";
 import type { ReviewCard } from "./session-query";
 import { cn } from "@/lib/utils";
@@ -88,6 +89,8 @@ export function ReviewSession({ extend }: { extend: boolean }) {
     gapParts,
     submit,
     submitting,
+    checking,
+    savingRating,
     saveFailed,
     canUndo,
     undo,
@@ -261,6 +264,7 @@ export function ReviewSession({ extend }: { extend: boolean }) {
             correctIndex={exerciseReveal?.correct_index ?? null}
             translation={exerciseReveal?.back.sentence_translation ?? null}
             disabled={submitting}
+            checking={checking}
             onChoose={choose}
             onSwitch={switchToRecognition}
           />
@@ -368,6 +372,10 @@ export function ReviewSession({ extend }: { extend: boolean }) {
         )}
       >
         {content()}
+        {/* Na múltipla escolha, o aviso fica junto das opções. */}
+        {checking && (recognition !== null || exercise?.type !== "multiple_choice") && (
+          <SlowNotice />
+        )}
         {errorMessage}
       </section>
       {answered ? (
@@ -375,6 +383,7 @@ export function ReviewSession({ extend }: { extend: boolean }) {
           intervals={card.intervals}
           disabled={submitting}
           suggested={suggested}
+          saving={savingRating}
           onGrade={submit}
         />
       ) : (

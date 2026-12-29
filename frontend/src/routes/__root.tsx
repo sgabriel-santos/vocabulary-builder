@@ -1,6 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { createRootRouteWithContext, Outlet, useLocation } from "@tanstack/react-router";
 
+import { OpeningError } from "@/components/feedback/OpeningScreen";
 import { PwaUpdatePrompt } from "@/components/PwaUpdatePrompt";
 import { Toaster } from "@/components/ui/sonner";
 import { useIsDesktop } from "@/lib/useIsDesktop";
@@ -11,6 +12,8 @@ export interface RouterContext {
 
 export const Route = createRootRouteWithContext<RouterContext>()({
   component: RootLayout,
+  errorComponent: OpeningError,
+  codeSplitGroupings: [["component"]],
 });
 
 function RootLayout() {

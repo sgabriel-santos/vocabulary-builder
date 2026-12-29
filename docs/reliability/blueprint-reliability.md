@@ -152,7 +152,7 @@ Agrupado por `kind`, `method` e `route`. No máximo um evento por grupo por minu
 |---|---|
 | Id interno da conta | E-mail, nome, IP |
 | Rota, método, status, tempo | Query string (a busca de termos e o `redirect` do login ficam nela), corpo, cookies, cabeçalhos |
-| Tipo do erro e pilha de chamadas | Valores de variáveis locais e parâmetros SQL |
+| Tipo do erro e pilha de chamadas; nome do arquivo do app que não carregou | Valores de variáveis locais e parâmetros SQL |
 | Campos de log permitidos: `event`, `level`, `request_id`, `method`, `path`, `status`, `duration_ms`, `server_ms`, `latency_ms`, `error_code`, `error_type`, `kind`, `outcome`, `reason`, `attempts`, `service`, `model` | Demais campos, inclusive `error_message`, `error`, `key` e `stack` |
 | Versão do app, navegador e sistema | Termos, frases, prompts, respostas da IA, gravações, tela |
 
@@ -276,12 +276,29 @@ Mockups aprovados em 2026-12-28, canvas "Mockups do Nexo", faixa "Conexão lenta
 - **Aceite:** R2, R4, R5; igual aos quadros em 360 px e no desktop.
 - **Testes:** 401 leva ao login; 500, timeout e falha de rede mostram "O Nexo não respondeu" sem trocar a URL; sem internet mostra a tela própria e o evento `online` abre o app; aviso aos 4 s; "Tentar de novo" funciona; `preloadError` recarrega uma vez só e não recarrega nos dois casos protegidos; os testes de `route-errors.test.tsx` continuam valendo.
 
+**Notas da implementação (sessão 5):**
+
+- O aviso de 4 s também existe na tela estática do `index.html` (só CSS), para o caso de o JavaScript demorar. Na primeira tela, o tempo conta desde a navegação.
+- O tratamento do `vite:preloadError` sempre cancela o evento: sem isso, o `lazyRouteComponent` do TanStack Router recarrega por conta própria e ignora os dois casos protegidos. Depois de uma falha assim, "Tentar de novo" recarrega a página.
+- O erro fica em `_authenticated` e na raiz; por isso um erro de renderização de uma tela também mostra "O Nexo não respondeu".
+- Limite conhecido: se o próprio JavaScript de entrada não carregar, não há `vite:preloadError` e a tela estática fica, com o aviso de demora.
+- `/login` também usa a abertura como `pendingComponent`: aberto direto, ficava em branco até o arquivo da rota chegar (correção da revisão; na raiz não resolve).
+- Cada arquivo que não carrega vira o evento `chunk_failed` no Sentry, só com o nome do arquivo (`/assets/...`), que é gerado no build e não contém dado do usuário. O `TypeError` que o router levanta em seguida continua chegando, ao lado dele.
+- O CSS da fonte coreana (`fonts-ko`) é opcional: se falhar, é relatado, mas não recarrega a página.
+
 #### T-009 — Espera na revisão
 
 - **O que:** §3.5, revisão.
 - **Dependências:** T-003, mockups. **Complexidade:** Média.
 - **Aceite:** R3, R4; igual aos quadros.
 - **Testes:** a opção tocada fica marcada na hora; indicador só depois de 300 ms; aviso aos 4 s e removido ao responder; indicador só no botão da nota tocada, também pelo teclado; leitor de tela recebe "Salvando a nota"; os sons e as animações atuais não mudam.
+
+**Notas da implementação (sessão 6):**
+
+- O aviso de 4 s vale para toda requisição da conferência, inclusive a dica e a troca para reconhecimento. Na múltipla escolha fica logo abaixo das opções, acima de "Trocar para reconhecimento"; nos demais, no lugar da mensagem de erro.
+- O botão da nota tocada deixa de ficar esmaecido na hora; o indicador, o nome "Salvando a nota <nota>" e o anúncio ao leitor de tela entram juntos, depois de 300 ms.
+- Ao trocar para reconhecimento depois de uma falha na conferência, a opção tocada antes deixa de contar como escolhida, para não aparecer como em conferência.
+- Se a conferência falhar, a opção tocada continua marcada, sem o indicador (R3); os botões voltam a funcionar.
 
 #### T-010 — Validação (operacional)
 

@@ -13,11 +13,14 @@ export function BalloonArt({
   icon: Icon,
   badge: Badge,
   tone = "default",
+  outline = "stroke-card",
   className,
 }: {
   icon: LucideIcon;
   badge: LucideIcon;
   tone?: keyof typeof TONES;
+  /** Cor do fundo em que o desenho está: separa os balões sem aparecer em volta. */
+  outline?: "stroke-card" | "stroke-background";
   className?: string;
 }) {
   const { back, icon, front } = TONES[tone];
@@ -34,7 +37,7 @@ export function BalloonArt({
       <Icon x={14} y={12} width={18} height={18} strokeWidth={2.4} className={icon} />
       <path
         d="M58 32a6 6 0 0 0-6-6H31a6 6 0 0 0-6 6v14a6 6 0 0 0 6 6h13l7 6v-6.3a6 6 0 0 0 7-5.7z"
-        className={cn("stroke-card", front)}
+        className={cn(outline, front)}
         strokeWidth={2.5}
       />
       <Badge x={32.5} y={30} width={18} height={18} strokeWidth={3} className="text-card" />
