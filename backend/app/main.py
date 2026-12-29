@@ -18,7 +18,7 @@ from app.core.rate_limit import InMemoryRateLimiter
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # Conexões só nascem aqui: importar o módulo ou chamar create_app() não toca no banco.
-    engine = build_engine(app.state.settings)
+    engine = build_engine(app.state.settings, request_limits=True)
     app.state.engine = engine
     app.state.sessionmaker = build_sessionmaker(engine)
     try:
