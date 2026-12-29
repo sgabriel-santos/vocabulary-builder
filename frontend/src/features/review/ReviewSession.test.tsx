@@ -1,8 +1,10 @@
+import type { QueryClient } from "@tanstack/react-query";
 import { cleanup, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 import type { MockInstance } from "vitest";
 
+import { queryClient } from "@/api/query-client";
 import type { components } from "@/api/schema";
 import { audioPlayer } from "@/features/audio/audio-player";
 import { resetPrefetchedAudio } from "@/features/audio/prefetch";
@@ -82,8 +84,11 @@ function captureSuspend() {
 // O termo também aparece marcado na frase.
 const findTerm = (text: string) => screen.findByText(text, { ignore: "mark, script, style" });
 
-async function renderSession() {
-  const result = await renderWithRouter(<ReviewSession extend={false} />, { path: "/review" });
+async function renderSession(client?: QueryClient) {
+  const result = await renderWithRouter(<ReviewSession extend={false} />, {
+    path: "/review",
+    queryClient: client,
+  });
   await findTerm("give up");
   return { ...result, user: userEvent.setup() };
 }
@@ -223,6 +228,46 @@ describe("ReviewSession", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("to stop doing something")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Good · 4 d" })).toBeEnabled();
+  });
+
+  it("tempo limite na nota: não repete, mantém o verso e o novo toque recarrega", async () => {
+    const calls = serveSession(session(reviewCard()), session(NEXT));
+    let attempts = 0;
+    server.use(
+      http.post("/api/v1/cards/{card_id}/reviews", async ({ response }) => {
+        attempts += 1;
+        if (attempts === 1) await new Promise<never>(() => undefined);
+        // A primeira nota foi gravada apesar do tempo limite.
+        return response.untyped(
+          HttpResponse.json({ detail: { code: "card_stale" } }, { status: 409 }),
+        );
+      }),
+    );
+    // Com as opções do app, para valer o padrão de não repetir escritas.
+    queryClient.clear();
+    const { user } = await renderSession(queryClient);
+    const timeout = AbortSignal.timeout.bind(AbortSignal);
+    vi.spyOn(AbortSignal, "timeout").mockImplementation(() => timeout(200));
+
+    await user.keyboard(" ");
+    await user.keyboard("3");
+
+    expect(
+      await screen.findByText("Não foi possível salvar a nota. Tente novamente."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("to stop doing something")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Good · 4 d" })).toBeEnabled();
+    expect(attempts).toBe(1);
+
+    await user.keyboard("3");
+
+    expect(
+      await screen.findByText("Este cartão já foi revisado em outra tela. Atualizando…"),
+    ).toBeInTheDocument();
+    expect(await findTerm("bank")).toBeInTheDocument();
+    expect(calls()).toBe(2);
+    vi.restoreAllMocks();
+    queryClient.clear();
   });
 
   it.each([

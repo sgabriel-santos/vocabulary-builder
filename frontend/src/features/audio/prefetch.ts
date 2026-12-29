@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from "@/api/request-timeout";
 import type { components } from "@/api/schema";
 
 import { audioUrl } from "./audio-url";
@@ -16,10 +17,12 @@ export function prefetchAudio(refs: readonly (AudioRef | null | undefined)[]): v
     const url = audioUrl(ref.clip_id);
     if (warmed.has(url)) continue;
     warmed.add(url);
-    fetch(url, { credentials: "same-origin" })
+    const request = new Request(new URL(url, window.location.origin), {
+      credentials: "same-origin",
+    });
+    fetchWithTimeout(request)
       .then((response) => {
         if (!response.ok) throw new Error(String(response.status));
-        return response.arrayBuffer();
       })
       .catch(() => {
         warmed.delete(url);

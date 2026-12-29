@@ -68,6 +68,11 @@ function captureGrade() {
 const ok = (overrides: Partial<components["schemas"]["ExerciseRevealResponse"]>) => () =>
   HttpResponse.json(revealResponse(overrides));
 
+function shortenTimeouts() {
+  const timeout = AbortSignal.timeout.bind(AbortSignal);
+  vi.spyOn(AbortSignal, "timeout").mockImplementation(() => timeout(200));
+}
+
 async function render(findText: string | RegExp = "give up") {
   const result = await renderWithRouter(<ReviewSession extend={false} />, { path: "/review" });
   await screen.findByText(findText, { ignore: "mark, script, style" });
@@ -292,6 +297,43 @@ describe("múltipla escolha", () => {
     fail = false;
     await user.click(screen.getByRole("button", { name: "desistir" }));
     expect(await screen.findByText("to stop doing something")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["tempo limite", () => new Promise<never>(() => undefined)],
+    ["502", () => Promise.resolve(HttpResponse.json({}, { status: 502 }))],
+  ])("reveal repete uma vez depois de %s", async (_, firstReply) => {
+    serveSession(session(multipleChoiceCard()));
+    let attempts = 0;
+    server.use(
+      http.post("/api/v1/cards/{card_id}/exercise/reveal", async ({ response }) => {
+        attempts += 1;
+        if (attempts === 1) return response.untyped(await firstReply());
+        return response.untyped(
+          HttpResponse.json(revealResponse({ correct_index: 0, suggested_rating: "good" })),
+        );
+      }),
+    );
+    const { user } = await render();
+    shortenTimeouts();
+
+    await user.click(screen.getByRole("button", { name: "desistir" }));
+
+    expect(await screen.findByText("to stop doing something")).toBeInTheDocument();
+    expect(attempts).toBe(2);
+  });
+
+  it("reveal não repete depois de um 4xx", async () => {
+    serveSession(session(multipleChoiceCard()));
+    const reveals = captureReveal(() => HttpResponse.json({}, { status: 422 }));
+    const { user } = await render();
+
+    await user.click(screen.getByRole("button", { name: "desistir" }));
+
+    expect(
+      await screen.findByText("Não foi possível conferir a resposta. Tente de novo."),
+    ).toBeInTheDocument();
+    expect(reveals).toHaveLength(1);
   });
 });
 
