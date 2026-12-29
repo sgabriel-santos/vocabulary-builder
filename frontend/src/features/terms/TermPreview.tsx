@@ -5,6 +5,7 @@ import type { components } from "@/api/schema";
 import { ErrorState } from "@/components/feedback/ErrorState";
 import { DetailSkeleton } from "@/components/feedback/skeletons";
 import { buttonVariants } from "@/components/ui/button";
+import type { AiBlock } from "@/features/ai-usage/limit-messages";
 import { AudioButton } from "@/features/audio/AudioButton";
 import { FREQUENCY_LABELS, REGISTER_LABELS, TERM_TYPE_LABELS } from "@/features/enrichment/labels";
 import { isProcessing, POLL_INTERVAL_MS } from "@/features/enrichment/polling";
@@ -13,6 +14,7 @@ import { MASTERY_LABELS, SUSPENDED_LABEL } from "@/features/review/labels";
 import { StrengthBars } from "@/features/review/StrengthBars";
 
 import { MarkedTerm } from "./MarkedTerm";
+import { readyText } from "./secondary-text";
 
 type Detail = components["schemas"]["TermDetailResponse"];
 
@@ -22,20 +24,21 @@ function reviewText({ suspended, due_in_days }: NonNullable<Detail["review"]>): 
   return due_in_days < 0 ? ` · ${due}` : ` · próxima ${due}`;
 }
 
-const STATUS_TEXT: Partial<Record<Detail["status"], string>> = {
-  pending: "Na fila. Fica pronto em instantes.",
-  enriching: "Preparando… Fica pronto em instantes.",
-  failed: "Não foi possível preparar.",
-  unrecognized: "Não reconhecido. Confira a grafia.",
-};
+function statusText(status: Detail["status"], block: AiBlock | null | undefined): string | null {
+  if (status === "pending") return `Na fila. ${readyText(block)}.`;
+  if (status === "enriching") return `Preparando… ${readyText(null)}.`;
+  if (status === "failed") return "Não foi possível preparar.";
+  if (status === "unrecognized") return "Não reconhecido. Confira a grafia.";
+  return null;
+}
 
-function PreviewBody({ term }: { term: Detail }) {
+function PreviewBody({ term, block }: { term: Detail; block: AiBlock | null | undefined }) {
   const payload = term.enrichment?.payload;
   const [sense] = payload?.senses ?? [];
   const example =
     term.occurrences.find((occurrence) => occurrence.context_sentence)?.context_sentence ??
     term.sentences[0]?.text;
-  const status = STATUS_TEXT[term.status];
+  const status = statusText(term.status, block);
 
   return (
     <>
@@ -98,7 +101,13 @@ function PreviewBody({ term }: { term: Detail }) {
 }
 
 /** Painel lateral do desktop largo: o mesmo dado do detalhe, resumido. */
-export function TermPreview({ termId }: { termId: string }) {
+export function TermPreview({
+  termId,
+  block,
+}: {
+  termId: string;
+  block?: AiBlock | null | undefined;
+}) {
   const query = $api.useQuery(
     "get",
     "/api/v1/terms/{term_id}",
@@ -123,7 +132,7 @@ export function TermPreview({ termId }: { termId: string }) {
           }}
         />
       )}
-      {query.data && <PreviewBody term={query.data} />}
+      {query.data && <PreviewBody term={query.data} block={block} />}
       <Link
         to="/terms/$termId"
         params={{ termId }}

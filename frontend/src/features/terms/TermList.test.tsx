@@ -266,6 +266,22 @@ describe("TermList", () => {
     expect(screen.queryByText(/limite diário/)).not.toBeInTheDocument();
   });
 
+  it.each([
+    ["daily_limit", "Fica pronto a partir de amanhã"],
+    ["paused", "Fica pronto quando a IA voltar"],
+  ] as const)("bloqueio %s: só o termo na fila muda de texto", async (aiBlock, text) => {
+    const terms = [item(1, { status: "pending" }), item(2, { status: "enriching" })];
+    serveTerms(terms, { aiBlock });
+    const { unmount } = await renderList();
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    expect(screen.getByText("Fica pronto em instantes")).toBeInTheDocument();
+    unmount();
+
+    mockDesktop();
+    await renderList();
+    expect(await screen.findByRole("cell", { name: text })).toBeInTheDocument();
+  });
+
   it("IA em pausa: avisa sem o botão", async () => {
     serveTerms([item(1, { status: "pending" })], { aiBlock: "paused" });
     await renderList();

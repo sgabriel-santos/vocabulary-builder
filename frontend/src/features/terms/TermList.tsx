@@ -275,6 +275,7 @@ export function TermList({
     }
     return isDesktop ? (
       <TermTable
+        block={block}
         items={items}
         selected={isWide ? current : undefined}
         linkTo={(id) =>
@@ -290,7 +291,7 @@ export function TermList({
         }
       />
     ) : (
-      <TermRows items={items} />
+      <TermRows items={items} block={block} />
     );
   }
 
@@ -415,7 +416,7 @@ export function TermList({
   return (
     <div className="flex min-h-dvh items-stretch">
       <div className="min-w-0 flex-1 px-7 py-6">{content}</div>
-      {current && <TermPreview key={current} termId={current} />}
+      {current && <TermPreview key={current} termId={current} block={block} />}
     </div>
   );
 }

@@ -96,6 +96,19 @@ describe("TermPreview", () => {
     expect(screen.getByText(message)).toBeInTheDocument();
   });
 
+  it.each([
+    ["daily_limit", "Na fila. Fica pronto a partir de amanhã."],
+    ["paused", "Na fila. Fica pronto quando a IA voltar."],
+  ] as const)(
+    "na fila com o bloqueio %s, não promete o termo em instantes",
+    async (block, text) => {
+      serveDetail({ status: "pending" });
+      await renderWithRouter(<TermPreview termId={TERM_ID} block={block} />);
+
+      expect(await screen.findByText(text)).toBeInTheDocument();
+    },
+  );
+
   describe("atualização automática", () => {
     beforeEach(() => {
       vi.useFakeTimers({ shouldAdvanceTime: true });

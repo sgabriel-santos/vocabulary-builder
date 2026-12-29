@@ -21,6 +21,6 @@ export function toastRequestError(error: unknown): void {
   toast.warning(LIMIT_TITLES[block], {
     description: LIMIT_DESCRIPTIONS.retry[block],
     style: WARNING_STYLE,
-    classNames: { icon: "text-warning-text", description: "!text-foreground" },
+    classNames: { icon: "text-warning-text", title: "!font-bold", description: "!text-foreground" },
   });
 }
