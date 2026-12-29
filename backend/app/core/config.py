@@ -34,6 +34,10 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     log_format: Literal["console", "json"] = "console"
 
+    # Monitoramento (ADR 0025). Sem DSN, nada é enviado.
+    sentry_dsn: str | None = None
+    sentry_release: str | None = None
+
     postgres_host: str = "localhost"
     postgres_port: int = 5432
     postgres_db: str = "vocab"
@@ -89,6 +93,8 @@ class Settings(BaseSettings):
     exercise_tier3_days: int = 14
 
     @field_validator(
+        "sentry_dsn",
+        "sentry_release",
         "gemini_api_key",
         "llm_thinking_level",
         "gcp_tts_credentials_file",

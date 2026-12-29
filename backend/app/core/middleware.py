@@ -9,22 +9,23 @@ from collections.abc import Awaitable, Callable
 
 import structlog
 from fastapi import FastAPI, Request, Response
-from starlette.routing import Match
+
+from app.core.monitoring import UNMATCHED_PATH, report_server_error
 
 REQUEST_ID_HEADER = "X-Request-ID"
 
 logger = structlog.get_logger("app.http")
 
 
-def _route_path(request: Request) -> str:
-    """Template da rota (ex.: /api/v1/items/{id}) para não explodir a cardinalidade dos logs."""
-    for route in request.app.router.routes:
-        match, _ = route.matches(request.scope)
-        if match == Match.FULL:
-            path = getattr(route, "path", None)
-            if isinstance(path, str):
-                return path
-    return request.url.path
+def _route_path(request: Request) -> str | None:
+    """Template da rota (ex.: /api/v1/items/{id}) para não explodir a cardinalidade dos logs.
+
+    Só depois do roteamento, que grava a rota no scope.
+    """
+    # Em rota de router incluído, `route.path` não tem o prefixo; o contexto do FastAPI tem.
+    context = request.scope.get("fastapi", {}).get("effective_route_context")
+    path = getattr(context or request.scope.get("route"), "path", None)
+    return path if isinstance(path, str) else None
 
 
 def add_request_context_middleware(app: FastAPI) -> None:
@@ -40,12 +41,16 @@ def add_request_context_middleware(app: FastAPI) -> None:
             response = await call_next(request)
             status = response.status_code
             response.headers[REQUEST_ID_HEADER] = request_id
+            if status >= 500:
+                report_server_error(request.method, _route_path(request) or UNMATCHED_PATH, status)
             return response
         finally:
+            route = _route_path(request)
             logger.info(
                 "http_request",
                 method=request.method,
-                path=_route_path(request),
+                path=route or request.url.path,
+                unmatched=route is None,
                 status=status,
                 duration_ms=round((time.perf_counter() - start) * 1000, 1),
             )

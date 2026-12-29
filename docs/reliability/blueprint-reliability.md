@@ -231,6 +231,11 @@ Mockups aprovados em 2026-12-28, canvas "Mockups do Nexo", faixa "Conexão lenta
 - **Complexidade:** Alta, pela privacidade.
 - **Aceite:** R7; sem DSN, o SDK não é iniciado; `worker` e `api` distinguíveis no painel.
 - **Testes:** os da §3.4, cobrindo erro em rota, erro do SQLAlchemy, `ValidationError`, `logger.exception`, log com campo fora da lista e chamada ao Gemini simulada; `/health` sem medição; a falha do envio não derruba a requisição.
+- **Notas de implementação (2026-12-28):**
+  - A mensagem é retirada de **todas** as exceções, não só das do Pydantic e do SQLAlchemy (§3.4): qualquer uma pode repetir o que o usuário enviou, e a R7 manda não enviar na dúvida. Vão o tipo e a pilha.
+  - As integrações são listadas uma a uma (`default_integrations` e `auto_enabling_integrations` desligados), e evento, log e span são reconstruídos a partir de listas do que é permitido.
+  - Uma resposta 5xx sem exceção não tratada (ex.: avaliação indisponível) vira o evento `server_error_response`, enviado pelo middleware de acesso.
+  - O log de acesso do `/api/v1/health` também não é enviado, para não gastar a cota com o healthcheck.
 
 #### T-005 — Sentry no app
 

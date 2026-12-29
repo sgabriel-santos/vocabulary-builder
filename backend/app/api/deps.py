@@ -29,6 +29,7 @@ from app.core.container import (
     get_session_factory,
     get_settings_dep,
 )
+from app.core.monitoring import set_monitoring_user
 from app.core.rate_limit import InMemoryRateLimiter
 from app.domain.audio import AudioConfig
 from app.domain.exercises import ExerciseConfig
@@ -112,6 +113,7 @@ async def current_user(
         )
     if user is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not authenticated")
+    set_monitoring_user(user.id)
     return user
 
 
