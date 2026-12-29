@@ -1,8 +1,9 @@
-import { Undo2Icon } from "lucide-react";
+import { RefreshCw, Undo2Icon } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
 import { $api } from "@/api/client";
+import { ConnectionNotice } from "@/components/feedback/ConnectionNotice";
 import { ErrorState } from "@/components/feedback/ErrorState";
 import { CardSkeleton } from "@/components/feedback/skeletons";
 import { NavFrame } from "@/components/layout/NavFrame";
@@ -36,11 +37,12 @@ import { ListeningFront } from "./exercises/ListeningFront";
 import { MultipleChoiceFront } from "./exercises/MultipleChoiceFront";
 import { Kbd } from "./Kbd";
 import {
+  CARD_KEPT,
+  CHOICE_KEPT,
   GRADE_HELP_TITLE,
-  HINT_ERROR_MESSAGE,
+  RETRY,
+  retryText,
   REVEAL_ANSWER,
-  REVEAL_ERROR_MESSAGE,
-  SAVE_ERROR_MESSAGE,
 } from "./labels";
 import { ReviewEmptyState } from "./ReviewEmptyState";
 import { SessionSummary } from "./SessionSummary";
@@ -79,7 +81,8 @@ export function ReviewSession({ extend }: { extend: boolean }) {
     recognition,
     exerciseReveal,
     chosenIndex,
-    failedAction,
+    actionFailure,
+    retry,
     reveal,
     choose,
     switchToRecognition,
@@ -91,7 +94,7 @@ export function ReviewSession({ extend }: { extend: boolean }) {
     submitting,
     checking,
     savingRating,
-    saveFailed,
+    saveFailure,
     canUndo,
     undo,
     suspend,
@@ -220,16 +223,6 @@ export function ReviewSession({ extend }: { extend: boolean }) {
     );
   }
 
-  const errorMessage = (saveFailed || failedAction) && (
-    <p role="alert" className="text-danger-text text-sm">
-      {saveFailed
-        ? SAVE_ERROR_MESSAGE
-        : failedAction === "hint"
-          ? HINT_ERROR_MESSAGE
-          : REVEAL_ERROR_MESSAGE}
-    </p>
-  );
-
   function content() {
     if (!card || !exercise) return null;
     if (recognition) {
@@ -316,6 +309,7 @@ export function ReviewSession({ extend }: { extend: boolean }) {
           language={languages.data?.active}
           hints={hints}
           disabled={submitting}
+          failure={actionFailure}
           onHint={requestHint}
           onSubmit={submitGap}
           onSwitch={switchToRecognition}
@@ -376,7 +370,6 @@ export function ReviewSession({ extend }: { extend: boolean }) {
         {checking && (recognition !== null || exercise?.type !== "multiple_choice") && (
           <SlowNotice />
         )}
-        {errorMessage}
       </section>
       {answered ? (
         <GradeButtons
@@ -384,21 +377,43 @@ export function ReviewSession({ extend }: { extend: boolean }) {
           disabled={submitting}
           suggested={suggested}
           saving={savingRating}
+          failure={saveFailure}
           onGrade={submit}
         />
       ) : (
         !gapFront && (
-          <ActionBand>
-            {canSpaceReveal && (
-              <Button
-                size="lg"
-                className="w-full self-center"
-                disabled={submitting}
-                onClick={reveal}
-              >
-                {REVEAL_ANSWER}
-                <Kbd>Espaço</Kbd>
+          <ActionBand
+            beside
+            className={actionFailure ? "h-13" : undefined}
+            notice={
+              actionFailure && (
+                <ConnectionNotice
+                  offline={actionFailure.offline}
+                  text={retryText(
+                    actionFailure.offline,
+                    actionFailure.action.kind === "choice" ? CHOICE_KEPT : CARD_KEPT,
+                  )}
+                />
+              )
+            }
+          >
+            {actionFailure ? (
+              <Button size="lg" className="w-full lg:h-full" disabled={submitting} onClick={retry}>
+                <RefreshCw aria-hidden="true" />
+                {RETRY}
               </Button>
+            ) : (
+              canSpaceReveal && (
+                <Button
+                  size="lg"
+                  className="w-full self-center"
+                  disabled={submitting}
+                  onClick={reveal}
+                >
+                  {REVEAL_ANSWER}
+                  <Kbd>Espaço</Kbd>
+                </Button>
+              )
             )}
           </ActionBand>
         )

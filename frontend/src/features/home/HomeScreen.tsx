@@ -1,11 +1,11 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, type LinkProps } from "@tanstack/react-router";
-import { CheckIcon, ChevronRightIcon, type LucideIcon, UploadIcon } from "lucide-react";
+import { CheckIcon, ChevronRightIcon, type LucideIcon, RefreshCw, UploadIcon } from "lucide-react";
 import { useEffect } from "react";
 
 import { $api } from "@/api/client";
 import type { components } from "@/api/schema";
-import { Notice } from "@/components/feedback/Notice";
+import { ConnectionNotice } from "@/components/feedback/ConnectionNotice";
 import { CardSkeleton } from "@/components/feedback/skeletons";
 import { PencilIcon } from "@/components/icons";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -17,6 +17,7 @@ import { ContinueButton } from "@/features/review/ContinueButton";
 import { cards, tomorrowCards } from "@/features/review/forecast";
 import { reviewSessionQueryOptions, SESSION_KEY } from "@/features/review/session-query";
 import { useIsDesktop } from "@/lib/useIsDesktop";
+import { cn } from "@/lib/utils";
 
 import { FirstSteps } from "./FirstSteps";
 import { VocabularyCounts } from "./VocabularyCounts";
@@ -25,17 +26,33 @@ type Summary = components["schemas"]["SessionSummarySchema"];
 
 const POLL_MS = 3000;
 
-function BlockError({ what, onRetry }: { what: string; onRetry: () => void }) {
+/** Um aviso só para as consultas que falharam. */
+function LoadFailure({ onRetry, className }: { onRetry: () => void; className?: string }) {
+  const offline = !navigator.onLine;
   return (
-    <Notice
-      tone="danger"
-      title={`Não foi possível carregar ${what}.`}
-      action={
-        <Button variant="outline" size="sm" onClick={onRetry}>
-          Tentar de novo
-        </Button>
-      }
-    />
+    <section
+      className={cn(
+        "bg-card flex min-w-0 flex-col gap-3 rounded-xl border p-4 lg:justify-between lg:gap-5 lg:px-6 lg:py-5.5",
+        className,
+      )}
+    >
+      <ConnectionNotice
+        offline={offline}
+        text={`Parte das informações não carregou. ${
+          offline
+            ? "Quando a conexão voltar, elas aparecem sozinhas."
+            : "Espere alguns segundos e tente de novo."
+        }`}
+      />
+      <Button
+        variant="outline"
+        className="text-primary-strong font-heading gap-2 border-2 text-[0.9375rem]"
+        onClick={onRetry}
+      >
+        <RefreshCw aria-hidden="true" className="size-4.5" strokeWidth={2.4} />
+        Tentar de novo
+      </Button>
+    </section>
   );
 }
 
@@ -120,7 +137,7 @@ function Goal({ summary }: { summary: Summary }) {
   );
 }
 
-/** Início (RF-006, RF-007): três consultas independentes, cada bloco com o próprio erro. */
+/** Início (RF-006, RF-007): três consultas independentes e um aviso só para as que falharem. */
 export function HomeScreen() {
   const isDesktop = useIsDesktop();
   const queryClient = useQueryClient();
@@ -156,18 +173,22 @@ export function HomeScreen() {
     }
   }, [total, processing, queryClient]);
 
+  // `isLoadingError`: com dados de antes na tela, a falha ao atualizar não aparece.
+  const failed = [progress, counts, session].filter((query) => query.isLoadingError);
+  const failure = (className?: string) => (
+    <LoadFailure
+      className={className}
+      onRetry={() => {
+        for (const query of failed) void query.refetch();
+      }}
+    />
+  );
+
   let streak;
   if (progress.data) {
     streak = <StreakCard progress={progress.data} />;
-  } else if (progress.isError) {
-    streak = (
-      <BlockError
-        what="seu progresso"
-        onRetry={() => {
-          void progress.refetch();
-        }}
-      />
-    );
+  } else if (progress.isLoadingError) {
+    streak = failure(session.isLoadingError ? "lg:col-span-2" : undefined);
   } else {
     streak = <CardSkeleton />;
   }
@@ -177,18 +198,11 @@ export function HomeScreen() {
   const loading = session.isPending || counts.isPending;
 
   let goal = null;
-  if (loading) {
+  if (session.isLoadingError) {
+    if (!progress.isLoadingError) goal = failure();
+  } else if (loading) {
     goal = <CardSkeleton />;
-  } else if (!summary) {
-    goal = (
-      <BlockError
-        what="a revisão"
-        onRetry={() => {
-          void session.refetch();
-        }}
-      />
-    );
-  } else if (summary.has_any_card) {
+  } else if (summary?.has_any_card) {
     goal = <Goal summary={summary} />;
   } else if (counts.data) {
     goal = (
@@ -238,14 +252,7 @@ export function HomeScreen() {
           {counts.data ? (
             <VocabularyCounts counts={counts.data} />
           ) : (
-            counts.isError && (
-              <BlockError
-                what="seu progresso"
-                onRetry={() => {
-                  void counts.refetch();
-                }}
-              />
-            )
+            counts.isLoadingError && failed.length === 1 && failure()
           )}
           {isDesktop && (
             <div className="flex gap-3">

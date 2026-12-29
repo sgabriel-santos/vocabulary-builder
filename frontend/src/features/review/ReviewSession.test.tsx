@@ -242,9 +242,7 @@ describe("ReviewSession", () => {
     await user.keyboard(" ");
     await user.keyboard("3");
 
-    expect(
-      await screen.findByText("Não foi possível salvar a nota. Tente novamente."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Sua nota não foi salva")).toBeInTheDocument();
     expect(screen.getByText("to stop doing something")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Good · 4 d" })).toBeEnabled();
   });
@@ -271,9 +269,7 @@ describe("ReviewSession", () => {
     await user.keyboard(" ");
     await user.keyboard("3");
 
-    expect(
-      await screen.findByText("Não foi possível salvar a nota. Tente novamente."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Sua nota não foi salva")).toBeInTheDocument();
     expect(screen.getByText("to stop doing something")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Good · 4 d" })).toBeEnabled();
     expect(attempts).toBe(1);
@@ -292,9 +288,7 @@ describe("ReviewSession", () => {
     expect(
       await screen.findByText("Este cartão já foi revisado em outra tela. Atualizando…"),
     ).toBeInTheDocument();
-    expect(
-      screen.queryByText("Não foi possível salvar a nota. Tente novamente."),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText("Sua nota não foi salva")).not.toBeInTheDocument();
     reload();
     expect(await findTerm("bank")).toBeInTheDocument();
   });

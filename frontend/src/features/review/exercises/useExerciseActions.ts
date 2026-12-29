@@ -19,7 +19,13 @@ const RETRY_ONCE = {
   retryDelay: 1000,
 };
 
-type Action = "reveal" | "hint";
+export type FailedAction = RevealInput | { kind: "hint" };
+
+export interface ActionFailure {
+  action: FailedAction;
+  /** Sem internet no momento da falha. */
+  offline: boolean;
+}
 
 interface Target {
   cardId: string;
@@ -38,9 +44,9 @@ export function useExerciseActions(refetch: () => void) {
     "/api/v1/cards/{card_id}/exercise/hint",
     RETRY_ONCE,
   );
-  const [failed, setFailed] = useState<{ cardKey: string; action: Action } | null>(null);
+  const [failed, setFailed] = useState<(ActionFailure & { cardKey: string }) | null>(null);
 
-  function handleError(target: Target, action: Action) {
+  function handleError(target: Target, action: FailedAction) {
     return (error: unknown) => {
       const code = extractApiError(error)?.code;
       if (code === "card_stale" || code === "exercise_stale" || code === "card_not_found") {
@@ -53,7 +59,7 @@ export function useExerciseActions(refetch: () => void) {
         );
         refetch();
       } else {
-        setFailed({ cardKey: target.cardKey, action });
+        setFailed({ cardKey: target.cardKey, action, offline: !navigator.onLine });
       }
     };
   }
@@ -62,7 +68,7 @@ export function useExerciseActions(refetch: () => void) {
     setFailed(null);
     mutation.mutate(
       { params: { path: { card_id: target.cardId } }, body: { ...input, version: target.version } },
-      { onSuccess, onError: handleError(target, "reveal") },
+      { onSuccess, onError: handleError(target, input) },
     );
   }
 
@@ -77,7 +83,7 @@ export function useExerciseActions(refetch: () => void) {
         onSuccess: (data) => {
           onSuccess(data.hints);
         },
-        onError: handleError(target, "hint"),
+        onError: handleError(target, { kind: "hint" }),
       },
     );
   }

@@ -208,7 +208,7 @@ Se não havia nenhum cartão para hoje (total zero), aparece "Tudo em dia", sem 
 | Cenário | Comportamento | Mensagem |
 |---|---|---|
 | Falha ao carregar qualquer tela | Mensagem no lugar do conteúdo; navegação continua | "Não foi possível carregar *o conteúdo*. Verifique sua conexão e tente de novo." |
-| Falha só no progresso (ofensiva ou contagens) | O resto do Início funciona; o bloco mostra o erro | "Não foi possível carregar seu progresso." + Tentar de novo |
+| Falha em parte do Início (ofensiva, contagens ou meta) | O que carregou continua; um aviso só para tudo o que falhou | "Você está sem internet" ou "O Nexo não respondeu" + Tentar de novo ([T-012 da F-27](../reliability/blueprint-reliability.md#44-pr-3--avisos-de-falha)) |
 | Login recusado | E-mail continua preenchido | "E-mail ou senha inválidos" |
 | Tentativas demais no login | — | "Muitas tentativas. Aguarde um minuto e tente de novo." |
 | Termo em preparo | Detalhe mostra a frase de contexto e esqueletos; atualiza sozinho | "Preparando este termo" |

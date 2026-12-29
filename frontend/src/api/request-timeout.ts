@@ -1,4 +1,8 @@
-import { reportRequestFailure, type RequestFailureKind } from "@/lib/monitoring";
+import {
+  ignoreRequestError,
+  reportRequestFailure,
+  type RequestFailureKind,
+} from "@/lib/monitoring";
 
 /** A API não respondeu dentro do limite; o cancelamento por quem chamou continua `AbortError`. */
 export class RequestTimeoutError extends Error {
@@ -57,7 +61,8 @@ export async function fetchWithTimeout(
   } catch (error) {
     if (request.signal.aborted) throw error;
     report(timeout.aborted ? "timeout" : "network");
-    if (timeout.aborted) throw new RequestTimeoutError();
-    throw error;
+    const failure = timeout.aborted ? new RequestTimeoutError() : error;
+    ignoreRequestError(failure);
+    throw failure;
   }
 }

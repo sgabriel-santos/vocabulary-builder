@@ -162,6 +162,29 @@ it("relata a tentativa que falha, mesmo que a seguinte dê certo", async () => {
   expect(sent()).toContain('"kind":"network"');
 });
 
+it("a falha de rede que chega a uma tela não é enviada como erro", async () => {
+  const Sentry = await import("@sentry/react");
+  const capture = Sentry.reactErrorHandler();
+  server.use(http.get(url("/api/v1/auth/me"), () => HttpResponse.error()));
+  const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  try {
+    const error: unknown = await fetchWithTimeout(new Request(url("/api/v1/auth/me"))).catch(
+      (e: unknown) => e,
+    );
+    expect(error).toBeInstanceOf(TypeError);
+    capture(error, { componentStack: "" });
+    await flush();
+    expect(sent()).not.toContain('"exception"');
+    expect(sent()).not.toContain("request_failed");
+
+    capture(new TypeError("outro"), { componentStack: "" });
+    await flush();
+    expect(sent()).toContain('"type":"TypeError"');
+  } finally {
+    online.mockRestore();
+  }
+});
+
 it("relata o tempo limite", async () => {
   server.use(http.get(url("/api/v1/settings"), () => new Promise<never>(() => undefined)));
 

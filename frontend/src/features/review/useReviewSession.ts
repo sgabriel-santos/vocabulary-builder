@@ -65,7 +65,7 @@ export function useReviewSession(extend: boolean, sounds?: ReviewSounds) {
   const cardKey = card ? `${card.card_id}:${String(card.version)}` : null;
 
   const [state, setState] = useState<CardState | null>(null);
-  const [failedKey, setFailedKey] = useState<string | null>(null);
+  const [saveFailed, setSaveFailed] = useState<{ cardKey: string; offline: boolean } | null>(null);
   const [lastReviewId, setLastReviewId] = useState<string | null>(null);
   // Não volta a falso com o desfazer: a visita continua em foco.
   const [graded, setGraded] = useState(false);
@@ -219,9 +219,19 @@ export function useReviewSession(extend: boolean, sounds?: ReviewSounds) {
     });
   }
 
+  const actionFailure = actions.failed?.cardKey === cardKey ? actions.failed : null;
+
+  /** Repete a ação que falhou. A lacuna fica de fora: reenvia o texto do momento, pelo formulário. */
+  function retry() {
+    const action = actionFailure?.action;
+    if (action?.kind === "choice") choose(action.choice_index);
+    else if (action?.kind === "listening") reveal();
+    else if (action?.kind === "switch") switchToRecognition();
+  }
+
   function submit(rating: Rating) {
-    if (!card || !answered || busy) return;
-    const key = cardKey;
+    if (!card || cardKey === null || !answered || busy) return;
+    setSaveFailed(null);
     const presented = card.exercise;
     grade.mutate(
       {
@@ -251,11 +261,10 @@ export function useReviewSession(extend: boolean, sounds?: ReviewSounds) {
         onError: (error) => {
           const code = extractApiError(error)?.code;
           if (code === "card_stale" || code === "card_not_found") {
-            setFailedKey(null);
             toast(code === "card_stale" ? STALE_MESSAGE : DELETED_MESSAGE);
             void session.refetch();
           } else {
-            setFailedKey(key);
+            setSaveFailed({ cardKey, offline: !navigator.onLine });
           }
         },
       },
@@ -313,8 +322,8 @@ export function useReviewSession(extend: boolean, sounds?: ReviewSounds) {
     chosenIndex: current?.chosenIndex ?? null,
     hints: current?.hints ?? null,
     gapParts: current?.gapParts ?? null,
-    failedAction:
-      cardKey !== null && actions.failed?.cardKey === cardKey ? actions.failed.action : null,
+    actionFailure,
+    retry,
     reveal,
     choose,
     switchToRecognition,
@@ -324,7 +333,7 @@ export function useReviewSession(extend: boolean, sounds?: ReviewSounds) {
     submitting: busy,
     checking: actions.pending,
     savingRating: grade.isPending ? grade.variables.body.rating : null,
-    saveFailed: cardKey !== null && failedKey === cardKey && !grade.isPending,
+    saveFailure: saveFailed?.cardKey === cardKey ? saveFailed : null,
     canUndo: lastReviewId !== null,
     undo,
     suspend,

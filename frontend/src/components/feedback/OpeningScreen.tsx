@@ -1,5 +1,5 @@
 import { useRouter } from "@tanstack/react-router";
-import { createLucideIcon, RefreshCw, Server, WifiOff, X } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { Logo } from "@/components/brand/Logo";
@@ -7,10 +7,10 @@ import { Button } from "@/components/ui/button";
 import { chunkFailed } from "@/lib/preload-error";
 import { reloadPage } from "@/lib/reload-page";
 
-import { BalloonArt } from "./BalloonArt";
+import { connectionTitle } from "./connection-title";
+import { ConnectionArt } from "./ConnectionArt";
 
 const SLOW_AFTER_MS = 4_000;
-const ClockHands = createLucideIcon("clock-hands", [["path", { d: "M12 5v7l4 3", key: "hands" }]]);
 
 // Na primeira tela a espera começou com a navegação, antes de o JavaScript chegar.
 let firstWait = true;
@@ -72,14 +72,9 @@ export function OpeningError() {
         nexo
       </p>
       <div role="alert" className="flex w-full flex-col items-center gap-3 text-center">
-        <BalloonArt
-          icon={offline ? WifiOff : Server}
-          badge={offline ? X : ClockHands}
-          tone="muted"
-          outline="stroke-background"
-        />
+        <ConnectionArt offline={offline} outline="stroke-background" />
         <h1 className="font-heading mt-1 text-2xl leading-tight font-bold text-balance lg:text-[1.75rem]">
-          {offline ? "Você está sem internet" : "O Nexo não respondeu"}
+          {connectionTitle(offline)}
         </h1>
         <p className="text-muted-foreground max-w-100 leading-[1.55] text-pretty">
           {offline
