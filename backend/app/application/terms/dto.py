@@ -6,6 +6,7 @@ from typing import Any
 from app.application.audio.lookup import AudioRef
 from app.application.practice.dto import TermPracticeView
 from app.application.review.dto import CardBadgeView, CardReviewView
+from app.domain.ai_limits import AiBlock
 from app.domain.languages import Language
 from app.domain.terms import ClassifiedLine
 
@@ -63,7 +64,7 @@ class TermPage:
     total: int
     # Do usuário, independentes do filtro (RF-005, RN-014).
     failed_count: int
-    daily_limit_reached: bool
+    ai_block: AiBlock | None
 
 
 @dataclass(frozen=True)
@@ -113,6 +114,7 @@ class TermDetail:
     created_at: datetime
     occurrences: list[OccurrenceView]
     status: str
+    ai_block: AiBlock | None  # só para termo na fila
     enrichment: EnrichmentView | None
     sentences: list[SentenceView]
     merge_proposal: MergeProposalView | None

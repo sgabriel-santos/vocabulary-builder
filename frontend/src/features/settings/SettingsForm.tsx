@@ -14,9 +14,9 @@ import { DetailSkeleton } from "@/components/feedback/skeletons";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import { AiUsageCard } from "@/features/ai-usage/AiUsageCard";
 import { LogoutButton } from "@/features/auth/LogoutButton";
-import { formatUsd, formatUsdPrecise } from "@/features/enrichment/format";
+import { InterestPicker } from "@/features/interests/InterestPicker";
 import { cancelActivation } from "@/features/reminders/device";
 import { ACTIVATION_ERROR } from "@/features/reminders/format";
 import { remindersQueryOptions } from "@/features/reminders/queries";
@@ -27,7 +27,6 @@ import { invalidateTerms } from "@/features/terms/useTermMutations";
 import { preventImeEnter } from "@/lib/ime";
 import { useIsDesktop } from "@/lib/useIsDesktop";
 
-import { parseCostLimit } from "./cost-limit";
 import { DiscardChangesDialog } from "./DiscardChangesDialog";
 import { formValues, isDirty, mergeSaved, type FormValues } from "./form-values";
 import { RemindersSection } from "./RemindersSection";
@@ -39,7 +38,6 @@ type Settings = components["schemas"]["SettingsResponse"];
 type CefrLevel = components["schemas"]["CefrLevel"];
 
 const CEFR_LEVELS: readonly CefrLevel[] = ["A1", "A2", "B1", "B2", "C1", "C2"];
-const INTERESTS_MAX = 500;
 const SETTINGS_KEY = ["get", "/api/v1/settings"] as const;
 const COLUMN_CLASS = "flex min-w-0 flex-[1_1_23.75rem] flex-col gap-3.5 lg:gap-4";
 const BAR_BUTTON_CLASS = "font-heading h-11.5 text-[0.9375rem]";
@@ -56,7 +54,6 @@ const reviewTargets = (scope: "language" | "global") =>
 const FOCUS_ORDER = [
   ...reviewTargets("language"),
   { field: "interests", id: "interests", advanced: false },
-  { field: "daily_cost_limit_usd", id: "daily-cost-limit", advanced: false },
   ...reviewTargets("global"),
 ];
 
@@ -133,36 +130,6 @@ function NumberSetting({ id, label, help, error, onChange, ...input }: NumberSet
   );
 }
 
-function SpendingSummary({ settings }: { settings: Settings }) {
-  const spent = Number(settings.spent_today_usd);
-  const limit = Number(settings.daily_cost_limit_usd);
-  const percent = limit > 0 ? Math.min(100, (spent / limit) * 100) : spent > 0 ? 100 : 0;
-  return (
-    <div className="flex flex-col gap-1.5">
-      <div className="flex flex-wrap justify-between gap-x-3 text-sm">
-        <b>Gasto hoje</b>
-        <span className="text-muted-foreground">
-          {formatUsdPrecise(settings.spent_today_usd)} de {formatUsd(settings.daily_cost_limit_usd)}
-        </span>
-      </div>
-      <div aria-hidden="true" className="bg-muted h-2.5 overflow-hidden rounded-full">
-        {percent > 0 && (
-          <div
-            className="bg-primary h-full min-w-2.5 rounded-full"
-            style={{ width: `${String(percent)}%` }}
-          />
-        )}
-      </div>
-      <span className="text-muted-foreground text-[0.8125rem]">
-        Custo médio por termo:{" "}
-        {settings.avg_cost_per_term_usd === null
-          ? "—"
-          : formatUsdPrecise(settings.avg_cost_per_term_usd)}
-      </span>
-    </div>
-  );
-}
-
 function AccountSection() {
   const email = useQuery(meQueryOptions()).data?.email;
   return (
@@ -183,7 +150,6 @@ function SettingsFields({ settings }: { settings: Settings }) {
   const { language } = settings;
   const [saved, setSaved] = useState<FormValues>(() => formValues(settings));
   const [values, setValues] = useState(saved);
-  const [limitError, setLimitError] = useState<string>();
   const [reviewErrors, setReviewErrors] = useState<Partial<Record<ReviewField, string>>>({});
   const [advancedOpen, setAdvancedOpen] = useState(isDesktop);
   const account = useQuery(remindersQueryOptions()).data;
@@ -192,7 +158,7 @@ function SettingsFields({ settings }: { settings: Settings }) {
   const save = $api.useMutation("put", "/api/v1/settings", {
     onSuccess: async (response) => {
       queryClient.setQueryData(SETTINGS_KEY, response);
-      // Limite de custo muda o aviso da lista; limiares mudam o domínio; limites mudam a sessão.
+      // Limiares mudam o domínio na lista; limites de revisão mudam a sessão.
       await Promise.all([
         invalidateTerms(queryClient),
         queryClient.invalidateQueries({ queryKey: remindersQueryOptions().queryKey }),
@@ -246,12 +212,9 @@ function SettingsFields({ settings }: { settings: Settings }) {
   const fieldErrorShown =
     apiError?.field !== undefined &&
     apiError.field !== null &&
-    [
-      "cefr_level",
-      "interests",
-      "daily_cost_limit_usd",
-      ...REVIEW_FIELDS.map((spec) => spec.field),
-    ].includes(apiError.field);
+    ["cefr_level", "interests", ...REVIEW_FIELDS.map((spec) => spec.field)].includes(
+      apiError.field,
+    );
   const generalError = save.isError && !fieldErrorShown ? errorMessage(save.error) : undefined;
 
   function set<Key extends keyof FormValues>(key: Key, value: FormValues[Key]) {
@@ -272,7 +235,6 @@ function SettingsFields({ settings }: { settings: Settings }) {
 
   function discard() {
     setValues(saved);
-    setLimitError(undefined);
     setReviewErrors({});
     save.reset();
   }
@@ -285,11 +247,7 @@ function SettingsFields({ settings }: { settings: Settings }) {
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    const parsedLimit = parseCostLimit(values.limit);
     const parsedReview = parseReviewInputs(values.review);
-    setLimitError(
-      parsedLimit === undefined ? messageFor({ code: "invalid_cost_limit" }) : undefined,
-    );
     setReviewErrors(
       Object.fromEntries(
         Object.entries(parsedReview.errors ?? {}).map(([field, code]) => [
@@ -298,11 +256,8 @@ function SettingsFields({ settings }: { settings: Settings }) {
         ]),
       ),
     );
-    revealError([
-      ...Object.keys(parsedReview.errors ?? {}),
-      ...(parsedLimit === undefined ? ["daily_cost_limit_usd"] : []),
-    ]);
-    if (parsedLimit === undefined || parsedReview.values === undefined) return;
+    revealError(Object.keys(parsedReview.errors ?? {}));
+    if (parsedReview.values === undefined) return;
     const { new_cards_per_day, reviews_per_day, ...globalReview } = parsedReview.values;
     const toggled = values.reminders !== saved.reminders;
     // O pedido do sistema precisa do toque em "Salvar": nada de `await` antes daqui.
@@ -322,7 +277,7 @@ function SettingsFields({ settings }: { settings: Settings }) {
             reviews_per_day,
           },
           interests: values.interests.trim() === "" ? null : values.interests,
-          daily_cost_limit_usd: parsedLimit,
+          interest_topics: values.topics,
           ...globalReview,
           autoplay_term: values.autoplayTerm,
           autoplay_sentence: values.autoplaySentence,
@@ -433,37 +388,23 @@ function SettingsFields({ settings }: { settings: Settings }) {
           </Section>
 
           <Section>
-            <h2 id="interests-title" className="font-heading text-lg font-bold">
-              Interesses
-            </h2>
-            <div className="flex flex-col gap-1.5">
-              <span id="interests-help" className="text-muted-foreground text-sm">
-                A IA usa estes temas nas frases de exemplo.
+            <div className="flex flex-col gap-1">
+              <h2 className="font-heading text-lg font-bold">Interesses</h2>
+              <span className="text-muted-foreground text-sm">
+                Temas das suas frases de exemplo. A mudança vale para frases novas.
               </span>
-              <Textarea
-                id="interests"
-                aria-labelledby="interests-title"
-                aria-describedby={
-                  interestsError ? "interests-help interests-error" : "interests-help"
-                }
-                aria-invalid={interestsError ? true : undefined}
-                value={values.interests}
-                onChange={(event) => {
-                  set("interests", event.target.value);
-                }}
-                maxLength={INTERESTS_MAX}
-                placeholder="Ex.: tecnologia, futebol, culinária"
-                className="min-h-18.5 md:text-base"
-              />
-              <span className="text-muted-foreground self-end text-xs">
-                {values.interests.length}/{INTERESTS_MAX}
-              </span>
-              {interestsError && (
-                <p id="interests-error" className="text-destructive text-sm">
-                  {interestsError}
-                </p>
-              )}
             </div>
+            <InterestPicker
+              topics={values.topics}
+              onTopicsChange={(topics) => {
+                set("topics", topics);
+              }}
+              text={values.interests}
+              onTextChange={(text) => {
+                set("interests", text);
+              }}
+              error={interestsError}
+            />
           </Section>
 
           <Section>
@@ -505,18 +446,7 @@ function SettingsFields({ settings }: { settings: Settings }) {
 
           <Section id="ai">
             <h2 className="font-heading text-lg font-bold">Uso de IA</h2>
-            <SpendingSummary settings={settings} />
-            <NumberSetting
-              id="daily-cost-limit"
-              label="Limite diário (US$)"
-              help="Ao atingir, os termos esperam até amanhã."
-              value={values.limit}
-              inputMode="decimal"
-              error={limitError ?? errorFor("daily_cost_limit_usd")}
-              onChange={(value) => {
-                set("limit", value);
-              }}
-            />
+            <AiUsageCard usage={settings.ai_usage} />
           </Section>
 
           <Section>
@@ -588,7 +518,8 @@ function SettingsFields({ settings }: { settings: Settings }) {
 
 /** RF-022 e RF-023. */
 export function SettingsForm() {
-  const query = $api.useQuery("get", "/api/v1/settings");
+  // O uso de IA muda fora daqui: "Ver uso" vem logo depois de atingir o limite.
+  const query = $api.useQuery("get", "/api/v1/settings", {}, { refetchOnMount: "always" });
 
   if (query.data) {
     return <SettingsFields key={query.data.language.language} settings={query.data} />;

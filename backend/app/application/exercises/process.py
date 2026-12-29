@@ -25,7 +25,7 @@ from app.adapters.db.models import (
     TermEnrichment,
     UserSettings,
 )
-from app.application.enrichment.budget import budget_status, within_daily_budget
+from app.application.enrichment.budget import budget_status, within_budget
 from app.application.enrichment.process import MAX_TRANSIENT_ATTEMPTS, ProcessingConfig
 from app.application.enrichment.settings import get_settings
 from app.application.exercises.prompt import (
@@ -42,6 +42,7 @@ from app.application.exercises.prompt import (
 from app.application.languages.profile import language_settings
 from app.application.llm_log import log_llm_call
 from app.application.session import SessionFactory
+from app.domain.ai_limits import AiBlock
 from app.domain.enrichment import (
     CefrLevel,
     ProcessingOutcome,
@@ -56,6 +57,7 @@ from app.domain.exercise_schema import (
     validate_gap_sentence,
 )
 from app.domain.exercises import MaterialStatus
+from app.domain.interests import interests_for_prompt
 from app.domain.languages import Language, displayed_definition
 from app.domain.review import AiSentenceSource, CardSkill, OccurrenceSource, SenseContent
 from app.ports.clock import Clock
@@ -122,7 +124,7 @@ async def claim_next_material(db: AsyncSession, now: datetime) -> ClaimedMateria
             .where(
                 TermDistractors.status == _PENDING,
                 TermDistractors.enrichment_revision == Term.enrichment_revision,
-                within_daily_budget(TermDistractors.user_id, now),
+                within_budget(TermDistractors.user_id, now),
             )
             .order_by(Card.due_at, TermDistractors.id)
             .limit(1)
@@ -139,7 +141,7 @@ async def claim_next_material(db: AsyncSession, now: datetime) -> ClaimedMateria
             .where(
                 GapSentence.status == _PENDING,
                 GapSentence.enrichment_revision == Term.enrichment_revision,
-                within_daily_budget(GapSentence.user_id, now),
+                within_budget(GapSentence.user_id, now),
             )
             .order_by(Card.due_at, GapSentence.id)
             .limit(1)
@@ -266,7 +268,8 @@ async def _gap_prompt(
         for r in previous_rows
         if r.text is not None
     ]
-    interests = (await get_settings(db, term.user_id)).interests
+    settings = await get_settings(db, term.user_id)
+    interests = interests_for_prompt(settings.interest_topics, settings.interests)
     return build_gap_prompt(
         language=language,
         term_text=term.text,
@@ -305,8 +308,8 @@ async def run_material(
     while True:
         budget = await budget_status(db, claimed.user_id, clock.now())
         await db.commit()  # não segura transação durante a chamada
-        if budget.reached:
-            await _release_to_queue(db, claimed)
+        if budget.block is not None:
+            await _release_to_queue(db, claimed, budget.block)
             return None
 
         try:
@@ -391,7 +394,7 @@ def _mine(claimed: ClaimedMaterial) -> tuple[ColumnElement[bool], ColumnElement[
     return model.id == claimed.row_id, model.processing_id == claimed.processing_id
 
 
-async def _release_to_queue(db: AsyncSession, claimed: ClaimedMaterial) -> None:
+async def _release_to_queue(db: AsyncSession, claimed: ClaimedMaterial, block: AiBlock) -> None:
     """Limite atingido no meio da geração: volta para `pending`."""
     model = _model(claimed.kind)
     await db.execute(
@@ -399,7 +402,10 @@ async def _release_to_queue(db: AsyncSession, claimed: ClaimedMaterial) -> None:
     )
     await db.commit()
     logger.info(
-        "material_paused_by_daily_limit", kind=claimed.kind.value, row_id=str(claimed.row_id)
+        "material_paused_by_ai_limit",
+        kind=claimed.kind.value,
+        row_id=str(claimed.row_id),
+        block=block.value,
     )
 
 

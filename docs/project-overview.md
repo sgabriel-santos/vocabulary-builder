@@ -414,12 +414,14 @@ O idioma estudado vira um **curso** ([FRD](multi-language/frd-multi-language.md)
 
 ### F-22 — Contas, convites e controle de acesso
 
-Abre o app para o beta fechado. Promove a ideia [I-13](ideas.md#i-13--cadastro-com-o-google-e-recuperação-de-senha). Detalhes no FRD; exige um ADR novo, porque muda o [ADR 0003](adr/0003-auth-password-server-side-sessions.md).
+Abre o app para o beta fechado. Promove a ideia [I-13](ideas.md#i-13--cadastro-com-o-google-e-recuperação-de-senha). Detalhes no [FRD](accounts/frd-accounts.md), em três entregas (convite, Google e limites; e-mail e exclusão; textos legais, adiada); exige um ADR novo, porque muda o [ADR 0003](adr/0003-auth-password-server-side-sessions.md).
 
 - Cadastro **só por convite** (decidido em 2026-12-23), com senha ou com a conta do Google.
 - "Esqueci minha senha" por e-mail, com link de uso único e validade curta.
 - Limite de custo de IA por usuário e um limite global, definidos pelo operador.
 - Exclusão da própria conta e dos dados; política de privacidade e termos de uso.
+- Escolha guiada dos interesses, no cadastro e nas configurações, e ajuste da tela Ofensiva (alinhamento dos cartões e fuso no rodapé).
+- **Implementado (PR 1 da entrega A):** limite diário por conta (padrão US$ 0,20) e limite global mensal (padrão US$ 20,00), alterados só pela CLI ([ADR 0024](adr/0024-ai-spending-limits.md)); as configurações mostram o uso do dia em porcentagem, sem valores; suspensão de conta; temas de interesse prontos além do texto livre; ajuste da Ofensiva. Convite e cadastro (PR 2) ainda não implementados.
 
 ### F-23 — Reportar problema no conteúdo
 
@@ -742,6 +744,7 @@ erDiagram
 - `time_zone` (F-26): região IANA da conta, nula enquanto nenhum aparelho a informar (vale Brasília); `time_zone_changed_at` guarda a última troca.
 - `settings` (JSON): nível estimado, interesses, sotaque preferido, limites diários, metas, limiares de `mastered`/`leech`, retenção de gravações, parâmetros FSRS (retenção desejada).
   - **Implementado na E2** como tabela `user_settings` (1:1, colunas): `cefr_level` (padrão B1), `interests` (texto livre), `daily_cost_limit_usd` (padrão 0,50). Os demais itens entram como colunas nas entregas que os usarem.
+  - **F-22** acrescentou `interest_topics` (temas prontos, além do texto livre) e baixou o padrão de `daily_cost_limit_usd` para 0,20, que só a CLI altera; o limite global fica em `service_limits` e a suspensão em `users.suspended_at`.
   - **E3** acrescentou `desired_retention` (padrão 0,90; 0,80 a 0,97), `new_cards_per_day` (10; 0 a 50), `reviews_per_day` (100; 10 a 500), `mastered_stability_days` (60; 14 a 365) e `leech_lapses` (5; 2 a 20). Retenção vale para agendamentos futuros, limites na próxima montagem da sessão e limiares reclassificam na hora.
   - **E4** acrescentou `autoplay_term` e `autoplay_sentence` (reprodução automática na revisão, desligadas por padrão). As chamadas ao TTS entram em `provider_call_logs` com `operation = synthesize_speech` e `input_characters`.
   - **Efeitos sonoros** (F-08) acrescentaram `sound_effects`, ligada por padrão.

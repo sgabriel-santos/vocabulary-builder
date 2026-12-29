@@ -13,6 +13,7 @@ import { MASTERY_LABELS, SUSPENDED_LABEL } from "@/features/review/labels";
 import { StrengthBars } from "@/features/review/StrengthBars";
 
 import { MarkedTerm } from "./MarkedTerm";
+import { readyText } from "./secondary-text";
 
 type Detail = components["schemas"]["TermDetailResponse"];
 
@@ -22,12 +23,13 @@ function reviewText({ suspended, due_in_days }: NonNullable<Detail["review"]>): 
   return due_in_days < 0 ? ` · ${due}` : ` · próxima ${due}`;
 }
 
-const STATUS_TEXT: Partial<Record<Detail["status"], string>> = {
-  pending: "Na fila. Fica pronto em instantes.",
-  enriching: "Preparando… Fica pronto em instantes.",
-  failed: "Não foi possível preparar.",
-  unrecognized: "Não reconhecido. Confira a grafia.",
-};
+function statusText({ status, ai_block }: Detail): string | null {
+  if (status === "pending") return `Na fila. ${readyText(ai_block)}.`;
+  if (status === "enriching") return `Preparando… ${readyText(null)}.`;
+  if (status === "failed") return "Não foi possível preparar.";
+  if (status === "unrecognized") return "Não reconhecido. Confira a grafia.";
+  return null;
+}
 
 function PreviewBody({ term }: { term: Detail }) {
   const payload = term.enrichment?.payload;
@@ -35,7 +37,7 @@ function PreviewBody({ term }: { term: Detail }) {
   const example =
     term.occurrences.find((occurrence) => occurrence.context_sentence)?.context_sentence ??
     term.sentences[0]?.text;
-  const status = STATUS_TEXT[term.status];
+  const status = statusText(term);
 
   return (
     <>

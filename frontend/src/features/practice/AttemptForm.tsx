@@ -5,6 +5,7 @@ import { Notice } from "@/components/feedback/Notice";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { type AiBlock, LIMIT_DESCRIPTIONS, LIMIT_TITLES } from "@/features/ai-usage/limit-messages";
 import { languageName } from "@/features/languages/languages";
 import { preventImeEnter, textLength } from "@/lib/ime";
 
@@ -22,6 +23,8 @@ interface AttemptFormProps {
   error: string | undefined;
   /** Falha da IA ou da rede: o botão vira "Tentar de novo" e reenvia o que está no campo. */
   retryable?: boolean;
+  /** Envio recusado por limite de IA (RN-011). */
+  limit?: AiBlock | undefined;
   language?: components["schemas"]["Language"];
 }
 
@@ -33,6 +36,7 @@ export function AttemptForm({
   pending,
   error,
   retryable = false,
+  limit,
   language = "en",
 }: AttemptFormProps) {
   const valid = isValidAttemptText(text);
@@ -74,6 +78,13 @@ export function AttemptForm({
           </span>
         </div>
       </div>
+      {limit && (
+        <Notice
+          tone="warning"
+          title={LIMIT_TITLES[limit]}
+          description={LIMIT_DESCRIPTIONS.practice[limit]}
+        />
+      )}
       {error && (
         <Notice
           tone="danger"

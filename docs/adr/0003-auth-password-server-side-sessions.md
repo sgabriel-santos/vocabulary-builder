@@ -22,3 +22,7 @@ Single-user, mas com `user_id` no modelo para não bloquear multiusuário. Front
 - Uma consulta indexada ao banco por request (irrelevante nesta escala).
 - Recuperação de senha via CLI; TOTP fica como evolução futura.
 - Um cliente nativo futuro pode usar o mesmo token opaco como `Authorization: Bearer`.
+
+## Atualização (F-22, 2026-12-28)
+
+O [ADR 0023](0023-invite-signup-google-identity.md) revê dois pontos: o cadastro passa a ser por convite, além da CLI, e o Google passa a confirmar a identidade. Senha com Argon2id, sessão server-side, cookie e CSRF continuam como descritos aqui.

@@ -31,7 +31,10 @@ function item(n: number, overrides: Partial<Item> = {}): Item {
 }
 
 /** Responde como a API: fatia `all` por `offset`/`limit` e registra as queries recebidas. */
-function serveTerms(all: Item[], { failedCount = 0, dailyLimitReached = false } = {}) {
+function serveTerms(
+  all: Item[],
+  { failedCount = 0, aiBlock = null as "daily_limit" | "paused" | null } = {},
+) {
   const requests: URLSearchParams[] = [];
   server.use(
     http.get("/api/v1/terms", ({ request, response }) => {
@@ -43,7 +46,7 @@ function serveTerms(all: Item[], { failedCount = 0, dailyLimitReached = false } 
         items: all.slice(offset, offset + limit),
         total: all.length,
         failed_count: failedCount,
-        daily_limit_reached: dailyLimitReached,
+        ai_block: aiBlock,
       });
     }),
   );
@@ -245,22 +248,49 @@ describe("TermList", () => {
     expect(requests[1]?.has("status")).toBe(false);
   });
 
-  it("avisa do limite diário só quando há termo em processamento", async () => {
-    serveTerms([item(1, { status: "pending" })], { dailyLimitReached: true });
+  it("limite da pessoa: avisa com termo em processamento e leva ao uso", async () => {
+    serveTerms([item(1, { status: "pending" })], { aiBlock: "daily_limit" });
     const { unmount } = await renderList();
     expect(
-      await screen.findByText("Os termos restantes serão processados amanhã."),
+      await screen.findByText("Você atingiu o limite diário de uso da IA"),
     ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Ver limite" })).toHaveAttribute(
-      "href",
-      "/settings#ai",
-    );
+    expect(
+      screen.getByText("Seus termos novos ficam prontos a partir de amanhã."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ver uso" })).toHaveAttribute("href", "/settings#ai");
     unmount();
 
-    serveTerms([item(1)], { dailyLimitReached: true });
+    serveTerms([item(1)], { aiBlock: "daily_limit" });
     await renderList();
     await screen.findByRole("link", { name: "term 1" });
-    expect(screen.queryByText(/Limite diário atingido/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/limite diário/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["daily_limit", "Fica pronto a partir de amanhã"],
+    ["paused", "Fica pronto quando a IA voltar"],
+  ] as const)("bloqueio %s: só o termo na fila muda de texto", async (aiBlock, text) => {
+    const terms = [item(1, { status: "pending" }), item(2, { status: "enriching" })];
+    serveTerms(terms, { aiBlock });
+    const { unmount } = await renderList();
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    expect(screen.getByText("Fica pronto em instantes")).toBeInTheDocument();
+    unmount();
+
+    mockDesktop();
+    await renderList();
+    expect(await screen.findByRole("cell", { name: text })).toBeInTheDocument();
+  });
+
+  it("IA em pausa: avisa sem o botão", async () => {
+    serveTerms([item(1, { status: "pending" })], { aiBlock: "paused" });
+    await renderList();
+
+    expect(await screen.findByText("A IA está em pausa por enquanto")).toBeInTheDocument();
+    expect(
+      screen.getByText("Seus termos estão guardados e as revisões continuam."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Ver uso" })).not.toBeInTheDocument();
   });
 
   it("reprocessa os termos com falha e mostra a contagem", async () => {
@@ -288,12 +318,12 @@ describe("TermList", () => {
     expect(screen.queryByRole("button", { name: "Tentar de novo" })).not.toBeInTheDocument();
   });
 
-  it("reprocessar com o limite atingido mostra a mensagem com o valor", async () => {
+  it("reprocessar com o limite atingido mostra o aviso sem valores", async () => {
     serveTerms([item(1, { status: "failed" })], { failedCount: 1 });
     server.use(
       http.post("/api/v1/terms/reprocess-failed", ({ response }) =>
         response(409).json({
-          detail: { code: "daily_limit_reached", spent: "0.51", limit: "0.50" },
+          detail: { code: "daily_limit_reached" },
         }),
       ),
     );
@@ -302,10 +332,10 @@ describe("TermList", () => {
     await userEvent.setup().click(await screen.findByRole("button", { name: "Tentar de novo" }));
 
     expect(
-      await screen.findByText(
-        "Limite diário de IA atingido (US$ 0,50). O enriquecimento volta amanhã ou ao aumentar o limite.",
-      ),
+      await screen.findByText("Você atingiu o limite diário de uso da IA"),
     ).toBeInTheDocument();
+    expect(screen.getByText("Tente de novo amanhã.")).toBeInTheDocument();
+    expect(screen.queryByText(/US\$/)).not.toBeInTheDocument();
   });
 
   describe("atualização automática", () => {

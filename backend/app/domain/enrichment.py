@@ -6,7 +6,7 @@ Sem I/O.
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, time
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from enum import StrEnum
 from typing import Annotated
 from zoneinfo import ZoneInfo
@@ -34,7 +34,7 @@ EXAMPLE_SENTENCES_MAX = 5
 
 INTERESTS_MAX = 500
 DAILY_COST_LIMIT_MAX = Decimal("10.00")
-DEFAULT_DAILY_COST_LIMIT = Decimal("0.50")
+DEFAULT_DAILY_COST_LIMIT = Decimal("0.20")
 
 BUSINESS_TZ = ZoneInfo("America/Sao_Paulo")
 
@@ -98,7 +98,7 @@ class ProcessingOutcome(StrEnum):
 class EnrichmentErrorCode(StrEnum):
     INVALID_CEFR = "invalid_cefr"
     TOO_LONG = "too_long"
-    INVALID_COST_LIMIT = "invalid_cost_limit"
+    INVALID_INTEREST_TOPIC = "invalid_interest_topic"
     FIELD_REQUIRED = "field_required"
     INVALID_SENSE = "invalid_sense"
     SENTENCE_REQUIRED = "sentence_required"
@@ -118,29 +118,19 @@ class EnrichmentInputError(Exception):
 
 # --- Configurações do usuário (RF-017, RF-019) ---
 
-_CENTS = Decimal("0.01")
-
 
 @dataclass(frozen=True)
 class ValidatedSettings:
     interests: str | None
     daily_cost_limit_usd: Decimal
+    interest_topics: tuple[str, ...] = ()
 
 
-def validate_settings(*, interests: str | None, daily_cost_limit_usd: Decimal) -> ValidatedSettings:
+def validate_interests(interests: str | None) -> str | None:
     cleaned = (interests or "").strip() or None
     if cleaned is not None and len(cleaned) > INTERESTS_MAX:
         raise EnrichmentInputError(EnrichmentErrorCode.TOO_LONG, "interests", INTERESTS_MAX)
-
-    try:
-        in_range = 0 <= daily_cost_limit_usd <= DAILY_COST_LIMIT_MAX
-        whole_cents = daily_cost_limit_usd == daily_cost_limit_usd.quantize(_CENTS)
-    except InvalidOperation:  # NaN, infinito
-        in_range = whole_cents = False
-    if not (in_range and whole_cents):
-        raise EnrichmentInputError(EnrichmentErrorCode.INVALID_COST_LIMIT, "daily_cost_limit_usd")
-
-    return ValidatedSettings(cleaned, daily_cost_limit_usd.quantize(_CENTS))
+    return cleaned
 
 
 # --- Frases próprias (RF-008) ---

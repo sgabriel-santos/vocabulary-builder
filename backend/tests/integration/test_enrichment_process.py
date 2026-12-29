@@ -877,3 +877,19 @@ async def test_korean_term_unrecognized_when_the_ai_says_so(
     assert outcome == ProcessingOutcome.UNRECOGNIZED
     stored = await _reload(db_session, term.id)
     assert stored is not None and stored.status == TermStatus.UNRECOGNIZED
+
+
+@pytest.mark.parametrize(("language", "text"), [(Language.EN, "apple"), (Language.KO, "사과")])
+async def test_interest_topics_and_text_reach_the_prompt(
+    db_session: AsyncSession, language: Language, text: str
+) -> None:
+    user = await _user(db_session)
+    db_session.add(
+        UserSettings(user_id=user.id, interests="futebol", interest_topics=["music", "travel"])
+    )
+    await _pending(db_session, user, text, language=language)
+
+    claimed = await claim_next(db_session, FakeClock(QUEUED_AT).now())
+
+    assert claimed is not None
+    assert "Learner interests: travel, music, futebol" in claimed.prompt.user

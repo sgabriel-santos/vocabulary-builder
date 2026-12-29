@@ -50,6 +50,7 @@
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
   --color-destructive: var(--destructive);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
@@ -93,6 +94,7 @@
   --destructive: #b42335;
   --destructive-strong: #8a1828;
   --border: #e3e1f0;
+  --border-strong: #c9c5de;
   --input: #e3e1f0;
   --ring: #5b4bdb;
   --coral: #ff7a59;
@@ -144,6 +146,7 @@
   --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.704 0.191 22.216);
   --border: oklch(1 0 0 / 10%);
+  --border-strong: oklch(1 0 0 / 25%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.556 0 0);
   --chart-1: oklch(0.87 0 0);

@@ -1,6 +1,6 @@
 """Exceções dos casos de uso do enriquecimento (as de validação vêm de `domain.enrichment`)."""
 
-from decimal import Decimal
+from app.domain.ai_limits import AiBlock
 
 
 class NoEnrichment(Exception):
@@ -11,11 +11,12 @@ class TermProcessing(Exception):
     """O termo já está na fila ou sendo processado."""
 
 
-class DailyLimitReached(Exception):
-    def __init__(self, spent: Decimal, limit: Decimal) -> None:
-        super().__init__(spent, limit)
-        self.spent = spent
-        self.limit = limit
+class AiBlocked(Exception):
+    """Pedido de IA recusado por um dos limites (RN-011)."""
+
+    def __init__(self, block: AiBlock) -> None:
+        super().__init__(block)
+        self.block = block
 
 
 class MergeStale(Exception):

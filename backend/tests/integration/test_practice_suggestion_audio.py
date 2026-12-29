@@ -18,6 +18,7 @@ from app.ports.tts import TTSConfigError, TTSTransientError
 from tests.factories import (
     make_audio_clip,
     make_call_log,
+    make_service_limits,
     make_tts_log,
     set_daily_limit,
     single_session_factory,
@@ -203,6 +204,18 @@ async def test_free_tier_lock_leaves_the_clip_pending(db_session: AsyncSession, 
 async def test_daily_limit_leaves_the_clip_pending(db_session: AsyncSession, user: User) -> None:
     await set_daily_limit(db_session, user, "0.01")
     await make_call_log(db_session, user, "0.01", NOW)
+    tts = FakeTTSProvider()
+
+    ref = await _ensure(db_session, user, tts)
+
+    clip = await _clip(db_session, user)
+    assert ref == AudioRef(AudioUiStatus.GENERATING, clip.id)
+    assert clip.status == AudioStatus.PENDING
+    assert tts.calls == []
+
+
+async def test_global_limit_leaves_the_clip_pending(db_session: AsyncSession, user: User) -> None:
+    await make_service_limits(db_session, "0")
     tts = FakeTTSProvider()
 
     ref = await _ensure(db_session, user, tts)

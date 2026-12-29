@@ -39,6 +39,7 @@ export function emptyProgress() {
       date: `2026-12-${String(day)}`,
       studied: false,
     })),
+    time_zone: "America/Sao_Paulo",
   };
 }
 
@@ -52,9 +53,8 @@ export function defaultSettings() {
       reviews_per_day: 100,
     },
     interests: null,
-    daily_cost_limit_usd: "0.50",
-    spent_today_usd: "0.0000",
-    avg_cost_per_term_usd: null,
+    interest_topics: [],
+    ai_usage: { block: null, percent: 0 },
     desired_retention: "0.90",
     mastered_stability_days: 60,
     leech_lapses: 5,
@@ -72,7 +72,12 @@ export const handlers = [
     response.untyped(apiError(401, "Not authenticated")),
   ),
   http.get("/api/v1/terms", ({ response }) =>
-    response(200).json({ items: [], total: 0, failed_count: 0, daily_limit_reached: false }),
+    response(200).json({
+      items: [],
+      total: 0,
+      failed_count: 0,
+      ai_block: null,
+    }),
   ),
   http.get("/api/v1/progress", ({ response }) => response(200).json(emptyProgress())),
   http.get("/api/v1/progress/calendar", ({ request, response }) =>

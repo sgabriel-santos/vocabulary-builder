@@ -5,6 +5,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
+import pytest
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,6 +16,7 @@ from app.adapters.db.models import (
     TermDistractors,
     TermEnrichment,
     User,
+    UserSettings,
 )
 from app.application.enrichment.process import ProcessingConfig
 from app.application.exercises.process import (
@@ -23,6 +25,7 @@ from app.application.exercises.process import (
     reset_interrupted_material,
 )
 from app.domain.exercises import MaterialStatus
+from app.domain.languages import Language
 from app.domain.terms import TermStatus
 from app.ports.llm import LLMConfigError, LLMTransientError
 from tests.factories import (
@@ -33,6 +36,7 @@ from tests.factories import (
     make_gap_sentence,
     make_term,
     make_term_distractors,
+    make_user_language,
     set_daily_limit,
     single_session_factory,
 )
@@ -385,3 +389,27 @@ async def test_malformed_payload_marks_row_failed_and_queue_moves_on(
     assert untouched is not None
     assert untouched.status == MaterialStatus.PENDING
     assert llm.calls == []
+
+
+@pytest.mark.parametrize(("language", "text"), [(Language.EN, "give up"), (Language.KO, "먹다")])
+async def test_interest_topics_and_text_reach_the_gap_prompt(
+    db_session: AsyncSession, language: Language, text: str
+) -> None:
+    user = await _user(db_session)
+    db_session.add(
+        UserSettings(user_id=user.id, interests="futebol", interest_topics=["music", "travel"])
+    )
+    term = await make_term(db_session, user, text, language=language)
+    term.status = TermStatus.READY
+    await make_enrichment(db_session, term)
+    if language is Language.KO:
+        await make_user_language(db_session, user, language)
+    card = await make_card_in_tier(db_session, term, 3, due_at=NOW)
+    await make_gap_sentence(
+        db_session, card, status=PENDING, enrichment_revision=term.enrichment_revision
+    )
+
+    claimed = await claim_next_material(db_session, NOW)
+
+    assert claimed is not None
+    assert "Learner interests: travel, music, futebol" in claimed.prompt.user

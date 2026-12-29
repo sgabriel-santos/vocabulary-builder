@@ -8,6 +8,9 @@
 - generate-vapid-keys --out <arquivo>: grava a chave privada do Web Push e imprime a pública.
 - send-test-push <email> [--delay 20]: mostra a situação dos lembretes da conta e envia um aviso
   de teste aos aparelhos dela. Precisa da chave privada: em produção, rodar no serviço `worker`.
+- list-accounts: contas, situação, limite diário, gasto do dia e do mês, e o total do mês.
+- set-account-limit <email> <usd> / set-global-limit <usd>: limites de gasto com IA; 0 pausa.
+- suspend-account <email> / reactivate-account <email>: suspensão, sem apagar dados.
 """
 
 import argparse
@@ -33,6 +36,8 @@ from app.application.reminders.diagnostics import (
     diagnose_reminders,
     send_test_push,
 )
+from app.cli.accounts import COMMANDS as ACCOUNT_COMMANDS
+from app.cli.accounts import add_account_commands, cmd_account
 from app.core.config import Settings, get_settings
 from app.core.container import get_push_sender
 from app.domain.auth import normalize_email
@@ -213,11 +218,14 @@ def main(argv: list[str] | None = None) -> int:
     test_push.add_argument(
         "--delay", type=int, default=20, help="segundos até o envio, para fechar o app"
     )
+    add_account_commands(sub)
     args = parser.parse_args(argv)
 
     if args.command == "generate-vapid-keys":
         return cmd_generate_vapid_keys(args.out)
     settings = get_settings()
+    if args.command in ACCOUNT_COMMANDS:
+        return cmd_account(settings, args)
     if args.command == "create-user":
         return cmd_create_user(settings, args.email)
     if args.command == "reenrich-legacy":

@@ -718,6 +718,56 @@ def test_migration_0016_keeps_old_reviews_on_the_brasilia_day(postgres_url: str)
         engine.dispose()
 
 
+def test_migration_0017_keeps_current_limits_and_interests(postgres_url: str) -> None:
+    cfg = alembic_config(postgres_url)
+    engine = create_engine(postgres_url)
+    without_row, custom = uuid.uuid4(), uuid.uuid4()
+    ids = [without_row, custom]
+    settings = text(
+        "SELECT user_id, daily_cost_limit_usd::text, interests, interest_topics"
+        " FROM user_settings WHERE user_id = ANY(:ids)"
+    )
+    command.downgrade(cfg, "0016")
+    try:
+        with engine.begin() as conn:
+            for user_id in ids:
+                conn.execute(
+                    text("INSERT INTO users (id, email, password_hash) VALUES (:id, :e, 'x')"),
+                    {"id": user_id, "e": f"{user_id}@example.com"},
+                )
+            conn.execute(
+                text(
+                    "INSERT INTO user_settings (user_id, daily_cost_limit_usd, interests)"
+                    " VALUES (:u, 0.75, 'k-pop e café')"
+                ),
+                {"u": custom},
+            )
+
+        expected = {
+            without_row: ("0.50", None, []),
+            custom: ("0.75", "k-pop e café", []),
+        }
+        for _ in range(2):
+            command.upgrade(cfg, "0017")
+            with engine.connect() as conn:
+                rows = conn.execute(settings, {"ids": ids}).all()
+                assert {row[0]: tuple(row[1:]) for row in rows} == expected
+                assert conn.execute(
+                    text("SELECT id, monthly_cost_limit_usd::text FROM service_limits")
+                ).all() == [(1, "20.00")]
+            command.downgrade(cfg, "0016")
+    finally:
+        command.upgrade(cfg, "head")
+        with engine.begin() as conn:
+            conn.execute(text("DELETE FROM users WHERE id = ANY(:ids)"), {"ids": ids})
+        engine.dispose()
+
+
+async def test_service_limits_refuses_a_second_row(db_session: AsyncSession) -> None:
+    with pytest.raises(IntegrityError, match="ck_service_limits_single_row"):
+        await db_session.execute(text("INSERT INTO service_limits (id) VALUES (2)"))
+
+
 async def test_review_log_without_study_day_is_refused(db_session: AsyncSession) -> None:
     user = User(email="study-day@example.com", password_hash="x")
     db_session.add(user)

@@ -21,6 +21,7 @@ class ProviderCallLog(UUIDPrimaryKeyMixin, Base):
             in_list("processing_outcome", ProcessingOutcome), name="processing_outcome"
         ),
         Index(None, "user_id", "created_at"),
+        Index(None, "created_at"),
     )
 
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))

@@ -16,6 +16,7 @@ from tests.factories import (
     make_enrichment,
     make_practice_attempt,
     make_practice_round,
+    make_service_limits,
     make_term,
 )
 
@@ -583,3 +584,27 @@ async def test_detail_ignores_practice_rounds_of_other_users(
     body = (await auth_client.get(_url(term.id))).json()
 
     assert body["practice_rounds"] == []
+
+
+@pytest.mark.parametrize(
+    ("status", "monthly", "block"),
+    [
+        (TermStatus.PENDING, "20", None),
+        (TermStatus.PENDING, "0", "paused"),
+        (TermStatus.ENRICHING, "0", None),
+        (TermStatus.READY, "0", None),
+    ],
+)
+async def test_ai_block_only_for_a_queued_term(
+    auth_client: AsyncClient,
+    db_session: AsyncSession,
+    user: User,
+    status: TermStatus,
+    monthly: str,
+    block: str | None,
+) -> None:
+    term = await make_term(db_session, user, "give up")
+    term.status = status
+    await make_service_limits(db_session, monthly)
+
+    assert (await auth_client.get(_url(term.id))).json()["ai_block"] == block

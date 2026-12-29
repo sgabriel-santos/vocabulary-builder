@@ -207,7 +207,7 @@ class ReminderDispatcher:
 async def _load_schedules(
     db: AsyncSession, user_id: uuid.UUID | None = None
 ) -> list[tuple[uuid.UUID, ReminderSchedule]]:
-    """Horários de quem está com os lembretes ligados: todas as contas ou só `user_id`."""
+    """Horários das contas ativas com os lembretes ligados: todas ou só `user_id`."""
     query = (
         select(
             ReminderPreferences.user_id,
@@ -218,7 +218,7 @@ async def _load_schedules(
             User.time_zone_changed_at,
         )
         .join(User, User.id == ReminderPreferences.user_id)
-        .where(ReminderPreferences.enabled)
+        .where(ReminderPreferences.enabled, User.suspended_at.is_(None))
         .order_by(ReminderPreferences.user_id)
     )
     if user_id is not None:
@@ -272,6 +272,14 @@ async def claim_slot(
         .returning(ReminderSlot.id)
     )
     return claimed is not None
+
+
+async def skip_due_slots(db: AsyncSession, user_id: uuid.UUID, now: datetime) -> None:
+    """Decide não avisar nos horários já vencidos de hoje. Não faz commit."""
+    for _, prefs in await _load_schedules(db, user_id):
+        for window in due_slots(prefs, now):
+            today = local_date(window.at, prefs.time_zone)
+            await claim_slot(db, user_id, today, window.slot, None, None, created_at=now)
 
 
 async def _slot_exists(db: AsyncSession, user_id: uuid.UUID, day: date, slot: Slot) -> bool:

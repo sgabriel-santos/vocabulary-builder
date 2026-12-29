@@ -27,8 +27,10 @@ export function renderWithQuery(ui: ReactElement, options?: RenderOptions) {
  * router em memória iniciado em `path` (qualquer caminho casa com a raiz). Inclui o `Toaster`.
  * Navegações são observáveis em `router.state.location`.
  */
-export async function renderWithRouter(ui: ReactElement, { path = "/" } = {}) {
-  const queryClient = createTestQueryClient();
+export async function renderWithRouter(
+  ui: ReactElement,
+  { path = "/", queryClient = createTestQueryClient() } = {},
+) {
   const rootRoute = createRootRoute({
     component: () => (
       <>

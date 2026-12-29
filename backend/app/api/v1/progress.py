@@ -27,6 +27,7 @@ async def read(user: CurrentUser, db: DbSession, clock: ClockDep) -> ProgressRes
         total_days=streak.total_days,
         first_day=streak.first_day,
         week=[DayMarkOut.model_validate(d, from_attributes=True) for d in streak.week],
+        time_zone=user.time_zone.key,
     )
 
 

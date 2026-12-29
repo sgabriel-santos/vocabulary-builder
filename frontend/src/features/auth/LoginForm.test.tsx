@@ -52,6 +52,24 @@ describe("LoginForm", () => {
     expect(onLoggedIn).not.toHaveBeenCalled();
   });
 
+  it("avisa que a conta está suspensa (403), sem marcar a senha como errada", async () => {
+    server.use(
+      http.post("/api/v1/auth/login", ({ response }) =>
+        response(403).json({ detail: { code: "account_suspended" } }),
+      ),
+    );
+    const onLoggedIn = vi.fn();
+    renderWithQuery(<LoginForm onLoggedIn={onLoggedIn} />);
+
+    await submitLogin();
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Sua conta está suspensa");
+    expect(alert).toHaveTextContent("Fale com quem convidou você.");
+    expect(screen.getByLabelText("Senha")).toHaveAttribute("aria-invalid", "false");
+    expect(onLoggedIn).not.toHaveBeenCalled();
+  });
+
   it("mostra a mensagem de limite de tentativas (429)", async () => {
     server.use(
       http.post("/api/v1/auth/login", ({ response }) =>

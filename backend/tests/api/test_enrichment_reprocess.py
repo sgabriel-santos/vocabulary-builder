@@ -2,7 +2,6 @@
 
 import uuid
 from datetime import timedelta
-from decimal import Decimal
 
 import pytest
 from httpx import AsyncClient
@@ -86,7 +85,10 @@ async def test_reprocess_of_term_in_progress_is_a_conflict(
     assert (await _reload(db_session, term.id)).queued_at == QUEUED_BEFORE
 
 
-@pytest.mark.parametrize(("limit", "spent"), [("0.50", "0.50"), ("0.00", "0.00")])
+@pytest.mark.parametrize(
+    ("limit", "spent", "code"),
+    [("0.50", "0.50", "daily_limit_reached"), ("0.00", "0.00", "ai_paused")],
+)
 async def test_reprocess_is_refused_when_daily_limit_is_reached(
     auth_client: AsyncClient,
     db_session: AsyncSession,
@@ -94,6 +96,7 @@ async def test_reprocess_is_refused_when_daily_limit_is_reached(
     fake_clock: FakeClock,
     limit: str,
     spent: str,
+    code: str,
 ) -> None:
     term = await _term(db_session, user, status=TermStatus.FAILED)
     await set_daily_limit(db_session, user, limit)
@@ -105,13 +108,7 @@ async def test_reprocess_is_refused_when_daily_limit_is_reached(
 
     for response in (single, bulk):
         assert response.status_code == 409
-        detail = response.json()["detail"]
-        assert detail["code"] == "daily_limit_reached"
-        # Decimais vêm como string; compara o valor, não a escala.
-        assert (Decimal(detail["spent"]), Decimal(detail["limit"])) == (
-            Decimal(spent),
-            Decimal(limit),
-        )
+        assert response.json()["detail"] == {"code": code}
     assert (await _reload(db_session, term.id)).status == TermStatus.FAILED
 
 

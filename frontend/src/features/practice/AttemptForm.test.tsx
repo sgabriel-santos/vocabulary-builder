@@ -97,9 +97,7 @@ describe("AttemptForm", () => {
   });
 
   it("sem `retryable`, o botão continua 'Enviar'", () => {
-    render(
-      <Harness onSubmit={vi.fn()} error="Limite diário de IA atingido. A prática volta amanhã." />,
-    );
+    render(<Harness onSubmit={vi.fn()} error="A frase aceita até 500 caracteres." />);
 
     expect(screen.queryByRole("button", { name: "Tentar de novo" })).not.toBeInTheDocument();
   });

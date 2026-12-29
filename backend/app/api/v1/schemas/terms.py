@@ -1,6 +1,5 @@
 import uuid
 from datetime import datetime
-from decimal import Decimal
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -13,6 +12,7 @@ from app.api.v1.schemas.enrichment import (
 )
 from app.api.v1.schemas.practice import TermPracticeOut
 from app.api.v1.schemas.review import CardReviewResponse, TermReviewBadge
+from app.domain.ai_limits import AiBlock
 from app.domain.languages import Language
 from app.domain.terms import TermStatus, TermType
 
@@ -37,13 +37,14 @@ ErrorCode = Literal[
     "no_enrichment",
     "term_processing",
     "daily_limit_reached",
+    "ai_paused",
     "merge_stale",
     "no_merge_proposal",
     "sentence_required",
     "sentence_not_found",
     "sentence_not_editable",
     "invalid_cefr",
-    "invalid_cost_limit",
+    "invalid_interest_topic",
     "invalid_retention",
     "invalid_new_per_day",
     "invalid_reviews_per_day",
@@ -71,6 +72,7 @@ ErrorCode = Literal[
     "invalid_language",
     "language_not_studied",
     "language_already_studied",
+    "account_suspended",
 ]
 
 
@@ -84,9 +86,6 @@ class ErrorInfo(BaseModel):
     field: str | None = None
     max: int | None = None
     existing_term: TermRef | None = None
-    # `daily_limit_reached`: gasto de hoje e limite, em US$.
-    spent: Decimal | None = None
-    limit: Decimal | None = None
     # `practice_terms_unavailable`: termos que deixaram de ser elegíveis.
     term_ids: list[uuid.UUID] | None = None
 
@@ -181,7 +180,7 @@ class TermPageResponse(BaseModel):
     items: list[TermListItemResponse]
     total: int
     failed_count: int
-    daily_limit_reached: bool
+    ai_block: AiBlock | None
 
 
 class OccurrenceResponse(BaseModel):
@@ -212,6 +211,9 @@ class TermDetailResponse(BaseModel):
     created_at: datetime
     occurrences: list[OccurrenceResponse]
     status: TermStatus
+    ai_block: AiBlock | None = Field(
+        description="Limite de IA que segura o termo; nulo fora da fila"
+    )
     enrichment: EnrichmentResponse | None
     sentences: list[SentenceResponse]
     merge_proposal: MergeProposalResponse | None

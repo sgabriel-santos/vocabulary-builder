@@ -1,4 +1,4 @@
-"""Configurações do usuário com o gasto de hoje e o custo médio (RF-017, RF-018) e o áudio."""
+"""Configurações do usuário com o uso de IA do dia (RF-009) e o áudio."""
 
 import uuid
 from dataclasses import dataclass
@@ -7,7 +7,7 @@ from decimal import Decimal
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.application.enrichment.budget import avg_cost_per_term, spent_today
+from app.application.enrichment.budget import budget_status
 from app.application.enrichment.settings import (
     get_audio_settings,
     get_settings,
@@ -21,7 +21,9 @@ from app.application.languages.profile import (
 )
 from app.application.reminders.preferences import get_reminder_choice, save_preferences
 from app.application.review.settings import get_global_review_settings
-from app.domain.enrichment import CefrLevel, validate_settings
+from app.domain.ai_limits import AiBlock
+from app.domain.enrichment import CefrLevel, validate_interests
+from app.domain.interests import validate_topics
 from app.domain.languages import (
     LANGUAGES,
     Language,
@@ -41,12 +43,17 @@ class LanguageSettingsView:
 
 
 @dataclass(frozen=True)
+class AiUsageView:
+    block: AiBlock | None
+    percent: int | None
+
+
+@dataclass(frozen=True)
 class SettingsView:
     language: LanguageSettingsView
     interests: str | None
-    daily_cost_limit_usd: Decimal
-    spent_today_usd: Decimal
-    avg_cost_per_term_usd: Decimal | None
+    interest_topics: list[str]
+    ai_usage: AiUsageView
     desired_retention: Decimal
     mastered_stability_days: int
     leech_lapses: int
@@ -64,6 +71,7 @@ async def get_settings_view(db: AsyncSession, user_id: uuid.UUID, now: datetime)
     active = await get_active_language(db, user_id)
     values = await language_settings(db, user_id, active)
     reminders = await get_reminder_choice(db, user_id)
+    budget = await budget_status(db, user_id, now)
     return SettingsView(
         language=LanguageSettingsView(
             language=active,
@@ -73,9 +81,8 @@ async def get_settings_view(db: AsyncSession, user_id: uuid.UUID, now: datetime)
             reviews_per_day=values.reviews_per_day,
         ),
         interests=settings.interests,
-        daily_cost_limit_usd=settings.daily_cost_limit_usd,
-        spent_today_usd=await spent_today(db, user_id, now),
-        avg_cost_per_term_usd=await avg_cost_per_term(db, user_id, now),
+        interest_topics=list(settings.interest_topics),
+        ai_usage=AiUsageView(block=budget.block, percent=budget.usage_percent),
         desired_retention=review.desired_retention,
         mastered_stability_days=review.mastered_stability_days,
         leech_lapses=review.leech_lapses,
@@ -97,10 +104,10 @@ async def save_settings(
     new_cards_per_day: int,
     reviews_per_day: int,
     interests: str | None,
-    daily_cost_limit_usd: Decimal,
     desired_retention: Decimal,
     mastered_stability_days: int,
     leech_lapses: int,
+    interest_topics: list[str] | None = None,
     autoplay_term: bool | None = None,
     autoplay_sentence: bool | None = None,
     sound_effects: bool | None = None,
@@ -108,7 +115,8 @@ async def save_settings(
     reminder_time: time | None = None,
 ) -> SettingsView:
     code = parse_language(language)
-    validated = validate_settings(interests=interests, daily_cost_limit_usd=daily_cost_limit_usd)
+    cleaned = validate_interests(interests)
+    topics = None if interest_topics is None else validate_topics(interest_topics)
     per_language = validate_language_settings(
         cefr_level=cefr_level, new_cards_per_day=new_cards_per_day, reviews_per_day=reviews_per_day
     )
@@ -126,9 +134,10 @@ async def save_settings(
         user_id,
         code,
         per_language,
-        validated,
+        cleaned,
         review,
         now,
+        interest_topics=topics,
         autoplay_term=autoplay_term,
         autoplay_sentence=autoplay_sentence,
         sound_effects=sound_effects,

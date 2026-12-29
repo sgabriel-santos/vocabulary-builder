@@ -1,6 +1,7 @@
 import { Link, type LinkProps } from "@tanstack/react-router";
 
 import type { components } from "@/api/schema";
+import type { AiBlock } from "@/features/ai-usage/limit-messages";
 import { formatDue } from "@/features/review/format-due";
 import { cn } from "@/lib/utils";
 
@@ -19,10 +20,12 @@ function nextReview(item: Item): string {
 /** Tabela do desktop; a linha inteira é o link do termo. */
 export function TermTable({
   items,
+  block,
   selected,
   linkTo,
 }: {
   items: Item[];
+  block: AiBlock | null | undefined;
   selected: string | undefined;
   linkTo: (id: string) => LinkProps;
 }) {
@@ -61,7 +64,7 @@ export function TermTable({
                   {item.text}
                 </Link>
               </td>
-              <td className="text-muted-foreground px-2 py-3">{secondaryText(item)}</td>
+              <td className="text-muted-foreground px-2 py-3">{secondaryText(item, block)}</td>
               <td className="px-2 py-3">
                 <span className="in-data-selected:**:data-[slot=status-pill]:bg-card flex justify-start">
                   <TermState item={item} />

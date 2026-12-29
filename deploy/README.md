@@ -211,6 +211,20 @@ dc exec db psql -U vocab vocab
 
 Confira nos logs da `api` que o IP real do cliente aparece nas linhas de acesso. O rate limit de login depende disso. O Caddy do host monta o `X-Forwarded-For`, o Caddy do `web` o repassa (`trusted_proxies`) e a `api` o lê (`--proxy-headers`). Se aparecer sempre o mesmo IP interno do Docker, todos os clientes estão dividindo um único limite.
 
+### Contas e limites de IA
+
+Cada conta tem um limite **diário** de gasto com IA (padrão US$ 0,20), e a soma de todas as contas, um limite **mensal** (padrão US$ 20,00), os dois no fuso de Brasília. Só o operador muda os limites; no app, a pessoa vê apenas a porcentagem do dia. Com um deles atingido, termos e materiais novos esperam na fila e a prática e os pedidos de nova geração são recusados; revisão, captura e o que já foi gerado continuam ([ADR 0024](../docs/adr/0024-ai-spending-limits.md)).
+
+```bash
+dc run --rm api python -m app.cli list-accounts                      # situação, limite, gasto do dia e do mês, total global
+dc run --rm api python -m app.cli set-account-limit <email> 0.30     # US$ por dia; 0 pausa a IA da conta
+dc run --rm api python -m app.cli set-global-limit 20                # US$ por mês; 0 pausa a IA de todos
+dc run --rm api python -m app.cli suspend-account <email>            # derruba as sessões e para a IA e os lembretes
+dc run --rm api python -m app.cli reactivate-account <email>
+```
+
+A fila volta sozinha quando o período vira ou o limite aumenta, sem reiniciar o `worker`. A conta suspensa não entra e nada é apagado; depois de reativada, a pessoa entra de novo e reativa os lembretes no aparelho.
+
 ## 4. Rollback (manual)
 
 Reimplanta uma tag já publicada no GHCR, sem rebuild:
@@ -425,7 +439,7 @@ O serviço `worker` consome a fila de termos (colunas em `terms`, [ADR 0014](../
 ### 7.1 Conta e chave (uma vez)
 
 1. No [Google AI Studio](https://aistudio.google.com/), ative o faturamento do projeto (pré-pagamento de US$ 5; o saldo precisa ficar acima de zero). Plano pago: os dados não são usados para treino.
-2. Na aba de gasto, defina um limite mensal de gasto. É a proteção externa; o limite diário da tela de configurações do app é a interna.
+2. Na aba de gasto, defina um limite mensal de gasto. É a proteção externa; os limites do app (por conta e global, seção 3, "Contas e limites de IA") são a interna.
 3. Crie uma chave de API restrita à Generative Language API.
 
 ### 7.2 Segredo e variáveis na VPS
@@ -455,7 +469,7 @@ ENRICHMENT_RETRY_BASE_SECONDS=2
 
 ### 7.3 Trocar de modelo ou de preço
 
-Os preços em `LLM_*_USD_PER_MTOK` alimentam o custo gravado em `provider_call_logs` e o limite diário; mantenha-os iguais à tabela de preços do modelo em `LLM_MODEL` (saída inclui os tokens de raciocínio). Depois de editar o `.env`:
+Os preços em `LLM_*_USD_PER_MTOK` alimentam o custo gravado em `provider_call_logs` e os limites de gasto; mantenha-os iguais à tabela de preços do modelo em `LLM_MODEL` (saída inclui os tokens de raciocínio). Depois de editar o `.env`:
 
 ```bash
 dc up -d worker api    # recria os containers com o novo .env (a api avalia as frases da prática)
@@ -463,9 +477,9 @@ dc up -d worker api    # recria os containers com o novo .env (a api avalia as f
 
 ### 7.4 Pausar e conferir
 
-- **Pausar:** limite diário zero na tela de configurações (os termos ficam na fila) ou `dc stop worker`. Para retomar: `dc start worker`.
+- **Pausar:** `set-account-limit <email> 0` (uma conta) ou `set-global-limit 0` (todas); os termos ficam na fila e voltam quando o limite subir. Parar o processo: `dc stop worker`; retomar: `dc start worker`.
 - **Estado:** `dc ps worker` (`healthy` = heartbeat com menos de 60 s) e `dc logs -f --tail=100 worker`.
-- **Gasto:** tela de configurações (gasto do dia e custo médio) ou `provider_call_logs`:
+- **Gasto:** `list-accounts` (por conta e total do mês) ou `provider_call_logs`:
 
 ```bash
 dc exec db psql -U vocab vocab -c "select date(created_at), count(*), sum(estimated_cost_usd) from provider_call_logs group by 1 order by 1 desc limit 7"
@@ -493,7 +507,7 @@ dc run --rm api python -m app.cli reenrich-legacy --dry-run   # quantidade e cus
 dc run --rm api python -m app.cli reenrich-legacy             # enfileira; imprime quantos
 ```
 
-Com o limite diário de US$ 0,50 e ~US$ 0,0016 por termo, a fila anda cerca de 300 termos por dia; o que sobra continua no dia seguinte. Acompanhe o gasto e o worker como na seção 7.4. Para conferir o que falta reprocessar (zero ao fim):
+Com o limite padrão de US$ 0,20 por conta ao dia e ~US$ 0,0016 por termo, a fila anda cerca de 120 termos por dia (o `set-account-limit` muda o ritmo); o que sobra continua no dia seguinte. Acompanhe o gasto e o worker como na seção 7.4. Para conferir o que falta reprocessar (zero ao fim):
 
 ```bash
 dc exec db psql -U vocab vocab -c "select count(*) from terms t join term_enrichments e on e.term_id = t.id where t.status = 'ready' and e.prompt_version = 'enrich_term.v1' and not e.edited_by_user"
@@ -569,7 +583,7 @@ Com problema na credencial, o worker sobe e o enriquecimento segue; só a fila d
 
 ### 9.3 Custo e acompanhamento
 
-- **Custo real:** o Chirp 3 HD tem franquia de 1M de caracteres por mês por conta de faturamento. Dentro dela, cada chamada é gravada com custo zero; acima, a US$ 30/1M. O custo do áudio entra no mesmo limite diário do enriquecimento.
+- **Custo real:** o Chirp 3 HD tem franquia de 1M de caracteres por mês por conta de faturamento. Dentro dela, cada chamada é gravada com custo zero; acima, a US$ 30/1M. O custo do áudio entra nos mesmos limites do enriquecimento.
 - **Trava mensal:** com `TTS_STOP_AT_FREE_TIER=true`, o worker não começa nenhuma geração depois de 900 mil caracteres no mês (de Brasília); os textos ficam "gerando" até o mês seguinte. A folga cobre a diferença entre o mês do Google e o de Brasília e outro uso de Chirp 3 HD na mesma conta.
 - **Backlog na entrada da E4:** todos os textos dos termos enriquecidos entram na fila no primeiro ciclo do worker novo (cerca de 3.000 textos, ~1 h, custo zero).
 
@@ -610,7 +624,7 @@ Até o worker terminar, os botões ficam em "Áudio sendo gerado". Se o volume d
 ### 9.6 Pausar
 
 - **Só o áudio:** `TTS_STOP_AT_FREE_TIER=true` com `TTS_FREE_CHARS_PER_MONTH=0` no `.env` e `dc up -d worker api`.
-- **Áudio e enriquecimento:** limite diário zero na tela de configurações, ou `dc stop worker`.
+- **Áudio e enriquecimento:** `set-account-limit <email> 0` ou `set-global-limit 0` (seção 7.4), ou `dc stop worker`.
 
 ## 10. Prática (E5)
 
@@ -647,7 +661,7 @@ dc exec api du -sh /data/audio/recordings
 
 ### 10.3 Custo e acompanhamento
 
-Cada envio faz uma ou duas chamadas ao Gemini (`evaluate_sentence` e, se a resposta vier inválida, `evaluate_sentence_repair`), cerca de US$ 0,001 a 0,002, no mesmo limite diário do enriquecimento: praticar muito pode atrasar o enriquecimento do dia. O áudio da versão sugerida entra como `synthesize_speech`, dentro da franquia.
+Cada envio faz uma ou duas chamadas ao Gemini (`evaluate_sentence` e, se a resposta vier inválida, `evaluate_sentence_repair`), cerca de US$ 0,001 a 0,002, nos mesmos limites do enriquecimento: praticar muito pode atrasar o enriquecimento do dia. O áudio da versão sugerida entra como `synthesize_speech`, dentro da franquia.
 
 ```bash
 # Avaliações por dia: chamadas, falhas e custo

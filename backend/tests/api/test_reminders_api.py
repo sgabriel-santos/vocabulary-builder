@@ -52,7 +52,6 @@ def _settings_body(**overrides: Any) -> dict[str, Any]:
             "reviews_per_day": 100,
         },
         "interests": None,
-        "daily_cost_limit_usd": "0.50",
         "desired_retention": "0.90",
         "mastered_stability_days": 60,
         "leech_lapses": 5,

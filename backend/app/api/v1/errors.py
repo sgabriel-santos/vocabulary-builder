@@ -7,10 +7,11 @@ from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from app.api.v1.schemas.terms import ErrorInfo, ErrorResponse, TermRef
+from app.api.v1.schemas.terms import ErrorCode, ErrorInfo, ErrorResponse, TermRef
 from app.application.audio.errors import AudioNotFailed, AudioNotFound
+from app.application.auth.errors import AccountSuspended
 from app.application.enrichment.errors import (
-    DailyLimitReached,
+    AiBlocked,
     MergeStale,
     NoEnrichment,
     NoMergeProposal,
@@ -37,6 +38,7 @@ from app.application.review.errors import (
     UndoUnavailable,
 )
 from app.application.terms.errors import OccurrenceNotFound, TermConflict, TermNotFound
+from app.domain.ai_limits import AiBlock
 from app.domain.enrichment import EnrichmentInputError
 from app.domain.languages import LanguageInputError
 from app.domain.practice import PracticeInputError
@@ -90,10 +92,10 @@ async def _conflict(_: Request, exc: Exception) -> JSONResponse:
     return _error(status.HTTP_409_CONFLICT, ErrorInfo(code="term_conflict", existing_term=existing))
 
 
-async def _daily_limit(_: Request, exc: Exception) -> JSONResponse:
-    err = cast(DailyLimitReached, exc)
-    info = ErrorInfo(code="daily_limit_reached", spent=err.spent, limit=err.limit)
-    return _error(status.HTTP_409_CONFLICT, info)
+async def _ai_blocked(_: Request, exc: Exception) -> JSONResponse:
+    paused = cast(AiBlocked, exc).block is AiBlock.PAUSED
+    code: ErrorCode = "ai_paused" if paused else "daily_limit_reached"
+    return _error(status.HTTP_409_CONFLICT, ErrorInfo(code=code))
 
 
 async def _practice_terms_unavailable(_: Request, exc: Exception) -> JSONResponse:
@@ -108,6 +110,7 @@ async def _recording_too_large(_: Request, exc: Exception) -> JSONResponse:
 
 
 _SIMPLE_ERRORS = {
+    AccountSuspended: (status.HTTP_403_FORBIDDEN, "account_suspended"),
     NoEnrichment: (status.HTTP_409_CONFLICT, "no_enrichment"),
     TermProcessing: (status.HTTP_409_CONFLICT, "term_processing"),
     MergeStale: (status.HTTP_409_CONFLICT, "merge_stale"),
@@ -154,6 +157,6 @@ def register_term_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(TermNotFound, _term_not_found)
     app.add_exception_handler(OccurrenceNotFound, _occurrence_not_found)
     app.add_exception_handler(TermConflict, _conflict)
-    app.add_exception_handler(DailyLimitReached, _daily_limit)
+    app.add_exception_handler(AiBlocked, _ai_blocked)
     for exc_type, (status_code, code) in _SIMPLE_ERRORS.items():
         app.add_exception_handler(exc_type, _simple_handler(status_code, code))

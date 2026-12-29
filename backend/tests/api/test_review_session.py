@@ -291,7 +291,6 @@ async def test_extend_brings_reviews_beyond_the_daily_limit(
                 "new_cards_per_day": 10,
                 "reviews_per_day": 10,
             },
-            "daily_cost_limit_usd": "0.50",
             "desired_retention": "0.90",
             "mastered_stability_days": 60,
             "leech_lapses": 5,
