@@ -14,7 +14,7 @@ export function StreakCard({ progress }: { progress: Progress }) {
   const { title, support } = streakText(progress);
   return (
     <div className="bg-card relative flex min-w-0 flex-col justify-between gap-3.5 rounded-xl border p-4 lg:gap-6 lg:px-6 lg:py-5.5">
-      {/* A semana fica fora do link para não entrar no nome acessível dele */}
+      {/* A faixa de dias fica fora do link para não entrar no nome acessível dele */}
       <Link
         to="/streak"
         className="focus-visible:after:ring-ring flex items-center gap-3 outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-3 lg:gap-4"
