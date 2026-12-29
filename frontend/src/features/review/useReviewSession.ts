@@ -212,6 +212,8 @@ export function useReviewSession(extend: boolean, sounds?: ReviewSounds) {
   function switchToRecognition() {
     const t = target();
     if (!t || busy || answered) return;
+    // Depois de uma falha, a opção tocada antes não pode aparecer como em conferência.
+    update({ chosenIndex: null });
     actions.reveal(t, { kind: "switch" }, (data) => {
       update({ switched: true, reveal: data, chosenIndex: null });
     });
@@ -320,6 +322,8 @@ export function useReviewSession(extend: boolean, sounds?: ReviewSounds) {
     submitGap,
     submit,
     submitting: busy,
+    checking: actions.pending,
+    savingRating: grade.isPending ? grade.variables.body.rating : null,
     saveFailed: cardKey !== null && failedKey === cardKey && !grade.isPending,
     canUndo: lastReviewId !== null,
     undo,

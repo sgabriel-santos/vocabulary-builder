@@ -291,6 +291,12 @@ Mockups aprovados em 2026-12-28, canvas "Mockups do Nexo", faixa "Conexão lenta
 - **Aceite:** R3, R4; igual aos quadros.
 - **Testes:** a opção tocada fica marcada na hora; indicador só depois de 300 ms; aviso aos 4 s e removido ao responder; indicador só no botão da nota tocada, também pelo teclado; leitor de tela recebe "Salvando a nota"; os sons e as animações atuais não mudam.
 
+**Notas da implementação (sessão 6):**
+
+- O aviso de 4 s vale para toda requisição da conferência, inclusive a dica e a troca para reconhecimento. Na múltipla escolha fica logo abaixo das opções, acima de "Trocar para reconhecimento"; nos demais, no lugar da mensagem de erro.
+- O botão da nota tocada deixa de ficar esmaecido na hora; o indicador, o nome "Salvando a nota <nota>" e o anúncio ao leitor de tela entram juntos, depois de 300 ms.
+- Ao trocar para reconhecimento depois de uma falha na conferência, a opção tocada antes deixa de contar como escolhida, para não aparecer como em conferência.
+
 #### T-010 — Validação (operacional)
 
 Depois do deploy, no Android: abrir em modo avião e religar a rede; abrir com rede lenta; revisar com a rede caindo no meio; comparar as telas com os mockups.
