@@ -198,7 +198,11 @@ async def run_translation(
         await db.commit()  # não segura transação durante a chamada
         if budget.block is not None:
             await _release_to_queue(db, claimed)
-            logger.info("translation_paused_by_daily_limit", row_id=str(claimed.row_id))
+            logger.info(
+                "translation_paused_by_ai_limit",
+                row_id=str(claimed.row_id),
+                block=budget.block.value,
+            )
             return TranslationOutcome.PAUSED
 
         try:

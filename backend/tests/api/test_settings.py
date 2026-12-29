@@ -9,14 +9,16 @@ from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.adapters.db.models import Card, Term, User, UserSettings
+from app.adapters.db.models import Card, User, UserSettings
 from app.application.languages.profile import language_settings, switch_language
 from app.domain.enrichment import CefrLevel
+from app.domain.exercises import MaterialStatus
 from app.domain.languages import Language
 from app.domain.terms import TermStatus
 from tests.factories import (
     make_call_log,
     make_card,
+    make_gap_sentence,
     make_service_limits,
     make_term,
     make_user_language,
@@ -245,19 +247,20 @@ async def test_ai_usage(
     assert body["ai_usage"] == usage
 
 
-async def test_put_does_not_reprocess_any_term(
+async def test_new_interests_do_not_queue_anything(
     auth_client: AsyncClient, db_session: AsyncSession, user: User
 ) -> None:
     term = await make_term(db_session, user, "give up")
     term.status = TermStatus.READY
+    gap = await make_gap_sentence(db_session, await make_card(db_session, term))
     await db_session.flush()
 
-    await auth_client.put(SETTINGS, json=VALID)
+    response = await auth_client.put(SETTINGS, json=VALID | {"interest_topics": ["music"]})
 
-    status = await db_session.scalar(
-        select(Term.status).where(Term.id == term.id).execution_options(populate_existing=True)
-    )
-    assert status == TermStatus.READY
+    assert response.json()["interest_topics"] == ["music"]
+    await db_session.refresh(term)
+    await db_session.refresh(gap)
+    assert (term.status, gap.status) == (TermStatus.READY, MaterialStatus.READY)
 
 
 async def test_settings_are_isolated_per_user(

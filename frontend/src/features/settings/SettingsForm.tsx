@@ -518,7 +518,8 @@ function SettingsFields({ settings }: { settings: Settings }) {
 
 /** RF-022 e RF-023. */
 export function SettingsForm() {
-  const query = $api.useQuery("get", "/api/v1/settings");
+  // O uso de IA muda fora daqui: "Ver uso" vem logo depois de atingir o limite.
+  const query = $api.useQuery("get", "/api/v1/settings", {}, { refetchOnMount: "always" });
 
   if (query.data) {
     return <SettingsFields key={query.data.language.language} settings={query.data} />;

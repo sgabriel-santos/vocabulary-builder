@@ -75,7 +75,7 @@ async def run_account_command(db: AsyncSession, clock: Clock, args: argparse.Nam
                 state = "suspensa" if changed else "já estava suspensa"
                 print(f"Conta {normalize_email(args.email)}: {state}")
             case "reactivate-account":
-                changed = await reactivate_account(db, args.email)
+                changed = await reactivate_account(db, clock, args.email)
                 state = "reativada" if changed else "já estava ativa"
                 print(f"Conta {normalize_email(args.email)}: {state}")
     except AccountNotFound:

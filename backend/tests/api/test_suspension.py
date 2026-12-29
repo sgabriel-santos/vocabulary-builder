@@ -55,7 +55,7 @@ async def test_reactivated_account_signs_in_and_sees_the_same_data(
 ) -> None:
     await make_term(db_session, user, "give up")
     await suspend_account(db_session, fake_clock, user.email)
-    await reactivate_account(db_session, user.email)
+    await reactivate_account(db_session, fake_clock, user.email)
 
     assert await _login(client) == 204
     items = (await client.get("/api/v1/terms")).json()["items"]

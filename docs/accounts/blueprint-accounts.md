@@ -810,7 +810,7 @@ Anote o resultado, a versão do Android e a do Chrome aqui, numa nota "Resultado
 - **Aceite:** RF-008, RF-010, RF-011, RF-012.
 - **Testes:** integração — valores fora da faixa, com 3 casas e não numéricos recusados; limite de conta sem linha em `user_settings` cria a linha; gasto do dia e do mês por conta e total conferem com `provider_call_logs`; e-mail com maiúsculas e espaços; códigos de saída.
 
-**Ajuste na implementação (sessão 2):** além de `limits.py` e `overview.py`, `application/accounts/` ganhou `lookup.py` (conta por e-mail) e `errors.py`. O limite global aceita de 0 a 999.999,99 (teto da coluna), com até 2 casas, como o da conta. Reativar uma conta já ativa não apaga as sessões dela.
+**Ajuste na implementação (sessão 2):** além de `limits.py` e `overview.py`, `application/accounts/` ganhou `lookup.py` (conta por e-mail) e `errors.py`. O limite global aceita de 0 a 999.999,99 (teto da coluna), com até 2 casas, como o da conta. Reativar uma conta já ativa não apaga as sessões dela. Reativar grava como "sem aviso" os horários de lembrete já vencidos no dia (`skip_due_slots`), para que um aparelho registrado antes do ciclo seguinte do worker não receba o aviso atrasado.
 
 #### T-006 — Interesses e contrato do PR 1
 - **O que:** `domain/interests.py`, `interests_for_prompt` nos dois processos (§6.2); campos novos de `/settings`, `/terms` e `/progress` (§4.1) **ao lado dos antigos**, para o frontend continuar compilando; `daily_cost_limit_usd` no `PUT` vira opcional e **é ignorado**; `just gen-client`; handlers do MSW.

@@ -274,6 +274,14 @@ async def claim_slot(
     return claimed is not None
 
 
+async def skip_due_slots(db: AsyncSession, user_id: uuid.UUID, now: datetime) -> None:
+    """Decide não avisar nos horários já vencidos de hoje. Não faz commit."""
+    for _, prefs in await _load_schedules(db, user_id):
+        for window in due_slots(prefs, now):
+            today = local_date(window.at, prefs.time_zone)
+            await claim_slot(db, user_id, today, window.slot, None, None, created_at=now)
+
+
 async def _slot_exists(db: AsyncSession, user_id: uuid.UUID, day: date, slot: Slot) -> bool:
     found = await db.scalar(
         select(ReminderSlot.id).where(

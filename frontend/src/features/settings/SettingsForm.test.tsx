@@ -1,4 +1,5 @@
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient } from "@tanstack/react-query";
+import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import type { components } from "@/api/schema";
@@ -118,6 +119,22 @@ describe("SettingsForm", () => {
     expect(screen.queryByTestId("ai-usage-bar")).not.toBeInTheDocument();
   });
 
+  it("reabrir a tela atualiza o uso guardado em cache", async () => {
+    // Com o `staleTime` do app, o valor em cache ainda conta como atual.
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: 30_000 } },
+    });
+    serveSettings({ ...SETTINGS, ai_usage: { block: null, percent: 90 } });
+    await renderWithRouter(<SettingsForm />, { queryClient });
+    expect(await screen.findByText("90%")).toBeInTheDocument();
+    cleanup();
+
+    serveSettings({ ...SETTINGS, ai_usage: { block: "daily_limit", percent: 100 } });
+    await renderWithRouter(<SettingsForm />, { queryClient });
+
+    expect(await screen.findByText("100%")).toBeInTheDocument();
+  });
+
   it("salva o texto e os temas e mostra a confirmação", async () => {
     const sent = serveSettings();
     await renderWithRouter(<SettingsForm />);
@@ -178,6 +195,47 @@ describe("SettingsForm", () => {
       );
       expect(screen.getByLabelText("Algo mais?")).toHaveValue("tecnologia");
       expect(bar()).not.toBeInTheDocument();
+    });
+
+    it("salvar um tema envia o texto antigo intacto", async () => {
+      const sent = serveSettings();
+      await renderWithRouter(<SettingsForm />);
+      const user = userEvent.setup();
+
+      await user.click(await screen.findByRole("button", { name: "Jogos" }));
+      await user.click(save());
+
+      expect(await screen.findByText("Configurações salvas.")).toBeInTheDocument();
+      expect(sent).toEqual([
+        expect.objectContaining({ interests: "tecnologia", interest_topics: ["games"] }),
+      ]);
+    });
+
+    it("mantém o tema marcado enquanto salvava", async () => {
+      serveSettings();
+      let release: () => void = () => undefined;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      server.use(
+        http.put("/api/v1/settings", async ({ response }) => {
+          await gate;
+          return response(200).json({ ...SETTINGS, interest_topics: ["games"] });
+        }),
+      );
+      await renderWithRouter(<SettingsForm />);
+      const user = userEvent.setup();
+
+      await user.click(await screen.findByRole("button", { name: "Jogos" }));
+      await user.click(save());
+      await user.click(screen.getByRole("button", { name: "Viagens" }));
+      release();
+
+      expect(await screen.findByText("Configurações salvas.")).toBeInTheDocument();
+      for (const name of ["Jogos", "Viagens"]) {
+        expect(screen.getByRole("button", { name })).toHaveAttribute("aria-pressed", "true");
+      }
+      expect(bar()).toBeInTheDocument();
     });
   });
 

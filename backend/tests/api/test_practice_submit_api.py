@@ -399,17 +399,15 @@ async def test_term_without_card_or_deleted_is_unavailable(
     assert _error(response)["term_ids"] == ids
 
 
-@pytest.mark.parametrize("limit", ["0.01"])
 async def test_daily_limit_blocks_before_the_call(
     auth_client: AsyncClient,
     db_session: AsyncSession,
     user: User,
     llm: FakeLLMProvider,
     fake_clock: FakeClock,
-    limit: str,
 ) -> None:
     term = await _eligible(db_session, user, "give up")
-    await set_daily_limit(db_session, user, limit)
+    await set_daily_limit(db_session, user, "0.01")
     await make_call_log(db_session, user, "0.01", fake_clock.now())
 
     response = await auth_client.post(ATTEMPTS, json={"term_ids": [str(term.id)], "text": "Hi"})

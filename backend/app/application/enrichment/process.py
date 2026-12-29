@@ -36,6 +36,7 @@ from app.application.enrichment.settings import get_settings
 from app.application.languages.profile import language_settings
 from app.application.llm_log import log_llm_call
 from app.application.review.cards import ensure_card
+from app.domain.ai_limits import AiBlock
 from app.domain.enrichment import (
     ApplyText,
     EnrichmentValidationError,
@@ -91,7 +92,7 @@ class ClaimedTerm:
 
 
 async def claim_next(db: AsyncSession, now: datetime) -> ClaimedTerm | None:
-    """Reserva o próximo termo da fila, pulando usuários com o limite do dia atingido."""
+    """Reserva o próximo termo da fila, pulando contas suspensas ou com um dos limites atingido."""
     term = await db.scalar(
         select(Term)
         .outerjoin(UserSettings, UserSettings.user_id == Term.user_id)
@@ -146,7 +147,7 @@ async def run_processing(
         budget = await budget_status(db, claimed.user_id, clock.now())
         await db.commit()  # não segura transação durante a chamada
         if budget.block is not None:
-            await release_to_queue(db, claimed)
+            await release_to_queue(db, claimed, budget.block)
             return None
 
         try:
@@ -229,7 +230,7 @@ async def _finish(
         term.reprocess_requested = False
 
 
-async def release_to_queue(db: AsyncSession, claimed: ClaimedTerm) -> None:
+async def release_to_queue(db: AsyncSession, claimed: ClaimedTerm, block: AiBlock) -> None:
     """Limite atingido no meio do processamento: volta para a fila na mesma posição."""
     term = await _lock_current(db, claimed)
     if term is not None:
@@ -237,7 +238,7 @@ async def release_to_queue(db: AsyncSession, claimed: ClaimedTerm) -> None:
         term.processing_id = None
         term.reprocess_requested = False
     await db.commit()
-    logger.info("enrichment_paused_by_daily_limit", term_id=str(claimed.term_id))
+    logger.info("enrichment_paused_by_ai_limit", term_id=str(claimed.term_id), block=block.value)
 
 
 async def mark_failed(

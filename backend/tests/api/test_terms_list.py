@@ -12,6 +12,7 @@ from tests.factories import (
     make_call_log,
     make_card,
     make_enrichment,
+    make_service_limits,
     make_term,
     set_daily_limit,
 )
@@ -388,6 +389,16 @@ async def test_ai_block(
     body = (await auth_client.get(TERMS)).json()
 
     assert body["ai_block"] == block
+
+
+async def test_ai_block_when_the_global_limit_is_reached(
+    auth_client: AsyncClient, db_session: AsyncSession
+) -> None:
+    await make_service_limits(db_session, "0")
+
+    body = (await auth_client.get(TERMS)).json()
+
+    assert body["ai_block"] == "paused"
 
 
 async def test_invalid_status_filter_is_rejected(auth_client: AsyncClient) -> None:

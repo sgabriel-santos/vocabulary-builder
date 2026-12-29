@@ -42,6 +42,7 @@ from app.application.exercises.prompt import (
 from app.application.languages.profile import language_settings
 from app.application.llm_log import log_llm_call
 from app.application.session import SessionFactory
+from app.domain.ai_limits import AiBlock
 from app.domain.enrichment import (
     CefrLevel,
     ProcessingOutcome,
@@ -308,7 +309,7 @@ async def run_material(
         budget = await budget_status(db, claimed.user_id, clock.now())
         await db.commit()  # não segura transação durante a chamada
         if budget.block is not None:
-            await _release_to_queue(db, claimed)
+            await _release_to_queue(db, claimed, budget.block)
             return None
 
         try:
@@ -393,7 +394,7 @@ def _mine(claimed: ClaimedMaterial) -> tuple[ColumnElement[bool], ColumnElement[
     return model.id == claimed.row_id, model.processing_id == claimed.processing_id
 
 
-async def _release_to_queue(db: AsyncSession, claimed: ClaimedMaterial) -> None:
+async def _release_to_queue(db: AsyncSession, claimed: ClaimedMaterial, block: AiBlock) -> None:
     """Limite atingido no meio da geração: volta para `pending`."""
     model = _model(claimed.kind)
     await db.execute(
@@ -401,7 +402,10 @@ async def _release_to_queue(db: AsyncSession, claimed: ClaimedMaterial) -> None:
     )
     await db.commit()
     logger.info(
-        "material_paused_by_daily_limit", kind=claimed.kind.value, row_id=str(claimed.row_id)
+        "material_paused_by_ai_limit",
+        kind=claimed.kind.value,
+        row_id=str(claimed.row_id),
+        block=block.value,
     )
 
 

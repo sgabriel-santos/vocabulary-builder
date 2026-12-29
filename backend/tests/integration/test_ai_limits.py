@@ -19,6 +19,7 @@ from app.domain.audio import AudioConfig
 from app.domain.exercises import MaterialStatus
 from app.domain.languages import Language
 from app.domain.terms import TermStatus
+from app.ports.llm import LLMTransientError
 from tests.factories import (
     make_audio_clip,
     make_call_log,
@@ -149,10 +150,13 @@ async def test_another_account_is_not_stopped_by_a_person_limit(
     db_session: AsyncSession, fill: Fill, claim: Claim
 ) -> None:
     spender = await _user(db_session, "spender@example.com")
-    await set_daily_limit(db_session, spender, "0.00")
+    await make_call_log(db_session, spender, "0.20", NOW)
+    await fill(db_session, spender)
     await fill(db_session, await _user(db_session))
 
     assert await claim(db_session, NOW) is not None
+    # O item que resta é o da conta no limite.
+    assert await claim(db_session, NOW) is None
 
 
 @QUEUES
@@ -171,13 +175,14 @@ async def test_global_limit_reached_between_attempts_returns_term_to_queue(
     await _enrichment_queue(db_session, user)
     claimed = await claim_next(db_session, NOW)
     assert claimed is not None
-    await make_service_limits(db_session, "0")
-    llm = FakeLLMProvider([])
+    await make_service_limits(db_session, "0.01")
+    # 100.000 tokens de entrada a US$ 0,10/M = US$ 0,01: atinge o limite global.
+    llm = FakeLLMProvider([LLMTransientError("503", "unavailable", input_tokens=100_000)])
 
     outcome = await run_processing(db_session, claimed, llm, FakeClock(NOW), CONFIG)
 
     assert outcome is None
-    assert llm.calls == []
+    assert len(llm.calls) == 1
     assert await claim_next(db_session, NOW) is None
     await make_service_limits(db_session, "20")
     assert await claim_next(db_session, NOW) is not None

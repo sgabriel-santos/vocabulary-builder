@@ -2,6 +2,7 @@
 
 from datetime import date, datetime, time, timedelta
 
+import pytest
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -65,14 +66,14 @@ async def test_session_created_after_the_suspension_is_not_valid(db_session: Asy
     ttl = timedelta(days=60)
     assert await resolve_session(db_session, clock, token="late-login", ttl=ttl) is None
 
-    assert await reactivate_account(db_session, user.email)
+    assert await reactivate_account(db_session, clock, user.email)
     assert await _count(db_session, UserSession) == 0
 
 
 async def test_reactivating_an_active_account_keeps_its_sessions(db_session: AsyncSession) -> None:
     user = await _account(db_session)
 
-    assert not await reactivate_account(db_session, user.email)
+    assert not await reactivate_account(db_session, FakeClock(NOW), user.email)
     assert await _count(db_session, UserSession) == 1
 
 
@@ -110,7 +111,7 @@ async def test_no_reminder_while_suspended_nor_a_late_one_after(db_session: Asyn
     assert await _slots(db_session, user) == []
 
     await suspend_account(db_session, clock, user.email)
-    await reactivate_account(db_session, user.email)
+    await reactivate_account(db_session, clock, user.email)
     clock.advance(timedelta(minutes=1))
     await dispatcher.tick()
     assert await _slots(db_session, user) == [None]
@@ -119,3 +120,23 @@ async def test_no_reminder_while_suspended_nor_a_late_one_after(db_session: Asyn
     clock.advance(timedelta(minutes=1))
     await dispatcher.tick()
     assert [sent.target.endpoint for sent in sender.sent] == [control_endpoint]
+
+
+@pytest.mark.parametrize("moment", [time(19, 10), time(21, 40)], ids=["reminder", "streak"])
+async def test_device_registered_right_after_reactivating_gets_no_late_reminder(
+    db_session: AsyncSession, moment: time
+) -> None:
+    user, _ = await _reminder_account(db_session, "suspend@example.com")
+    clock = FakeClock(datetime.combine(NOW.date(), moment, tzinfo=BUSINESS_TZ))
+    sender = FakePushSender()
+    dispatcher = ReminderDispatcher(single_session_factory(db_session), sender, clock)
+    await suspend_account(db_session, clock, user.email)
+
+    await reactivate_account(db_session, clock, user.email)
+    assert await _slots(db_session, user) == [None]
+    await make_push_device(
+        db_session, await make_user_session(db_session, user, created_at=clock.now())
+    )
+    await dispatcher.tick()
+
+    assert sender.sent == []
