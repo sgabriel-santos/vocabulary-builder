@@ -94,6 +94,12 @@ async function renderSession(client?: QueryClient) {
 }
 
 describe("ReviewSession", () => {
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+    queryClient.clear();
+  });
+
   it("frente mostra o termo e a frase marcada, sem IPA, definição nem botões", async () => {
     serveSession(session(reviewCard()));
     await renderSession();
@@ -231,7 +237,7 @@ describe("ReviewSession", () => {
   });
 
   it("tempo limite na nota: não repete, mantém o verso e o novo toque recarrega", async () => {
-    const calls = serveSession(session(reviewCard()), session(NEXT));
+    serveSession(session(reviewCard()));
     let attempts = 0;
     server.use(
       http.post("/api/v1/cards/{card_id}/reviews", async ({ response }) => {
@@ -259,15 +265,25 @@ describe("ReviewSession", () => {
     expect(screen.getByRole("button", { name: "Good · 4 d" })).toBeEnabled();
     expect(attempts).toBe(1);
 
+    // A recarga fica presa até as mensagens serem conferidas.
+    let reload: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => (reload = resolve));
+    server.use(
+      http.get("/api/v1/review/session", async ({ response }) => {
+        await held;
+        return response(200).json(session(NEXT));
+      }),
+    );
     await user.keyboard("3");
 
     expect(
       await screen.findByText("Este cartão já foi revisado em outra tela. Atualizando…"),
     ).toBeInTheDocument();
+    expect(
+      screen.queryByText("Não foi possível salvar a nota. Tente novamente."),
+    ).not.toBeInTheDocument();
+    reload();
     expect(await findTerm("bank")).toBeInTheDocument();
-    expect(calls()).toBe(2);
-    vi.restoreAllMocks();
-    queryClient.clear();
   });
 
   it.each([

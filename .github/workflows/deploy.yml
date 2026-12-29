@@ -61,8 +61,7 @@ jobs:
             VITE_RELEASE=${{ github.sha }}
             SENTRY_ORG=${{ vars.SENTRY_ORG }}
             SENTRY_PROJECT=${{ vars.SENTRY_PROJECT }}
-          secrets: |
-            sentry_auth_token=${{ secrets.SENTRY_AUTH_TOKEN }}
+          secrets: ${{ matrix.image.name == 'vocab-web' && secrets.SENTRY_AUTH_TOKEN && format('sentry_auth_token={0}', secrets.SENTRY_AUTH_TOKEN) || '' }}
 
   deploy:
     needs: build-and-push

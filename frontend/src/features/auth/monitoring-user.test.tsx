@@ -3,8 +3,10 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 
+import { fetchClient } from "@/api/client";
 import { queryClient } from "@/api/query-client";
 import { setMonitoringUser } from "@/lib/monitoring";
+import "@/router"; // registra o que fazer no 401
 import { routeTree } from "@/routeTree.gen";
 import { http } from "@/test/handlers";
 import { server } from "@/test/server";
@@ -68,4 +70,16 @@ it("limpa a conta ao sair", async () => {
   await waitFor(() => {
     expect(setMonitoringUser).toHaveBeenCalledWith(null);
   });
+});
+
+it("limpa a conta quando a sessão expira", async () => {
+  server.use(
+    http.get("/api/v1/progress", ({ response }) =>
+      response.untyped(HttpResponse.json({ detail: "Not authenticated" }, { status: 401 })),
+    ),
+  );
+
+  await expect(fetchClient.GET("/api/v1/progress")).rejects.toThrow();
+
+  expect(setMonitoringUser).toHaveBeenCalledWith(null);
 });

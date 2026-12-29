@@ -109,6 +109,18 @@ it("erros, requisições e telas não levam dados do usuário", async () => {
   for (const marker of MARKERS) expect(sent()).not.toContain(marker);
 });
 
+it("telas conhecidas saem com o nome da rota", async () => {
+  const Sentry = await import("@sentry/react");
+  await router.navigate({ to: "/settings" });
+  Sentry.captureException(new Error("a"));
+  // O span da navegação termina quando a página fica ociosa.
+  await new Promise((resolve) => setTimeout(resolve, 1_500));
+  await flush();
+
+  expect(sent()).toContain('"transaction":"/_authenticated/settings"');
+  expect(sent()).toContain('"name":"/_authenticated/settings"');
+});
+
 it("relata com a rota sem ids e sem query string, uma vez por minuto", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   try {

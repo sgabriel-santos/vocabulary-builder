@@ -302,6 +302,20 @@ async def test_access_log_has_the_route_of_included_routers(
     assert access["attributes"]["path"]["value"] == template
 
 
+async def test_request_id_from_the_client_is_kept_only_if_opaque(
+    client: AsyncClient, transport: FakeTransport
+) -> None:
+    received = str(uuid.uuid4())
+
+    kept = await client.get("/api/v1/auth/me", headers={"X-Request-ID": received})
+    replaced = await client.get("/api/v1/auth/me", headers={"X-Request-ID": SECRETS["term"]})
+
+    assert kept.headers["X-Request-ID"] == received
+    assert replaced.headers["X-Request-ID"] != SECRETS["term"]
+    assert received in transport.raw()
+    _assert_no_secret(transport.raw())
+
+
 async def test_unhealthy_database_is_reported_once_per_check(
     app: FastAPI, client: AsyncClient, transport: FakeTransport
 ) -> None:
