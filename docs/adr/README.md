@@ -28,6 +28,7 @@ Decisões arquiteturais do Vocabulary Builder. Formato curto: Status, Data, Cont
 | [0022](0022-account-time-zone.md) | Dia no fuso da conta | Aceita |
 | [0023](0023-invite-signup-google-identity.md) | Cadastro por convite e identidade com o Google | Aceita |
 | [0024](0024-ai-spending-limits.md) | Limites de gasto com IA por conta e global | Aceita |
+| [0025](0025-monitoring-sentry.md) | Monitoramento com Sentry | Aceita |
 
 ## Template
 
