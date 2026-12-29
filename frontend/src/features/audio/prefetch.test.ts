@@ -14,6 +14,13 @@ describe("prefetchAudio", () => {
     vi.unstubAllGlobals();
   });
 
+  function requests() {
+    return fetchMock.mock.calls.map(([input]) => {
+      const request = input as Request;
+      return [new URL(request.url).pathname, request.credentials];
+    });
+  }
+
   it("busca só os áudios prontos, com a sessão", () => {
     prefetchAudio([
       { status: "ready", clip_id: "a" },
@@ -25,7 +32,7 @@ describe("prefetchAudio", () => {
     ]);
 
     expect(fetchMock).toHaveBeenCalledOnce();
-    expect(fetchMock).toHaveBeenCalledWith("/api/v1/audio/a", { credentials: "same-origin" });
+    expect(requests()).toEqual([["/api/v1/audio/a", "same-origin"]]);
   });
 
   it("busca cada URL uma vez só", () => {
@@ -35,10 +42,7 @@ describe("prefetchAudio", () => {
       { status: "ready", clip_id: "b" },
     ]);
 
-    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
-      "/api/v1/audio/a",
-      "/api/v1/audio/b",
-    ]);
+    expect(requests().map(([path]) => path)).toEqual(["/api/v1/audio/a", "/api/v1/audio/b"]);
   });
 
   it("ignora erros e tenta de novo numa próxima chamada", async () => {

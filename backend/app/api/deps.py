@@ -29,6 +29,7 @@ from app.core.container import (
     get_session_factory,
     get_settings_dep,
 )
+from app.core.monitoring import set_monitoring_user
 from app.core.rate_limit import InMemoryRateLimiter
 from app.domain.audio import AudioConfig
 from app.domain.exercises import ExerciseConfig
@@ -40,7 +41,8 @@ from app.ports.password_hasher import PasswordHasher
 from app.ports.scheduler import Scheduler
 from app.ports.tts import TTSProvider
 
-DbSession = Annotated[AsyncSession, Depends(get_db_session)]
+# scope="function": a conexão volta ao pool antes do envio da resposta, que pode ser lento.
+DbSession = Annotated[AsyncSession, Depends(get_db_session, scope="function")]
 SettingsDep = Annotated[Settings, Depends(get_settings_dep)]
 ClockDep = Annotated[Clock, Depends(get_clock)]
 HasherDep = Annotated[PasswordHasher, Depends(get_password_hasher)]
@@ -111,6 +113,7 @@ async def current_user(
         )
     if user is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not authenticated")
+    set_monitoring_user(user.id)
     return user
 
 

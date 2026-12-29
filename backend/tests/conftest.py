@@ -47,6 +47,7 @@ def test_settings() -> Settings:
         # O `just` exporta o `.env`: chaves locais não podem mudar o resultado dos testes.
         vapid_private_key=None,
         vapid_public_key=None,
+        sentry_dsn=None,
     )
 
 

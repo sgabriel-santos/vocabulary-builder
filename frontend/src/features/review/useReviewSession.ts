@@ -242,6 +242,7 @@ export function useReviewSession(extend: boolean, sounds?: ReviewSounds) {
         onError: (error) => {
           const code = extractApiError(error)?.code;
           if (code === "card_stale" || code === "card_not_found") {
+            setFailedKey(null);
             toast(code === "card_stale" ? STALE_MESSAGE : DELETED_MESSAGE);
             void session.refetch();
           } else {

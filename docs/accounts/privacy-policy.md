@@ -25,7 +25,7 @@ O responsável pelos dados é [nome completo do responsável]. Para dúvidas ou 
 | Uso e custo da inteligência artificial | Controlar os gastos do app |
 | Convite usado e data do aceite desta política | Controlar o acesso e registrar o seu consentimento |
 
-Usamos só um cookie, necessário para manter você conectado. Algumas preferências ficam salvas no seu aparelho. Não há anúncios nem ferramentas de rastreamento, e não vendemos dados.
+Usamos só um cookie, necessário para manter você conectado. Algumas preferências ficam salvas no seu aparelho. Não há anúncios nem rastreamento para publicidade, e não vendemos dados. Para descobrir falhas, o app envia registros técnicos a um serviço de monitoramento (abaixo), sem o que você escreve ou estuda.
 
 **Evite escrever informações pessoais suas ou de outras pessoas nas palavras e frases.** Elas são enviadas à inteligência artificial.
 
@@ -37,6 +37,7 @@ Usamos só um cookie, necessário para manter você conectado. Algumas preferên
 | Google (voz) | Os textos que viram áudio |
 | Google (login) | O pedido de identificação, se você entrar por ele |
 | Resend | Seu e-mail e o texto das mensagens do app |
+| Sentry (monitoramento, dados na União Europeia) | Erros, tempos de resposta e registros técnicos, com o número interno da conta, o navegador e o sistema. Não recebe e-mail, palavras, frases, buscas, gravações nem a tela |
 | Serviço de notificações do seu navegador | Os lembretes, com o conteúdo criptografado |
 | Hostinger | Hospeda o servidor, no Brasil |
 | Cloudflare | Guarda os backups, já criptografados |
