@@ -9,5 +9,13 @@ class AccountSuspended(Exception):
     """Só é levantada depois de a senha conferir (RN-012)."""
 
 
+class GoogleFlowExpired(Exception):
+    """Sem identidade do Google confirmada: vencida, já usada ou inexistente."""
+
+
+class GoogleUnavailable(Exception):
+    """Login do Google sem as credenciais configuradas."""
+
+
 class UserAlreadyExists(Exception):
     pass

@@ -52,6 +52,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = settings
     app.state.login_rate_limiter = InMemoryRateLimiter(*settings.login_rate_limit_parsed)
+    app.state.signup_rate_limiter = InMemoryRateLimiter(*settings.signup_rate_limit_parsed)
     add_request_context_middleware(app)
     app.include_router(api_v1_router)
     register_term_error_handlers(app)

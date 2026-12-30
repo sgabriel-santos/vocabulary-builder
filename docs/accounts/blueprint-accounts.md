@@ -897,12 +897,14 @@ Anote o resultado, a versão do Android e a do Chrome aqui, numa nota "Resultado
 - **Dependências:** T-014, T-015. **Complexidade:** Alta.
 - **Aceite:** RF-019 a RF-021, RN-022, RN-023; critérios 9 e 10.
 - **Testes:** integração, com o fake — cada linha da tabela "Entrar com o Google" do FRD; `state` errado, repetido e vencido; identidade vencida depois de 30 min; conflito com outro Google não altera a conta; mudar o e-mail no Google continua entrando; ligar com senha errada, certa e em conta suspensa; duas ligações simultâneas; linhas vencidas apagadas no `start`; conta só Google no login por senha dá 401.
+- **Ajuste na implementação:** com o `state` errado ou repetido, a linha do fluxo e o cookie ficam, ao contrário do diagrama da §5.4: apagá-los derrubaria a aba mais nova, que é a que vale, ou uma identidade já confirmada. Vencido, erro do Google e troca recusada apagam a linha. O passo de `google/pending` é calculado na leitura, pela conta do e-mail: se ela surgir durante o cadastro, a resposta passa de `signup` para `link`. `return_to` também recusa caractere de controle, porque o navegador descarta tabulação e quebra de linha. O login e a ligação usam a mesma conferência de senha, `check_account_password`. Falhas ficam no log `google_login_failed`, só com o motivo; no conflito com outro Google sai também `google_identity_conflict`, só com o id da conta (§1.5).
 
 #### T-017 — Rotas do PR 2
 - **O que:** §4.1 (PR 2), cookies, limites de tentativas, redirecionamentos, `just gen-client`, handlers do MSW.
 - **Dependências:** T-013, T-014, T-016. **Complexidade:** Média.
 - **Aceite:** RF-002, RF-003, RF-019 a RF-021, RN-004, RN-020; critério 2.
 - **Testes:** api — os quatro convites inválidos dão a mesma resposta; `check` e `email-check` não gastam; 429 em cada grupo e contador do login compartilhado com `google/link`; cada redirecionamento da §6.6; `return_to` malicioso ignorado; cookie com convite malformado não vai para o `Location`; atributos dos cookies; cookie do fluxo apagado no fim; POST sem `Origin` dá 403; `PUT /settings/interests` sem sessão dá 401 e só altera a própria conta; sem credenciais, `options` falso e `start` 503.
+- **Ajuste na implementação:** o log de acesso do uvicorn grava o endereço inteiro, com o código do Google; um filtro em `core/logging.py` tira os parâmetros do retorno. Os cookies ficam em `api/cookies.py`. Com o convite do cookie malformado, os destinos `/invite/<token>` viram `/login?google=failed`. Idioma e nível fora da lista respondem o 422 padrão, sem código. A senha acima de 1.024 caracteres também.
 
 #### T-018 — Moldura e login
 - **O que:** `AuthFrame`, `PasswordField`, `GoogleButton`, `google-availability` com o resultado da T-001, login novo (§4.5, §6.7). Trocar o teste atual que proíbe "Google" no login; o de "Esqueci minha senha" fica.

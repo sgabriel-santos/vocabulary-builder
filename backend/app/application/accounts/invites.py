@@ -120,3 +120,10 @@ async def check_invite(db: AsyncSession, clock: Clock, token: str) -> uuid.UUID:
     if invite is None or _status(invite, clock.now()) is not InviteStatus.VALID:
         raise InviteInvalid
     return invite.id
+
+
+async def is_invite_valid(db: AsyncSession, clock: Clock, invite_id: uuid.UUID) -> bool:
+    invite = await db.scalar(
+        select(Invite).where(Invite.id == invite_id).execution_options(populate_existing=True)
+    )
+    return invite is not None and _status(invite, clock.now()) is InviteStatus.VALID

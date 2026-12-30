@@ -6,6 +6,7 @@ from decimal import Decimal
 from typing import Any
 
 import pytest
+import structlog
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from structlog.testing import capture_logs
@@ -18,6 +19,7 @@ from app.adapters.db.models import (
     UserSession,
     UserSettings,
 )
+from app.application.accounts import signup
 from app.application.accounts.errors import EmailTaken, InviteInvalid
 from app.application.accounts.signup import (
     GoogleCredential,
@@ -40,6 +42,12 @@ TOKEN = "invite-token"
 PASSWORD = "secret-123"
 
 clock = FakeClock(NOW)
+
+
+@pytest.fixture(autouse=True)
+def _fresh_logger(monkeypatch: pytest.MonkeyPatch) -> None:
+    """O logger do módulo pode estar em cache do structlog, fora do alcance do `capture_logs`."""
+    monkeypatch.setattr(signup, "logger", structlog.get_logger(signup.__name__))
 
 
 class _CountingHasher(FakePasswordHasher):

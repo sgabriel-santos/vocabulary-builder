@@ -11,6 +11,7 @@ from app.application.enrichment.budget import budget_status
 from app.application.enrichment.settings import (
     get_audio_settings,
     get_settings,
+    update_interests,
     update_settings,
 )
 from app.application.languages.errors import LanguageNotStudied
@@ -143,3 +144,11 @@ async def save_settings(
         sound_effects=sound_effects,
     )
     return await get_settings_view(db, user_id, now)
+
+
+async def save_interests(
+    db: AsyncSession, user_id: uuid.UUID, now: datetime, *, topics: list[str], text: str | None
+) -> None:
+    await update_interests(
+        db, user_id, now, topics=validate_topics(topics), text=validate_interests(text)
+    )
