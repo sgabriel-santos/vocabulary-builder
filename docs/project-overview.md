@@ -442,7 +442,11 @@ Permite avisar que uma frase, tradução ou opção não faz sentido.
 
 ### F-24 — Captura escrevendo em português
 
-O usuário escreve em português o que quer dizer, e o app sugere expressões no idioma ativo para ele escolher. Promove a ideia [I-11](ideas.md#i-11--captura-escrevendo-em-português), que guarda as notas e as questões para o FRD.
+O usuário escreve em português o que quer dizer, e o app sugere expressões no idioma ativo para ele escolher. Promove a ideia [I-11](ideas.md#i-11--captura-escrevendo-em-português), de 2026-12-22. [FRD](portuguese-capture/frd-portuguese-capture.md).
+
+- Uma sugestão no caso comum; até 3 só quando o português é ambíguo ou o idioma faz uma distinção que muda o uso, cada uma dizendo quando usar.
+- A sugestão é salva com um toque, sem passar pelo formulário da captura.
+- O texto em português fica guardado na ocorrência e orienta o enriquecimento, que destaca o sentido pretendido.
 
 ### F-25 — Lembretes por notificação
 
