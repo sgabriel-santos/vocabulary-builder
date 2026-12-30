@@ -27,6 +27,8 @@ Caderno de ideias que surgiram durante o desenvolvimento e que **ainda não faze
 | [I-17](#i-17--lembretes-por-notificação-no-celular) | Lembretes por notificação no celular | Promovida: F-25 (ciclo 1) |
 | [I-18](#i-18--compartilhar-resultados-nas-redes-sociais) | Compartilhar resultados nas redes sociais | Em incubação (a discutir em 2026-12-26) |
 | [I-19](#i-19--página-de-apresentação-landing-page) | Página de apresentação (landing page) | Em incubação |
+| [I-20](#i-20--convidar-a-instalar-o-app) | Convidar a instalar o app | A fazer antes do primeiro convite |
+| [I-21](#i-21--deploy-por-release) | Deploy por release | Em incubação |
 
 ---
 
@@ -520,3 +522,63 @@ Uma página pública que apresenta o app: a proposta, como se aprende com ele e 
 - **Quem já tem conta:** se vai direto para o app quando a sessão está ativa.
 - **Relação com outras ideias:** é o destino natural dos links da [I-18](#i-18--compartilhar-resultados-nas-redes-sociais), e o mascote da [I-09](#i-09--mascote) também a cita.
 - **Marca:** Nexo ainda é nome provisório; resolver antes de divulgar. Mockup aprovado antes de implementar.
+
+## I-20 — Convidar a instalar o app
+
+**Registrada em:** 2026-12-30 · **Status:** a fazer antes do primeiro convite
+
+### Ideia
+
+Depois do cadastro, no celular, informar que o Nexo pode ser instalado e ajudar a pessoa a instalar pelo navegador certo.
+
+### Motivação
+
+- O link do convite abre no navegador, e quem é novo não tem como saber que existe um app para instalar.
+- No celular do usuário, o link abriu no **Samsung Internet**, que deixou o Nexo com cores escuras. Segundo ele, um app instalado por esse navegador fica com a mesma aparência, o que já aconteceu antes.
+
+### O que já se sabe (2026-12-30)
+
+- O Android decide onde o link abre: no navegador padrão ou no app instalado. O Nexo não controla isso.
+- O Nexo só tem tema claro e não declara `color-scheme`. O navegador pode então escurecer as cores por conta própria.
+- A Samsung documenta que uma opção do navegador respeita o `color-scheme` da página, mas desenvolvedores relatam versões que o ignoram. Declarar que o app é claro é barato e vale testar, sem contar só com isso ([Samsung](https://developer.samsung.com/internet/blog/en/2020/12/15/dark-mode-in-samsung-internet), [relatos](https://forum.developer.samsung.com/t/websites-dark-mode-gets-overridden-by-samsung-internets-dark-mode/22937)).
+
+### Para discutir ao retomar
+
+- **Onde avisar:** na tela de boas-vindas, no início ou nos dois; com que frequência; e como não aparecer para quem já instalou.
+- **Navegador:** no Samsung Internet, orientar a abrir no Chrome antes de instalar. Decidir se o aviso vem já na abertura do convite, para a pessoa não se cadastrar num navegador e instalar por outro, onde teria de entrar de novo.
+- **Botão ou instruções:** verificar em quais navegadores o app consegue abrir o pedido de instalação; nos demais, mostrar o passo a passo.
+- **Teste:** Chrome e Samsung Internet no Android, com o modo escuro do celular ligado e desligado. Mockup aprovado antes de implementar.
+
+## I-21 — Deploy por release
+
+**Registrada em:** 2026-12-30 · **Status:** em incubação
+
+### Ideia
+
+Separar o merge do deploy: juntar mudanças na `main` e publicar só quando o usuário decidir, como uma release.
+
+### Motivação
+
+- Todo merge na `main` vai para produção e reinicia o app, mesmo quando só a documentação mudou. A tag das imagens é o SHA do commit, então os containers são recriados ainda que o conteúdo seja igual.
+- Dos 40 deploys mais recentes, 13 têm título de documentação, e 11 precisaram de mais de uma tentativa.
+- O usuário segura merges para não interromper quem está usando o app.
+
+### O que já existe
+
+- O `deploy.yml` já publica uma versão escolhida pelo SHA (`workflow_dispatch`), hoje usado só para rollback.
+
+### Caminhos possíveis (a discutir)
+
+- **A. Deploy sob demanda (sugerido):** o merge na `main` roda o CI e gera as imagens; um comando publica a versão e cria uma release no GitHub, com a lista do que entrou. O rollback usa o mesmo caminho.
+- **B. Pular o deploy quando só a documentação mudou:** a menor mudança. Não resolve juntar funcionalidades nem escolher a hora.
+- **C. Branch `production`:** o merge vai para a `main`, e o deploy sai de outra branch. Efeito parecido com o da A, com mais uma branch para manter em dia.
+- **D. Branch intermediária (`develop`) antes da `main`:** a `main` continua igual à produção, mas cada mudança passa por dois PRs, e o squash merge entre branches longas tende a gerar conflitos.
+
+### Para discutir ao retomar
+
+- **Funcionalidade incompleta:** em qualquer caminho, uma publicação leva tudo o que está na `main`. Manter o que não está pronto na branch da funcionalidade ou escondido no app.
+- **Correção urgente** com mudanças não publicadas na `main`: publicar tudo ou partir da última release.
+- **Acúmulo:** releases grandes, com várias migrações, são mais arriscadas e mais difíceis de desfazer. Definir um limite ou uma frequência.
+- **Horário:** publicar na hora ou agendar para quando ninguém usa o app.
+- **Conexão SSH:** o deploy tentar de novo sozinho quando a conexão expira. Independe do caminho escolhido.
+- **Decisões que mudam:** ADRs [0011](adr/0011-ci-cd-auto-deploy-with-rollback.md) e [0012](adr/0012-branching-pr-squash-merge.md), a regra do ambiente `production`, o runbook e o `AGENTS.md`.
