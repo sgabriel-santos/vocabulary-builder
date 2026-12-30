@@ -63,7 +63,7 @@ just setup                 # deps, hooks de pre-commit, .env a partir do .env.ex
 just dev                   # Postgres (compose) + API :8000 + frontend :5173
 just migrate               # aplica migrações no banco local
 just create-user <email>   # cria o usuário (senha via prompt)
-cd backend && uv run python -m app.cli create-invite   # link de convite para o cadastro (F-22)
+just cli create-invite     # link de convite para o cadastro (F-22)
 just lint && just typecheck && just test
 just gen-client            # regenera o client da API após mudar rotas/schemas
 just --list                # todas as receitas

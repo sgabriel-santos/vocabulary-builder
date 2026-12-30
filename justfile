@@ -63,6 +63,11 @@ migration msg:
 create-user email:
     cd backend && uv run python -m app.cli create-user {{email}}
 
+# CLI administrativa com o .env carregado (ex.: just cli create-invite --note "Ana")
+[positional-arguments]
+cli *args:
+    cd backend && uv run python -m app.cli "$@"
+
 # Cria o usuário de desenvolvimento (SEED_USER_EMAIL / SEED_USER_PASSWORD)
 seed:
     cd backend && uv run python -m app.cli seed-dev

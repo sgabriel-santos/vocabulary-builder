@@ -80,7 +80,7 @@ curl -i -c cookies.txt -H "Origin: http://localhost:8000" -H "Content-Type: appl
 curl -b cookies.txt localhost:8000/api/v1/auth/me
 ```
 
-Para testar o cadastro, gere um convite com `cd backend && uv run python -m app.cli create-invite` e abra o link sem sessão. O botão do Google só aparece com `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` do cliente de desenvolvimento no `.env` ([runbook, 13.2](deploy/README.md#132-console-do-google-uma-vez)).
+Para testar o cadastro, gere um convite com `just cli create-invite` e abra o link sem sessão. O botão do Google só aparece com `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` do cliente de desenvolvimento no `.env` ([runbook, 13.2](deploy/README.md#132-console-do-google-uma-vez)).
 
 > **Portas ocupadas?** Se outro projeto já usa a 5432 ou a 8000, ajuste `POSTGRES_PORT` e/ou `API_PORT` no seu `.env` (ex.: 5433 e 8001). O `compose.yaml`, a API, o `just dev-backend` e o proxy do Vite leem essas variáveis.
 
