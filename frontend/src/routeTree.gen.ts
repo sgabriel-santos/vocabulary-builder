@@ -19,6 +19,7 @@ import { Route as AuthenticatedImportRouteImport } from './routes/_authenticated
 import { Route as AuthenticatedReviewRouteImport } from './routes/_authenticated/review'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedStreakRouteImport } from './routes/_authenticated/streak'
+import { Route as InviteTokenRouteImport } from './routes/invite.$token'
 import { Route as AuthenticatedPracticeIndexRouteImport } from './routes/_authenticated/practice/index'
 import { Route as AuthenticatedPracticeHistoryRouteImport } from './routes/_authenticated/practice/history'
 import { Route as AuthenticatedTermsIndexRouteImport } from './routes/_authenticated/terms/index'
@@ -74,6 +75,11 @@ const AuthenticatedStreakRoute = AuthenticatedStreakRouteImport.update({
   path: '/streak',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const InviteTokenRoute = InviteTokenRouteImport.update({
+  id: '/invite/$token',
+  path: '/invite/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedPracticeIndexRoute =
   AuthenticatedPracticeIndexRouteImport.update({
     id: '/practice/',
@@ -114,6 +120,7 @@ export interface FileRoutesByFullPath {
   '/review': typeof AuthenticatedReviewRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/streak': typeof AuthenticatedStreakRoute
+  '/invite/$token': typeof InviteTokenRoute
   '/practice/history': typeof AuthenticatedPracticeHistoryRoute
   '/terms/$termId': typeof AuthenticatedTermsTermIdRoute
   '/practice/': typeof AuthenticatedPracticeIndexRoute
@@ -129,6 +136,7 @@ export interface FileRoutesByTo {
   '/review': typeof AuthenticatedReviewRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/streak': typeof AuthenticatedStreakRoute
+  '/invite/$token': typeof InviteTokenRoute
   '/': typeof AuthenticatedIndexRoute
   '/practice/history': typeof AuthenticatedPracticeHistoryRoute
   '/terms/$termId': typeof AuthenticatedTermsTermIdRoute
@@ -147,6 +155,7 @@ export interface FileRoutesById {
   '/_authenticated/review': typeof AuthenticatedReviewRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/streak': typeof AuthenticatedStreakRoute
+  '/invite/$token': typeof InviteTokenRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/practice/history': typeof AuthenticatedPracticeHistoryRoute
   '/_authenticated/terms/$termId': typeof AuthenticatedTermsTermIdRoute
@@ -166,6 +175,7 @@ export interface FileRouteTypes {
     | '/review'
     | '/settings'
     | '/streak'
+    | '/invite/$token'
     | '/practice/history'
     | '/terms/$termId'
     | '/practice/'
@@ -181,6 +191,7 @@ export interface FileRouteTypes {
     | '/review'
     | '/settings'
     | '/streak'
+    | '/invite/$token'
     | '/'
     | '/practice/history'
     | '/terms/$termId'
@@ -198,6 +209,7 @@ export interface FileRouteTypes {
     | '/_authenticated/review'
     | '/_authenticated/settings'
     | '/_authenticated/streak'
+    | '/invite/$token'
     | '/_authenticated/'
     | '/_authenticated/practice/history'
     | '/_authenticated/terms/$termId'
@@ -211,6 +223,7 @@ export interface RootRouteChildren {
   LinkGoogleRoute: typeof LinkGoogleRoute
   LoginRoute: typeof LoginRoute
   WelcomeRoute: typeof WelcomeRoute
+  InviteTokenRoute: typeof InviteTokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -284,6 +297,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/streak'
       preLoaderRoute: typeof AuthenticatedStreakRouteImport
       parentRoute: typeof AuthenticatedRoute
+    }
+    '/invite/$token': {
+      id: '/invite/$token'
+      path: '/invite/$token'
+      fullPath: '/invite/$token'
+      preLoaderRoute: typeof InviteTokenRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/_authenticated/practice/': {
       id: '/_authenticated/practice/'
@@ -361,6 +381,7 @@ const rootRouteChildren: RootRouteChildren = {
   LinkGoogleRoute: LinkGoogleRoute,
   LoginRoute: LoginRoute,
   WelcomeRoute: WelcomeRoute,
+  InviteTokenRoute: InviteTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -7,6 +7,7 @@ Terceira etapa da repaginação, depois do [levantamento](audit-current-ui.md) e
 | Grupo | Telas |
 |---|---|
 | Login, início, fim da sessão e configurações | Login, Início (ofensiva, meta do dia, revisão pendente), Calendário da ofensiva, Fim da sessão (% de acertos), Configurações |
+| Contas e convites (F-22) | Login com Google, convite (passos 1 a 3 e painéis "Saiba mais"), convite inválido, já tem uma conta, ligar o Google |
 | Revisão em modo foco | Reconhecimento (frente e verso), Múltipla escolha, Escuta, Lacuna |
 | Praticar e termos | Praticar, Avaliação da prática, Histórico, Detalhe da rodada, Termos, Detalhe do termo |
 | Captura (celular também) | Um termo, Lista (importar), Escrever em português (próximo ciclo, I-11) |

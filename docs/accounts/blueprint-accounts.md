@@ -936,9 +936,20 @@ Anote o resultado, a versão do Android e a do Chrome aqui, numa nota "Resultado
 - **Aceite:** RF-002, RF-003, RF-020, RN-002, RN-004, RN-005; critérios 1 a 3 e 10.
 - **Testes:** Vitest — cada linha das tabelas da §6.8; os dois erros do passo 1 juntos; senha ausente do `sessionStorage`, da URL e da chamada do passo 1; voltar do passo 2 mantém o e-mail; recarregar em `?step=2` com e sem o Google; convite válido e inválido com sessão aberta; rede fora do ar; duplo toque em "Criar conta" envia uma vez; fuso enviado; painel do nível muda com o idioma.
 
+> **Ajuste na implementação (sessão 9, T-021):**
+> - A §5.3 não diz os padrões do passo 2: inglês e A1, os mesmos das contas criadas pela CLI.
+> - A abertura confere o convite e a sessão numa consulta própria, sem observar `me`, para a sessão criada no cadastro não mostrar "Você já tem uma conta".
+> - Depois de criar a conta, saem do cache só as consultas sem observador, e não o cache todo, para a tela atual não buscar de novo antes de sair.
+> - 429 mostra o aviso de muitas tentativas. Falha da consulta do e-mail mostra "Não foi possível continuar".
+> - Correção da revisão: `lib/monitoring.ts` só deixa sair `filename`/`abs_path` de arquivos do build (`/assets/`). Num erro sem pilha nem arquivo, o SDK usa o endereço da tela, que em `/invite/<token>` levaria o token ao Sentry.
+
 #### T-022 — Documentação do PR 2
 - **O que:** `deploy/README.md`: seção 12 "Contas e convites" (convidar, cancelar, suspender, console do Google, trocar o secret, desligar o botão), `google_client_secret` no layout e na seção 1.3, "Primeiro usuário" e nota de rollback (§9); README, how-it-works, overview, plano de entregas e quadro de telas.
 - **Dependências:** T-017 a T-021. **Complexidade:** Baixa. **Aceite:** a T-023 pode ser seguida só pelo runbook. **Testes:** nenhum.
+
+> **Ajuste na implementação (sessão 9, T-022):**
+> - No runbook, "Contas e convites" é a seção 13: a 12 já é o monitoramento (F-27).
+> - O risco "Rollback do PR 2" da §9 estava incompleto: o `migrate` da imagem anterior falha com `Can't locate revision` (conferido com o Alembic). O runbook (§4) manda reimplantar com `--no-deps`, sem o `migrate`.
 
 #### T-023 — PR 2 em produção (operacional, do usuário)
 **Antes do merge.** Sem o arquivo do secret, o `docker compose up` do deploy falha.
@@ -1042,7 +1053,7 @@ Entregas B e C: RF-006, RF-013 a RF-018, RN-006, RN-013 a RN-015, RN-017 a RN-01
 - **Secret antes do merge do PR 2.** Sem o arquivo, o deploy falha (T-023).
 - **App desatualizado logo após o PR 1.** Quem não aceitou "Nova versão disponível" verá valores vazios no cartão de uso, e salvar as configurações falhará até atualizar. O servidor ignora o limite enviado pelo app antigo.
 - **Rollback do PR 1:** a imagem anterior roda no schema novo; as colunas novas são ignoradas e o limite global deixa de valer.
-- **Rollback do PR 2:** a imagem anterior também roda, mas uma conta só com Google não consegue entrar (erro no login por senha). Não rodar o downgrade havendo contas assim.
+- **Rollback do PR 2:** a imagem anterior também roda (sem o `migrate`; ver a nota da T-022), mas uma conta só com Google não consegue entrar (erro no login por senha). Não rodar o downgrade havendo contas assim.
 - **Cliente do Google sem uso por 6 meses é apagado** pelo Google, com aviso por e-mail 30 dias antes. Afeta sobretudo o de desenvolvimento.
 - **Tela do Google mostra o domínio, não "Nexo"**, até a verificação da marca (entrega C). O botão aprovado usa a borda do app, e não a cinza da [diretriz](https://developers.google.com/identity/branding-guidelines): rever nessa verificação.
 - **Código do Google no log de acesso da `api`:** a URL de retorno é registrada pelo uvicorn. O código vale uma vez, já foi trocado e não serve sem o segredo e o `code_verifier`.

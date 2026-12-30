@@ -13,6 +13,8 @@ interface PasswordFieldProps {
   autoComplete: "current-password" | "new-password";
   invalid?: boolean;
   error?: string | undefined;
+  /** Orientação abaixo do campo; o erro toma o lugar dela. */
+  help?: string | undefined;
 }
 
 export function PasswordField({
@@ -21,8 +23,12 @@ export function PasswordField({
   autoComplete,
   invalid = false,
   error,
+  help,
 }: PasswordFieldProps) {
   const [shown, setShown] = useState(false);
+  let describedBy: string | undefined;
+  if (error) describedBy = "password-error";
+  else if (help) describedBy = "password-help";
   return (
     <div className="flex flex-col gap-1.5">
       <Label htmlFor="password" className="leading-normal font-bold">
@@ -38,7 +44,7 @@ export function PasswordField({
           spellCheck={false}
           required
           aria-invalid={invalid || error !== undefined}
-          aria-describedby={error ? "password-error" : undefined}
+          aria-describedby={describedBy}
           className={`${AUTH_FIELD_CLASS} pr-13 aria-invalid:border-2 aria-invalid:ring-0 aria-invalid:focus-visible:ring-3`}
           value={value}
           onChange={(event) => {
@@ -70,6 +76,11 @@ export function PasswordField({
       {error && (
         <p id="password-error" role="alert" className="text-destructive text-sm">
           {error}
+        </p>
+      )}
+      {!error && help && (
+        <p id="password-help" className="text-muted-foreground text-[0.8125rem]">
+          {help}
         </p>
       )}
     </div>

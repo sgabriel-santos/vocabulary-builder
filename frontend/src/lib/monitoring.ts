@@ -210,6 +210,17 @@ function withoutQuery(value: string | undefined): string | undefined {
   return value?.split(/[?#]/)[0];
 }
 
+/**
+ * De uma pilha, só os arquivos do build: sem pilha nem arquivo, o SDK usa o endereço da tela, que
+ * pode levar o token do convite.
+ */
+function appFile(value: string | undefined): string | undefined {
+  const file = withoutQuery(value);
+  return file && new URL(file, window.location.origin).pathname.startsWith("/assets/")
+    ? file
+    : undefined;
+}
+
 function cleanEvent(event: ErrorEvent, routeName: (value: unknown) => string): ErrorEvent {
   const clean = pick(event, EVENT_KEYS) as unknown as ErrorEvent;
   clean.tags = pick(event.tags ?? {}, ["kind", "method", "route", "file"]) as NonNullable<
@@ -247,8 +258,8 @@ function cleanEvent(event: ErrorEvent, routeName: (value: unknown) => string): E
           stacktrace: {
             frames: stacktrace.frames.map((frame) => ({
               ...pick(frame, FRAME_KEYS),
-              filename: withoutQuery(frame.filename),
-              abs_path: withoutQuery(frame.abs_path),
+              filename: appFile(frame.filename),
+              abs_path: appFile(frame.abs_path),
             })),
           },
         }),

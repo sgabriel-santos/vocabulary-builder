@@ -44,6 +44,26 @@ flowchart LR
 
 Saiba mais: ADRs [0001](adr/0001-hosting-vps-compose-caddy.md) e [0013](adr/0013-shared-edge-caddy-on-host.md) (hospedagem), [0014](adr/0014-postgres-queue-and-worker-service.md) (fila e worker), [0015](adr/0015-llm-provider-gemini.md) (Gemini).
 
+## Contas e convites
+
+```mermaid
+flowchart TD
+    OP["Operador: create-invite (CLI)"] --> LINK["Link /invite/token<br/>prazo e número de contas"]
+    LINK --> CONF{"Convite vale?"}
+    CONF -->|"não"| NAO["Este convite não vale mais"]
+    CONF -->|"sim"| P1["Passo 1: Google ou<br/>e-mail e senha"]
+    P1 --> P2["Passo 2: idioma e nível"]
+    P2 --> CRIA["Cria a conta, gasta um uso<br/>do convite e abre a sessão"]
+    CRIA --> P3["Passo 3: interesses<br/>(opcional)"]
+```
+
+- **Nada é gravado como conta antes do "Criar conta".** Abrir o link ou parar no meio não gasta o convite. A validade é conferida de novo na criação, numa atualização condicional do convite, para cadastros simultâneos não passarem do limite.
+- **A senha só sai do navegador na criação.** O passo 1 envia apenas o e-mail, para avisar se ele já tem conta.
+- **O link não pode ser recuperado:** o banco guarda só o hash do token.
+- **Google:** o retorno passa pela API, que confere o `state` e troca o código. Quem já tem conta com o mesmo e-mail digita a senha uma única vez para ligar as duas. Sem conta e sem convite, nada é criado.
+
+Saiba mais: [FRD](accounts/frd-accounts.md), ADRs [0003](adr/0003-auth-password-server-side-sessions.md) (sessões), [0023](adr/0023-invite-signup-google-identity.md) (convite e Google) e [0024](adr/0024-ai-spending-limits.md) (limites).
+
 ## Captura e enriquecimento de um termo
 
 A pessoa anota uma palavra ou expressão, com a frase onde a encontrou se quiser (F-01). A IA completa com sentidos, tradução e exemplos (F-02).
