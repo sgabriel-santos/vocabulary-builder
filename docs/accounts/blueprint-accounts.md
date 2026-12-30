@@ -924,6 +924,12 @@ Anote o resultado, a versão do Android e a do Chrome aqui, numa nota "Resultado
 - **Aceite:** RF-004; critérios 3 e 4.
 - **Testes:** Vitest — "Pular" não chama a API; continuar grava e vai ao início; falha mantém a tela; exemplos no idioma ativo, com `lang` certo; painel fecha com "Entendi", Esc e toque fora, e devolve o foco; sem sessão, vai ao login.
 
+> **Ajuste na implementação (sessão 8, T-018 a T-020):**
+> - A moldura, o título com o passo, a senha, o botão e a divisória ficam em `features/auth/`; o passo 3 e os painéis, em `features/signup/`. O T-021 reaproveita `AuthFrame` (`variant="steps"`), `AuthTitle`, `PasswordField`, `GoogleButton` com `useGoogleStart({ inviteToken })` e `LearnMore topic="level"`.
+> - O `beforeLoad` com sessão virou `requireUser`, usado por `_authenticated` e `/welcome`; o voltar do Android virou o hook `useCloseOnBack`, também usado pelo painel dos lembretes.
+> - No toque fora, o Base UI não devolve o foco onde não há `focus({ preventScroll })` (caso do Chrome no Android): o `LearnMore` devolve ao fechar.
+> - Casos que a §4.5 não descreve: `/link-google` com identidade de cadastro vai ao login com o aviso de falha; falha de rede ao abrir mostra `ErrorState`; 429 no botão do Google e na ligação mostra o aviso de muitas tentativas.
+
 #### T-021 — Convite e passos 1 e 2
 - **O que:** `/invite/$token` e `features/signup/` (§5.3, §6.8).
 - **Dependências:** T-018, T-020. **Complexidade:** Alta.

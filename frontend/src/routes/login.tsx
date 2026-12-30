@@ -1,13 +1,15 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 
 import { meQueryOptions } from "@/api/client";
-import { Logo } from "@/components/brand/Logo";
 import { OpeningScreen } from "@/components/feedback/OpeningScreen";
+import { AuthFrame } from "@/features/auth/AuthFrame";
+import { GOOGLE_RETURNS, type GoogleReturn } from "@/features/auth/google-return";
 import { LoginForm } from "@/features/auth/LoginForm";
 import { isSafeRedirect } from "@/features/auth/safe-redirect";
 
 interface LoginSearch {
   redirect?: string | undefined;
+  google?: GoogleReturn | undefined;
 }
 
 export const Route = createFileRoute("/login")({
@@ -16,6 +18,7 @@ export const Route = createFileRoute("/login")({
     // `undefined` explícito: se a chave faltar, o router mantém o valor original da URL.
     return {
       redirect: typeof target === "string" && isSafeRedirect(target) ? target : undefined,
+      google: GOOGLE_RETURNS.find((value) => value === search.google),
     };
   },
   beforeLoad: ({ context, search }) => {
@@ -33,23 +36,16 @@ export const Route = createFileRoute("/login")({
 });
 
 function LoginPage() {
-  const { redirect: target } = Route.useSearch();
+  const { redirect: target, google } = Route.useSearch();
   const navigate = Route.useNavigate();
 
   return (
-    <main className="bg-primary flex min-h-dvh flex-col lg:flex-row">
-      <div className="text-primary-foreground flex flex-1 flex-col items-center justify-center gap-1 px-5 py-10">
-        <Logo decorative className="size-33 lg:size-55" />
-        <p className="font-heading text-[2.75rem] leading-tight font-bold tracking-[-0.03em] lg:text-7xl">
-          nexo
-        </p>
-        <p className="text-sm lg:text-lg">
-          nexus · <span lang="ko">넥소</span>
-        </p>
-      </div>
-      <div className="bg-card flex justify-center rounded-t-[1.75rem] px-5 pt-7 pb-[calc(2rem+env(safe-area-inset-bottom))] lg:flex-1 lg:items-center lg:rounded-none lg:py-10">
-        <LoginForm onLoggedIn={() => void navigate({ href: target ?? "/" })} />
-      </div>
-    </main>
+    <AuthFrame>
+      <LoginForm
+        redirect={target}
+        googleReturn={google}
+        onLoggedIn={() => void navigate({ href: target ?? "/" })}
+      />
+    </AuthFrame>
   );
 }
