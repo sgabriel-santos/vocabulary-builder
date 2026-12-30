@@ -94,3 +94,15 @@ async def update_settings(
         .on_conflict_do_update(index_elements=["user_id"], set_=values)
     )
     await db.commit()
+
+
+async def update_interests(
+    db: AsyncSession, user_id: uuid.UUID, now: datetime, *, topics: list[str], text: str | None
+) -> None:
+    values = {"interests": text, "interest_topics": topics, "updated_at": now}
+    await db.execute(
+        pg_insert(UserSettings)
+        .values(user_id=user_id, **values)
+        .on_conflict_do_update(index_elements=["user_id"], set_=values)
+    )
+    await db.commit()

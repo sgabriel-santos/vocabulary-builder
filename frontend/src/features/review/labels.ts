@@ -11,7 +11,6 @@ export const RATINGS: readonly { value: Rating; label: string; help: string }[] 
 
 export const STALE_MESSAGE = "Este cartão já foi revisado em outra tela. Atualizando…";
 export const DELETED_MESSAGE = "Este termo foi excluído.";
-export const SAVE_ERROR_MESSAGE = "Não foi possível salvar a nota. Tente novamente.";
 export const REPROCESS_HINT = "Reprocesse o termo para ligar as frases aos sentidos.";
 
 export type Mastery = components["schemas"]["Mastery"];
@@ -46,8 +45,13 @@ export const GAP_TITLE = "Complete a frase";
 export const MC_WRONG = "Resposta errada. A certa está marcada.";
 export const SUGGESTED_LABEL = "sugerida";
 export const EXERCISE_STALE_MESSAGE = "O cartão mudou. Carregando de novo.";
-export const REVEAL_ERROR_MESSAGE = "Não foi possível conferir a resposta. Tente de novo.";
-export const HINT_ERROR_MESSAGE = "Não foi possível carregar a dica. Tente de novo.";
+export const RETRY = "Tentar de novo";
+export const GRADE_FAILED_TITLE = "Sua nota não foi salva";
+export const CHOICE_KEPT = "Sua resposta continua marcada.";
+export const TEXT_KEPT = "O que você escreveu continua aqui.";
+export const CARD_KEPT = "Seu cartão continua aqui.";
+export const SLOW_MESSAGE = "Está demorando mais que o normal. Ainda tentando…";
+export const SAVING_MESSAGE = "Salvando a nota";
 export const GAP_HINT = "Dica";
 export const GAP_SUBMIT = "Enviar";
 export const GAP_CORRECT = "Certo!";
@@ -58,4 +62,15 @@ export const GAP_WRONG = "A resposta era";
 /** `{esperado}`: partes unidas por " … " (gave … up) ou a parte única. */
 export function expectedLabel(parts: readonly string[]): string {
   return parts.join(" … ");
+}
+
+/** `kept`: o que continua na tela depois da falha. */
+export function retryText(offline: boolean, kept: string): string {
+  return `${kept} ${offline ? "Quando a conexão voltar," : "Espere alguns segundos e"} tente de novo.`;
+}
+
+export function gradeFailedText(offline: boolean): string {
+  return offline
+    ? "Você está sem internet. Quando a conexão voltar, toque na nota de novo."
+    : "O Nexo não respondeu. Espere alguns segundos e toque na nota de novo.";
 }

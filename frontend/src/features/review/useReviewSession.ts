@@ -15,6 +15,7 @@ import {
   UNDO_ERROR_MESSAGE,
   UNDO_UNAVAILABLE_MESSAGE,
 } from "./labels";
+import { setOpenAnswer } from "./open-answer";
 import { useExerciseActions } from "./exercises/useExerciseActions";
 import {
   type ExerciseReveal,
@@ -64,7 +65,7 @@ export function useReviewSession(extend: boolean, sounds?: ReviewSounds) {
   const cardKey = card ? `${card.card_id}:${String(card.version)}` : null;
 
   const [state, setState] = useState<CardState | null>(null);
-  const [failedKey, setFailedKey] = useState<string | null>(null);
+  const [saveFailed, setSaveFailed] = useState<{ cardKey: string; offline: boolean } | null>(null);
   const [lastReviewId, setLastReviewId] = useState<string | null>(null);
   // Não volta a falso com o desfazer: a visita continua em foco.
   const [graded, setGraded] = useState(false);
@@ -119,6 +120,12 @@ export function useReviewSession(extend: boolean, sounds?: ReviewSounds) {
   const current = state !== null && state.key === cardKey ? state : null;
   const answered = current?.answered ?? false;
   const switched = current?.switched ?? false;
+  useEffect(() => {
+    setOpenAnswer(answered);
+    return () => {
+      setOpenAnswer(false);
+    };
+  }, [answered]);
   const exercise = card?.exercise;
 
   let recognition: RecognitionCard | null = null;
@@ -205,14 +212,26 @@ export function useReviewSession(extend: boolean, sounds?: ReviewSounds) {
   function switchToRecognition() {
     const t = target();
     if (!t || busy || answered) return;
+    // Depois de uma falha, a opção tocada antes não pode aparecer como em conferência.
+    update({ chosenIndex: null });
     actions.reveal(t, { kind: "switch" }, (data) => {
       update({ switched: true, reveal: data, chosenIndex: null });
     });
   }
 
+  const actionFailure = actions.failed?.cardKey === cardKey ? actions.failed : null;
+
+  /** Repete a ação que falhou. A lacuna fica de fora: reenvia o texto do momento, pelo formulário. */
+  function retry() {
+    const action = actionFailure?.action;
+    if (action?.kind === "choice") choose(action.choice_index);
+    else if (action?.kind === "listening") reveal();
+    else if (action?.kind === "switch") switchToRecognition();
+  }
+
   function submit(rating: Rating) {
-    if (!card || !answered || busy) return;
-    const key = cardKey;
+    if (!card || cardKey === null || !answered || busy) return;
+    setSaveFailed(null);
     const presented = card.exercise;
     grade.mutate(
       {
@@ -245,7 +264,7 @@ export function useReviewSession(extend: boolean, sounds?: ReviewSounds) {
             toast(code === "card_stale" ? STALE_MESSAGE : DELETED_MESSAGE);
             void session.refetch();
           } else {
-            setFailedKey(key);
+            setSaveFailed({ cardKey, offline: !navigator.onLine });
           }
         },
       },
@@ -303,8 +322,8 @@ export function useReviewSession(extend: boolean, sounds?: ReviewSounds) {
     chosenIndex: current?.chosenIndex ?? null,
     hints: current?.hints ?? null,
     gapParts: current?.gapParts ?? null,
-    failedAction:
-      cardKey !== null && actions.failed?.cardKey === cardKey ? actions.failed.action : null,
+    actionFailure,
+    retry,
     reveal,
     choose,
     switchToRecognition,
@@ -312,7 +331,9 @@ export function useReviewSession(extend: boolean, sounds?: ReviewSounds) {
     submitGap,
     submit,
     submitting: busy,
-    saveFailed: cardKey !== null && failedKey === cardKey && !grade.isPending,
+    checking: actions.pending,
+    savingRating: grade.isPending ? grade.variables.body.rating : null,
+    saveFailure: saveFailed?.cardKey === cardKey ? saveFailed : null,
     canUndo: lastReviewId !== null,
     undo,
     suspend,

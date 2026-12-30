@@ -69,3 +69,8 @@ class SettingsUpdateRequest(BaseModel):
         pattern=_REMINDER_TIME_PATTERN,
         description="HH:MM, de 06:00 a 21:00 em meias horas; ausente mantém o valor salvo",
     )
+
+
+class InterestsUpdateRequest(BaseModel):
+    topics: list[str] = Field(max_length=_TOPICS_MAX)
+    text: str | None = Field(max_length=_TEXT_FIELD_MAX)

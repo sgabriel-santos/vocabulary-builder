@@ -17,6 +17,7 @@ from app.core.container import (
     get_tts_provider,
 )
 from app.core.logging import configure_logging
+from app.core.monitoring import configure_monitoring
 from app.workers.loop import run_worker
 from app.workers.reminders import start_reminders
 
@@ -68,6 +69,7 @@ async def _main(settings: Settings) -> None:
 def main() -> None:
     settings = get_settings()
     configure_logging(settings)
+    configure_monitoring(settings, service="worker")
     asyncio.run(_main(settings))
 
 

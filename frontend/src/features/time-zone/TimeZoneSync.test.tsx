@@ -103,6 +103,9 @@ describe("TimeZoneSync", () => {
     await renderSync();
     comeBack();
     comeBack();
+    await waitFor(() => {
+      expect(sent).toHaveLength(1);
+    });
     await settle();
 
     expect(sent).toHaveLength(1);

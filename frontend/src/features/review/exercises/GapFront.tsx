@@ -1,15 +1,17 @@
-import { LightbulbIcon } from "lucide-react";
+import { LightbulbIcon, RefreshCw } from "lucide-react";
 import { Fragment, type SubmitEvent, useEffect, useRef, useState } from "react";
 
+import { ConnectionNotice } from "@/components/feedback/ConnectionNotice";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 import { ActionBand } from "../ActionBand";
 import { Kbd } from "../Kbd";
-import { GAP_HINT, GAP_SUBMIT, GAP_TITLE } from "../labels";
+import { CARD_KEPT, GAP_HINT, GAP_SUBMIT, GAP_TITLE, RETRY, retryText, TEXT_KEPT } from "../labels";
 import { splitHighlight } from "../highlight";
 import type { GapExercise } from "../session-query";
 import { SwitchButton } from "./SwitchButton";
+import type { ActionFailure } from "./useExerciseActions";
 
 const PART_MAX = 100;
 
@@ -19,6 +21,7 @@ interface GapFrontProps {
   /** Máscaras da dica (`g___`), uma por parte, depois de pedida. */
   hints: string[] | null;
   disabled: boolean;
+  failure: ActionFailure | null;
   onHint: () => void;
   onSubmit: (parts: string[]) => void;
   onSwitch: () => void;
@@ -48,6 +51,7 @@ export function GapFront({
   language,
   hints,
   disabled,
+  failure,
   onHint,
   onSubmit,
   onSwitch,
@@ -60,6 +64,9 @@ export function GapFront({
   useEffect(() => {
     inputs.current[0]?.focus();
   }, []);
+
+  const written = values.some((value) => value.trim() !== "");
+  const submitFailed = failure?.action.kind === "gap";
 
   function submit() {
     if (!disabled) onSubmit(values.map((value) => value.trim()));
@@ -142,7 +149,17 @@ export function GapFront({
             <GapTranslation exercise={exercise} />
           </div>
         </div>
-        <ActionBand>
+        <ActionBand
+          className={failure ? "h-13" : undefined}
+          notice={
+            failure && (
+              <ConnectionNotice
+                offline={failure.offline}
+                text={retryText(failure.offline, written ? TEXT_KEPT : CARD_KEPT)}
+              />
+            )
+          }
+        >
           <Button
             type="button"
             variant="outline"
@@ -155,7 +172,8 @@ export function GapFront({
             {GAP_HINT}
           </Button>
           <Button type="submit" size="lg" className="flex-2 self-center" disabled={disabled}>
-            {GAP_SUBMIT}
+            {submitFailed && <RefreshCw aria-hidden="true" />}
+            {submitFailed ? RETRY : GAP_SUBMIT}
             <Kbd>Enter</Kbd>
           </Button>
         </ActionBand>

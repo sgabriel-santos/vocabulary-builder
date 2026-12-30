@@ -11,7 +11,7 @@
 
 O Nexo é um app para aprender vocabulário de **inglês** e **coreano**, feito para quem fala português. Você anota as palavras e expressões que encontra em vídeos, leituras e conversas, e ele cuida do resto: explica, dá exemplos, põe áudio e traz cada uma de volta na hora de revisar.
 
-Funciona no navegador e pode ser instalado no celular (PWA). É um projeto pessoal em uso, e **o acesso ainda não é aberto**: as contas são criadas manualmente, e o próximo passo é um beta fechado, por convite.
+Funciona no navegador e pode ser instalado no celular (PWA). É um projeto pessoal em uso, e **o acesso não é aberto**: o cadastro é só por convite, gerado pelo operador, com senha ou com a conta do Google, na preparação de um beta fechado.
 
 ## O problema
 
@@ -79,6 +79,8 @@ curl -i -c cookies.txt -H "Origin: http://localhost:8000" -H "Content-Type: appl
   -d '{"email":"dev@example.com","password":"dev-password-123"}' localhost:8000/api/v1/auth/login
 curl -b cookies.txt localhost:8000/api/v1/auth/me
 ```
+
+Para testar o cadastro, gere um convite com `just cli create-invite` e abra o link sem sessão. O botão do Google só aparece com `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` do cliente de desenvolvimento no `.env` ([runbook, 13.2](deploy/README.md#132-console-do-google-uma-vez)).
 
 > **Portas ocupadas?** Se outro projeto já usa a 5432 ou a 8000, ajuste `POSTGRES_PORT` e/ou `API_PORT` no seu `.env` (ex.: 5433 e 8001). O `compose.yaml`, a API, o `just dev-backend` e o proxy do Vite leem essas variáveis.
 

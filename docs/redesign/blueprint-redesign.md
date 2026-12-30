@@ -124,7 +124,7 @@ class StreakSummary:
     best: int
     total_days: int
     first_day: date | None
-    week: tuple[DayMark, ...]        # segunda a domingo da semana de hoje
+    week: tuple[DayMark, ...]        # 7 dias desde o início da ofensiva; depois, os 7 até hoje
 ```
 
 ### 2.5 Domínio da meta (`domain/review.py`, ampliado)
@@ -206,7 +206,7 @@ Todas exigem sessão (`401` sem ela) e só leem dados do próprio usuário. Só 
 }
 ```
 
-`week` tem sempre 7 itens, de segunda a domingo. O cliente usa `today` do servidor, nunca o relógio do aparelho (usuário em outro fuso, FRD §7.3).
+`week` tem sempre 7 itens: do primeiro dia da ofensiva atual em diante (sem ofensiva, a partir de hoje) ou, com 7 dias ou mais, os 7 até hoje (FRD, RF-008; até 2026-12-28, ia de segunda a domingo). O cliente usa `today` do servidor, nunca o relógio do aparelho (usuário em outro fuso, FRD §7.3).
 
 ### 4.2 `GET /api/v1/progress/calendar?month=2026-12` — novo (conta)
 

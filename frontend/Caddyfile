@@ -14,8 +14,19 @@
 		reverse_proxy api:8000
 	}
 
+	root * /srv
+
+	# Sem o fallback da SPA: index.html no lugar de um JavaScript ficaria um ano em cache
+	handle /assets/* {
+		@found file
+		header @found Cache-Control "public, max-age=31536000, immutable"
+		@missing not file
+		header @missing Cache-Control "no-store"
+		respond @missing 404
+		file_server
+	}
+
 	handle {
-		root * /srv
 		try_files {path} /index.html
 		file_server
 	}
@@ -30,8 +41,6 @@
 
 	# `header` roda antes do try_files: `path /index.html` não pegaria as navegações da SPA.
 	# `?` preserva o Cache-Control vindo da api.
-	@immutable path /assets/*
-	header @immutable Cache-Control "public, max-age=31536000, immutable"
 	@revalidate not path /assets/*
 	header @revalidate ?Cache-Control "no-cache"
 }

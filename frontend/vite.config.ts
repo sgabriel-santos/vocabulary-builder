@@ -1,6 +1,7 @@
 /// <reference types="vitest/config" />
 import { fileURLToPath, URL } from "node:url";
 
+import { sentryVitePlugin } from "@sentry/bundler-plugins/vite";
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import react from "@vitejs/plugin-react";
@@ -15,6 +16,8 @@ export default defineConfig(({ mode }) => {
   // nada disso é exposto ao bundle do cliente.
   const env = loadEnv(mode, envDir, "");
   const apiPort = env.API_PORT ?? "8000";
+  // Só o build de produção tem o token: os source maps sobem para o Sentry e são apagados.
+  const sentryAuthToken = env.SENTRY_AUTH_TOKEN;
 
   return {
     plugins: [
@@ -52,11 +55,24 @@ export default defineConfig(({ mode }) => {
           globIgnores: ["**/ibm-plex-sans-kr-[0-9]*"],
         },
       }),
+      // Por último, para ver o resultado dos demais.
+      sentryAuthToken
+        ? sentryVitePlugin({
+            authToken: sentryAuthToken,
+            ...(env.SENTRY_ORG && { org: env.SENTRY_ORG }),
+            ...(env.SENTRY_PROJECT && { project: env.SENTRY_PROJECT }),
+            ...(env.VITE_RELEASE && { release: { name: env.VITE_RELEASE } }),
+            sourcemaps: { delete: true },
+            telemetry: false,
+          })
+        : null,
     ],
     resolve: {
       alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
     },
     build: {
+      // "hidden": os arquivos não apontam para os mapas, que não são servidos.
+      sourcemap: sentryAuthToken ? "hidden" : false,
       // Recorte de fonte embutido no CSS seria baixado mesmo sem a letra aparecer.
       assetsInlineLimit: (file: string) => (/\.woff2?$/.test(file) ? false : undefined),
     },

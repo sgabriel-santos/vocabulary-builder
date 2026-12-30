@@ -44,6 +44,68 @@ flowchart LR
 
 Saiba mais: ADRs [0001](adr/0001-hosting-vps-compose-caddy.md) e [0013](adr/0013-shared-edge-caddy-on-host.md) (hospedagem), [0014](adr/0014-postgres-queue-and-worker-service.md) (fila e worker), [0015](adr/0015-llm-provider-gemini.md) (Gemini).
 
+## Contas e convites
+
+### Criar e gastar um convite
+
+```mermaid
+sequenceDiagram
+    actor OP as Operador
+    participant CLI as CLI
+    participant DB as Postgres
+    actor P as Convidado
+    participant API as API
+    OP->>CLI: create-invite --days 7 --accounts 1
+    CLI->>CLI: sorteia o token (32 bytes aleatórios)
+    CLI->>DB: grava o hash do token, o prazo e o número de contas
+    CLI-->>OP: link /invite/token, só desta vez
+    OP->>P: envia o link
+    P->>API: abre o link
+    API->>DB: procura o hash do token (só leitura)
+    API-->>P: cadastro ou "Este convite não vale mais"
+    P->>API: "Criar conta" (fim do passo 2)
+    API->>DB: soma um uso, se o convite ainda vale
+    API->>DB: cria a conta e a sessão, na mesma transação
+    API-->>P: passo 3, já com a sessão
+```
+
+O convite é uma linha da tabela `invites`. A situação não é gravada: sai dos dados a cada leitura, nesta ordem.
+
+| Situação | Quando |
+|---|---|
+| Cancelado | O operador rodou `cancel-invite` |
+| Esgotado | O número de contas criadas chegou ao limite |
+| Vencido | O prazo passou |
+| Válido | Nenhum dos anteriores |
+
+- **O link é a chave:** quem o tiver entra, até o limite de contas. Ele não fica preso a um e-mail.
+- **O link não pode ser recuperado:** o banco guarda só o hash (SHA-256) do token. Perdeu, cancele e crie outro.
+- **Duas pessoas no último uso:** o `UPDATE` do convite só soma se ainda houver uso, e a trava da linha põe os cadastros em fila. A segunda vê o convite inválido.
+- **Tudo ou nada:** se a conta não puder ser criada (e-mail já usado, por exemplo), o uso volta.
+- **Cancelar não afeta as contas já criadas,** e excluir uma conta não devolve o uso.
+
+Comandos: `just cli create-invite` em desenvolvimento; em produção, [runbook, 13.1](../deploy/README.md#131-convidar-e-cancelar).
+
+### Passos do cadastro
+
+```mermaid
+flowchart TD
+    OP["Operador: create-invite (CLI)"] --> LINK["Link /invite/token<br/>prazo e número de contas"]
+    LINK --> CONF{"Convite vale?"}
+    CONF -->|"não"| NAO["Este convite não vale mais"]
+    CONF -->|"sim"| P1["Passo 1: Google ou<br/>e-mail e senha"]
+    P1 --> P2["Passo 2: idioma e nível"]
+    P2 --> CRIA["Cria a conta, gasta um uso<br/>do convite e abre a sessão"]
+    CRIA --> P3["Passo 3: interesses<br/>(opcional)"]
+    P3 --> FIM["Boas-vindas e<br/>entrada no app"]
+```
+
+- **Nada é gravado como conta antes do "Criar conta".** Abrir o link ou parar no meio não gasta o convite. A validade é conferida de novo na criação.
+- **A senha só sai do navegador na criação.** O passo 1 envia apenas o e-mail, para avisar se ele já tem conta.
+- **Google:** o retorno passa pela API, que confere o `state` e troca o código. Quem já tem conta com o mesmo e-mail digita a senha uma única vez para ligar as duas. Sem conta e sem convite, nada é criado.
+
+Saiba mais: [FRD](accounts/frd-accounts.md), ADRs [0003](adr/0003-auth-password-server-side-sessions.md) (sessões), [0023](adr/0023-invite-signup-google-identity.md) (convite e Google) e [0024](adr/0024-ai-spending-limits.md) (limites).
+
 ## Captura e enriquecimento de um termo
 
 A pessoa anota uma palavra ou expressão, com a frase onde a encontrou se quiser (F-01). A IA completa com sentidos, tradução e exemplos (F-02).

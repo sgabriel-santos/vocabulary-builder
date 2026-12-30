@@ -69,7 +69,7 @@ async def test_progress_situations(
     assert body["first_day"] == (str(_ago(max(days_ago))) if days_ago else None)
 
 
-async def test_progress_week_runs_from_monday_to_sunday(
+async def test_progress_week_starts_with_the_streak(
     auth_client: AsyncClient, db_session: AsyncSession, user: User
 ) -> None:
     await make_study_day(db_session, user, date(2026, 12, 21))

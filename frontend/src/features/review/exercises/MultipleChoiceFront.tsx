@@ -6,6 +6,8 @@ import { cn } from "@/lib/utils";
 import { CardFront } from "../CardFront";
 import { GAP_CORRECT, MC_QUESTION, MC_WRONG } from "../labels";
 import type { MultipleChoiceExercise } from "../session-query";
+import { SlowNotice } from "../SlowNotice";
+import { DelayedSpinner } from "../WaitSpinner";
 import { SwitchButton } from "./SwitchButton";
 
 interface MultipleChoiceFrontProps {
@@ -17,6 +19,8 @@ interface MultipleChoiceFrontProps {
   /** Tradução da frase; só depois do `reveal`. */
   translation: string | null;
   disabled: boolean;
+  /** Resposta enviada, ainda sem retorno do servidor. */
+  checking: boolean;
   onChoose: (index: number) => void;
   onSwitch: () => void;
 }
@@ -33,6 +37,7 @@ export function MultipleChoiceFront({
   correctIndex,
   translation,
   disabled,
+  checking,
   onChoose,
   onSwitch,
 }: MultipleChoiceFrontProps) {
@@ -61,15 +66,21 @@ export function MultipleChoiceFront({
       <div className="grid gap-2 lg:grid-cols-2 lg:gap-3">
         {exercise.options.map((option, index) => {
           const state = optionState(index, chosenIndex, correctIndex);
+          // Continua marcada se a conferência falhar (R3).
+          const marked = !answered && index === chosenIndex;
+          const waiting = marked && checking;
           return (
             <Button
               key={`${String(index)}:${option}`}
               variant="outline"
               disabled={disabled || answered}
               data-result={state ?? undefined}
+              data-chosen={marked || undefined}
+              data-checking={waiting || undefined}
               className={cn(
                 "h-auto min-h-13 justify-between border-2 px-4 py-3 text-left text-base font-semibold whitespace-normal lg:min-h-15 lg:px-5 lg:text-[1.0625rem]",
                 answered && "text-muted-foreground disabled:opacity-100",
+                marked && "border-primary bg-secondary text-primary-strong disabled:opacity-100",
                 state === "correct" && "border-success bg-success-soft text-success-text",
                 state === "wrong" &&
                   "border-danger bg-danger-soft text-danger-text motion-safe:animate-option-shake",
@@ -79,6 +90,7 @@ export function MultipleChoiceFront({
               }}
             >
               {option}
+              {waiting && <DelayedSpinner />}
               {state === "correct" && (
                 <CheckIcon
                   aria-hidden="true"
@@ -97,6 +109,7 @@ export function MultipleChoiceFront({
           );
         })}
       </div>
+      {checking && !answered && <SlowNotice />}
       {!answered && <SwitchButton disabled={disabled} onSwitch={onSwitch} />}
     </div>
   );

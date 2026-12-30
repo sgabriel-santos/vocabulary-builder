@@ -35,7 +35,7 @@ export function emptyProgress() {
     best_streak: 0,
     total_days: 0,
     first_day: null,
-    week: [21, 22, 23, 24, 25, 26, 27].map((day) => ({
+    week: [22, 23, 24, 25, 26, 27, 28].map((day) => ({
       date: `2026-12-${String(day)}`,
       studied: false,
     })),
@@ -71,6 +71,20 @@ export const handlers = [
   http.get("/api/v1/auth/me", ({ response }) =>
     response.untyped(apiError(401, "Not authenticated")),
   ),
+  // Sem o Google, sem identidade confirmada e com o convite válido.
+  http.get("/api/v1/auth/options", ({ response }) => response(200).json({ google: false })),
+  http.get("/api/v1/auth/google/pending", ({ response }) =>
+    response(404).json({ detail: { code: "google_flow_expired" } }),
+  ),
+  http.post("/api/v1/auth/google/start", ({ response }) =>
+    response(200).json({ authorization_url: "https://accounts.google.com/o/oauth2/v2/auth" }),
+  ),
+  http.post("/api/v1/auth/google/link", ({ response }) => response(204).empty()),
+  http.post("/api/v1/auth/google/signup", ({ response }) => response(204).empty()),
+  http.post("/api/v1/invites/check", ({ response }) => response(204).empty()),
+  http.post("/api/v1/signup/email-check", ({ response }) => response(204).empty()),
+  http.post("/api/v1/signup", ({ response }) => response(204).empty()),
+  http.put("/api/v1/settings/interests", ({ response }) => response(204).empty()),
   http.get("/api/v1/terms", ({ response }) =>
     response(200).json({
       items: [],

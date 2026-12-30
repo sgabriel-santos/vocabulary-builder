@@ -19,7 +19,8 @@ export function ImportScreen() {
           <h1 className="font-heading text-[1.75rem] font-bold">Importar lista</h1>
           <p className="text-muted-foreground">
             Cole os termos, confira a prévia ao lado e importe.
-            {languages && ` Vão para o curso de ${languageName(languages.active, languages)}.`}
+            {languages &&
+              ` Vão para o seu vocabulário de ${languageName(languages.active, languages).toLowerCase()}.`}
           </p>
         </div>
       ) : (

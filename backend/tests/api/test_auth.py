@@ -57,6 +57,18 @@ async def test_login_with_unknown_email_returns_same_401(client: AsyncClient) ->
     assert unknown_email.json() == wrong_password.json()
 
 
+async def test_password_login_of_google_only_account_returns_same_401(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    db_session.add(User(email="google@example.com", google_sub="sub"))
+    await db_session.flush()
+
+    response = await _login(client, email="google@example.com")
+
+    assert response.status_code == 401
+    assert response.json() == {"detail": "Invalid email or password"}
+
+
 async def test_login_normalizes_email(client: AsyncClient) -> None:
     response = await _login(client, email=" User@Example.com ")
 

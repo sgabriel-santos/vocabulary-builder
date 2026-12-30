@@ -1,6 +1,7 @@
 import createFetchClient, { type Middleware } from "openapi-fetch";
 import createClient from "openapi-react-query";
 
+import { fetchWithTimeout } from "./request-timeout";
 import type { paths } from "./schema";
 
 /** Erro de qualquer resposta não-2xx da API, com o status HTTP preservado. */
@@ -20,8 +21,17 @@ export function isUnauthorized(error: unknown): boolean {
   return error instanceof ApiError && error.status === 401;
 }
 
+/** Rede, tempo limite ou servidor: uma resposta 4xx não muda com nova tentativa. */
+export function isTransient(error: unknown): boolean {
+  return !(error instanceof ApiError) || error.status >= 500;
+}
+
 // Nessas rotas o 401 é uma resposta esperada, tratada pela tela que as chama.
-const AUTH_PATHS_WITHOUT_REDIRECT = ["/api/v1/auth/me", "/api/v1/auth/login"];
+const AUTH_PATHS_WITHOUT_REDIRECT = [
+  "/api/v1/auth/me",
+  "/api/v1/auth/login",
+  "/api/v1/auth/google/link",
+];
 
 let onUnauthorized: (() => void) | undefined;
 
@@ -47,12 +57,16 @@ const errorMiddleware: Middleware = {
 export const fetchClient = createFetchClient<paths>({
   baseUrl: window.location.origin, // mesma origem; absoluto para funcionar também no jsdom
   credentials: "same-origin",
-  // Resolve o fetch a cada chamada (e não na importação), para que o MSW,
+  // `fetchWithTimeout` resolve o fetch a cada chamada (e não na importação), para que o MSW,
   // instalado depois nos testes, consiga interceptar as requisições.
-  fetch: (request) => globalThis.fetch(request),
+  fetch: (request) => fetchWithTimeout(request),
 });
 fetchClient.use(errorMiddleware);
 
 export const $api = createClient(fetchClient);
 
-export const meQueryOptions = () => $api.queryOptions("get", "/api/v1/auth/me");
+// Na abertura, uma nova tentativa só: a tela fica esperando esta resposta.
+export const meQueryOptions = () =>
+  $api.queryOptions("get", "/api/v1/auth/me", undefined, {
+    retry: (failureCount, error) => failureCount < 1 && !isUnauthorized(error),
+  });

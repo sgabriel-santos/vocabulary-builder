@@ -6,9 +6,17 @@ from typing import Any
 from fastapi import APIRouter, status
 
 from app.api.deps import ClockDep, CurrentUser, DbSession
-from app.api.v1.schemas.settings import SettingsResponse, SettingsUpdateRequest
+from app.api.v1.schemas.settings import (
+    InterestsUpdateRequest,
+    SettingsResponse,
+    SettingsUpdateRequest,
+)
 from app.api.v1.schemas.terms import ErrorResponse
-from app.application.enrichment.settings_view import get_settings_view, save_settings
+from app.application.enrichment.settings_view import (
+    get_settings_view,
+    save_interests,
+    save_settings,
+)
 
 router = APIRouter(prefix="/settings", tags=["settings"])
 
@@ -54,3 +62,15 @@ async def save(
         else time.fromisoformat(body.reminder_time),
     )
     return SettingsResponse.model_validate(view, from_attributes=True)
+
+
+@router.put(
+    "/interests",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=_UNAUTHORIZED | {status.HTTP_422_UNPROCESSABLE_CONTENT: {"model": ErrorResponse}},
+)
+async def save_interests_only(
+    body: InterestsUpdateRequest, user: CurrentUser, db: DbSession, clock: ClockDep
+) -> None:
+    """Passo 3 do cadastro: só os interesses, sem reenviar o resto."""
+    await save_interests(db, user.id, clock.now(), topics=body.topics, text=body.text)

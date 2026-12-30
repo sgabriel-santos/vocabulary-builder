@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { ApiError } from "@/api/client";
+import { fetchWithTimeout } from "@/api/request-timeout";
 import type { components } from "@/api/schema";
 
 import { ROUNDS_KEY } from "./useSubmitAttempt";
@@ -17,12 +18,13 @@ interface UploadVariables {
 // Corpo binário cru: o client gerado serializa o corpo como JSON.
 async function uploadRecording({ attemptId, blob }: UploadVariables): Promise<Recording> {
   const url = new URL(`/api/v1/practice/attempts/${attemptId}/recording`, window.location.origin);
-  const response = await fetch(url, {
+  const request = new Request(url, {
     method: "PUT",
     body: blob,
     headers: { "Content-Type": blob.type },
     credentials: "same-origin",
   });
+  const response = await fetchWithTimeout(request);
   const body: unknown = await response.json().catch(() => undefined);
   if (!response.ok) throw new ApiError(response.status, body);
   return body as Recording;

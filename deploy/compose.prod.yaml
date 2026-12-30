@@ -46,8 +46,11 @@ services:
     image: ghcr.io/sgabriel-santos/vocab-api:${IMAGE_TAG:?defina IMAGE_TAG (SHA do commit)}
     restart: unless-stopped
     env_file: ../.env
+    environment:
+      SENTRY_RELEASE: ${IMAGE_TAG}
     # Gemini e TTS: avaliação da prática e áudio da versão sugerida na própria requisição
-    secrets: [postgres_password, gemini_api_key, gcp_tts_credentials]
+    # O secret do Google fica só na api, que é quem faz o login
+    secrets: [postgres_password, gemini_api_key, gcp_tts_credentials, google_client_secret]
     volumes:
       # Com escrita: gravações do usuário e áudio da versão sugerida
       - audio_data:/data/audio
@@ -64,6 +67,8 @@ services:
     command: ["python", "-m", "app.workers"]
     restart: unless-stopped
     env_file: ../.env
+    environment:
+      SENTRY_RELEASE: ${IMAGE_TAG}
     # A chave privada dos lembretes fica só no worker, que é quem envia
     secrets: [postgres_password, gemini_api_key, gcp_tts_credentials, vapid_private_key]
     volumes:
@@ -106,6 +111,8 @@ secrets:
     file: ./secrets/gcp_tts_credentials
   vapid_private_key:
     file: ./secrets/vapid_private_key
+  google_client_secret:
+    file: ./secrets/google_client_secret
 
 volumes:
   db_data:

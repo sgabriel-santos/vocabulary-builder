@@ -12,6 +12,7 @@ from fastapi import Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.clock import SystemClock
+from app.adapters.identity.google import GoogleOpenIdProvider
 from app.adapters.llm.gemini import GeminiProvider
 from app.adapters.push.web_push import WebPushSender
 from app.adapters.scheduling.fsrs_scheduler import FsrsScheduler
@@ -26,6 +27,7 @@ from app.domain.exercises import ExerciseConfig
 from app.domain.languages import Language
 from app.ports.audio_storage import AudioStorage
 from app.ports.clock import Clock
+from app.ports.identity import GoogleIdentityProvider
 from app.ports.llm import LLMProvider
 from app.ports.password_hasher import PasswordHasher
 from app.ports.push import PushSender
@@ -157,6 +159,32 @@ def _practice_tts(credentials_file: Path | None, timeout_seconds: float) -> Goog
     # Um cliente por processo na API, com o tempo limite curto da síntese na requisição.
     return GoogleCloudTTS(
         credentials_file=credentials_file,
+        timeout_seconds=timeout_seconds,
+    )
+
+
+def get_google_identity(settings: Settings) -> GoogleIdentityProvider | None:
+    """None sem as duas credenciais: o login do Google fica desligado."""
+    if settings.google_client_id is None or settings.google_client_secret is None:
+        return None
+    return _google_identity(
+        settings.google_client_id,
+        settings.google_client_secret.get_secret_value(),
+        f"{settings.public_base_url}/api/v1/auth/google/callback",
+        settings.google_timeout_seconds,
+    )
+
+
+@lru_cache
+def _google_identity(
+    client_id: str, client_secret: str, redirect_uri: str, timeout_seconds: float
+) -> GoogleOpenIdProvider:
+    # Um cliente HTTP por processo na API.
+    return GoogleOpenIdProvider(
+        client_id=client_id,
+        client_secret=client_secret,
+        redirect_uri=redirect_uri,
+        clock=get_clock(),
         timeout_seconds=timeout_seconds,
     )
 

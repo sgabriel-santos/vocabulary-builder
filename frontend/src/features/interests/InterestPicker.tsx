@@ -1,6 +1,7 @@
 import { CheckIcon } from "lucide-react";
 
 import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
 
 import { INTEREST_TOPICS, INTERESTS_TEXT_MAX, orderTopics } from "./topics";
 
@@ -10,6 +11,7 @@ interface InterestPickerProps {
   text: string;
   onTextChange: (text: string) => void;
   error?: string | undefined;
+  textClassName?: string;
 }
 
 /** Temas prontos e campo livre (RF-005). */
@@ -19,6 +21,7 @@ export function InterestPicker({
   text,
   onTextChange,
   error,
+  textClassName,
 }: InterestPickerProps) {
   return (
     <div className="flex flex-col gap-3.5">
@@ -39,7 +42,7 @@ export function InterestPicker({
                 );
               }}
             >
-              {chosen && <CheckIcon aria-hidden="true" className="size-4" />}
+              {chosen && <CheckIcon aria-hidden="true" strokeWidth={3} className="size-4" />}
               {label}
             </button>
           );
@@ -60,7 +63,7 @@ export function InterestPicker({
           }}
           maxLength={INTERESTS_TEXT_MAX}
           placeholder="Ex.: Fórmula 1, fotografia, k-dramas"
-          className="bg-card min-h-18.5 md:text-base"
+          className={cn("bg-card min-h-18.5 resize-none md:text-base", textClassName)}
         />
         <span className="text-muted-foreground self-end text-xs">
           {text.length}/{INTERESTS_TEXT_MAX}

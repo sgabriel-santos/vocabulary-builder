@@ -52,9 +52,11 @@ Cada entrega termina em deploy. **O primeiro convite real só sai depois de A, B
 2. **O que você vai estudar?:** idioma e nível, com a explicação de cada nível. A tela avisa que dá para adicionar outros idiomas e mudar o nível depois. A conta é criada ao concluir este passo, já com a sessão iniciada. O fuso é detectado como na F-26.
 3. **Do que você gosta?:** os interesses (RF-004).
 
-No passo 2, "Saiba mais" abre um painel com o que o nível influencia: as explicações dos termos (em português no A1 e no A2, no idioma estudado do B1 em diante) e o vocabulário das frases, com um exemplo no A2 e outro no C1. Ele também diz que qualquer termo pode ser adicionado, seja qual for o nível.
+No passo 2, "Saiba mais" abre um painel com o que o nível influencia: as explicações dos termos (em português no A1 e no A2, no idioma estudado do B1 em diante) e o vocabulário das frases, mais avançado quanto maior o nível, com um exemplo no A2 e outro no C1. Ele também diz que qualquer termo pode ser adicionado, seja qual for o nível.
 
-**RF-004 — Escolher interesses.** O terceiro passo é opcional: oferece temas para tocar e um campo livre. "Saiba mais" abre um painel que compara uma frase sem interesses e outra com um tema. "Pular" leva ao início sem gravar nada.
+**RF-004 — Escolher interesses.** O terceiro passo é opcional: oferece temas para tocar e um campo livre. "Saiba mais" abre um painel que compara uma frase sem interesses e outra com um tema. "Pular" segue sem gravar nada.
+
+Depois do terceiro passo, uma tela final comemora a conta criada, com "Boas-vindas!" e a mesma saudação no idioma do curso, e "Começar" leva ao início.
 
 Os exemplos dos dois painéis são textos fixos do app, no idioma escolhido no passo 2 e com tradução em português.
 

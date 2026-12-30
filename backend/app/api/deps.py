@@ -20,6 +20,7 @@ from app.core.container import (
     get_clock,
     get_db_session,
     get_exercise_config,
+    get_google_identity,
     get_password_hasher,
     get_practice_config,
     get_practice_llm_provider,
@@ -29,18 +30,21 @@ from app.core.container import (
     get_session_factory,
     get_settings_dep,
 )
+from app.core.monitoring import set_monitoring_user
 from app.core.rate_limit import InMemoryRateLimiter
 from app.domain.audio import AudioConfig
 from app.domain.exercises import ExerciseConfig
 from app.domain.languages import Language
 from app.ports.audio_storage import AudioStorage
 from app.ports.clock import Clock
+from app.ports.identity import GoogleIdentityProvider
 from app.ports.llm import LLMProvider
 from app.ports.password_hasher import PasswordHasher
 from app.ports.scheduler import Scheduler
 from app.ports.tts import TTSProvider
 
-DbSession = Annotated[AsyncSession, Depends(get_db_session)]
+# scope="function": a conexão volta ao pool antes do envio da resposta, que pode ser lento.
+DbSession = Annotated[AsyncSession, Depends(get_db_session, scope="function")]
 SettingsDep = Annotated[Settings, Depends(get_settings_dep)]
 ClockDep = Annotated[Clock, Depends(get_clock)]
 HasherDep = Annotated[PasswordHasher, Depends(get_password_hasher)]
@@ -74,12 +78,17 @@ def practice_config(settings: SettingsDep) -> PracticeConfig:
     return get_practice_config(settings)
 
 
+def google_identity(settings: SettingsDep) -> GoogleIdentityProvider | None:
+    return get_google_identity(settings)
+
+
 AudioConfigDep = Annotated[AudioConfig, Depends(audio_config)]
 ExerciseConfigDep = Annotated[ExerciseConfig, Depends(exercise_config)]
 AudioStorageDep = Annotated[AudioStorage, Depends(audio_storage)]
 PracticeLLMDep = Annotated[LLMProvider, Depends(practice_llm_provider)]
 PracticeTTSDep = Annotated[TTSProvider, Depends(practice_tts_provider)]
 PracticeConfigDep = Annotated[PracticeConfig, Depends(practice_config)]
+GoogleIdentityDep = Annotated[GoogleIdentityProvider | None, Depends(google_identity)]
 
 _UNSAFE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 
@@ -92,12 +101,20 @@ def verify_origin(request: Request, settings: SettingsDep) -> None:
             raise HTTPException(status.HTTP_403_FORBIDDEN, "Invalid origin")
 
 
-def login_rate_limit(request: Request) -> None:
+def _hit(limiter: InMemoryRateLimiter, request: Request, message: str) -> None:
     # Atrás do Caddy, o IP real chega via --proxy-headers do uvicorn.
-    limiter: InMemoryRateLimiter = request.app.state.login_rate_limiter
     key = request.client.host if request.client else "unknown"
     if not limiter.hit(key):
-        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many login attempts")
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, message)
+
+
+def login_rate_limit(request: Request) -> None:
+    _hit(request.app.state.login_rate_limiter, request, "Too many login attempts")
+
+
+def signup_rate_limit(request: Request) -> None:
+    """Um contador só para o convite e o cadastro (RN-020)."""
+    _hit(request.app.state.signup_rate_limiter, request, "Too many attempts")
 
 
 async def current_user(
@@ -111,6 +128,7 @@ async def current_user(
         )
     if user is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not authenticated")
+    set_monitoring_user(user.id)
     return user
 
 

@@ -421,7 +421,8 @@ Abre o app para o beta fechado. Promove a ideia [I-13](ideas.md#i-13--cadastro-c
 - Limite de custo de IA por usuário e um limite global, definidos pelo operador.
 - Exclusão da própria conta e dos dados; política de privacidade e termos de uso.
 - Escolha guiada dos interesses, no cadastro e nas configurações, e ajuste da tela Ofensiva (alinhamento dos cartões e fuso no rodapé).
-- **Implementado (PR 1 da entrega A):** limite diário por conta (padrão US$ 0,20) e limite global mensal (padrão US$ 20,00), alterados só pela CLI ([ADR 0024](adr/0024-ai-spending-limits.md)); as configurações mostram o uso do dia em porcentagem, sem valores; suspensão de conta; temas de interesse prontos além do texto livre; ajuste da Ofensiva. Convite e cadastro (PR 2) ainda não implementados.
+- **Implementado (PR 1 da entrega A):** limite diário por conta (padrão US$ 0,20) e limite global mensal (padrão US$ 20,00), alterados só pela CLI ([ADR 0024](adr/0024-ai-spending-limits.md)); as configurações mostram o uso do dia em porcentagem, sem valores; suspensão de conta; temas de interesse prontos além do texto livre; ajuste da Ofensiva. Convite e cadastro estão no item seguinte.
+- **Implementado (PR 2 da entrega A):** convites pela CLI (link mostrado só na criação; 7 dias e 1 conta por padrão); cadastro em três passos (conta, idioma e nível, interesses); login e cadastro com o Google, com a senha pedida uma vez para ligar uma conta existente ([ADR 0023](adr/0023-invite-signup-google-identity.md)). Falta o deploy. E-mail e exclusão (entrega B) e textos legais (entrega C) não implementados.
 
 ### F-23 — Reportar problema no conteúdo
 
@@ -460,6 +461,14 @@ Cada conta tem o seu fuso, detectado pelo celular, e tudo o que depende de "hoje
 - Limites de gasto com IA e a franquia de áudio continuam em Brasília.
 - **Implementado:** `users.time_zone`, informado pelo app (`PUT /time-zone`), e a linha do fuso na seção Lembretes ([ADR 0022](adr/0022-account-time-zone.md)). Falta a validação em produção.
 
+### F-27 — Estabilidade e monitoramento
+
+Nenhuma ação deixa a tela presa, e falhas passam a ser vistas sem depender de relatos. [Blueprint](reliability/blueprint-reliability.md), [ADR 0025](adr/0025-monitoring-sentry.md).
+
+- Toda requisição termina em resposta ou erro dentro de um limite de tempo, no app e no banco.
+- Erros, tempos de resposta e logs do app, da API e do worker vão ao Sentry, sem o que a pessoa estuda nem dados que a identifiquem além do id interno.
+- **Implementado:** limites de tempo e monitoramento; operação no [runbook](../deploy/README.md#12-monitoramento-f-27). Faltam a configuração do Sentry, a validação em produção e as telas de conexão (PR 2).
+
 ---
 
 ## 6. Requisitos não funcionais
@@ -473,7 +482,7 @@ Cada conta tem o seu fuso, detectado pelo celular, e tudo o que depende de "hoje
 | Segurança | Chaves de API **somente no backend**, nunca expostas ao frontend. HTTPS obrigatório em produção (também exigido pelo navegador para acesso ao microfone). Autenticação simples: e-mail + senha com sessão server-side em cookie `HttpOnly` ([ADR 0003](adr/0003-auth-password-server-side-sessions.md)). |
 | Privacidade | Gravações de voz são dados pessoais. Armazenar com acesso privado (URLs assinadas), política de retenção configurável, opção de apagar. |
 | Custos | Meta: dentro de camadas gratuitas ou poucos dólares/mês. Cachear tudo que for gerado (enriquecimento, imagens, TTS). Registrar uso/custo estimado por chamada de API. |
-| Observabilidade | Logs estruturados, registro de chamadas a provedores de IA (provedor, modelo, tokens, latência, custo estimado, sucesso/erro). |
+| Observabilidade | Logs estruturados, registro de chamadas a provedores de IA (provedor, modelo, tokens, latência, custo estimado, sucesso/erro). Erros, tempos e logs no Sentry, só com os dados permitidos (F-27, [ADR 0025](adr/0025-monitoring-sentry.md)). |
 | Manutenibilidade | Provedores externos atrás de interfaces (ports/adapters) para permitir troca de LLM, TTS, imagem e pronúncia sem impacto no domínio. |
 | Testabilidade | Testes unitários do domínio (incluindo integração com FSRS), testes de API, e fakes/mocks para todos os provedores externos. Nenhum teste automatizado deve chamar APIs pagas reais. |
 | Portabilidade | Código em containers (Docker) para facilitar deploy em qualquer provedor. |
@@ -1137,7 +1146,7 @@ Limiares configuráveis e a calibrar com uso real.
 - `GET/PUT /settings` ganhou `reminders_enabled` e `reminder_time`.
 
 **Progresso (F-12 inicial)**
-- `GET /progress` — ofensiva, recorde, total de dias e semana atual; da conta, não muda com o idioma ativo.
+- `GET /progress` — ofensiva, recorde, total de dias e a faixa de 7 dias do cartão; da conta, não muda com o idioma ativo.
 - `GET /progress/calendar?month=AAAA-MM` — dias estudados do mês.
 - `GET /terms/counts` — termos do idioma ativo por filtro da lista.
 - O `summary` da sessão, da nota e do desfazer ganhou `goal` (`done`, `total`, `remaining`, `beyond`), `answers_today` e `correct_today`; em `GET /languages`, `due_count` é o `goal.remaining` de cada idioma.
@@ -1182,7 +1191,7 @@ Limiares configuráveis e a calibrar com uso real.
 
 Têm prioridade sobre as Fases 2 a 5, que ficam como catálogo. Escopo e ordem no [`delivery-plan.md`](delivery-plan.md#depois-do-mvp).
 
-- **Ciclo 1 — Beta fechado:** correções e ajustes de experiência, domínio Nexo, F-25, F-26, F-22, F-23 e F-24.
+- **Ciclo 1 — Beta fechado:** correções e ajustes de experiência, domínio Nexo, F-25, F-26, F-27, F-22, F-23 e F-24.
 - **Ciclo 2 — Prática com conteúdo e produção:** histórias (F-15), diário em texto (F-18), YouTube (I-01), fala gravada (I-10) e conversação com IA (I-15).
 
 ### Fase 2 — Pronúncia

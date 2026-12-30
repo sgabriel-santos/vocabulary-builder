@@ -82,3 +82,18 @@ Na F-21 (sessões 8 a 14, 2026-12-10), o implementador da sessão 10 alterou rou
 
 - **Migração local:** quando a sessão cria arquivo em `migrations/versions/`, o resultado traz a checagem manual "rodar `just migrate`". Na F-21, a sessão 8 criou a 0009 sem pedir isso, e o detalhe dos termos quebrou no banco local até a migração ser aplicada.
 - **Versão do script:** o Claude Code carrega o workflow quando a sessão começa. Depois de mudar `blueprint-sessions.js`, abra uma sessão nova (ou rode com `scriptPath`) para que a mudança valha na próxima execução.
+
+### Mudanças em discussão (não implementadas)
+
+Levantadas em 2026-12-28, para decidir depois da correção da instabilidade do app.
+
+**1. Corrigir médios e baixos por padrão.** Hoje os baixos sempre sobram, e os médios também sem `--fix-medium`.
+- Todos os achados iriam para o corretor, e o `--fix-medium` deixaria de existir.
+- A conferência cobriria de médio para cima. Um baixo não resolvido iria para o relatório, sem parar a execução.
+- Custo medido em três execuções recentes: corrigir e revisar de novo somam cerca de 220 mil tokens ponderados por sessão, uns 23% de uma sessão média (~950 mil).
+
+**2. QA visual nas sessões que mudam telas.** Hoje a comparação com o mockup é toda manual.
+- Um agente abriria o app com dados de teste, tiraria prints em 360 px e no desktop e compararia com o mockup aprovado. As diferenças iriam para o corretor.
+- Pré-requisito: exportar os mockups aprovados como imagem para o repositório (hoje ficam só no canvas) e dizer no blueprint qual quadro vale para cada tela.
+- Custo estimado, não medido: 25% a 35% a mais por sessão com tela.
+- Continuam manuais: animação, som, teclado e PWA no Android.

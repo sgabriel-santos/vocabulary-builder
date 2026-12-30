@@ -1,4 +1,4 @@
-"""Regras puras do progresso: ofensiva, recorde e semana (RN-002, RN-008). Sem I/O."""
+"""Regras puras do progresso: ofensiva, recorde e faixa de 7 dias (RN-002, RN-008). Sem I/O."""
 
 from collections.abc import Collection
 from dataclasses import dataclass
@@ -29,7 +29,7 @@ class StreakSummary:
     best: int
     total_days: int
     first_day: date | None
-    week: tuple[DayMark, ...]  # segunda a domingo da semana de hoje
+    week: tuple[DayMark, ...]  # 7 dias desde o início da ofensiva; depois, os 7 até hoje
 
 
 @dataclass
@@ -62,7 +62,9 @@ def summarize_streak(days: Collection[date], today: date) -> StreakSummary:
     else:
         situation = StreakSituation.STUDIED_TODAY
 
-    monday = today - timedelta(days=today.weekday())
+    # Sem dias perdidos na faixa: antes de 7 dias de ofensiva, o que sobra são dias por vir.
+    streak_start = runs[-1].end - _DAY * (current - 1) if alive else today
+    week_start = max(streak_start, today - _DAY * 6)
     studied = set(ordered)
     return StreakSummary(
         situation=situation,
@@ -70,5 +72,7 @@ def summarize_streak(days: Collection[date], today: date) -> StreakSummary:
         best=max(current, previous_best),
         total_days=len(ordered),
         first_day=ordered[0] if ordered else None,
-        week=tuple(DayMark(day, day in studied) for day in (monday + _DAY * i for i in range(7))),
+        week=tuple(
+            DayMark(day, day in studied) for day in (week_start + _DAY * i for i in range(7))
+        ),
     )

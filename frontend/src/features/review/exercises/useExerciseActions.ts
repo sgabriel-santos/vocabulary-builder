@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { $api, ApiError } from "@/api/client";
+import { $api, isTransient } from "@/api/client";
 import { extractApiError } from "@/features/terms/error-messages";
 
 import { DELETED_MESSAGE, EXERCISE_STALE_MESSAGE, STALE_MESSAGE } from "../labels";
@@ -13,14 +13,19 @@ export type RevealInput =
   | { kind: "switch" }
   | { kind: "gap"; gap_sentence_id: string; parts: string[]; hint_used: boolean };
 
-const HINT_RETRY_DELAY_MS = 1000;
+// As duas rotas não têm efeito no servidor: repetir é seguro.
+const RETRY_ONCE = {
+  retry: (failureCount: number, error: unknown) => failureCount < 1 && isTransient(error),
+  retryDelay: 1000,
+};
 
-/** Rede ou servidor: uma resposta 4xx não muda com nova tentativa. */
-function isTransient(error: unknown): boolean {
-  return !(error instanceof ApiError) || error.status >= 500;
+export type FailedAction = RevealInput | { kind: "hint" };
+
+export interface ActionFailure {
+  action: FailedAction;
+  /** Sem internet no momento da falha. */
+  offline: boolean;
 }
-
-type Action = "reveal" | "hint";
 
 interface Target {
   cardId: string;
@@ -33,14 +38,15 @@ interface Target {
  * desatualizado e termo excluído recarregam a sessão; outro erro permite tentar de novo.
  */
 export function useExerciseActions(refetch: () => void) {
-  const mutation = $api.useMutation("post", "/api/v1/cards/{card_id}/exercise/reveal");
-  const hintMutation = $api.useMutation("post", "/api/v1/cards/{card_id}/exercise/hint", {
-    retry: (failureCount, error) => failureCount < 1 && isTransient(error),
-    retryDelay: HINT_RETRY_DELAY_MS,
-  });
-  const [failed, setFailed] = useState<{ cardKey: string; action: Action } | null>(null);
+  const mutation = $api.useMutation("post", "/api/v1/cards/{card_id}/exercise/reveal", RETRY_ONCE);
+  const hintMutation = $api.useMutation(
+    "post",
+    "/api/v1/cards/{card_id}/exercise/hint",
+    RETRY_ONCE,
+  );
+  const [failed, setFailed] = useState<(ActionFailure & { cardKey: string }) | null>(null);
 
-  function handleError(target: Target, action: Action) {
+  function handleError(target: Target, action: FailedAction) {
     return (error: unknown) => {
       const code = extractApiError(error)?.code;
       if (code === "card_stale" || code === "exercise_stale" || code === "card_not_found") {
@@ -53,7 +59,7 @@ export function useExerciseActions(refetch: () => void) {
         );
         refetch();
       } else {
-        setFailed({ cardKey: target.cardKey, action });
+        setFailed({ cardKey: target.cardKey, action, offline: !navigator.onLine });
       }
     };
   }
@@ -62,7 +68,7 @@ export function useExerciseActions(refetch: () => void) {
     setFailed(null);
     mutation.mutate(
       { params: { path: { card_id: target.cardId } }, body: { ...input, version: target.version } },
-      { onSuccess, onError: handleError(target, "reveal") },
+      { onSuccess, onError: handleError(target, input) },
     );
   }
 
@@ -77,7 +83,7 @@ export function useExerciseActions(refetch: () => void) {
         onSuccess: (data) => {
           onSuccess(data.hints);
         },
-        onError: handleError(target, "hint"),
+        onError: handleError(target, { kind: "hint" }),
       },
     );
   }
