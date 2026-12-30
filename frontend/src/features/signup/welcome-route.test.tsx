@@ -2,7 +2,7 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { renderApp } from "@/test/app";
-import { http } from "@/test/handlers";
+import { defaultSettings, http } from "@/test/handlers";
 import { server } from "@/test/server";
 
 function signedIn(language: "en" | "ko" = "en") {
@@ -81,6 +81,59 @@ describe("rota /welcome", () => {
       expect(history.location.pathname).toBe("/");
     });
     expect(saved).toEqual([{ topics: ["travel"], text: "Fórmula 1" }]);
+  });
+
+  it("parte dos interesses que a conta já tem", async () => {
+    const saved = signedIn();
+    server.use(
+      http.get("/api/v1/settings", ({ response }) =>
+        response(200).json({
+          ...defaultSettings(),
+          interests: "Fórmula 1",
+          interest_topics: ["music"],
+        }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp("/welcome");
+
+    await user.click(await button("Viagens"));
+    expect(screen.getByLabelText("Algo mais?")).toHaveValue("Fórmula 1");
+    await user.click(await button("Continuar"));
+
+    await vi.waitFor(() => {
+      expect(saved).toHaveLength(1);
+    });
+    const [body] = saved as { topics: string[]; text: string }[];
+    expect(body?.topics.toSorted()).toEqual(["music", "travel"]);
+    expect(body?.text).toBe("Fórmula 1");
+  });
+
+  it("não deixa pular enquanto grava", async () => {
+    signedIn();
+    let finish = (): void => undefined;
+    const held = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    server.use(
+      http.put("/api/v1/settings/interests", async ({ response }) => {
+        await held;
+        return response(204).empty();
+      }),
+    );
+    const user = userEvent.setup();
+    const { history } = renderApp("/welcome");
+
+    await user.click(await button("Viagens"));
+    await user.click(await button("Continuar"));
+    await vi.waitFor(() => {
+      expect(screen.getByRole("button", { name: "Pular" })).toBeDisabled();
+    });
+    finish();
+
+    await vi.waitFor(() => {
+      expect(history.location.pathname).toBe("/");
+    });
   });
 
   it("falha ao gravar mantém a tela, com o aviso", async () => {

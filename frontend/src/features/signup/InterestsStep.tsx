@@ -11,9 +11,13 @@ import { LearnMore } from "./LearnMore";
 
 /** Passo 3 do cadastro, opcional (RF-004). */
 export function InterestsStep({ onDone }: { onDone: () => void }) {
-  const [topics, setTopics] = useState<string[]>([]);
-  const [text, setText] = useState("");
+  const [editedTopics, setTopics] = useState<string[]>();
+  const [editedText, setText] = useState<string>();
   const queryClient = useQueryClient();
+  // Gravar substitui tudo: uma conta que já tem interesses parte deles.
+  const { data: stored } = $api.useQuery("get", "/api/v1/settings");
+  const topics = editedTopics ?? stored?.interest_topics ?? [];
+  const text = editedText ?? stored?.interests ?? "";
   const languages = $api.useQuery("get", "/api/v1/languages");
   const save = $api.useMutation("put", "/api/v1/settings/interests", {
     onSuccess: async () => {
@@ -27,7 +31,8 @@ export function InterestsStep({ onDone }: { onDone: () => void }) {
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const free = text.trim();
-    if (topics.length === 0 && free === "") onDone();
+    const hadInterests = Boolean(stored?.interests) || Boolean(stored?.interest_topics.length);
+    if (topics.length === 0 && free === "" && !hadInterests) onDone();
     else save.mutate({ body: { topics, text: free === "" ? null : text } });
   }
 
@@ -60,6 +65,7 @@ export function InterestsStep({ onDone }: { onDone: () => void }) {
           type="button"
           variant="ghost"
           className="text-primary hover:text-primary h-12 w-full text-base"
+          disabled={save.isPending}
           onClick={onDone}
         >
           Pular

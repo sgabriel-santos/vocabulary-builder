@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 
 import { leavePage } from "@/lib/leave-page";
 import { renderApp } from "@/test/app";
-import { http } from "@/test/handlers";
+import { apiError, http } from "@/test/handlers";
 import { server } from "@/test/server";
 
 vi.mock("@/lib/leave-page", () => ({ leavePage: vi.fn() }));
@@ -377,5 +377,182 @@ describe("rota /invite/$token", () => {
     await vi.waitFor(() => {
       expect(history.location.pathname).toBe("/link-google");
     });
+  });
+
+  it("e-mail já usado no cadastro pelo Google volta ao passo 1 com ele preenchido", async () => {
+    api();
+    googleIdentity();
+    server.use(
+      http.post("/api/v1/auth/google/signup", ({ response }) =>
+        response.untyped(code(409, "email_taken")),
+      ),
+    );
+    const user = userEvent.setup();
+    const { history } = renderApp(`${PATH}?google=ok&step=2`);
+
+    await user.click(await button("Criar conta"));
+
+    expect(await screen.findByText(/Este e-mail já tem uma conta/)).toBeInTheDocument();
+    expect(screen.getByLabelText("E-mail")).toHaveValue("ana@gmail.com");
+    expect(history.location.search).toBe("");
+  });
+
+  it("convite esgotado na consulta do e-mail", async () => {
+    api();
+    server.use(
+      http.post("/api/v1/signup/email-check", ({ response }) =>
+        response.untyped(code(404, "invite_invalid")),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp(PATH);
+
+    await fillAccount(user);
+
+    expect(await heading("Este convite não vale mais")).toBeInTheDocument();
+  });
+
+  it("convite esgotado na ida ao Google", async () => {
+    api();
+    server.use(
+      http.get("/api/v1/auth/options", ({ response }) => response(200).json({ google: true })),
+      http.post("/api/v1/auth/google/start", ({ response }) =>
+        response.untyped(code(404, "invite_invalid")),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp(PATH);
+
+    await user.click(await button("Continuar com o Google"));
+
+    expect(await heading("Este convite não vale mais")).toBeInTheDocument();
+  });
+
+  it("convite esgotado no cadastro pelo Google", async () => {
+    api();
+    googleIdentity();
+    server.use(
+      http.post("/api/v1/auth/google/signup", ({ response }) =>
+        response.untyped(code(404, "invite_invalid")),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp(`${PATH}?google=ok&step=2`);
+
+    await user.click(await button("Criar conta"));
+
+    expect(await heading("Este convite não vale mais")).toBeInTheDocument();
+  });
+
+  it.each([
+    [429, "Muitas tentativas."],
+    [500, "Não foi possível continuar"],
+  ])("falha %s na consulta do e-mail mantém o passo 1", async (status, message) => {
+    api();
+    server.use(
+      http.post("/api/v1/signup/email-check", ({ response }) =>
+        response.untyped(apiError(status, "erro")),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp(PATH);
+
+    await fillAccount(user);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    expect(screen.getByLabelText("E-mail")).toHaveValue("ana@example.com");
+  });
+
+  it("limite de tentativas ao criar mantém o passo 2", async () => {
+    api();
+    server.use(
+      http.post("/api/v1/signup", ({ response }) => response.untyped(apiError(429, "erro"))),
+    );
+    const user = userEvent.setup();
+    renderApp(PATH);
+    await fillAccount(user);
+
+    await user.click(await button("Criar conta"));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Muitas tentativas.");
+    expect(await heading("O que você vai estudar?")).toBeInTheDocument();
+  });
+
+  it("criar a conta tira do cache o que sobrou de antes", async () => {
+    api();
+    const user = userEvent.setup();
+    const { queryClient } = renderApp(PATH);
+    await fillAccount(user);
+    queryClient.setQueryData(["sobra"], "de antes");
+
+    await user.click(await button("Criar conta"));
+
+    expect(await heading("Do que você gosta?")).toBeInTheDocument();
+    expect(queryClient.getQueryData(["sobra"])).toBeUndefined();
+  });
+
+  it.each(["E-mail", "Senha"])(
+    "trocar o campo %s depois de voltar exige conferir de novo",
+    async (label) => {
+      api();
+      const user = userEvent.setup();
+      const { history } = renderApp(PATH);
+      await fillAccount(user);
+      await heading("O que você vai estudar?");
+
+      history.back();
+      await user.type(await screen.findByLabelText(label), "x");
+      history.forward();
+
+      await vi.waitFor(() => {
+        expect(history.location.search).toBe("");
+      });
+      expect(await heading("Criar conta")).toBeInTheDocument();
+    },
+  );
+
+  it("editar durante a consulta do e-mail descarta o resultado dela", async () => {
+    api();
+    let answer = (): void => undefined;
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    let answered = false;
+    server.use(
+      http.post("/api/v1/signup/email-check", async ({ response }) => {
+        await held;
+        answered = true;
+        return response(204).empty();
+      }),
+    );
+    const user = userEvent.setup();
+    const { history } = renderApp(PATH);
+    await fillAccount(user);
+
+    await user.type(screen.getByLabelText("E-mail"), "x");
+    answer();
+    await vi.waitFor(() => {
+      expect(answered).toBe(true);
+    });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(history.location.search).toBe("");
+    expect(await heading("Criar conta")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["invalid_email", "Confira o e-mail."],
+    ["password_too_short", "Use 8 caracteres ou mais."],
+  ])("ao criar, %s volta ao passo 1 com o erro no campo", async (value, message) => {
+    api();
+    server.use(http.post("/api/v1/signup", ({ response }) => response.untyped(code(422, value))));
+    const user = userEvent.setup();
+    renderApp(PATH);
+    await fillAccount(user);
+
+    await user.click(await button("Criar conta"));
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(await heading("Criar conta")).toBeInTheDocument();
   });
 });

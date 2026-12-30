@@ -265,4 +265,20 @@ describe("LoginForm com o Google", () => {
     expect(leavePage).not.toHaveBeenCalled();
     expect(screen.getByRole("button", GOOGLE_BUTTON)).toBeEnabled();
   });
+
+  it("avisa do limite de tentativas na ida ao Google", async () => {
+    mockDevice(ANDROID, false);
+    googleOptions(true);
+    server.use(
+      http.post("/api/v1/auth/google/start", ({ response }) =>
+        response.untyped(apiError(429, "Too many attempts")),
+      ),
+    );
+    const user = userEvent.setup();
+    renderWithQuery(<LoginForm onLoggedIn={vi.fn()} />);
+
+    await user.click(await screen.findByRole("button", GOOGLE_BUTTON));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Muitas tentativas.");
+  });
 });

@@ -82,6 +82,11 @@ export function SignupFlow({ token, step, google, invalidScreen }: SignupFlowPro
         setChecked(false);
         if (pending.data) setEmail(pending.data.email);
         void show({}, true);
+      } else if (code === "invalid_email" || code === "password_too_short") {
+        if (code === "invalid_email") setEmailError("invalid");
+        else setPasswordShort(true);
+        setChecked(false);
+        void show({}, true);
       }
     },
   };
@@ -118,6 +123,12 @@ export function SignupFlow({ token, step, google, invalidScreen }: SignupFlowPro
         replace
       />
     );
+  }
+
+  /** Dado novo não foi conferido: descarta também a consulta em andamento, que é do valor antigo. */
+  function discardCheck() {
+    setChecked(false);
+    emailCheck.reset();
   }
 
   function handleContinue() {
@@ -166,7 +177,13 @@ export function SignupFlow({ token, step, google, invalidScreen }: SignupFlowPro
     // Os outros códigos tiram a pessoa deste passo.
     else if (
       error &&
-      !["invite_invalid", "google_flow_expired", "email_taken"].includes(code ?? "")
+      ![
+        "invite_invalid",
+        "google_flow_expired",
+        "email_taken",
+        "invalid_email",
+        "password_too_short",
+      ].includes(code ?? "")
     )
       notice = { title: "Não foi possível criar a conta", description: "Tente de novo." };
   } else {
@@ -198,11 +215,13 @@ export function SignupFlow({ token, step, google, invalidScreen }: SignupFlowPro
           onEmailChange={(value) => {
             setEmail(value);
             setEmailError(undefined);
+            discardCheck();
           }}
           password={password}
           onPasswordChange={(value) => {
             setPassword(value);
             setPasswordShort(false);
+            discardCheck();
           }}
           emailError={emailError}
           passwordShort={passwordShort}

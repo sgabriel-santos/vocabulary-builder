@@ -929,6 +929,7 @@ Anote o resultado, a versão do Android e a do Chrome aqui, numa nota "Resultado
 > - O `beforeLoad` com sessão virou `requireUser`, usado por `_authenticated` e `/welcome`; o voltar do Android virou o hook `useCloseOnBack`, também usado pelo painel dos lembretes.
 > - No toque fora, o Base UI não devolve o foco onde não há `focus({ preventScroll })` (caso do Chrome no Android): o `LearnMore` devolve ao fechar.
 > - Casos que a §4.5 não descreve: `/link-google` com identidade de cadastro vai ao login com o aviso de falha; falha de rede ao abrir mostra `ErrorState`; 429 no botão do Google e na ligação mostra o aviso de muitas tentativas.
+> - Achados baixos: `/welcome` abre com os interesses que a conta já tem, porque gravar substitui tudo, e "Pular" fica desativado durante a gravação.
 
 #### T-021 — Convite e passos 1 e 2
 - **O que:** `/invite/$token` e `features/signup/` (§5.3, §6.8).
@@ -937,11 +938,11 @@ Anote o resultado, a versão do Android e a do Chrome aqui, numa nota "Resultado
 - **Testes:** Vitest — cada linha das tabelas da §6.8; os dois erros do passo 1 juntos; senha ausente do `sessionStorage`, da URL e da chamada do passo 1; voltar do passo 2 mantém o e-mail; recarregar em `?step=2` com e sem o Google; convite válido e inválido com sessão aberta; rede fora do ar; duplo toque em "Criar conta" envia uma vez; fuso enviado; painel do nível muda com o idioma.
 
 > **Ajuste na implementação (sessão 9, T-021):**
-> - A §5.3 não diz os padrões do passo 2: inglês e A1, os mesmos das contas criadas pela CLI.
 > - A abertura confere o convite e a sessão numa consulta própria, sem observar `me`, para a sessão criada no cadastro não mostrar "Você já tem uma conta".
 > - Depois de criar a conta, saem do cache só as consultas sem observador, e não o cache todo, para a tela atual não buscar de novo antes de sair.
 > - 429 mostra o aviso de muitas tentativas. Falha da consulta do e-mail mostra "Não foi possível continuar".
 > - Correção da revisão: `lib/monitoring.ts` só deixa sair `filename`/`abs_path` de arquivos do build (`/assets/`). Num erro sem pilha nem arquivo, o SDK usa o endereço da tela, que em `/invite/<token>` levaria o token ao Sentry.
+> - Achados baixos: mudar o e-mail ou a senha exige conferir de novo antes do passo 2, e `invalid_email` ou `password_too_short` no `POST /signup` voltam ao passo 1 com o erro no campo.
 
 #### T-022 — Documentação do PR 2
 - **O que:** `deploy/README.md`: seção 12 "Contas e convites" (convidar, cancelar, suspender, console do Google, trocar o secret, desligar o botão), `google_client_secret` no layout e na seção 1.3, "Primeiro usuário" e nota de rollback (§9); README, how-it-works, overview, plano de entregas e quadro de telas.

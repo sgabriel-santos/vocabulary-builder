@@ -98,4 +98,51 @@ describe("rota /link-google", () => {
       expect(history.location.pathname).toBe("/login");
     },
   );
+
+  it("com identidade de cadastro, vai ao login com o aviso de falha", async () => {
+    server.use(
+      http.get("/api/v1/auth/google/pending", ({ response }) =>
+        response(200).json({ step: "signup", email: "ana@gmail.com" }),
+      ),
+    );
+    const { history } = renderApp("/link-google");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Não foi possível entrar com o Google",
+    );
+    expect(history.location.pathname).toBe("/login");
+  });
+
+  it.each([
+    ["falha de rede", () => Response.error()],
+    ["erro do servidor", () => new Response(null, { status: 503 })],
+  ])("com %s ao abrir, permite tentar de novo", async (_name, failure) => {
+    server.use(
+      http.get("/api/v1/auth/google/pending", ({ response }) => response.untyped(failure())),
+    );
+    const user = userEvent.setup();
+    const { history } = renderApp("/link-google");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível carregar");
+    expect(history.location.pathname).toBe("/link-google");
+
+    pendingLink();
+    await user.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    expect(await screen.findByText("ana@gmail.com")).toBeInTheDocument();
+  });
+
+  it("avisa do limite de tentativas ao enviar a senha", async () => {
+    pendingLink();
+    server.use(
+      http.post("/api/v1/auth/google/link", ({ response }) =>
+        response.untyped(apiError(429, "Too many attempts")),
+      ),
+    );
+    renderApp("/link-google");
+
+    await submitPassword();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Muitas tentativas.");
+    expect(screen.getByLabelText("Senha")).not.toHaveAttribute("aria-invalid", "true");
+  });
 });
