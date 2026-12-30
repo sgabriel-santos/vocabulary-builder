@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.adapters.db.models import User, UserSession
 from app.application.auth.dto import LoginResult
 from app.application.auth.errors import AccountSuspended, InvalidCredentials
-from app.domain.auth import hash_session_token, normalize_email, session_expires_at
+from app.domain.auth import hash_token, normalize_email, session_expires_at
 from app.ports.clock import Clock
 from app.ports.password_hasher import PasswordHasher
 
@@ -33,7 +33,7 @@ async def login(
     ttl: timedelta,
 ) -> LoginResult:
     user = await db.scalar(select(User).where(User.email == normalize_email(email)))
-    if user is None:
+    if user is None or user.password_hash is None:
         hasher.verify(_dummy_hash(hasher), password)
         raise InvalidCredentials
     if not hasher.verify(user.password_hash, password):
@@ -49,7 +49,7 @@ async def login(
     db.add(
         UserSession(
             user_id=user.id,
-            token_hash=hash_session_token(token),
+            token_hash=hash_token(token),
             created_at=now,
             last_seen_at=now,
             expires_at=expires_at,

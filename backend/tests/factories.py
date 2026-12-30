@@ -14,6 +14,8 @@ from app.adapters.db.models import (
     AudioClip,
     Card,
     GapSentence,
+    GoogleFlow,
+    Invite,
     Occurrence,
     OccurrenceTranslation,
     PracticeAttempt,
@@ -36,6 +38,7 @@ from app.adapters.db.models import (
 )
 from app.application.session import SessionFactory
 from app.domain.audio import AudioStatus, normalize_audio_text, text_hash
+from app.domain.auth import hash_token
 from app.domain.enrichment import ProviderOperation
 from app.domain.enrichment_schema import RESULT_MODELS, to_payload
 from app.domain.exercises import ExerciseConfig, MaterialStatus
@@ -556,3 +559,57 @@ async def make_service_limits(db: AsyncSession, monthly: str) -> None:
     """A migração já grava a linha única: aqui só muda o valor."""
     await db.execute(update(ServiceLimits).values(monthly_cost_limit_usd=Decimal(monthly)))
     await db.flush()
+
+
+async def make_invite(
+    db: AsyncSession,
+    *,
+    token: str = "invite-token",  # noqa: S107
+    note: str | None = None,
+    max_accounts: int = 1,
+    used_accounts: int = 0,
+    expires_at: datetime = DEFAULT_CREATED_AT + timedelta(days=7),
+    cancelled_at: datetime | None = None,
+    created_at: datetime = DEFAULT_CREATED_AT,
+) -> Invite:
+    invite = Invite(
+        token_hash=hash_token(token),
+        note=note,
+        max_accounts=max_accounts,
+        used_accounts=used_accounts,
+        expires_at=expires_at,
+        cancelled_at=cancelled_at,
+        created_at=created_at,
+    )
+    db.add(invite)
+    await db.flush()
+    return invite
+
+
+async def make_google_flow(
+    db: AsyncSession,
+    *,
+    token: str = "flow-token",  # noqa: S107
+    state: str | None = "state",
+    invite: Invite | None = None,
+    return_to: str | None = None,
+    google_sub: str | None = None,
+    email: str | None = None,
+    created_at: datetime = DEFAULT_CREATED_AT,
+    expires_at: datetime = DEFAULT_CREATED_AT + timedelta(minutes=10),
+) -> GoogleFlow:
+    flow = GoogleFlow(
+        token_hash=hash_token(token),
+        state=state,
+        nonce="nonce",
+        code_verifier="verifier",
+        invite_id=None if invite is None else invite.id,
+        return_to=return_to,
+        google_sub=google_sub,
+        email=email,
+        created_at=created_at,
+        expires_at=expires_at,
+    )
+    db.add(flow)
+    await db.flush()
+    return flow

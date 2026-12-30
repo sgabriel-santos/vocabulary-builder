@@ -11,6 +11,8 @@
 - list-accounts: contas, situação, limite diário, gasto do dia e do mês, e o total do mês.
 - set-account-limit <email> <usd> / set-global-limit <usd>: limites de gasto com IA; 0 pausa.
 - suspend-account <email> / reactivate-account <email>: suspensão, sem apagar dados.
+- create-invite [--days 7] [--accounts 1] [--note "..."]: cria um convite; o link só aparece aqui.
+- list-invites / cancel-invite <id>: convites, com as contas criadas; cancelar não as afeta.
 """
 
 import argparse

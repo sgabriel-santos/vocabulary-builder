@@ -11,7 +11,7 @@ def normalize_email(email: str) -> str:
     return email.strip().lower()
 
 
-def hash_session_token(token: str) -> str:
+def hash_token(token: str) -> str:
     """SHA-256 (hex) do token: o banco nunca guarda o token em texto puro."""
     return hashlib.sha256(token.encode()).hexdigest()
 

@@ -2,7 +2,7 @@ from datetime import UTC, datetime, timedelta
 
 from app.domain.auth import (
     SESSION_RENEW_INTERVAL,
-    hash_session_token,
+    hash_token,
     is_session_expired,
     normalize_email,
     session_expires_at,
@@ -40,11 +40,11 @@ def test_session_renewed_only_after_one_hour() -> None:
     assert should_renew_session(last_seen_at, clock.now())
 
 
-def test_hash_session_token_is_deterministic_and_not_plaintext() -> None:
+def test_hash_token_is_deterministic_and_not_plaintext() -> None:
     token = "some-random-token"
-    digest = hash_session_token(token)
+    digest = hash_token(token)
 
-    assert digest == hash_session_token(token)
+    assert digest == hash_token(token)
     assert digest != token
     assert len(digest) == 64
-    assert digest != hash_session_token("another-token")
+    assert digest != hash_token("another-token")

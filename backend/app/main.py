@@ -3,6 +3,7 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
+import structlog
 from fastapi import FastAPI
 from fastapi.routing import APIRoute
 
@@ -15,10 +16,14 @@ from app.core.middleware import add_request_context_middleware
 from app.core.monitoring import configure_monitoring
 from app.core.rate_limit import InMemoryRateLimiter
 
+logger = structlog.get_logger(__name__)
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # Conexões só nascem aqui: importar o módulo ou chamar create_app() não toca no banco.
+    if not app.state.settings.google_login_enabled:
+        logger.info("google_login_disabled")
     engine = build_engine(app.state.settings, request_limits=True)
     app.state.engine = engine
     app.state.sessionmaker = build_sessionmaker(engine)

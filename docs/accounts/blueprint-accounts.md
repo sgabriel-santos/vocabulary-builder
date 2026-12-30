@@ -864,12 +864,14 @@ Anote o resultado, a versão do Android e a do Chrome aqui, numa nota "Resultado
 - **Complexidade:** Média.
 - **Aceite:** base de RF-001, RF-019 a RF-021.
 - **Testes:** integração — conta sem senha e sem Google recusada; `google_sub` repetido recusado; `used_accounts` acima do máximo recusado; contas atuais intactas na ida e volta; downgrade com conta só Google para com mensagem. unit — variáveis vazias, limite de tentativas inválido. `docker compose config` válido.
+- **Ajuste na implementação:** com `password_hash` nulo possível, o login com senha de uma conta só Google já responde como e-mail inexistente (401 genérico, com o hash descartável).
 
 #### T-013 — Convites
 - **O que:** `domain/invites.py`, `application/accounts/invites.py`, comandos do PR 2, coluna do convite em `list-accounts`.
 - **Dependências:** T-012. **Complexidade:** Média.
 - **Aceite:** RF-001, RN-001, RN-003, RN-004.
 - **Testes:** unit — situação em cada caso e no instante exato do vencimento. Integração — só o hash no banco; o link impresso é aceito por `check_invite`; padrões e valores mudados; cancelar não afeta contas criadas.
+- **Ajuste na implementação:** tetos técnicos em `domain/invites.py` (36.500 dias e o máximo de um `INTEGER` em contas), para um valor absurdo dar mensagem em vez de erro do banco. `cancel-invite` só grava `cancelled_at` em convite válido; esgotado ou vencido mantém a situação e o comando avisa. A coluna do convite em `list-accounts` mostra a anotação ou, sem ela, o id.
 
 #### T-014 — Criar a conta com o convite
 - **O que:** §6.4: `signup.py`, `open_session.py`, `create_user` sobre a mesma base; regras de e-mail e senha em `domain/auth.py`.

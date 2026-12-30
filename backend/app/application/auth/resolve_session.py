@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.adapters.db.models import User, UserSession
 from app.application.auth.dto import AuthenticatedUser
 from app.domain.auth import (
-    hash_session_token,
+    hash_token,
     is_session_expired,
     session_expires_at,
     should_renew_session,
@@ -27,7 +27,7 @@ async def resolve_session(
         await db.execute(
             select(UserSession, User)
             .join(User, UserSession.user_id == User.id)
-            .where(UserSession.token_hash == hash_session_token(token))
+            .where(UserSession.token_hash == hash_token(token))
         )
     ).one_or_none()
     if row is None:
@@ -52,6 +52,6 @@ async def resolve_session(
 
 async def find_session_id(db: AsyncSession, token: str) -> uuid.UUID | None:
     session_id: uuid.UUID | None = await db.scalar(
-        select(UserSession.id).where(UserSession.token_hash == hash_session_token(token))
+        select(UserSession.id).where(UserSession.token_hash == hash_token(token))
     )
     return session_id

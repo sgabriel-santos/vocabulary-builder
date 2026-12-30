@@ -4,6 +4,8 @@ from app.adapters.db.models.audio_clip import AudioClip
 from app.adapters.db.models.card import Card
 from app.adapters.db.models.example_sentence import ExampleSentence
 from app.adapters.db.models.exercise_material import GapSentence, TermDistractors
+from app.adapters.db.models.google_flow import GoogleFlow
+from app.adapters.db.models.invite import Invite
 from app.adapters.db.models.occurrence import Occurrence
 from app.adapters.db.models.occurrence_translation import OccurrenceTranslation
 from app.adapters.db.models.practice import PracticeAttempt, PracticeRound, PracticeRoundTerm
@@ -24,6 +26,8 @@ __all__ = [
     "Card",
     "ExampleSentence",
     "GapSentence",
+    "GoogleFlow",
+    "Invite",
     "Occurrence",
     "OccurrenceTranslation",
     "PracticeAttempt",
