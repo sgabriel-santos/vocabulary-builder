@@ -930,6 +930,7 @@ Anote o resultado, a versão do Android e a do Chrome aqui, numa nota "Resultado
 > - No toque fora, o Base UI não devolve o foco onde não há `focus({ preventScroll })` (caso do Chrome no Android): o `LearnMore` devolve ao fechar.
 > - Casos que a §4.5 não descreve: `/link-google` com identidade de cadastro vai ao login com o aviso de falha; falha de rede ao abrir mostra `ErrorState`; 429 no botão do Google e na ligação mostra o aviso de muitas tentativas.
 > - Achados baixos: `/welcome` abre com os interesses que a conta já tem, porque gravar substitui tudo, e "Pular" fica desativado durante a gravação.
+> - Conferência com os quadros (2026-12-29, 360 e 1280 px): espaçamentos, cores e o destaque dos exemplos ajustados.
 
 #### T-021 — Convite e passos 1 e 2
 - **O que:** `/invite/$token` e `features/signup/` (§5.3, §6.8).
@@ -1053,7 +1054,7 @@ Entregas B e C: RF-006, RF-013 a RF-018, RN-006, RN-013 a RN-015, RN-017 a RN-01
 
 - **Secret antes do merge do PR 2.** Sem o arquivo, o deploy falha (T-023).
 - **App desatualizado logo após o PR 1.** Quem não aceitou "Nova versão disponível" verá valores vazios no cartão de uso, e salvar as configurações falhará até atualizar. O servidor ignora o limite enviado pelo app antigo.
-- **Rollback do PR 1:** a imagem anterior roda no schema novo; as colunas novas são ignoradas e o limite global deixa de valer.
+- **Rollback do PR 1:** a imagem anterior roda no schema novo; as colunas novas são ignoradas e o limite global deixa de valer. Também exige reimplantar sem o `migrate` (runbook §4).
 - **Rollback do PR 2:** a imagem anterior também roda (sem o `migrate`; ver a nota da T-022), mas uma conta só com Google não consegue entrar (erro no login por senha). Não rodar o downgrade havendo contas assim.
 - **Cliente do Google sem uso por 6 meses é apagado** pelo Google, com aviso por e-mail 30 dias antes. Afeta sobretudo o de desenvolvimento.
 - **Tela do Google mostra o domínio, não "Nexo"**, até a verificação da marca (entrega C). O botão aprovado usa a borda do app, e não a cinza da [diretriz](https://developers.google.com/identity/branding-guidelines): rever nessa verificação.

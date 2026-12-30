@@ -42,7 +42,7 @@ export function InterestPicker({
                 );
               }}
             >
-              {chosen && <CheckIcon aria-hidden="true" className="size-4" />}
+              {chosen && <CheckIcon aria-hidden="true" strokeWidth={3} className="size-4" />}
               {label}
             </button>
           );
@@ -63,7 +63,7 @@ export function InterestPicker({
           }}
           maxLength={INTERESTS_TEXT_MAX}
           placeholder="Ex.: Fórmula 1, fotografia, k-dramas"
-          className={cn("bg-card min-h-18.5 md:text-base", textClassName)}
+          className={cn("bg-card min-h-18.5 resize-none md:text-base", textClassName)}
         />
         <span className="text-muted-foreground self-end text-xs">
           {text.length}/{INTERESTS_TEXT_MAX}

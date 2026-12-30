@@ -50,7 +50,7 @@ export function AccountStep(props: AccountStepProps) {
         </>
       )}
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="email" className="leading-normal font-bold">
+        <Label htmlFor="email" className="leading-[1.3] font-bold">
           E-mail
         </Label>
         <Input
@@ -73,7 +73,7 @@ export function AccountStep(props: AccountStepProps) {
             ) : (
               <>
                 Este e-mail já tem uma conta.{" "}
-                <Link to="/login" className="font-bold underline underline-offset-3">
+                <Link to="/login" className={LINK_CLASS}>
                   Entrar
                 </Link>
               </>
@@ -93,7 +93,7 @@ export function AccountStep(props: AccountStepProps) {
       </Button>
       <p className="text-muted-foreground text-center text-sm">
         Já tem conta?{" "}
-        <Link to="/login" className={LINK_CLASS}>
+        <Link to="/login" className={`${LINK_CLASS} inline-block px-1 py-2.5`}>
           Entrar
         </Link>
       </p>

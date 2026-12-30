@@ -65,7 +65,7 @@ export function CourseStep(props: CourseStepProps) {
               key={language}
               className={cn(
                 OPTION_CLASS,
-                "has-checked:border-primary border-border h-14 gap-2.5 rounded-lg border-2 px-3",
+                "has-checked:border-primary border-border h-14 gap-2.5 rounded-lg border px-3 has-checked:inset-shadow-[0_0_0_1px_var(--primary)]",
               )}
             >
               <input
@@ -81,6 +81,7 @@ export function CourseStep(props: CourseStepProps) {
               <span className="text-base font-bold">{languageName(language, undefined)}</span>
               <Check
                 aria-hidden="true"
+                strokeWidth={2.5}
                 className="text-primary invisible ml-auto size-5 shrink-0 peer-checked:visible"
               />
             </label>
@@ -100,7 +101,7 @@ export function CourseStep(props: CourseStepProps) {
         <div
           role="radiogroup"
           aria-labelledby="level-label"
-          className="border-border divide-border divide-y overflow-hidden rounded-lg border"
+          className="border-border divide-border mt-1.5 divide-y overflow-hidden rounded-lg border"
         >
           {CEFR_LEVELS.map((level) => (
             <label
@@ -123,14 +124,17 @@ export function CourseStep(props: CourseStepProps) {
                 {level}
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-[0.9375rem] font-bold">{LEVELS[level].name}</span>
-                <span className="text-muted-foreground block text-sm">
+                <span className="block text-[0.9375rem] leading-[1.3] font-bold">
+                  {LEVELS[level].name}
+                </span>
+                <span className="text-muted-foreground block text-sm leading-[1.35]">
                   {LEVELS[level].explanation}
                 </span>
               </span>
               <Check
                 aria-hidden="true"
-                className="text-primary invisible size-5 shrink-0 peer-checked:visible"
+                strokeWidth={2.5}
+                className="text-primary hidden size-5 shrink-0 peer-checked:block"
               />
             </label>
           ))}
@@ -139,7 +143,7 @@ export function CourseStep(props: CourseStepProps) {
       </div>
 
       {props.notice && <Notice tone="danger" {...props.notice} />}
-      <Button type="submit" size="lg" className="w-full" disabled={props.creating}>
+      <Button type="submit" size="lg" className="mt-1.5 w-full" disabled={props.creating}>
         {props.creating ? "Criando…" : "Criar conta"}
       </Button>
     </form>

@@ -17,14 +17,14 @@ export function AuthFrame({ variant = "brand", wide = false, children }: AuthFra
     <main className="bg-primary flex min-h-dvh flex-col lg:flex-row">
       <div
         className={cn(
-          "text-primary-foreground flex items-center lg:flex-1 lg:flex-col lg:justify-center lg:gap-1 lg:px-5 lg:py-10",
-          steps ? "gap-1.5 px-5 py-3.5" : "flex-1 flex-col justify-center gap-1 px-5 py-10",
+          "text-primary-foreground flex items-center lg:flex-1 lg:flex-col lg:justify-center lg:gap-2 lg:px-5 lg:py-10",
+          steps ? "gap-1.5 px-5 py-3.5" : "flex-1 flex-col justify-center gap-1 px-5 py-6",
         )}
       >
         <Logo decorative className={cn("lg:size-55", steps ? "size-12" : "size-33")} />
         <p
           className={cn(
-            "font-heading leading-tight font-bold tracking-[-0.03em] lg:text-7xl",
+            "font-heading leading-[1.1] font-bold tracking-[-0.03em] lg:text-7xl",
             steps ? "text-[1.625rem]" : "text-[2.75rem]",
           )}
         >

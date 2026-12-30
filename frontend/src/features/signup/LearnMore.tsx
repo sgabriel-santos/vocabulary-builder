@@ -15,15 +15,17 @@ const TITLES: Record<LearnMoreTopic, string> = {
 
 function Examples({ topic, language }: { topic: LearnMoreTopic; language: Language }) {
   return (
-    <div className="bg-background flex flex-col gap-3 rounded-lg p-3.5">
+    <div className="bg-background flex flex-col gap-3.5 rounded-lg p-3.5">
       {LEARN_MORE_EXAMPLES[topic][language].map(({ label, sentence, translation }, index) => (
         <div key={label} className="flex flex-col gap-0.5">
-          <p className={`text-[0.8125rem] font-bold ${index === 1 ? "text-primary" : ""}`}>
+          <p
+            className={`text-[0.8125rem] font-bold ${index === 1 ? "text-primary" : "text-muted-foreground"}`}
+          >
             {label}
           </p>
           <p lang={language} className="text-base">
             {sentence[0]}
-            <mark className="bg-highlight rounded-sm text-inherit">{sentence[1]}</mark>
+            <mark className="bg-highlight rounded-[4px] px-[3px] text-inherit">{sentence[1]}</mark>
             {sentence[2]}
           </p>
           <p className="text-muted-foreground text-sm">{translation}</p>
@@ -64,17 +66,19 @@ export function LearnMore({ topic, language }: { topic: LearnMoreTopic; language
           </DialogPrimitive.Title>
           {topic === "level" ? (
             <>
-              <div className="flex flex-col gap-1 text-base">
-                <h3 className="font-bold">Explicação dos termos</h3>
+              <div className="text-muted-foreground flex flex-col text-[0.9375rem]">
+                <h3 className="text-foreground mb-1 leading-[1.3] font-bold">
+                  Explicação dos termos
+                </h3>
                 <p>
-                  <b>A1 e A2:</b> em português.
+                  <b className="text-foreground">A1 e A2:</b> em português.
                 </p>
                 <p>
-                  <b>B1 em diante:</b> no idioma que você estuda.
+                  <b className="text-foreground">B1 em diante:</b> no idioma que você estuda.
                 </p>
               </div>
-              <div className="flex flex-col gap-1.5">
-                <h3 className="text-base font-bold">Frases de exemplo</h3>
+              <div className="flex flex-col gap-2">
+                <h3 className="text-[0.9375rem] leading-[1.3] font-bold">Frases de exemplo</h3>
                 <Examples topic={topic} language={language} />
               </div>
               <p className="text-muted-foreground text-sm">
@@ -83,7 +87,9 @@ export function LearnMore({ topic, language }: { topic: LearnMoreTopic; language
             </>
           ) : (
             <>
-              <p className="text-base">O mesmo termo ganha frases sobre o que você gosta:</p>
+              <p className="text-muted-foreground text-base">
+                O mesmo termo ganha frases sobre o que você gosta:
+              </p>
               <Examples topic={topic} language={language} />
               <p className="text-muted-foreground text-sm">
                 O tema só entra quando combina com o termo. Dá para mudar os interesses depois.

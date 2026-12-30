@@ -72,7 +72,7 @@ function LinkGoogleForm({ email }: { email: string }) {
           autoComplete="current-password"
           error={rejected ? "Senha incorreta. Tente de novo." : undefined}
         />
-        <div className="flex flex-col gap-2">
+        <div className="mt-1.5 flex flex-col gap-2">
           <Button type="submit" size="lg" className="w-full" disabled={link.isPending}>
             {link.isPending ? "Entrando…" : "Entrar"}
           </Button>
@@ -80,7 +80,8 @@ function LinkGoogleForm({ email }: { email: string }) {
             to="/login"
             className={buttonVariants({
               variant: "ghost",
-              className: "text-primary hover:text-primary h-12 w-full text-base",
+              className:
+                "text-primary hover:text-primary font-heading h-12 w-full text-base font-bold",
             })}
           >
             Voltar

@@ -39,7 +39,7 @@ export function InterestsStep({ onDone }: { onDone: () => void }) {
   return (
     <form className="flex flex-col gap-4.5" onSubmit={handleSubmit}>
       <AuthTitle step={3}>Do que você gosta?</AuthTitle>
-      <div className="text-muted-foreground text-base">
+      <div className="text-muted-foreground -mt-1.5 text-base">
         Escolha temas para as suas frases de exemplo.{" "}
         {languages.data && <LearnMore topic="interests" language={languages.data.active} />}
       </div>
@@ -64,7 +64,7 @@ export function InterestsStep({ onDone }: { onDone: () => void }) {
         <Button
           type="button"
           variant="ghost"
-          className="text-primary hover:text-primary h-12 w-full text-base"
+          className="text-primary hover:text-primary font-heading h-12 w-full text-base font-bold"
           disabled={save.isPending}
           onClick={onDone}
         >

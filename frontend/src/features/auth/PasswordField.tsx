@@ -31,7 +31,7 @@ export function PasswordField({
   else if (help) describedBy = "password-help";
   return (
     <div className="flex flex-col gap-1.5">
-      <Label htmlFor="password" className="leading-normal font-bold">
+      <Label htmlFor="password" className="leading-[1.3] font-bold">
         Senha
       </Label>
       <div className="relative">

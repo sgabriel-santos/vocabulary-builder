@@ -45,13 +45,13 @@ function ShortScreen({
       <AuthTitle>{title}</AuthTitle>
       <p className="text-muted-foreground text-base">{text}</p>
       {action === "in" ? (
-        <Link to="/" className={buttonVariants({ size: "lg", className: "w-full" })}>
+        <Link to="/" className={buttonVariants({ size: "lg", className: "mt-1.5 w-full" })}>
           Ir para o início
         </Link>
       ) : (
         <Link
           to="/login"
-          className={buttonVariants({ variant: "outline", size: "lg", className: "w-full" })}
+          className={buttonVariants({ variant: "outline", size: "lg", className: "mt-1.5 w-full" })}
         >
           Já tenho conta
         </Link>

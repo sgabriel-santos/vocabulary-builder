@@ -98,7 +98,7 @@ export function LoginForm({ onLoggedIn, redirect, googleReturn }: LoginFormProps
       <AuthTitle>Entrar</AuthTitle>
       {notice && <Notice {...notice} />}
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="email" className="leading-normal font-bold">
+        <Label htmlFor="email" className="leading-[1.3] font-bold">
           E-mail
         </Label>
         <Input
