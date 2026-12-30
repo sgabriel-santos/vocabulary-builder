@@ -853,6 +853,8 @@ Anote o resultado, a versão do Android e a do Chrome aqui, numa nota "Resultado
 4. Ofensiva: cartões alinhados e "no horário do Amazonas".
 5. Atualizar o `AGENTS.md`: linha do ADR 0024 na tabela de decisões (o workflow não altera esse arquivo).
 
+> **Resultado (2026-12-28):** PR #56 mesclado e em produção (`14bf7ad`), sem o backup manual. `list-accounts` mostrou as contas com o limite que tinham e o global em US$ 20,00; `set-global-limit` foi a 0 e voltou a 20. No app, porcentagem de uso, temas salvos e Ofensiva conferidos; as frases de um termo novo usaram os temas escolhidos. `suspend-account` foi aplicado à conta de teste, sem conferir a queda de uma sessão aberta. A espera na fila e a retomada com a IA em pausa não foram repetidas em produção, por decisão do usuário; os avisos na tela foram conferidos no ambiente local.
+
 ### 7.4 Fase B — Cadastro (PR 2)
 
 > **Depois deste blueprint, a [F-27](../reliability/blueprint-reliability.md) entrou na `main`.** Vale para as sessões 5 a 9:
