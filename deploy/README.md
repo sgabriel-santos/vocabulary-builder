@@ -238,24 +238,26 @@ Reimplanta uma tag já publicada no GHCR, sem rebuild:
 
 O `workflow_dispatch` faz checkout da `main` **atual**, então o `compose.prod.yaml` copiado é o da `main`, não o da época do `<sha>`. Se o compose mudou de forma incompatível nesse intervalo, reverta o compose num PR em vez de usar o rollback.
 
-**Rollback depois de migração destrutiva:** o rollback não reverte schema. Antes de reimplantar a tag anterior, rode o `downgrade` com a imagem **nova**, a única que conhece a migração:
+**Rollback depois de uma migração:** o rollback não reverte o schema, e o `migrate` da imagem anterior não conhece a migração nova e falha (`Can't locate revision`). Por isso o *Deploy* por `workflow_dispatch` não sobe a `api`. O caminho depende da migração:
 
-```bash
-IMAGE_TAG=<sha com falha> dc run --rm migrate alembic downgrade <revisão anterior>
-```
+- **Compatível com a versão anterior** (o caso comum, spec §4.4): reimplante na VPS sem o `migrate`. A imagem anterior roda no schema novo:
 
-Depois, faça o rollback normal para a tag anterior.
+  ```bash
+  IMAGE_TAG=<sha anterior> dc up -d --no-deps api worker web
+  echo <sha anterior> > /opt/vocab/current_tag
+  ```
+
+  As duas tags mais recentes ficam na VPS. O próximo merge na `main` volta ao fluxo normal.
+
+- **Destrutiva ou incompatível:** antes, rode o `downgrade` com a imagem **nova**, a única que conhece a migração. Depois, faça o rollback normal para a tag anterior:
+
+  ```bash
+  IMAGE_TAG=<sha com falha> dc run --rm migrate alembic downgrade <revisão anterior>
+  ```
 
 **Rollback da F-21 (vários idiomas):** as migrações `0007` a `0009` não são compatíveis com a versão anterior. Voltar para uma imagem de antes da F-21 exige `alembic downgrade 0006` com a imagem da F-21, e o downgrade **apaga os termos e as rodadas em coreano** (nível e limites do inglês voltam para `user_settings`). Faça um backup manual antes do deploy da F-21 (seção 6.3).
 
-**Rollback do cadastro e do Google (F-22, migração `0018`):** o `migrate` de uma imagem anterior não conhece a `0018` e falha (`Can't locate revision`), então o *Deploy* por `workflow_dispatch` não sobe a `api`. Reimplante no VPS sem o `migrate`; a imagem anterior roda no schema novo:
-
-```bash
-IMAGE_TAG=<sha anterior> dc up -d --no-deps api worker web
-echo <sha anterior> > /opt/vocab/current_tag
-```
-
-As duas tags mais recentes ficam na VPS. Uma conta só com Google não consegue entrar na versão anterior. Não rode o downgrade da `0018` havendo contas assim: ele para com uma mensagem, em vez de apagá-las. O próximo merge na `main` volta ao fluxo normal.
+**Rollback da F-22 (contas):** as migrações `0017` (limites) e `0018` (convites e Google) são compatíveis: use o caminho sem o `migrate`. Voltar para antes da `0017` desliga o limite global de IA. Voltar para antes da `0018` deixa sem acesso quem só entra com o Google; não rode o downgrade dela havendo contas assim: ele para com uma mensagem, em vez de apagá-las.
 
 ## 5. Volumes (cuidado)
 

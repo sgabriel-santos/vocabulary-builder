@@ -39,7 +39,7 @@ Versões exatas ficam nos lockfiles (`backend/uv.lock`, `frontend/pnpm-lock.yaml
 | Entidades e regras de negócio puras | `backend/app/domain/` |
 | Casos de uso | `backend/app/application/` |
 | Interfaces (Protocol) de provedores, infraestrutura (`Clock`, `PasswordHasher`) e repositórios de agregados com regra | `backend/app/ports/` |
-| Implementações (banco, segurança, provedores externos) | `backend/app/adapters/` (`db/models/`, `security/`, `llm/`, `tts/`, `storage/` (áudios e gravações), ...; `db/repositories/` quando houver agregado com regra) |
+| Implementações (banco, segurança, provedores externos) | `backend/app/adapters/` (`db/models/`, `security/`, `identity/` (Google), `llm/`, `tts/`, `storage/` (áudios e gravações), ...; `db/repositories/` quando houver agregado com regra) |
 | Config, logging, middlewares, composition root (DI) | `backend/app/core/` |
 | CLI administrativa | `backend/app/cli/` |
 | Workers em segundo plano (`python -m app.workers`) | `backend/app/workers/` |
@@ -63,6 +63,7 @@ just setup                 # deps, hooks de pre-commit, .env a partir do .env.ex
 just dev                   # Postgres (compose) + API :8000 + frontend :5173
 just migrate               # aplica migrações no banco local
 just create-user <email>   # cria o usuário (senha via prompt)
+cd backend && uv run python -m app.cli create-invite   # link de convite para o cadastro (F-22)
 just lint && just typecheck && just test
 just gen-client            # regenera o client da API após mudar rotas/schemas
 just --list                # todas as receitas
@@ -130,6 +131,7 @@ just --list                # todas as receitas
 | Dias estudados gravados em `study_days` com contador de atividades (nota e frase avaliada somam, desfazer subtrai); ofensiva e recorde derivados na leitura | Excluir termo ou rodada apaga os registros, mas não pode apagar o dia estudado | [0020](docs/adr/0020-study-days-recorded.md) |
 | Lembretes por Web Push (VAPID, port `PushSender`), numa tarefa própria do processo `worker`, fora das filas; aviso gravado antes de enviar; service worker próprio (`injectManifest`) | Sai no horário mesmo com a fila de IA cheia; na dúvida, perde um aviso em vez de mandar dois | [0021](docs/adr/0021-scheduled-reminders-web-push.md) |
 | Dia no fuso da conta (`users.time_zone`, informado pelo celular), passado como parâmetro obrigatório; dia da nota gravado em `review_logs.study_day`; controles de gasto e novas tentativas continuam em Brasília | O dia vira à meia-noite de onde o usuário está, e o desfazer desconta do dia em que a nota contou | [0022](docs/adr/0022-account-time-zone.md) |
+| Cadastro só por convite (só o hash do link no banco, uso gasto na mesma transação da conta); Google atrás do port `GoogleIdentityProvider` só confirma a identidade, e a sessão continua a do ADR 0003; e-mail igual não liga contas sem a senha | A pessoa cria a conta sozinha sem abrir o cadastro; convite para N contas nunca cria N+1 | [0023](docs/adr/0023-invite-signup-google-identity.md) |
 | Monitoramento no Sentry (UE): app, API e worker, só com os dados de uma lista permitida; sem DSN, desligado; módulos `core/monitoring.py` e `src/lib/monitoring.ts` | Falhas vistas sem depender de relatos, inclusive com a VPS fora; o que a pessoa estuda nunca sai | [0025](docs/adr/0025-monitoring-sentry.md) |
 
 Se uma dessas decisões parecer inadequada para uma tarefa, **pare e consulte o usuário** em vez de contorná-la.
