@@ -348,7 +348,7 @@ No celular, sobem do rodapé (cantos de 28 px em cima, largura total); no deskto
 
 **"O que o nível muda":** bloco "Explicação dos termos" ("**A1 e A2:** em português." / "**B1 em diante:** no idioma que você estuda."), bloco "Frases de exemplo" e, no fim, "Você pode adicionar qualquer termo, seja qual for o seu nível."
 
-| | Inglês | Coreano (texto novo, a conferir) |
+| | Inglês | Coreano (texto novo) |
 |---|---|---|
 | No A2 | I **look forward to** the party. — Mal posso esperar pela festa. | 파티가 **기대돼요**. — Mal posso esperar pela festa. |
 | No C1 | I **look forward to** hearing your thoughts on the proposal. — Aguardo sua opinião sobre a proposta. | 제안서에 대해 어떤 의견을 주실지 **기대돼요**. — Aguardo sua opinião sobre a proposta. |
@@ -855,6 +855,10 @@ Anote o resultado, a versão do Android e a do Chrome aqui, numa nota "Resultado
 
 ### 7.4 Fase B — Cadastro (PR 2)
 
+> **Depois deste blueprint, a [F-27](../reliability/blueprint-reliability.md) entrou na `main`.** Vale para as sessões 5 a 9:
+> - As rotas públicas novas (`/invite/$token` e `/link-google`) usam `OpeningScreen` como `pendingComponent`, como o `/login`: sem isso, a tela fica em branco até o arquivo da rota chegar.
+> - Nada novo entra nas listas do que vai ao Sentry. O token do convite, a senha, o e-mail e o `code` e o `state` do Google nunca vão (§3.4 da F-27).
+
 #### T-012 — Migração `0018`, modelos e configuração
 - **O que:** §2.2, §4.4; `public_base_url` em `Settings`; secret `google_client_secret` no serviço `api` e no bloco `secrets` do `compose.prod.yaml`; `.env.example`; factories de convite e de fluxo.
 - **Complexidade:** Média.
@@ -1032,7 +1036,7 @@ Entregas B e C: RF-006, RF-013 a RF-018, RN-006, RN-013 a RN-015, RN-017 a RN-01
 - **Código do Google no log de acesso da `api`:** a URL de retorno é registrada pelo uvicorn. O código vale uma vez, já foi trocado e não serve sem o segredo e o `code_verifier`.
 - **Limite de tentativas em memória:** zera a cada deploy e vale por processo, como o do login. Serve para uma `api` só.
 - **Convite na conversa errada:** quem tiver o link entra. Mitigação: 1 conta e 7 dias por padrão, e `cancel-invite`.
-- **Coreano do painel do nível:** é o único texto novo sem quadro aprovado. A usuária do coreano deve conferir antes da sessão 8.
+- **Coreano do painel do nível:** é o único texto novo sem quadro aprovado. As duas frases foram revisadas pelo Claude em 2026-12-29, a pedido do usuário (a usuária do coreano é iniciante), e ficam como estão: gramática e ortografia corretas, no estilo polido `-아/어요`. Não houve revisão de um falante nativo.
 - **Custo da soma mensal:** com o índice novo, são alguns milhares de linhas por mês. Se crescer muito, guardar o total do mês.
 
 ## 10. Fora do Escopo Técnico
