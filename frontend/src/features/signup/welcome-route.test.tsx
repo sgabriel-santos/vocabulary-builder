@@ -39,17 +39,17 @@ describe("rota /welcome", () => {
   });
 
   it.each(["Pular", "Continuar"])(
-    "%s sem nada escolhido vai ao início sem chamar a API",
+    "%s sem nada escolhido vai à tela final sem chamar a API",
     async (name) => {
       const saved = signedIn();
       const user = userEvent.setup();
-      const { history } = renderApp("/welcome");
+      renderApp("/welcome");
 
       await user.click(await button(name));
 
-      await vi.waitFor(() => {
-        expect(history.location.pathname).toBe("/");
-      });
+      expect(
+        await screen.findByRole("heading", { name: "Sua conta está pronta" }),
+      ).toBeInTheDocument();
       expect(saved).toEqual([]);
     },
   );
@@ -57,29 +57,29 @@ describe("rota /welcome", () => {
   it("Pular não grava o que foi escolhido", async () => {
     const saved = signedIn();
     const user = userEvent.setup();
-    const { history } = renderApp("/welcome");
+    renderApp("/welcome");
 
     await user.click(await button("Viagens"));
     await user.click(await button("Pular"));
 
-    await vi.waitFor(() => {
-      expect(history.location.pathname).toBe("/");
-    });
+    expect(
+      await screen.findByRole("heading", { name: "Sua conta está pronta" }),
+    ).toBeInTheDocument();
     expect(saved).toEqual([]);
   });
 
-  it("Continuar grava os temas e o texto e vai ao início", async () => {
+  it("Continuar grava os temas e o texto e vai à tela final", async () => {
     const saved = signedIn();
     const user = userEvent.setup();
-    const { history } = renderApp("/welcome");
+    renderApp("/welcome");
 
     await user.click(await button("Viagens"));
     await user.type(screen.getByLabelText("Algo mais?"), "Fórmula 1");
     await user.click(await button("Continuar"));
 
-    await vi.waitFor(() => {
-      expect(history.location.pathname).toBe("/");
-    });
+    expect(
+      await screen.findByRole("heading", { name: "Sua conta está pronta" }),
+    ).toBeInTheDocument();
     expect(saved).toEqual([{ topics: ["travel"], text: "Fórmula 1" }]);
   });
 
@@ -122,7 +122,7 @@ describe("rota /welcome", () => {
       }),
     );
     const user = userEvent.setup();
-    const { history } = renderApp("/welcome");
+    renderApp("/welcome");
 
     await user.click(await button("Viagens"));
     await user.click(await button("Continuar"));
@@ -131,9 +131,9 @@ describe("rota /welcome", () => {
     });
     finish();
 
-    await vi.waitFor(() => {
-      expect(history.location.pathname).toBe("/");
-    });
+    expect(
+      await screen.findByRole("heading", { name: "Sua conta está pronta" }),
+    ).toBeInTheDocument();
   });
 
   it("falha ao gravar mantém a tela, com o aviso", async () => {
@@ -201,6 +201,42 @@ describe("rota /welcome", () => {
       });
     },
   );
+
+  it.each([
+    ["en", "Welcome!", "Agora é só anotar o que você quer aprender em inglês."],
+    ["ko", "환영해요!", "Agora é só anotar o que você quer aprender em coreano."],
+  ] as const)("a tela final saúda no idioma do curso (%s)", async (language, hello, course) => {
+    signedIn(language);
+    const user = userEvent.setup();
+    const { history } = renderApp("/welcome");
+
+    await user.click(await button("Pular"));
+
+    expect(await screen.findByText(hello)).toHaveAttribute("lang", language);
+    expect(screen.getByText("Boas-vindas!")).toBeInTheDocument();
+    expect(screen.getByText(course)).toBeInTheDocument();
+    expect(screen.queryByText("Passo 3 de 3")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("link", { name: "Começar" }));
+    await vi.waitFor(() => {
+      expect(history.location.pathname).toBe("/");
+    });
+  });
+
+  it("a tela final abre mesmo sem saber o idioma", async () => {
+    signedIn();
+    server.use(
+      http.get("/api/v1/languages", ({ response }) =>
+        response.untyped(new Response(null, { status: 500 })),
+      ),
+    );
+    renderApp("/welcome?done=true");
+
+    expect(
+      await screen.findByRole("heading", { name: "Sua conta está pronta" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Começar" })).toBeInTheDocument();
+  });
 
   it("sem sessão, vai ao login", async () => {
     const { history } = renderApp("/welcome");

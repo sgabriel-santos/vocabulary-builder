@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Navigate, useNavigate } from "@tanstack/react-router";
+import { Navigate, useNavigate, useRouter } from "@tanstack/react-router";
 import { useRef, useState, type ReactNode } from "react";
 
 import { $api, ApiError, isTransient } from "@/api/client";
@@ -49,6 +49,7 @@ export function SignupFlow({ token, step, google, invalidScreen }: SignupFlowPro
   // O `isPending` só chega à tela depois: o segundo toque de um duplo toque passaria.
   const sending = useRef(false);
   const navigate = useNavigate();
+  const router = useRouter();
   const queryClient = useQueryClient();
   const googleAvailable = useGoogleAvailable();
   const googleStart = useGoogleStart({ inviteToken: token });
@@ -70,6 +71,10 @@ export function SignupFlow({ token, step, google, invalidScreen }: SignupFlowPro
     onSuccess: async () => {
       // Sobra de antes da conta (como o 401 de `me`) não vale para a sessão nova.
       queryClient.removeQueries({ type: "inactive" });
+      // O zero de `/welcome` serve para abrir direto nela; aqui, com o passo 3 já carregado, a tela
+      // de abertura piscaria no meio da troca.
+      router.routesByPath["/welcome"].update({ pendingMs: 1_000 });
+      await router.preloadRoute({ to: "/welcome" });
       await navigate({ to: "/welcome", replace: true });
     },
     onError: (error: unknown) => {

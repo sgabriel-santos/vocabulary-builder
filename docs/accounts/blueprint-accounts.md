@@ -593,7 +593,7 @@ visível = options.google && (!instalado || WORKS_INSTALLED[plataforma])
 
 | Resposta | O que acontece |
 |---|---|
-| 204 | Limpa o cache do Query, carrega `me` e vai para `/welcome` com `replace` |
+| 204 | Limpa o cache do Query, carrega o passo 3 e vai para `/welcome` com `replace` |
 | `invite_invalid` | Tela de convite inválido |
 | `email_taken` | Passo 1 com o erro no e-mail |
 | `google_flow_expired` | Passo 1 com o aviso de falha do Google |
@@ -601,7 +601,7 @@ visível = options.google && (!instalado || WORKS_INSTALLED[plataforma])
 
 No passo 1, o aviso de falha do Google diz "Tente de novo ou use e-mail e senha.", porque ali ainda não há senha.
 
-`/welcome` lê o idioma ativo de `GET /languages` para os exemplos. "Continuar" grava e vai ao início; sem nada escolhido, age como "Pular". Falha ao gravar mantém a tela com o aviso. Fechar o app aqui não perde nada: a conta já existe.
+`/welcome` lê o idioma ativo de `GET /languages` para os exemplos. "Continuar" grava e vai à tela final (`/welcome?done=true`); sem nada escolhido, age como "Pular". Falha ao gravar mantém a tela com o aviso. Fechar o app aqui não perde nada: a conta já existe.
 
 ## 7. Tarefas de Implementação
 
@@ -944,6 +944,12 @@ Anote o resultado, a versão do Android e a do Chrome aqui, numa nota "Resultado
 > - 429 mostra o aviso de muitas tentativas. Falha da consulta do e-mail mostra "Não foi possível continuar".
 > - Correção da revisão: `lib/monitoring.ts` só deixa sair `filename`/`abs_path` de arquivos do build (`/assets/`). Num erro sem pilha nem arquivo, o SDK usa o endereço da tela, que em `/invite/<token>` levaria o token ao Sentry.
 > - Achados baixos: mudar o e-mail ou a senha exige conferir de novo antes do passo 2, e `invalid_email` ou `password_too_short` no `POST /signup` voltam ao passo 1 com o erro no campo.
+
+> **Ajustes depois do teste local (2026-12-30), aprovados no protótipo `ContasMovimento`:**
+> - O painel do nível diz que o vocabulário das frases fica mais avançado com o nível.
+> - Os passos deslizam com View Transitions, só no painel do formulário. A regra é `signupTransition`, no `defaultViewTransition` do roteador; navegador sem suporte a tipos de transição e "reduzir movimento" trocam sem animar.
+> - Depois de criar a conta, `/welcome` é carregada antes da troca e o `pendingMs` dela sobe, para a tela de abertura não piscar entre os passos 2 e 3.
+> - Tela final em `/welcome?done=true` (`SignupDone`), com o confete do fim da sessão, agora em `lib/confetti.ts`.
 
 #### T-022 — Documentação do PR 2
 - **O que:** `deploy/README.md`: seção 12 "Contas e convites" (convidar, cancelar, suspender, console do Google, trocar o secret, desligar o botão), `google_client_secret` no layout e na seção 1.3, "Primeiro usuário" e nota de rollback (§9); README, how-it-works, overview, plano de entregas e quadro de telas.

@@ -239,6 +239,7 @@ describe("rota /invite/$token", () => {
     await user.click(await button("Saiba mais"));
 
     const dialog = await screen.findByRole("dialog", { name: "O que o nível muda" });
+    expect(dialog).toHaveTextContent("mais avançado é o vocabulário das frases");
     for (const mark of dialog.querySelectorAll("mark")) {
       expect(mark).toHaveTextContent("기대돼요");
       expect(mark.parentElement).toHaveAttribute("lang", "ko");

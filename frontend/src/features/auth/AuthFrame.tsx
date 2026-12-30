@@ -40,8 +40,16 @@ export function AuthFrame({ variant = "brand", wide = false, children }: AuthFra
           steps && "flex-1 items-start",
         )}
       >
-        <div className={cn("flex w-full flex-col gap-4.5", wide ? "max-w-115" : "max-w-95")}>
-          {children}
+        {/* Do tamanho do painel, para a troca de passo não deslocar o conteúdo na vertical. */}
+        <div
+          className={cn(
+            "flex w-full justify-center lg:items-center",
+            steps && "self-stretch [view-transition-name:signup-step]",
+          )}
+        >
+          <div className={cn("flex w-full flex-col gap-4.5", wide ? "max-w-115" : "max-w-95")}>
+            {children}
+          </div>
         </div>
       </div>
     </main>

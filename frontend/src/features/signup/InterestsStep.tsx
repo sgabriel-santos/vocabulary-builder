@@ -8,9 +8,11 @@ import { AuthTitle } from "@/features/auth/AuthTitle";
 import { InterestPicker } from "@/features/interests/InterestPicker";
 
 import { LearnMore } from "./LearnMore";
+import { useStartAtTop } from "./step-transition";
 
 /** Passo 3 do cadastro, opcional (RF-004). */
 export function InterestsStep({ onDone }: { onDone: () => void }) {
+  useStartAtTop();
   const [editedTopics, setTopics] = useState<string[]>();
   const [editedText, setText] = useState<string>();
   const queryClient = useQueryClient();

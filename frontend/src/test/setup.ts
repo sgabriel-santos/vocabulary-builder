@@ -24,6 +24,9 @@ Object.assign(Element.prototype, {
   hasPointerCapture: () => false,
 });
 
+// O do jsdom só escreve "Not implemented" no terminal.
+window.scrollTo = () => undefined;
+
 // Com todos os arquivos em paralelo, o 1 s padrão do findBy/waitFor não basta (ver testTimeout).
 configure({ asyncUtilTimeout: 3_000 });
 

@@ -14,6 +14,7 @@ import {
 import { cn } from "@/lib/utils";
 
 import { LearnMore } from "./LearnMore";
+import { useStartAtTop } from "./step-transition";
 
 const LANGUAGES: readonly Language[] = ["en", "ko"];
 
@@ -42,6 +43,8 @@ interface CourseStepProps {
 
 /** Passo 2: "O que você vai estudar?". */
 export function CourseStep(props: CourseStepProps) {
+  useStartAtTop();
+
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     props.onSubmit();

@@ -79,6 +79,10 @@ export function LearnMore({ topic, language }: { topic: LearnMoreTopic; language
               </div>
               <div className="flex flex-col gap-2">
                 <h3 className="text-[0.9375rem] leading-[1.3] font-bold">Frases de exemplo</h3>
+                <p className="text-muted-foreground -mt-1 text-[0.9375rem]">
+                  Quanto maior o nível, mais avançado é o vocabulário das frases. Veja o mesmo termo
+                  em dois níveis:
+                </p>
                 <Examples topic={topic} language={language} />
               </div>
               <p className="text-muted-foreground text-sm">
