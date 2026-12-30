@@ -87,6 +87,7 @@ def test_migration_0018_downgrade_stops_with_google_only_accounts(postgres_url: 
     engine = create_engine(postgres_url)
     user_id = uuid.uuid4()
     try:
+        command.downgrade(cfg, "0018")
         with engine.begin() as conn:
             conn.execute(
                 text("INSERT INTO users (id, email, google_sub) VALUES (:u, :e, 'sub')"),

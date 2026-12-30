@@ -1,10 +1,11 @@
 from datetime import UTC, datetime
+from decimal import Decimal
 
 import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.adapters.db.models import User, UserLanguage
+from app.adapters.db.models import User, UserLanguage, UserSettings
 from app.application.auth.create_user import create_user
 from app.application.auth.errors import UserAlreadyExists
 from app.domain.auth import InvalidUserInput
@@ -55,3 +56,18 @@ async def test_create_user_creates_active_english_profile(db_session: AsyncSessi
     assert [
         (r.language, r.cefr_level, r.new_cards_per_day, r.reviews_per_day, r.active) for r in rows
     ] == [("en", "A1", 10, 100, True)]
+
+
+async def test_create_user_writes_settings_with_the_default_limit(
+    db_session: AsyncSession,
+) -> None:
+    created = await create_user(
+        db_session, hasher, clock, email="s@example.com", password="12345678"
+    )
+
+    limits = (
+        await db_session.scalars(
+            select(UserSettings.daily_cost_limit_usd).where(UserSettings.user_id == created.id)
+        )
+    ).all()
+    assert limits == [Decimal("0.20")]
