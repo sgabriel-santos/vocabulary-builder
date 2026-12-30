@@ -49,7 +49,8 @@ Projeto compose `vocab`:                               ▼
         ├── postgres_password        # chmod 444 (ver "Segredos")
         ├── gemini_api_key           # chmod 444, worker e api (seções 7 e 10)
         ├── gcp_tts_credentials      # chmod 444, JSON da service account do TTS, worker e api (seções 9 e 10)
-        └── vapid_private_key        # chmod 444, só o worker (seção 11)
+        ├── vapid_private_key        # chmod 444, só o worker (seção 11)
+        └── google_client_secret     # chmod 444, só a api (seção 13)
 ```
 
 Fora de `/opt/vocab`: `~deploy/.config/rclone/rclone.conf` (credencial do R2, `chmod 600`) e as units em `/etc/systemd/system/vocab-backup.{service,timer}`.
@@ -114,6 +115,9 @@ POSTGRES_USER=vocab
 SESSION_COOKIE_SECURE=true
 SESSION_TTL_DAYS=60
 LOGIN_RATE_LIMIT=5/minute
+SIGNUP_RATE_LIMIT=20/minute
+GOOGLE_CLIENT_ID=<client ID de produção; seção 13>
+GOOGLE_TIMEOUT_SECONDS=10
 ```
 
 > **Não** coloque `POSTGRES_PASSWORD` no `.env`: variável de ambiente tem precedência sobre `/run/secrets` no pydantic-settings. A senha vem só do arquivo de secret.
@@ -125,7 +129,7 @@ sudo -u deploy sh -c 'umask 077; openssl rand -base64 32 | tr -d "\n" > /opt/voc
 chmod 444 /opt/vocab/deploy/secrets/postgres_password
 ```
 
-Chave do Gemini e variáveis do LLM: seção [7](#7-gemini-enriquecimento-por-ia). Credencial e variáveis do áudio: seção [9](#9-áudio-e4). Chaves dos lembretes: seção [11](#11-lembretes-f-25). Sem os arquivos `secrets/gemini_api_key`, `secrets/gcp_tts_credentials` e `secrets/vapid_private_key`, o `docker compose up` falha.
+Chave do Gemini e variáveis do LLM: seção [7](#7-gemini-enriquecimento-por-ia). Credencial e variáveis do áudio: seção [9](#9-áudio-e4). Chaves dos lembretes: seção [11](#11-lembretes-f-25). Secret do login com o Google: seção [13](#13-contas-e-convites-f-22). Sem os arquivos `secrets/gemini_api_key`, `secrets/gcp_tts_credentials`, `secrets/vapid_private_key` e `secrets/google_client_secret`, o `docker compose up` falha.
 
 **Por que 444 e não 600:** sem Swarm, o Compose monta o arquivo de secret por bind mount, preservando dono e modo do host. O processo da `api` roda como `app` (uid 1000) dentro do container. Com `600`, ele só conseguiria ler o arquivo se o `deploy` também tivesse uid 1000. A proteção fica no diretório `secrets/` (`700`, dono `deploy`): nenhum outro usuário do host chega ao arquivo. A senha só é usada pelo Postgres na **primeira** inicialização do volume `db_data`; trocá-la depois exige `ALTER USER` no banco.
 
@@ -192,13 +196,13 @@ alias dc='docker compose --env-file /opt/vocab/.env -f compose.prod.yaml'
 
 ### Primeiro usuário
 
-Não há cadastro público. Depois do primeiro deploy:
+Não há cadastro público: as outras contas entram por convite (seção [13](#13-contas-e-convites-f-22)). A primeira é criada pela CLI, depois do primeiro deploy:
 
 ```bash
 dc run --rm api python -m app.cli create-user <seu-email>   # senha via prompt (mínimo 8 caracteres)
 ```
 
-O mesmo comando cria outra conta (ex.: a da usuária do coreano, F-21). Toda conta nova começa estudando inglês (A1, 10 novos e 100 revisões por dia); a pessoa adiciona outro idioma pelo seletor do cabeçalho.
+O mesmo comando cria outra conta sem convite. A conta criada pela CLI começa estudando inglês (A1, 10 novos e 100 revisões por dia); a pessoa adiciona outro idioma pelo seletor do cabeçalho. No cadastro por convite, o idioma e o nível são escolhidos na tela.
 
 ### Operação do dia a dia
 
@@ -234,15 +238,26 @@ Reimplanta uma tag já publicada no GHCR, sem rebuild:
 
 O `workflow_dispatch` faz checkout da `main` **atual**, então o `compose.prod.yaml` copiado é o da `main`, não o da época do `<sha>`. Se o compose mudou de forma incompatível nesse intervalo, reverta o compose num PR em vez de usar o rollback.
 
-**Rollback depois de migração destrutiva:** o rollback não reverte schema. Antes de reimplantar a tag anterior, rode o `downgrade` com a imagem **nova**, a única que conhece a migração:
+**Rollback depois de uma migração:** o rollback não reverte o schema, e o `migrate` da imagem anterior não conhece a migração nova e falha (`Can't locate revision`). Por isso o *Deploy* por `workflow_dispatch` não sobe a `api`. O caminho depende da migração:
 
-```bash
-IMAGE_TAG=<sha com falha> dc run --rm migrate alembic downgrade <revisão anterior>
-```
+- **Compatível com a versão anterior** (o caso comum, spec §4.4): reimplante na VPS sem o `migrate`. A imagem anterior roda no schema novo:
 
-Depois, faça o rollback normal para a tag anterior.
+  ```bash
+  IMAGE_TAG=<sha anterior> dc up -d --no-deps api worker web
+  echo <sha anterior> > /opt/vocab/current_tag
+  ```
+
+  As duas tags mais recentes ficam na VPS. O próximo merge na `main` volta ao fluxo normal.
+
+- **Destrutiva ou incompatível:** antes, rode o `downgrade` com a imagem **nova**, a única que conhece a migração. Depois, faça o rollback normal para a tag anterior:
+
+  ```bash
+  IMAGE_TAG=<sha com falha> dc run --rm migrate alembic downgrade <revisão anterior>
+  ```
 
 **Rollback da F-21 (vários idiomas):** as migrações `0007` a `0009` não são compatíveis com a versão anterior. Voltar para uma imagem de antes da F-21 exige `alembic downgrade 0006` com a imagem da F-21, e o downgrade **apaga os termos e as rodadas em coreano** (nível e limites do inglês voltam para `user_settings`). Faça um backup manual antes do deploy da F-21 (seção 6.3).
+
+**Rollback da F-22 (contas):** as migrações `0017` (limites) e `0018` (convites e Google) são compatíveis: use o caminho sem o `migrate`. Voltar para antes da `0017` desliga o limite global de IA. Voltar para antes da `0018` deixa sem acesso quem só entra com o Google; não rode o downgrade dela havendo contas assim: ele para com uma mensagem, em vez de apagá-las.
 
 ## 5. Volumes (cuidado)
 
@@ -819,3 +834,57 @@ Os valores do app entram no build: valem a partir do próximo deploy por push (u
 
 - `api` e `worker`: esvaziar `SENTRY_DSN` no `.env` e `dc up -d --force-recreate api worker`.
 - App: apagar a variável `SENTRY_DSN_WEB` e refazer o último deploy por push (**Re-run all jobs**).
+
+## 13. Contas e convites (F-22)
+
+O cadastro é só por convite, com senha ou com a conta do Google ([FRD](../docs/accounts/frd-accounts.md), [ADR 0023](../docs/adr/0023-invite-signup-google-identity.md)). Os comandos usam o `dc` da seção [3](#3-deploy). Limites de gasto, suspensão e reativação: [Contas e limites de IA](#contas-e-limites-de-ia).
+
+### 13.1 Convidar e cancelar
+
+```bash
+dc run --rm api python -m app.cli create-invite --note "Ana, inglês"            # 7 dias, 1 conta
+dc run --rm api python -m app.cli create-invite --days 30 --accounts 5 --note "turma"
+dc run --rm api python -m app.cli list-invites                                   # id, anotação, prazo, situação, usos e e-mails
+dc run --rm api python -m app.cli cancel-invite <id>
+```
+
+O link aparece **só na criação**: o banco guarda apenas o hash. Se ele se perder ou for para a conversa errada, cancele e crie outro. Quem tiver o link entra. Cancelar não afeta as contas já criadas; para elas, use `suspend-account`.
+
+### 13.2 Console do Google (uma vez)
+
+1. Em `console.cloud.google.com`, projeto **Nexo Login** (separado do Gemini e do áudio; sem faturamento).
+2. **Google Auth Platform:** nome Nexo, público **External**, em **Testing**, sem usuários de teste. **Data Access:** só `openid` e `.../auth/userinfo.email`.
+3. **Clients**, tipo **Web application**, um por ambiente, sem "Authorized JavaScript origins":
+
+   | Cliente | Authorized redirect URI |
+   |---|---|
+   | Nexo produção | `https://nexo.gbs-software.com.br/api/v1/auth/google/callback` |
+   | Nexo desenvolvimento | `http://localhost:5173/api/v1/auth/google/callback` |
+
+4. Guarde o client ID e o secret no gerenciador de senhas na criação: o secret só aparece ali. Mudanças levam de 5 minutos a algumas horas para valer.
+
+O Google apaga um cliente sem uso por 6 meses, avisando por e-mail 30 dias antes. Afeta sobretudo o de desenvolvimento.
+
+### 13.3 Secret e variáveis na VPS
+
+Antes do primeiro deploy com o login do Google, como root:
+
+```bash
+read -rs SECRET && printf %s "$SECRET" > /opt/vocab/deploy/secrets/google_client_secret && unset SECRET
+chown deploy:deploy /opt/vocab/deploy/secrets/google_client_secret
+chmod 444 /opt/vocab/deploy/secrets/google_client_secret    # motivo na seção 1.3
+```
+
+Em `/opt/vocab/.env`: `GOOGLE_CLIENT_ID=<client ID de produção>`, `GOOGLE_TIMEOUT_SECONDS=10` e `SIGNUP_RATE_LIMIT=20/minute` (tentativas por minuto e por IP nas rotas de convite e cadastro).
+
+> **Não** coloque `GOOGLE_CLIENT_SECRET` no `.env`, nem vazio: a variável tem precedência sobre o arquivo.
+
+Sem uma das duas credenciais, o botão não aparece, o resto funciona e a `api` registra `google_login_disabled` ao iniciar. Falhas do login ficam no log `google_login_failed`, só com o motivo.
+
+### 13.4 Trocar o secret
+
+No console, no cliente de produção, crie um secret novo, repita o primeiro bloco da 13.3 e rode `dc up -d --force-recreate api`. Teste o login e só então apague o secret antigo no console.
+
+### 13.5 Desligar o botão do Google
+
+Esvazie `GOOGLE_CLIENT_ID` no `.env` e rode `dc up -d --force-recreate api`. Mantenha o arquivo do secret: sem ele, o `docker compose up` falha. Quem só tem o Google como acesso fica sem entrar enquanto o botão estiver desligado.

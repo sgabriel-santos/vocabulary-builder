@@ -27,7 +27,11 @@ export function isTransient(error: unknown): boolean {
 }
 
 // Nessas rotas o 401 é uma resposta esperada, tratada pela tela que as chama.
-const AUTH_PATHS_WITHOUT_REDIRECT = ["/api/v1/auth/me", "/api/v1/auth/login"];
+const AUTH_PATHS_WITHOUT_REDIRECT = [
+  "/api/v1/auth/me",
+  "/api/v1/auth/login",
+  "/api/v1/auth/google/link",
+];
 
 let onUnauthorized: (() => void) | undefined;
 

@@ -37,12 +37,12 @@ export function CaptureScreen({
           <p className="text-muted-foreground">
             {language && (
               <>
-                Vai para o curso de{" "}
+                Vai para o seu vocabulário de{" "}
                 <Flag
                   language={languages.active}
                   className="mx-0.5 inline-block h-3.5 w-5.25 align-[-2px]"
                 />{" "}
-                {language}.{" "}
+                {language.toLowerCase()}.{" "}
               </>
             )}
             Tem vários?{" "}

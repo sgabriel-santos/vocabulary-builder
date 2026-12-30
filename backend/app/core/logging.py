@@ -7,6 +7,20 @@ import structlog
 from app.core.config import Settings
 from app.core.monitoring import forward_log
 
+_GOOGLE_CALLBACK = "/api/v1/auth/google/callback"
+
+
+def _hide_google_code(record: logging.LogRecord) -> bool:
+    """O log de acesso do uvicorn traz o endereço inteiro, com o código do Google."""
+    if isinstance(record.args, tuple):
+        record.args = tuple(
+            _GOOGLE_CALLBACK
+            if isinstance(arg, str) and arg.startswith(f"{_GOOGLE_CALLBACK}?")
+            else arg
+            for arg in record.args
+        )
+    return True
+
 
 def configure_logging(settings: Settings) -> None:
     level = logging.getLevelNamesMapping().get(settings.log_level.upper(), logging.INFO)
@@ -15,6 +29,7 @@ def configure_logging(settings: Settings) -> None:
         if settings.log_format == "json"
         else structlog.dev.ConsoleRenderer()
     )
+    logging.getLogger("uvicorn.access").addFilter(_hide_google_code)
     structlog.configure(
         processors=[
             structlog.contextvars.merge_contextvars,

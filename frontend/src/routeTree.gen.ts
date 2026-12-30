@@ -10,13 +10,16 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
+import { Route as LinkGoogleRouteImport } from './routes/link-google'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
 import { Route as AuthenticatedCaptureRouteImport } from './routes/_authenticated/capture'
 import { Route as AuthenticatedImportRouteImport } from './routes/_authenticated/import'
 import { Route as AuthenticatedReviewRouteImport } from './routes/_authenticated/review'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedStreakRouteImport } from './routes/_authenticated/streak'
+import { Route as InviteTokenRouteImport } from './routes/invite.$token'
 import { Route as AuthenticatedPracticeIndexRouteImport } from './routes/_authenticated/practice/index'
 import { Route as AuthenticatedPracticeHistoryRouteImport } from './routes/_authenticated/practice/history'
 import { Route as AuthenticatedTermsIndexRouteImport } from './routes/_authenticated/terms/index'
@@ -27,9 +30,19 @@ const AuthenticatedRoute = AuthenticatedRouteImport.update({
   id: '/_authenticated',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LinkGoogleRoute = LinkGoogleRouteImport.update({
+  id: '/link-google',
+  path: '/link-google',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WelcomeRoute = WelcomeRouteImport.update({
+  id: '/welcome',
+  path: '/welcome',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedIndexRoute = AuthenticatedIndexRouteImport.update({
@@ -61,6 +74,11 @@ const AuthenticatedStreakRoute = AuthenticatedStreakRouteImport.update({
   id: '/streak',
   path: '/streak',
   getParentRoute: () => AuthenticatedRoute,
+} as any)
+const InviteTokenRoute = InviteTokenRouteImport.update({
+  id: '/invite/$token',
+  path: '/invite/$token',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedPracticeIndexRoute =
   AuthenticatedPracticeIndexRouteImport.update({
@@ -94,12 +112,15 @@ const AuthenticatedPracticeRoundsRoundIdRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
+  '/link-google': typeof LinkGoogleRoute
   '/login': typeof LoginRoute
+  '/welcome': typeof WelcomeRoute
   '/capture': typeof AuthenticatedCaptureRoute
   '/import': typeof AuthenticatedImportRoute
   '/review': typeof AuthenticatedReviewRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/streak': typeof AuthenticatedStreakRoute
+  '/invite/$token': typeof InviteTokenRoute
   '/practice/history': typeof AuthenticatedPracticeHistoryRoute
   '/terms/$termId': typeof AuthenticatedTermsTermIdRoute
   '/practice/': typeof AuthenticatedPracticeIndexRoute
@@ -107,12 +128,15 @@ export interface FileRoutesByFullPath {
   '/practice/rounds/$roundId': typeof AuthenticatedPracticeRoundsRoundIdRoute
 }
 export interface FileRoutesByTo {
+  '/link-google': typeof LinkGoogleRoute
   '/login': typeof LoginRoute
+  '/welcome': typeof WelcomeRoute
   '/capture': typeof AuthenticatedCaptureRoute
   '/import': typeof AuthenticatedImportRoute
   '/review': typeof AuthenticatedReviewRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/streak': typeof AuthenticatedStreakRoute
+  '/invite/$token': typeof InviteTokenRoute
   '/': typeof AuthenticatedIndexRoute
   '/practice/history': typeof AuthenticatedPracticeHistoryRoute
   '/terms/$termId': typeof AuthenticatedTermsTermIdRoute
@@ -123,12 +147,15 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_authenticated': typeof AuthenticatedRouteWithChildren
+  '/link-google': typeof LinkGoogleRoute
   '/login': typeof LoginRoute
+  '/welcome': typeof WelcomeRoute
   '/_authenticated/capture': typeof AuthenticatedCaptureRoute
   '/_authenticated/import': typeof AuthenticatedImportRoute
   '/_authenticated/review': typeof AuthenticatedReviewRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/streak': typeof AuthenticatedStreakRoute
+  '/invite/$token': typeof InviteTokenRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/practice/history': typeof AuthenticatedPracticeHistoryRoute
   '/_authenticated/terms/$termId': typeof AuthenticatedTermsTermIdRoute
@@ -140,12 +167,15 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/link-google'
     | '/login'
+    | '/welcome'
     | '/capture'
     | '/import'
     | '/review'
     | '/settings'
     | '/streak'
+    | '/invite/$token'
     | '/practice/history'
     | '/terms/$termId'
     | '/practice/'
@@ -153,12 +183,15 @@ export interface FileRouteTypes {
     | '/practice/rounds/$roundId'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/link-google'
     | '/login'
+    | '/welcome'
     | '/capture'
     | '/import'
     | '/review'
     | '/settings'
     | '/streak'
+    | '/invite/$token'
     | '/'
     | '/practice/history'
     | '/terms/$termId'
@@ -168,12 +201,15 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/_authenticated'
+    | '/link-google'
     | '/login'
+    | '/welcome'
     | '/_authenticated/capture'
     | '/_authenticated/import'
     | '/_authenticated/review'
     | '/_authenticated/settings'
     | '/_authenticated/streak'
+    | '/invite/$token'
     | '/_authenticated/'
     | '/_authenticated/practice/history'
     | '/_authenticated/terms/$termId'
@@ -184,7 +220,10 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
+  LinkGoogleRoute: typeof LinkGoogleRoute
   LoginRoute: typeof LoginRoute
+  WelcomeRoute: typeof WelcomeRoute
+  InviteTokenRoute: typeof InviteTokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -196,11 +235,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/link-google': {
+      id: '/link-google'
+      path: '/link-google'
+      fullPath: '/link-google'
+      preLoaderRoute: typeof LinkGoogleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/login': {
       id: '/login'
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/welcome': {
+      id: '/welcome'
+      path: '/welcome'
+      fullPath: '/welcome'
+      preLoaderRoute: typeof WelcomeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/': {
@@ -244,6 +297,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/streak'
       preLoaderRoute: typeof AuthenticatedStreakRouteImport
       parentRoute: typeof AuthenticatedRoute
+    }
+    '/invite/$token': {
+      id: '/invite/$token'
+      path: '/invite/$token'
+      fullPath: '/invite/$token'
+      preLoaderRoute: typeof InviteTokenRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/_authenticated/practice/': {
       id: '/_authenticated/practice/'
@@ -318,7 +378,10 @@ const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRoute: AuthenticatedRouteWithChildren,
+  LinkGoogleRoute: LinkGoogleRoute,
   LoginRoute: LoginRoute,
+  WelcomeRoute: WelcomeRoute,
+  InviteTokenRoute: InviteTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

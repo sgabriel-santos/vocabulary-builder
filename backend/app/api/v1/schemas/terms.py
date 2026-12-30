@@ -73,6 +73,12 @@ ErrorCode = Literal[
     "language_not_studied",
     "language_already_studied",
     "account_suspended",
+    "invite_invalid",
+    "email_taken",
+    "invalid_email",
+    "password_too_short",
+    "google_unavailable",
+    "google_flow_expired",
 ]
 
 

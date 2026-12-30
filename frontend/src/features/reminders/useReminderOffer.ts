@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { useEffect, useEffectEvent, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 
 import { $api, meQueryOptions } from "@/api/client";
 import type { components } from "@/api/schema";
 import { progressQueryOptions } from "@/features/progress/queries";
+import { useCloseOnBack } from "@/lib/useCloseOnBack";
 
 import { cancelActivation } from "./device";
 import { markOffered, wasOffered } from "./marker";
@@ -98,18 +99,7 @@ export function useReminderOffer({ celebrated, paused }: { celebrated: boolean; 
     close();
   }
 
-  // O voltar do Android fecha o painel em vez de sair da tela.
-  const onBack = useEffectEvent(dismiss);
-  useEffect(() => {
-    if (!open || !("CloseWatcher" in window)) return;
-    const watcher = new CloseWatcher();
-    watcher.onclose = () => {
-      onBack();
-    };
-    return () => {
-      watcher.destroy();
-    };
-  }, [open]);
+  useCloseOnBack(open, dismiss);
 
   return {
     open,

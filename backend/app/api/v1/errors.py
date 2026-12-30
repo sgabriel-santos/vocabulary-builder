@@ -8,8 +8,9 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app.api.v1.schemas.terms import ErrorCode, ErrorInfo, ErrorResponse, TermRef
+from app.application.accounts.errors import EmailTaken, InviteInvalid
 from app.application.audio.errors import AudioNotFailed, AudioNotFound
-from app.application.auth.errors import AccountSuspended
+from app.application.auth.errors import AccountSuspended, GoogleFlowExpired, GoogleUnavailable
 from app.application.enrichment.errors import (
     AiBlocked,
     MergeStale,
@@ -39,6 +40,7 @@ from app.application.review.errors import (
 )
 from app.application.terms.errors import OccurrenceNotFound, TermConflict, TermNotFound
 from app.domain.ai_limits import AiBlock
+from app.domain.auth import InvalidEmail, InvalidPassword
 from app.domain.enrichment import EnrichmentInputError
 from app.domain.languages import LanguageInputError
 from app.domain.practice import PracticeInputError
@@ -111,6 +113,13 @@ async def _recording_too_large(_: Request, exc: Exception) -> JSONResponse:
 
 _SIMPLE_ERRORS = {
     AccountSuspended: (status.HTTP_403_FORBIDDEN, "account_suspended"),
+    InviteInvalid: (status.HTTP_404_NOT_FOUND, "invite_invalid"),
+    EmailTaken: (status.HTTP_409_CONFLICT, "email_taken"),
+    InvalidEmail: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_email"),
+    # O máximo é barrado no schema: aqui só chega senha curta.
+    InvalidPassword: (status.HTTP_422_UNPROCESSABLE_CONTENT, "password_too_short"),
+    GoogleFlowExpired: (status.HTTP_404_NOT_FOUND, "google_flow_expired"),
+    GoogleUnavailable: (status.HTTP_503_SERVICE_UNAVAILABLE, "google_unavailable"),
     NoEnrichment: (status.HTTP_409_CONFLICT, "no_enrichment"),
     TermProcessing: (status.HTTP_409_CONFLICT, "term_processing"),
     MergeStale: (status.HTTP_409_CONFLICT, "merge_stale"),

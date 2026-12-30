@@ -1,13 +1,13 @@
-import secrets
 from datetime import timedelta
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.adapters.db.models import User, UserSession
+from app.adapters.db.models import User
 from app.application.auth.dto import LoginResult
 from app.application.auth.errors import AccountSuspended, InvalidCredentials
-from app.domain.auth import hash_session_token, normalize_email, session_expires_at
+from app.application.auth.open_session import open_session
+from app.domain.auth import normalize_email
 from app.ports.clock import Clock
 from app.ports.password_hasher import PasswordHasher
 
@@ -23,6 +23,20 @@ def _dummy_hash(hasher: PasswordHasher) -> str:
     return _dummy_hashes[key]
 
 
+def check_account_password(hasher: PasswordHasher, user: User | None, password: str) -> User:
+    """Conta só com Google é tratada como e-mail inexistente. Não faz commit."""
+    if user is None or user.password_hash is None:
+        hasher.verify(_dummy_hash(hasher), password)
+        raise InvalidCredentials
+    if not hasher.verify(user.password_hash, password):
+        raise InvalidCredentials
+    if user.suspended_at is not None:
+        raise AccountSuspended
+    if hasher.needs_rehash(user.password_hash):
+        user.password_hash = hasher.hash(password)
+    return user
+
+
 async def login(
     db: AsyncSession,
     hasher: PasswordHasher,
@@ -33,27 +47,7 @@ async def login(
     ttl: timedelta,
 ) -> LoginResult:
     user = await db.scalar(select(User).where(User.email == normalize_email(email)))
-    if user is None:
-        hasher.verify(_dummy_hash(hasher), password)
-        raise InvalidCredentials
-    if not hasher.verify(user.password_hash, password):
-        raise InvalidCredentials
-    if user.suspended_at is not None:
-        raise AccountSuspended
-    if hasher.needs_rehash(user.password_hash):
-        user.password_hash = hasher.hash(password)
-
-    token = secrets.token_urlsafe(32)
-    now = clock.now()
-    expires_at = session_expires_at(now, ttl)
-    db.add(
-        UserSession(
-            user_id=user.id,
-            token_hash=hash_session_token(token),
-            created_at=now,
-            last_seen_at=now,
-            expires_at=expires_at,
-        )
-    )
+    user = check_account_password(hasher, user, password)
+    session = open_session(db, clock.now(), user.id, ttl)
     await db.commit()
-    return LoginResult(token=token, expires_at=expires_at)
+    return session

@@ -4,6 +4,7 @@ from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 
+from app.api.cookies import set_session_cookie
 from app.api.deps import ClockDep, CurrentUser, DbSession, HasherDep, SettingsDep, login_rate_limit
 from app.api.v1.schemas.auth import LoginRequest, MeResponse
 from app.api.v1.schemas.terms import ErrorResponse
@@ -42,15 +43,7 @@ async def login(
         )
     except InvalidCredentials:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid email or password") from None
-    response.set_cookie(
-        key=settings.session_cookie_name,
-        value=result.token,
-        max_age=int(ttl.total_seconds()),
-        httponly=True,
-        secure=settings.session_cookie_secure,
-        samesite="lax",
-        path="/",
-    )
+    set_session_cookie(response, settings, result)
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)

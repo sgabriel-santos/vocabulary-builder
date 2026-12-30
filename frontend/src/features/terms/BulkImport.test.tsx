@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 
@@ -109,6 +109,28 @@ describe("BulkImport", () => {
     expect(rows[2]).toHaveTextContent("Informe o termo.");
     expect(rows[3]).toHaveTextContent("repetido no lote");
     expect(screen.getByRole("button", { name: "Importar 1 termo" })).toBeEnabled();
+  });
+
+  it.each([
+    ["en", "give up"],
+    ["ko", "맛있다"],
+  ] as const)("com o campo vazio, mostra exemplos no idioma ativo (%s)", async (active, term) => {
+    server.use(
+      http.get("/api/v1/languages", ({ response }) =>
+        response(200).json({
+          active,
+          studying: [{ language: active, name: "Idioma", due_count: 0 }],
+          available: [],
+        }),
+      ),
+    );
+    await renderWithRouter(<BulkImport />);
+
+    const field = screen.getByLabelText("Termos, um por linha");
+    await waitFor(() => {
+      expect(field).toHaveAttribute("placeholder", expect.stringContaining(`\n${term}\n`));
+    });
+    expect(field).toHaveValue("");
   });
 
   it("editar o texto descarta a prévia", async () => {

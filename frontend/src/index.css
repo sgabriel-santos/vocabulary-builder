@@ -17,6 +17,7 @@
   --animate-answer-rise: answer-rise 0.2s ease-out;
   --animate-option-shake: option-shake 0.2s ease-out;
   --animate-icon-pop: icon-pop 0.18s ease-out;
+  --animate-balloon-pop: icon-pop 0.32s ease-out backwards;
   --color-primary-strong: var(--primary-strong);
   --color-coral: var(--coral);
   --color-highlight: var(--highlight);
@@ -215,6 +216,48 @@
   65% {
     transform: scale(1.15);
     opacity: 1;
+  }
+}
+
+/* Passos do cadastro: só o conteúdo do painel desliza (`signupTransition`). */
+@keyframes step-in {
+  from {
+    transform: translateX(var(--step-in));
+    opacity: 0;
+  }
+}
+
+@keyframes step-out {
+  to {
+    transform: translateX(var(--step-out));
+    opacity: 0;
+  }
+}
+
+:root:active-view-transition-type(signup-next) {
+  --step-in: 48px;
+  --step-out: -32px;
+}
+
+:root:active-view-transition-type(signup-back) {
+  --step-in: -48px;
+  --step-out: 32px;
+}
+
+:root:active-view-transition-type(signup-next, signup-back) {
+  &::view-transition-old(root) {
+    display: none;
+  }
+  &::view-transition-new(root) {
+    animation: none;
+  }
+  &::view-transition-old(signup-step) {
+    animation: step-out 0.12s ease-in both;
+    mix-blend-mode: normal;
+  }
+  &::view-transition-new(signup-step) {
+    animation: step-in 0.24s cubic-bezier(0.2, 0.8, 0.2, 1) 0.12s both;
+    mix-blend-mode: normal;
   }
 }
 

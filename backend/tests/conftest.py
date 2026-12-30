@@ -44,10 +44,13 @@ def test_settings() -> Settings:
         session_ttl_days=60,
         session_cookie_secure=False,
         login_rate_limit="5/minute",
+        signup_rate_limit="20/minute",
         # O `just` exporta o `.env`: chaves locais não podem mudar o resultado dos testes.
         vapid_private_key=None,
         vapid_public_key=None,
         sentry_dsn=None,
+        google_client_id=None,
+        google_client_secret=None,
     )
 
 

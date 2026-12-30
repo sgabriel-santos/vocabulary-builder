@@ -10,7 +10,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { savedInNotice } from "@/features/languages/languages";
+import { type Language, savedInNotice } from "@/features/languages/languages";
 import { languagesQueryOptions } from "@/features/languages/useLanguages";
 import { useIsDesktop } from "@/lib/useIsDesktop";
 import { cn } from "@/lib/utils";
@@ -27,6 +27,15 @@ const IMPORT_FAILED_MESSAGE = "Não foi possível importar. Nenhum termo foi sal
 const PREVIEW_FAILED_MESSAGE = "Não foi possível gerar a prévia.";
 const MAX_LINES = 1000;
 const PREVIEW_DELAY_MS = 500;
+
+const EXAMPLES: Record<Language, string[]> = {
+  en: [
+    "count on | You can always count on her.",
+    "give up",
+    "break the ice | His joke broke the ice.",
+  ],
+  ko: ["약속 | 오늘 친구랑 약속이 있어요.", "맛있다", "보고 싶다 | 가족이 보고 싶어요."],
+};
 
 const CHIP = "self-start rounded-full px-2 py-0.5 text-xs font-bold whitespace-nowrap";
 const CHIP_NEW = "bg-success-soft text-success-text";
@@ -195,6 +204,7 @@ export function BulkImport() {
               aria-describedby={linesError ? "bulk-text-error bulk-text-help" : "bulk-text-help"}
               aria-invalid={linesError ? true : undefined}
               value={text}
+              placeholder={languages && ["Exemplos:", ...EXAMPLES[languages.active]].join("\n")}
               autoCapitalize="none"
               autoCorrect="off"
               spellCheck={false}

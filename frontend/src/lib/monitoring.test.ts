@@ -260,3 +260,24 @@ it("os cabeçalhos de rastreio vão para a API sem perder os da requisição", a
   expect(headers.get("sentry-trace")).not.toBeNull();
   expect(headers.get("content-type")).toBe("application/json");
 });
+
+it("de uma pilha saem só os arquivos do app, nunca o endereço da tela", async () => {
+  const token = "marker-invite-token";
+  window.history.replaceState(null, "", `/invite/${token}`);
+  try {
+    // Sem erro nem arquivo, o SDK põe o endereço da tela no lugar do nome do arquivo.
+    window.dispatchEvent(new ErrorEvent("error", { message: "falha" }));
+    const error = new SyntaxError("x");
+    error.stack = `SyntaxError: x\n    at run (${url("/assets/index-a1.js?q=marker-search")}:1:2)`;
+    const Sentry = await import("@sentry/react");
+    Sentry.captureException(error);
+    await flush();
+
+    expect(occurrences('"exception"')).toBe(2);
+    expect(sent()).toContain(`"filename":"${url("/assets/index-a1.js")}"`);
+    expect(sent()).not.toContain(token);
+    expect(sent()).not.toContain("marker-search");
+  } finally {
+    window.history.replaceState(null, "", "/terms?q=marker-search");
+  }
+});

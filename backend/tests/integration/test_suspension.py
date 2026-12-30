@@ -10,7 +10,7 @@ from app.adapters.db.models import PushDevice, ReminderSlot, User, UserSession
 from app.application.accounts.suspend import reactivate_account, suspend_account
 from app.application.auth.resolve_session import resolve_session
 from app.application.reminders.dispatch import ReminderDispatcher
-from app.domain.auth import hash_session_token
+from app.domain.auth import hash_token
 from app.domain.enrichment import BUSINESS_TZ
 from app.domain.reminders import NoticeKind
 from tests.factories import (
@@ -60,7 +60,7 @@ async def test_session_created_after_the_suspension_is_not_valid(db_session: Asy
     clock = FakeClock(NOW)
     await suspend_account(db_session, clock, user.email)
     session = await make_user_session(db_session, user, created_at=NOW)
-    session.token_hash = hash_session_token("late-login")
+    session.token_hash = hash_token("late-login")
     await db_session.flush()
 
     ttl = timedelta(days=60)

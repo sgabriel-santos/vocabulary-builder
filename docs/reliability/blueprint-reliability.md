@@ -312,9 +312,12 @@ Depois do deploy, no Android: abrir em modo avião e religar a rede; abrir com r
 | Abrir em modo avião | Ok, igual ao mockup |
 | Modo avião já no início | O app continua de pé, mas mostra o mesmo erro duas vezes: T-012 |
 | Modo avião na revisão | Cartão e opção marcada mantidos; o erro em texto vermelho destoa das outras telas: T-012 |
-| Reabrir sozinho ao religar a rede; abrir com rede lenta | Falta conferir |
+| Reabrir sozinho ao religar a rede | Ok |
+| Abrir com rede lenta | Não testado |
 
 Abrir sem internet gerou um `TypeError` no Sentry: o erro da requisição chegava à tela de erro e era enviado como erro de tela. Corrigido na T-012.
+
+**Depois do PR 3 (#61, `21889e1`, em produção em 2026-12-29):** o usuário testou os avisos na múltipla escolha, sem relatar problema. A lacuna com o teclado aberto não apareceu na sessão de teste; no QA da T-012, o teclado foi só simulado. Sobre a nota não salva e o aviso do início não houve relato; foram conferidos nesse QA, com a API simulada. **Encerrada por decisão do usuário:** o que falta será conferido no uso normal do app.
 
 #### T-011 — Análise dos dados (cerca de uma semana depois do PR 1)
 

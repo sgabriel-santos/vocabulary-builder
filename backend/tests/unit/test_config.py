@@ -22,6 +22,12 @@ from app.domain.audio import AudioConfig
 from app.domain.languages import Language
 
 _PROVIDER_ENV = (
+    "APP_ENV",
+    "APP_DOMAIN",
+    "SIGNUP_RATE_LIMIT",
+    "GOOGLE_CLIENT_ID",
+    "GOOGLE_CLIENT_SECRET",
+    "GOOGLE_TIMEOUT_SECONDS",
     "GEMINI_API_KEY",
     "LLM_MODEL",
     "LLM_INPUT_USD_PER_MTOK",
@@ -74,6 +80,8 @@ def test_gemini_key_is_read_from_secrets_dir(tmp_path: Path) -> None:
     "name",
     [
         "GEMINI_API_KEY",
+        "GOOGLE_CLIENT_ID",
+        "GOOGLE_CLIENT_SECRET",
         "LLM_THINKING_LEVEL",
         "GCP_TTS_CREDENTIALS_FILE",
         "PRACTICE_LLM_THINKING_LEVEL",
@@ -218,3 +226,46 @@ def test_invalid_exercise_tiers_fail_at_boot(
 
     with pytest.raises(ValueError, match="EXERCISE_TIER"):
         Settings(_secrets_dir=None)
+
+
+@pytest.mark.parametrize("name", ["LOGIN_RATE_LIMIT", "SIGNUP_RATE_LIMIT"])
+def test_invalid_rate_limits_fail_at_boot(monkeypatch: pytest.MonkeyPatch, name: str) -> None:
+    monkeypatch.setenv(name, "20 por minuto")
+
+    with pytest.raises(ValueError, match=name):
+        Settings(_secrets_dir=None)
+
+
+def test_signup_and_google_defaults() -> None:
+    settings = Settings(_secrets_dir=None)
+
+    assert settings.signup_rate_limit_parsed == (20, 60)
+    assert settings.google_timeout_seconds == 10
+    assert settings.google_login_enabled is False
+
+
+@pytest.mark.parametrize(
+    ("client_id", "secret", "enabled"),
+    [("id", "secret", True), ("id", "", False), ("", "secret", False)],
+)
+def test_google_login_needs_both_credentials(
+    monkeypatch: pytest.MonkeyPatch, client_id: str, secret: str, enabled: bool
+) -> None:
+    monkeypatch.setenv("GOOGLE_CLIENT_ID", client_id)
+    monkeypatch.setenv("GOOGLE_CLIENT_SECRET", secret)
+
+    assert Settings(_secrets_dir=None).google_login_enabled is enabled
+
+
+def test_public_base_url() -> None:
+    production = Settings(
+        _secrets_dir=None,
+        app_env="production",
+        app_domain="app.example.com",
+        session_cookie_secure=True,
+        log_format="json",
+    )
+
+    assert Settings(_secrets_dir=None).public_base_url == "http://localhost:5173"
+    assert production.public_base_url == "https://app.example.com"
+    assert production.allowed_origins == ["https://app.example.com"]

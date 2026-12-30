@@ -348,7 +348,7 @@ No celular, sobem do rodapé (cantos de 28 px em cima, largura total); no deskto
 
 **"O que o nível muda":** bloco "Explicação dos termos" ("**A1 e A2:** em português." / "**B1 em diante:** no idioma que você estuda."), bloco "Frases de exemplo" e, no fim, "Você pode adicionar qualquer termo, seja qual for o seu nível."
 
-| | Inglês | Coreano (texto novo, a conferir) |
+| | Inglês | Coreano (texto novo) |
 |---|---|---|
 | No A2 | I **look forward to** the party. — Mal posso esperar pela festa. | 파티가 **기대돼요**. — Mal posso esperar pela festa. |
 | No C1 | I **look forward to** hearing your thoughts on the proposal. — Aguardo sua opinião sobre a proposta. | 제안서에 대해 어떤 의견을 주실지 **기대돼요**. — Aguardo sua opinião sobre a proposta. |
@@ -593,7 +593,7 @@ visível = options.google && (!instalado || WORKS_INSTALLED[plataforma])
 
 | Resposta | O que acontece |
 |---|---|
-| 204 | Limpa o cache do Query, carrega `me` e vai para `/welcome` com `replace` |
+| 204 | Limpa o cache do Query, carrega o passo 3 e vai para `/welcome` com `replace` |
 | `invite_invalid` | Tela de convite inválido |
 | `email_taken` | Passo 1 com o erro no e-mail |
 | `google_flow_expired` | Passo 1 com o aviso de falha do Google |
@@ -601,7 +601,7 @@ visível = options.google && (!instalado || WORKS_INSTALLED[plataforma])
 
 No passo 1, o aviso de falha do Google diz "Tente de novo ou use e-mail e senha.", porque ali ainda não há senha.
 
-`/welcome` lê o idioma ativo de `GET /languages` para os exemplos. "Continuar" grava e vai ao início; sem nada escolhido, age como "Pular". Falha ao gravar mantém a tela com o aviso. Fechar o app aqui não perde nada: a conta já existe.
+`/welcome` lê o idioma ativo de `GET /languages` para os exemplos. "Continuar" grava e vai à tela final (`/welcome?done=true`); sem nada escolhido, age como "Pular". Falha ao gravar mantém a tela com o aviso. Fechar o app aqui não perde nada: a conta já existe.
 
 ## 7. Tarefas de Implementação
 
@@ -855,17 +855,23 @@ Anote o resultado, a versão do Android e a do Chrome aqui, numa nota "Resultado
 
 ### 7.4 Fase B — Cadastro (PR 2)
 
+> **Depois deste blueprint, a [F-27](../reliability/blueprint-reliability.md) entrou na `main`.** Vale para as sessões 5 a 9:
+> - As rotas públicas novas (`/invite/$token` e `/link-google`) usam `OpeningScreen` como `pendingComponent`, como o `/login`: sem isso, a tela fica em branco até o arquivo da rota chegar.
+> - Nada novo entra nas listas do que vai ao Sentry. O token do convite, a senha, o e-mail e o `code` e o `state` do Google nunca vão (§3.4 da F-27).
+
 #### T-012 — Migração `0018`, modelos e configuração
 - **O que:** §2.2, §4.4; `public_base_url` em `Settings`; secret `google_client_secret` no serviço `api` e no bloco `secrets` do `compose.prod.yaml`; `.env.example`; factories de convite e de fluxo.
 - **Complexidade:** Média.
 - **Aceite:** base de RF-001, RF-019 a RF-021.
 - **Testes:** integração — conta sem senha e sem Google recusada; `google_sub` repetido recusado; `used_accounts` acima do máximo recusado; contas atuais intactas na ida e volta; downgrade com conta só Google para com mensagem. unit — variáveis vazias, limite de tentativas inválido. `docker compose config` válido.
+- **Ajuste na implementação:** com `password_hash` nulo possível, o login com senha de uma conta só Google já responde como e-mail inexistente (401 genérico, com o hash descartável).
 
 #### T-013 — Convites
 - **O que:** `domain/invites.py`, `application/accounts/invites.py`, comandos do PR 2, coluna do convite em `list-accounts`.
 - **Dependências:** T-012. **Complexidade:** Média.
 - **Aceite:** RF-001, RN-001, RN-003, RN-004.
 - **Testes:** unit — situação em cada caso e no instante exato do vencimento. Integração — só o hash no banco; o link impresso é aceito por `check_invite`; padrões e valores mudados; cancelar não afeta contas criadas.
+- **Ajuste na implementação:** tetos técnicos em `domain/invites.py` (36.500 dias e o máximo de um `INTEGER` em contas), para um valor absurdo dar mensagem em vez de erro do banco. `cancel-invite` só grava `cancelled_at` em convite válido; esgotado ou vencido mantém a situação e o comando avisa. A coluna do convite em `list-accounts` mostra a anotação ou, sem ela, o id.
 
 #### T-014 — Criar a conta com o convite
 - **O que:** §6.4: `signup.py`, `open_session.py`, `create_user` sobre a mesma base; regras de e-mail e senha em `domain/auth.py`.
@@ -877,24 +883,28 @@ Anote o resultado, a versão do Android e a do Chrome aqui, numa nota "Resultado
   - e-mail repetido devolve o uso; cancelar durante o cadastro;
   - coreano B1 nasce com esse curso ativo e só ele, limite de 0,20, fuso válido gravado e inválido nulo;
   - `create-user` continua igual.
+- **Ajuste na implementação:** `signup.py` já traz `check_signup_email` (passo 1) e `signup_with_password`, para as rotas da T-017 ficarem finas; o convite é conferido antes do hash da senha, que é caro numa rota pública. O e-mail passa a recusar espaço no meio e caractere de controle. `create-user` agora também grava a linha de `user_settings`, com os mesmos valores que já valiam sem ela.
 
 #### T-015 — Provedor Google
 - **O que:** port, adapter e fake (§6.6); `get_google_identity` no container (`None` sem credenciais).
 - **Dependências:** T-001 (feita), T-012. **Complexidade:** Média.
 - **Aceite:** RN-022.
 - **Testes:** unit, com `httpx.MockTransport` — parâmetros da URL e PKCE; cada conferência do ID token falhando sozinha (emissor, audiência, vencido, nonce, e-mail não verificado, `sub` longo); 400, 500, tempo esgotado e resposta sem `id_token`; logs sem código, token, segredo ou e-mail.
+- **Ajuste na implementação:** o adapter também recusa e-mail ausente ou malformado no ID token (`invalid_email`) e o devolve normalizado. Ele não escreve log: levanta `IdentityError` só com o código, sem encadear a exceção original, e quem registra é a T-016.
 
 #### T-016 — Fluxo do Google e login
 - **O que:** `domain/google_login.py`, `application/auth/google.py` (§5.4, §6.6), login de conta sem senha (§6.5).
 - **Dependências:** T-014, T-015. **Complexidade:** Alta.
 - **Aceite:** RF-019 a RF-021, RN-022, RN-023; critérios 9 e 10.
 - **Testes:** integração, com o fake — cada linha da tabela "Entrar com o Google" do FRD; `state` errado, repetido e vencido; identidade vencida depois de 30 min; conflito com outro Google não altera a conta; mudar o e-mail no Google continua entrando; ligar com senha errada, certa e em conta suspensa; duas ligações simultâneas; linhas vencidas apagadas no `start`; conta só Google no login por senha dá 401.
+- **Ajuste na implementação:** com o `state` errado ou repetido, a linha do fluxo e o cookie ficam, ao contrário do diagrama da §5.4: apagá-los derrubaria a aba mais nova, que é a que vale, ou uma identidade já confirmada. Vencido, erro do Google e troca recusada apagam a linha. O passo de `google/pending` é calculado na leitura, pela conta do e-mail: se ela surgir durante o cadastro, a resposta passa de `signup` para `link`. `return_to` também recusa caractere de controle, porque o navegador descarta tabulação e quebra de linha. O login e a ligação usam a mesma conferência de senha, `check_account_password`. Falhas ficam no log `google_login_failed`, só com o motivo; no conflito com outro Google sai também `google_identity_conflict`, só com o id da conta (§1.5).
 
 #### T-017 — Rotas do PR 2
 - **O que:** §4.1 (PR 2), cookies, limites de tentativas, redirecionamentos, `just gen-client`, handlers do MSW.
 - **Dependências:** T-013, T-014, T-016. **Complexidade:** Média.
 - **Aceite:** RF-002, RF-003, RF-019 a RF-021, RN-004, RN-020; critério 2.
 - **Testes:** api — os quatro convites inválidos dão a mesma resposta; `check` e `email-check` não gastam; 429 em cada grupo e contador do login compartilhado com `google/link`; cada redirecionamento da §6.6; `return_to` malicioso ignorado; cookie com convite malformado não vai para o `Location`; atributos dos cookies; cookie do fluxo apagado no fim; POST sem `Origin` dá 403; `PUT /settings/interests` sem sessão dá 401 e só altera a própria conta; sem credenciais, `options` falso e `start` 503.
+- **Ajuste na implementação:** o log de acesso do uvicorn grava o endereço inteiro, com o código do Google; um filtro em `core/logging.py` tira os parâmetros do retorno. Os cookies ficam em `api/cookies.py`. Com o convite do cookie malformado, os destinos `/invite/<token>` viram `/login?google=failed`. Idioma e nível fora da lista respondem o 422 padrão, sem código. A senha acima de 1.024 caracteres também.
 
 #### T-018 — Moldura e login
 - **O que:** `AuthFrame`, `PasswordField`, `GoogleButton`, `google-availability` com o resultado da T-001, login novo (§4.5, §6.7). Trocar o teste atual que proíbe "Google" no login; o de "Esqueci minha senha" fica.
@@ -914,15 +924,40 @@ Anote o resultado, a versão do Android e a do Chrome aqui, numa nota "Resultado
 - **Aceite:** RF-004; critérios 3 e 4.
 - **Testes:** Vitest — "Pular" não chama a API; continuar grava e vai ao início; falha mantém a tela; exemplos no idioma ativo, com `lang` certo; painel fecha com "Entendi", Esc e toque fora, e devolve o foco; sem sessão, vai ao login.
 
+> **Ajuste na implementação (sessão 8, T-018 a T-020):**
+> - A moldura, o título com o passo, a senha, o botão e a divisória ficam em `features/auth/`; o passo 3 e os painéis, em `features/signup/`. O T-021 reaproveita `AuthFrame` (`variant="steps"`), `AuthTitle`, `PasswordField`, `GoogleButton` com `useGoogleStart({ inviteToken })` e `LearnMore topic="level"`.
+> - O `beforeLoad` com sessão virou `requireUser`, usado por `_authenticated` e `/welcome`; o voltar do Android virou o hook `useCloseOnBack`, também usado pelo painel dos lembretes.
+> - No toque fora, o Base UI não devolve o foco onde não há `focus({ preventScroll })` (caso do Chrome no Android): o `LearnMore` devolve ao fechar.
+> - Casos que a §4.5 não descreve: `/link-google` com identidade de cadastro vai ao login com o aviso de falha; falha de rede ao abrir mostra `ErrorState`; 429 no botão do Google e na ligação mostra o aviso de muitas tentativas.
+> - Achados baixos: `/welcome` abre com os interesses que a conta já tem, porque gravar substitui tudo, e "Pular" fica desativado durante a gravação.
+> - Conferência com os quadros (2026-12-29, 360 e 1280 px): espaçamentos, cores e o destaque dos exemplos ajustados.
+
 #### T-021 — Convite e passos 1 e 2
 - **O que:** `/invite/$token` e `features/signup/` (§5.3, §6.8).
 - **Dependências:** T-018, T-020. **Complexidade:** Alta.
 - **Aceite:** RF-002, RF-003, RF-020, RN-002, RN-004, RN-005; critérios 1 a 3 e 10.
 - **Testes:** Vitest — cada linha das tabelas da §6.8; os dois erros do passo 1 juntos; senha ausente do `sessionStorage`, da URL e da chamada do passo 1; voltar do passo 2 mantém o e-mail; recarregar em `?step=2` com e sem o Google; convite válido e inválido com sessão aberta; rede fora do ar; duplo toque em "Criar conta" envia uma vez; fuso enviado; painel do nível muda com o idioma.
 
+> **Ajuste na implementação (sessão 9, T-021):**
+> - A abertura confere o convite e a sessão numa consulta própria, sem observar `me`, para a sessão criada no cadastro não mostrar "Você já tem uma conta".
+> - Depois de criar a conta, saem do cache só as consultas sem observador, e não o cache todo, para a tela atual não buscar de novo antes de sair.
+> - 429 mostra o aviso de muitas tentativas. Falha da consulta do e-mail mostra "Não foi possível continuar".
+> - Correção da revisão: `lib/monitoring.ts` só deixa sair `filename`/`abs_path` de arquivos do build (`/assets/`). Num erro sem pilha nem arquivo, o SDK usa o endereço da tela, que em `/invite/<token>` levaria o token ao Sentry.
+> - Achados baixos: mudar o e-mail ou a senha exige conferir de novo antes do passo 2, e `invalid_email` ou `password_too_short` no `POST /signup` voltam ao passo 1 com o erro no campo.
+
+> **Ajustes depois do teste local (2026-12-30), aprovados no protótipo `ContasMovimento`:**
+> - O painel do nível diz que o vocabulário das frases fica mais avançado com o nível.
+> - Os passos deslizam com View Transitions, só no painel do formulário. A regra é `signupTransition`, no `defaultViewTransition` do roteador; navegador sem suporte a tipos de transição e "reduzir movimento" trocam sem animar.
+> - Depois de criar a conta, `/welcome` é carregada antes da troca e o `pendingMs` dela sobe, para a tela de abertura não piscar entre os passos 2 e 3.
+> - Tela final em `/welcome?done=true` (`SignupDone`), com o confete do fim da sessão, agora em `lib/confetti.ts`.
+
 #### T-022 — Documentação do PR 2
 - **O que:** `deploy/README.md`: seção 12 "Contas e convites" (convidar, cancelar, suspender, console do Google, trocar o secret, desligar o botão), `google_client_secret` no layout e na seção 1.3, "Primeiro usuário" e nota de rollback (§9); README, how-it-works, overview, plano de entregas e quadro de telas.
 - **Dependências:** T-017 a T-021. **Complexidade:** Baixa. **Aceite:** a T-023 pode ser seguida só pelo runbook. **Testes:** nenhum.
+
+> **Ajuste na implementação (sessão 9, T-022):**
+> - No runbook, "Contas e convites" é a seção 13: a 12 já é o monitoramento (F-27).
+> - O risco "Rollback do PR 2" da §9 estava incompleto: o `migrate` da imagem anterior falha com `Can't locate revision` (conferido com o Alembic). O runbook (§4) manda reimplantar com `--no-deps`, sem o `migrate`.
 
 #### T-023 — PR 2 em produção (operacional, do usuário)
 **Antes do merge.** Sem o arquivo do secret, o `docker compose up` do deploy falha.
@@ -1025,14 +1060,14 @@ Entregas B e C: RF-006, RF-013 a RF-018, RN-006, RN-013 a RN-015, RN-017 a RN-01
 
 - **Secret antes do merge do PR 2.** Sem o arquivo, o deploy falha (T-023).
 - **App desatualizado logo após o PR 1.** Quem não aceitou "Nova versão disponível" verá valores vazios no cartão de uso, e salvar as configurações falhará até atualizar. O servidor ignora o limite enviado pelo app antigo.
-- **Rollback do PR 1:** a imagem anterior roda no schema novo; as colunas novas são ignoradas e o limite global deixa de valer.
-- **Rollback do PR 2:** a imagem anterior também roda, mas uma conta só com Google não consegue entrar (erro no login por senha). Não rodar o downgrade havendo contas assim.
+- **Rollback do PR 1:** a imagem anterior roda no schema novo; as colunas novas são ignoradas e o limite global deixa de valer. Também exige reimplantar sem o `migrate` (runbook §4).
+- **Rollback do PR 2:** a imagem anterior também roda (sem o `migrate`; ver a nota da T-022), mas uma conta só com Google não consegue entrar (erro no login por senha). Não rodar o downgrade havendo contas assim.
 - **Cliente do Google sem uso por 6 meses é apagado** pelo Google, com aviso por e-mail 30 dias antes. Afeta sobretudo o de desenvolvimento.
 - **Tela do Google mostra o domínio, não "Nexo"**, até a verificação da marca (entrega C). O botão aprovado usa a borda do app, e não a cinza da [diretriz](https://developers.google.com/identity/branding-guidelines): rever nessa verificação.
 - **Código do Google no log de acesso da `api`:** a URL de retorno é registrada pelo uvicorn. O código vale uma vez, já foi trocado e não serve sem o segredo e o `code_verifier`.
 - **Limite de tentativas em memória:** zera a cada deploy e vale por processo, como o do login. Serve para uma `api` só.
 - **Convite na conversa errada:** quem tiver o link entra. Mitigação: 1 conta e 7 dias por padrão, e `cancel-invite`.
-- **Coreano do painel do nível:** é o único texto novo sem quadro aprovado. A usuária do coreano deve conferir antes da sessão 8.
+- **Coreano do painel do nível:** é o único texto novo sem quadro aprovado. As duas frases foram revisadas pelo Claude em 2026-12-29, a pedido do usuário (a usuária do coreano é iniciante), e ficam como estão: gramática e ortografia corretas, no estilo polido `-아/어요`. Não houve revisão de um falante nativo.
 - **Custo da soma mensal:** com o índice novo, são alguns milhares de linhas por mês. Se crescer muito, guardar o total do mês.
 
 ## 10. Fora do Escopo Técnico

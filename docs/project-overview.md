@@ -421,7 +421,8 @@ Abre o app para o beta fechado. Promove a ideia [I-13](ideas.md#i-13--cadastro-c
 - Limite de custo de IA por usuário e um limite global, definidos pelo operador.
 - Exclusão da própria conta e dos dados; política de privacidade e termos de uso.
 - Escolha guiada dos interesses, no cadastro e nas configurações, e ajuste da tela Ofensiva (alinhamento dos cartões e fuso no rodapé).
-- **Implementado (PR 1 da entrega A):** limite diário por conta (padrão US$ 0,20) e limite global mensal (padrão US$ 20,00), alterados só pela CLI ([ADR 0024](adr/0024-ai-spending-limits.md)); as configurações mostram o uso do dia em porcentagem, sem valores; suspensão de conta; temas de interesse prontos além do texto livre; ajuste da Ofensiva. Convite e cadastro (PR 2) ainda não implementados.
+- **Implementado (PR 1 da entrega A):** limite diário por conta (padrão US$ 0,20) e limite global mensal (padrão US$ 20,00), alterados só pela CLI ([ADR 0024](adr/0024-ai-spending-limits.md)); as configurações mostram o uso do dia em porcentagem, sem valores; suspensão de conta; temas de interesse prontos além do texto livre; ajuste da Ofensiva. Convite e cadastro estão no item seguinte.
+- **Implementado (PR 2 da entrega A):** convites pela CLI (link mostrado só na criação; 7 dias e 1 conta por padrão); cadastro em três passos (conta, idioma e nível, interesses); login e cadastro com o Google, com a senha pedida uma vez para ligar uma conta existente ([ADR 0023](adr/0023-invite-signup-google-identity.md)). Falta o deploy. E-mail e exclusão (entrega B) e textos legais (entrega C) não implementados.
 
 ### F-23 — Reportar problema no conteúdo
 
