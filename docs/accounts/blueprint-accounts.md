@@ -986,7 +986,11 @@ chmod 444 /opt/vocab/deploy/secrets/google_client_secret    # motivo na seção 
 10. Suspender as contas de teste (a exclusão chega na entrega B).
 11. `AGENTS.md`: linha do ADR 0023, `adapters/identity/` e `/auth` por convite.
 
-**Nenhum convite real ainda:** o primeiro sai depois das entregas A e B e da F-23.
+> **Resultado (2026-12-30):** PR #62 mesclado e em produção (`00fb56c`), na segunda tentativa: a primeira parou na conexão SSH, antes de mudar a VPS. Backup feito antes. O usuário conferiu: cadastro com senha pelo convite, sair e entrar de novo; convite usado recusado; Google ligado à conta que já existia, com a senha pedida uma vez; e login com o Google no app instalado no Android, que termina dentro do app. Conta de teste suspensa.
+>
+> **Não conferido em produção:** conta nova criada pelo Google e Google sem conta e sem convite. Ficam para o primeiro convite real.
+
+**Nenhum convite real ainda:** o primeiro sai depois das entregas A e B, da F-23 e do convite a instalar o app ([I-20](../ideas.md#i-20--convidar-a-instalar-o-app)).
 
 ### 7.5 Grafo de dependências
 

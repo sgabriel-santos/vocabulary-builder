@@ -27,6 +27,7 @@ Caderno de ideias que surgiram durante o desenvolvimento e que **ainda não faze
 | [I-17](#i-17--lembretes-por-notificação-no-celular) | Lembretes por notificação no celular | Promovida: F-25 (ciclo 1) |
 | [I-18](#i-18--compartilhar-resultados-nas-redes-sociais) | Compartilhar resultados nas redes sociais | Em incubação (a discutir em 2026-12-26) |
 | [I-19](#i-19--página-de-apresentação-landing-page) | Página de apresentação (landing page) | Em incubação |
+| [I-20](#i-20--convidar-a-instalar-o-app) | Convidar a instalar o app | A fazer antes do primeiro convite |
 
 ---
 
@@ -520,3 +521,29 @@ Uma página pública que apresenta o app: a proposta, como se aprende com ele e 
 - **Quem já tem conta:** se vai direto para o app quando a sessão está ativa.
 - **Relação com outras ideias:** é o destino natural dos links da [I-18](#i-18--compartilhar-resultados-nas-redes-sociais), e o mascote da [I-09](#i-09--mascote) também a cita.
 - **Marca:** Nexo ainda é nome provisório; resolver antes de divulgar. Mockup aprovado antes de implementar.
+
+## I-20 — Convidar a instalar o app
+
+**Registrada em:** 2026-12-30 · **Status:** a fazer antes do primeiro convite
+
+### Ideia
+
+Depois do cadastro, no celular, informar que o Nexo pode ser instalado e ajudar a pessoa a instalar pelo navegador certo.
+
+### Motivação
+
+- O link do convite abre no navegador, e quem é novo não tem como saber que existe um app para instalar.
+- No celular do usuário, o link abriu no **Samsung Internet**, que deixou o Nexo com cores escuras. Segundo ele, um app instalado por esse navegador fica com a mesma aparência, o que já aconteceu antes.
+
+### O que já se sabe (2026-12-30)
+
+- O Android decide onde o link abre: no navegador padrão ou no app instalado. O Nexo não controla isso.
+- O Nexo só tem tema claro e não declara `color-scheme`. O navegador pode então escurecer as cores por conta própria.
+- A Samsung documenta que uma opção do navegador respeita o `color-scheme` da página, mas desenvolvedores relatam versões que o ignoram. Declarar que o app é claro é barato e vale testar, sem contar só com isso ([Samsung](https://developer.samsung.com/internet/blog/en/2020/12/15/dark-mode-in-samsung-internet), [relatos](https://forum.developer.samsung.com/t/websites-dark-mode-gets-overridden-by-samsung-internets-dark-mode/22937)).
+
+### Para discutir ao retomar
+
+- **Onde avisar:** na tela de boas-vindas, no início ou nos dois; com que frequência; e como não aparecer para quem já instalou.
+- **Navegador:** no Samsung Internet, orientar a abrir no Chrome antes de instalar. Decidir se o aviso vem já na abertura do convite, para a pessoa não se cadastrar num navegador e instalar por outro, onde teria de entrar de novo.
+- **Botão ou instruções:** verificar em quais navegadores o app consegue abrir o pedido de instalação; nos demais, mostrar o passo a passo.
+- **Teste:** Chrome e Samsung Internet no Android, com o modo escuro do celular ligado e desligado. Mockup aprovado antes de implementar.
