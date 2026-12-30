@@ -6,7 +6,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.db.models import User, UserLanguage
 from app.application.auth.create_user import create_user
-from app.application.auth.errors import InvalidUserInput, UserAlreadyExists
+from app.application.auth.errors import UserAlreadyExists
+from app.domain.auth import InvalidUserInput
 from tests.fakes.clock import FakeClock
 from tests.fakes.password_hasher import FakePasswordHasher
 

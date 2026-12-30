@@ -11,7 +11,3 @@ class AccountSuspended(Exception):
 
 class UserAlreadyExists(Exception):
     pass
-
-
-class InvalidUserInput(ValueError):
-    """E-mail ou senha fora das regras mínimas de cadastro."""

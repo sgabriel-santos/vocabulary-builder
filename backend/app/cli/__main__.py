@@ -30,7 +30,7 @@ from app.adapters.db.models import User
 from app.adapters.push.web_push import generate_vapid_keys, vapid_keys_match
 from app.adapters.security.argon2_hasher import Argon2PasswordHasher
 from app.application.auth.create_user import create_user
-from app.application.auth.errors import InvalidUserInput, UserAlreadyExists
+from app.application.auth.errors import UserAlreadyExists
 from app.application.enrichment.reenrich_legacy import enqueue_legacy, estimate_legacy
 from app.application.languages.profile import ensure_default_language
 from app.application.reminders.diagnostics import (
@@ -42,7 +42,7 @@ from app.cli.accounts import COMMANDS as ACCOUNT_COMMANDS
 from app.cli.accounts import add_account_commands, cmd_account
 from app.core.config import Settings, get_settings
 from app.core.container import get_push_sender
-from app.domain.auth import normalize_email
+from app.domain.auth import InvalidUserInput, normalize_email
 from app.domain.languages import LANGUAGES, Language
 from app.domain.push import PushOutcome, service_host
 

@@ -883,12 +883,14 @@ Anote o resultado, a versão do Android e a do Chrome aqui, numa nota "Resultado
   - e-mail repetido devolve o uso; cancelar durante o cadastro;
   - coreano B1 nasce com esse curso ativo e só ele, limite de 0,20, fuso válido gravado e inválido nulo;
   - `create-user` continua igual.
+- **Ajuste na implementação:** `signup.py` já traz `check_signup_email` (passo 1) e `signup_with_password`, para as rotas da T-017 ficarem finas; o convite é conferido antes do hash da senha, que é caro numa rota pública. O e-mail passa a recusar espaço no meio e caractere de controle. `create-user` agora também grava a linha de `user_settings`, com os mesmos valores que já valiam sem ela.
 
 #### T-015 — Provedor Google
 - **O que:** port, adapter e fake (§6.6); `get_google_identity` no container (`None` sem credenciais).
 - **Dependências:** T-001 (feita), T-012. **Complexidade:** Média.
 - **Aceite:** RN-022.
 - **Testes:** unit, com `httpx.MockTransport` — parâmetros da URL e PKCE; cada conferência do ID token falhando sozinha (emissor, audiência, vencido, nonce, e-mail não verificado, `sub` longo); 400, 500, tempo esgotado e resposta sem `id_token`; logs sem código, token, segredo ou e-mail.
+- **Ajuste na implementação:** o adapter também recusa e-mail ausente ou malformado no ID token (`invalid_email`) e o devolve normalizado. Ele não escreve log: levanta `IdentityError` só com o código, sem encadear a exceção original, e quem registra é a T-016.
 
 #### T-016 — Fluxo do Google e login
 - **O que:** `domain/google_login.py`, `application/auth/google.py` (§5.4, §6.6), login de conta sem senha (§6.5).

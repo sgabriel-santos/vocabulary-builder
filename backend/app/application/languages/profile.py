@@ -113,16 +113,15 @@ async def _activate(
     )
 
 
-async def ensure_default_language(db: AsyncSession, clock: Clock, user_id: uuid.UUID) -> None:
-    """Perfil mínimo de quem foi criado pela CLI (RN-005): inglês ativo, se não há nenhum idioma."""
-    if await db.scalar(select(UserLanguage.language).where(UserLanguage.user_id == user_id)):
-        return
-    now = clock.now()
+def start_first_language(
+    db: AsyncSession, now: datetime, user_id: uuid.UUID, language: Language, cefr_level: CefrLevel
+) -> None:
+    """Idioma ativo de uma conta que ainda não tem nenhum. Não faz commit."""
     db.add(
         UserLanguage(
             user_id=user_id,
-            language=DEFAULT_LANGUAGE.value,
-            cefr_level=DEFAULT_LANGUAGE_CEFR.value,
+            language=language.value,
+            cefr_level=cefr_level.value,
             new_cards_per_day=DEFAULT_LANGUAGE_NEW_CARDS_PER_DAY,
             reviews_per_day=DEFAULT_LANGUAGE_REVIEWS_PER_DAY,
             active=True,
@@ -130,4 +129,11 @@ async def ensure_default_language(db: AsyncSession, clock: Clock, user_id: uuid.
             updated_at=now,
         )
     )
+
+
+async def ensure_default_language(db: AsyncSession, clock: Clock, user_id: uuid.UUID) -> None:
+    """Perfil mínimo de quem foi criado pela CLI (RN-005): inglês ativo, se não há nenhum idioma."""
+    if await db.scalar(select(UserLanguage.language).where(UserLanguage.user_id == user_id)):
+        return
+    start_first_language(db, clock.now(), user_id, DEFAULT_LANGUAGE, DEFAULT_LANGUAGE_CEFR)
     await db.commit()
