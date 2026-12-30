@@ -25,6 +25,8 @@ export function occurrence(n: number, overrides: Partial<Occurrence> = {}): Occu
     sense_index: null,
     context_audio: null,
     context_translation: null,
+    source_text_pt: null,
+    source_distinction_pt: null,
     ...overrides,
   };
 }

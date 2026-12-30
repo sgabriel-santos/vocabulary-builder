@@ -45,4 +45,6 @@ def occurrence_view(occurrence: Occurrence, translation: str | None) -> Occurren
         captured_at=occurrence.captured_at,
         sense_index=occurrence.sense_index,
         context_translation=visible_translation(occurrence.context_sentence, translation),
+        source_text_pt=occurrence.source_text_pt,
+        source_distinction_pt=occurrence.source_distinction_pt,
     )

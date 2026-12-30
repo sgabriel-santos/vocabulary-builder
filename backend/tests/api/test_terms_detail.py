@@ -77,7 +77,29 @@ async def test_detail_lists_occurrences_newest_first(
         "sense_index": None,
         "context_audio": None,
         "context_translation": None,
+        "source_text_pt": None,
+        "source_distinction_pt": None,
     }
+
+
+async def test_detail_shows_the_portuguese_capture(
+    auth_client: AsyncClient, db_session: AsyncSession, user: User
+) -> None:
+    term = await make_term(
+        db_session,
+        user,
+        "sleeve",
+        occurrences=1,
+        source_text_pt="manga",
+        source_distinction_pt="A parte da roupa",
+    )
+
+    (occurrence,) = (await auth_client.get(_url(term.id))).json()["occurrences"]
+
+    assert (occurrence["source_text_pt"], occurrence["source_distinction_pt"]) == (
+        "manga",
+        "A parte da roupa",
+    )
 
 
 async def test_detail_of_term_without_occurrences(

@@ -74,6 +74,8 @@ async def make_term(
     created_at: datetime = DEFAULT_CREATED_AT,
     occurrences: list[datetime] | int = 0,
     context_sentence: str | None = None,
+    source_text_pt: str | None = None,
+    source_distinction_pt: str | None = None,
 ) -> Term:
     """Cria um termo; `occurrences` é a quantidade ou a lista de `captured_at`."""
     term = Term(
@@ -95,6 +97,8 @@ async def make_term(
             original_text=text.strip(),
             context_sentence=context_sentence,
             captured_at=at,
+            source_text_pt=source_text_pt,
+            source_distinction_pt=source_distinction_pt,
         )
         for at in captured
     )

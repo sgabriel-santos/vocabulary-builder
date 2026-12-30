@@ -207,6 +207,12 @@ class OccurrenceResponse(BaseModel):
             "Tradução da frase de contexto; nula enquanto não houver ou se for igual à frase"
         )
     )
+    source_text_pt: str | None = Field(
+        description="Texto em português digitado na captura; nulo nas demais capturas"
+    )
+    source_distinction_pt: str | None = Field(
+        description="Distinção da opção escolhida na captura em português"
+    )
 
 
 class TermDetailResponse(BaseModel):

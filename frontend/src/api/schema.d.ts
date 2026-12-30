@@ -1645,6 +1645,16 @@ export interface components {
              * @description Tradução da frase de contexto; nula enquanto não houver ou se for igual à frase
              */
             context_translation: string | null;
+            /**
+             * Source Text Pt
+             * @description Texto em português digitado na captura; nulo nas demais capturas
+             */
+            source_text_pt: string | null;
+            /**
+             * Source Distinction Pt
+             * @description Distinção da opção escolhida na captura em português
+             */
+            source_distinction_pt: string | null;
         };
         /**
          * OccurrenceUpdateRequest

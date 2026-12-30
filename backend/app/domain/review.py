@@ -534,6 +534,8 @@ class OccurrenceSource:
     sense_index: int | None
     original_text: str
     translation: str | None = None
+    # Capturada escrevendo em português: o usuário disse qual sentido quer (F-24, RN-005).
+    has_intent: bool = False
 
 
 @dataclass(frozen=True)
@@ -572,6 +574,8 @@ def select_front(
 ) -> FrontChoice | None:
     """Rodízio: frases de contexto; sem nenhuma, frases da IA; sem nenhuma, só o termo.
 
+    Entre as frases da IA, só as dos sentidos pretendidos, quando houver alguma.
+
     `ai_forms`: forma canônica, flexões e texto do termo. Frases próprias não entram.
     """
     with_sentence = sorted(
@@ -590,6 +594,8 @@ def select_front(
         for o in with_sentence
     ]
     if not sources:
+        intended = {o.sense_index for o in occurrences if o.has_intent} - {None}
+        candidates = [s for s in ai_sentences if s.sense_index in intended] or ai_sentences
         sources = [
             FrontChoice(
                 kind=FrontKind.AI_SENTENCE,
@@ -600,7 +606,7 @@ def select_front(
                 forms=(s.used_form,) if s.used_form else tuple(ai_forms),
                 exact=bool(s.used_form),
             )
-            for s in sorted(ai_sentences, key=lambda s: (s.position, s.id))
+            for s in sorted(candidates, key=lambda s: (s.position, s.id))
         ]
     if not sources:
         return None

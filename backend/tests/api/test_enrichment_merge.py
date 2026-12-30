@@ -100,6 +100,27 @@ async def test_merge_moves_everything_to_target_and_requeues_it(
     assert (await auth_client.get(f"{TERMS}/{absorbed_id}")).status_code == 404
 
 
+async def test_merge_keeps_the_intended_meaning_of_the_occurrences(
+    auth_client: AsyncClient, db_session: AsyncSession, user: User
+) -> None:
+    absorbed, target = await _pair(db_session, user)
+    await db_session.execute(
+        Occurrence.__table__.update()
+        .where(Occurrence.term_id == absorbed.id)
+        .values(source_text_pt="desistir", source_distinction_pt="De um plano")
+    )
+
+    response = await auth_client.post(f"{TERMS}/{absorbed.id}/merge", json=_merge(absorbed, target))
+
+    assert response.status_code == 200
+    moved = [
+        (o["source_text_pt"], o["source_distinction_pt"])
+        for o in response.json()["occurrences"]
+        if o["source_text_pt"]
+    ]
+    assert moved == [("desistir", "De um plano")] * 2
+
+
 async def test_merge_into_enriching_target_requests_one_more_run(
     auth_client: AsyncClient, db_session: AsyncSession, user: User
 ) -> None:

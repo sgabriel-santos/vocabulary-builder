@@ -242,7 +242,12 @@ async def _gap_prompt(
         card.front_cursor,
         [
             OccurrenceSource(
-                o.id, o.context_sentence, o.captured_at, o.sense_index, o.original_text
+                o.id,
+                o.context_sentence,
+                o.captured_at,
+                o.sense_index,
+                o.original_text,
+                has_intent=o.source_text_pt is not None,
             )
             for o in occurrences
         ],

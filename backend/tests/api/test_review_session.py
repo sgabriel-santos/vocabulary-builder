@@ -166,6 +166,38 @@ async def test_new_card_with_front_back_and_intervals(
     assert intervals["easy"] >= 86400
 
 
+async def test_new_card_uses_the_sentence_of_the_intended_sense(
+    auth_client: AsyncClient, db_session: AsyncSession, user: User, fake_clock: FakeClock
+) -> None:
+    term, _ = await _term(db_session, user, "give up", due_at=fake_clock.now())
+    db_session.add(
+        Occurrence(
+            term_id=term.id,
+            original_text="give up",
+            captured_at=fake_clock.now(),
+            sense_index=1,
+            source_text_pt="largar",
+        )
+    )
+    db_session.add_all(
+        ExampleSentence(
+            term_id=term.id,
+            text=text,
+            origin=SentenceOrigin.AI_GENERATED,
+            position=position,
+            sense_index=sense,
+        )
+        for position, (text, sense) in enumerate([("Never give up.", 0), ("I give up gum.", 1)])
+    )
+    await db_session.flush()
+
+    shown = (await _session(auth_client))["card"]
+
+    assert shown["front"]["text"] == "I give up gum."
+    assert shown["back"]["highlighted_sense"] == 1
+    assert shown["back"]["senses"][0]["translation_pt"] == "largar"
+
+
 async def test_ai_sentence_front_without_sense_has_hint(
     auth_client: AsyncClient, db_session: AsyncSession, user: User
 ) -> None:

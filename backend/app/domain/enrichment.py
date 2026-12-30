@@ -84,6 +84,8 @@ class ProviderOperation(StrEnum):
     GAP_SENTENCE_REPAIR = "gap_sentence_repair"
     TRANSLATE_CONTEXT = "translate_context"
     TRANSLATE_CONTEXT_REPAIR = "translate_context_repair"
+    SUGGEST_TERM = "suggest_term"
+    SUGGEST_TERM_REPAIR = "suggest_term_repair"
 
 
 class ProcessingOutcome(StrEnum):

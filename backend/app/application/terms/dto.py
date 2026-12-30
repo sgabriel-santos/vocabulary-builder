@@ -79,6 +79,8 @@ class OccurrenceView:
     # Só no detalhe do termo; `None` sem enriquecimento ou sem frase (RF-006).
     context_audio: AudioRef | None = None
     context_translation: str | None = None
+    source_text_pt: str | None = None
+    source_distinction_pt: str | None = None
 
 
 @dataclass(frozen=True)
