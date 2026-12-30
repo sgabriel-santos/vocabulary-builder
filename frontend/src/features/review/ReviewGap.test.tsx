@@ -157,7 +157,7 @@ describe("lacuna", () => {
     await user.click(screen.getByRole("button", { name: "Dica" }));
 
     expect(await screen.findByRole("alert", undefined, { timeout: 3000 })).toHaveTextContent(
-      "Não foi possível carregar a dica. Tente de novo.",
+      "O que você escreveu continua aqui.",
     );
     expect(calls()).toBe(2);
     expect(screen.getByLabelText("Lacuna 1")).toHaveValue("ga");
@@ -174,7 +174,7 @@ describe("lacuna", () => {
 
     await user.click(screen.getByRole("button", { name: "Dica" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível carregar a dica.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Seu cartão continua aqui.");
     expect(calls()).toBe(1);
   });
 

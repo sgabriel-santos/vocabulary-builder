@@ -1,6 +1,6 @@
 # Blueprint Técnico — Estabilidade e monitoramento
 
-> F-27. Sem FRD, por decisão do usuário em 2026-12-28: não há regra de negócio nova, e as telas estão nos mockups. As regras de comportamento ficam na §2. Decisão de arquitetura: [ADR 0025](../adr/0025-monitoring-sentry.md). Dois PRs: `feat/F-27-reliability` e `feat/F-27-connection-screens`.
+> F-27. Sem FRD, por decisão do usuário em 2026-12-28: não há regra de negócio nova, e as telas estão nos mockups. As regras de comportamento ficam na §2. Decisão de arquitetura: [ADR 0025](../adr/0025-monitoring-sentry.md). Três PRs: `feat/F-27-reliability` (#59), `feat/F-27-connection-screens` (#60) e `fix/F-27-connection-errors` (T-012).
 
 ## 1. Contexto
 
@@ -195,6 +195,7 @@ Mockups aprovados em 2026-12-28, canvas "Mockups do Nexo", faixa "Conexão lenta
 | 5 | T-008 | Telas de abertura | §2, §3.5; `index.html`, `main.tsx`, `router.ts`, `routes/{__root,_authenticated}.tsx`, `route-errors.test.tsx`, `BalloonArt.tsx`, `Logo.tsx` | autônoma |
 | 6 | T-009 | Estados de espera na revisão | §2, §3.5; `ReviewSession.tsx`, `useReviewSession.ts`, `GradeButtons.tsx`, `exercises/` | autônoma |
 | — | T-010, T-011 | PR 2, validação e análise dos dados | T-010, T-011 | operacional |
+| 7 | T-012 | Avisos de falha na revisão e no início (PR 3) | §2, T-009, T-012; `features/review/{ReviewSession,ActionBand,GradeButtons,FocusFrame}.tsx`, `useReviewSession.ts`, `exercises/`, `features/home/HomeScreen.tsx`, `BalloonArt.tsx` | manual |
 
 ```
 /blueprint-sessions docs/reliability/blueprint-reliability.md 1 2 3 4 --fix-medium
@@ -304,6 +305,17 @@ Mockups aprovados em 2026-12-28, canvas "Mockups do Nexo", faixa "Conexão lenta
 
 Depois do deploy, no Android: abrir em modo avião e religar a rede; abrir com rede lenta; revisar com a rede caindo no meio; comparar as telas com os mockups.
 
+**Resultados (2026-12-29, produção, Android do usuário):**
+
+| Cenário | Resultado |
+|---|---|
+| Abrir em modo avião | Ok, igual ao mockup |
+| Modo avião já no início | O app continua de pé, mas mostra o mesmo erro duas vezes: T-012 |
+| Modo avião na revisão | Cartão e opção marcada mantidos; o erro em texto vermelho destoa das outras telas: T-012 |
+| Reabrir sozinho ao religar a rede; abrir com rede lenta | Falta conferir |
+
+Abrir sem internet gerou um `TypeError` no Sentry: o erro da requisição chegava à tela de erro e era enviado como erro de tela. Corrigido na T-012.
+
 #### T-011 — Análise dos dados (cerca de uma semana depois do PR 1)
 
 Ler os grupos `timeout`, `network` e `http_5xx` e decidir:
@@ -315,6 +327,60 @@ Ler os grupos `timeout`, `network` e `http_5xx` e decidir:
 | API recebeu e demorou | Consulta ou bloqueio apontado no rastreio |
 | Falhas só nos minutos de deploy | Deploy sem interrupção (rever o ADR 0011) |
 | Nenhuma falha em uma semana | Encerrar a F-27 e manter os alertas |
+
+**Primeiro caso (2026-12-29, 22:21 UTC, evento `dd1b7fb24077492e9a52e350731a056b`):** `timeout` em `POST /cards/{id}/exercise/reveal`. A primeira tentativa esperou 10 s e não tem registro na API; a segunda levou 1,37 s, com 15 ms na API. Aponta para a primeira linha da tabela, mas é um caso só, e o `since_visible_ms` não foi visto.
+
+### 4.4 PR 3 — Avisos de falha
+
+#### T-012 — Avisos de falha na revisão e no início
+
+- **O que:** trocar as mensagens de erro em vermelho por um aviso no estilo das telas de abertura.
+- **Dependências:** T-008, T-009, mockups aprovados em 2026-12-29. **Complexidade:** Média.
+- **Correção incluída:** `ignoreRequestError`, em `lib/monitoring.ts` e `api/request-timeout.ts`, com teste. A falha de uma requisição não é mais enviada também como erro de tela.
+
+**Quadros** (canvas "Mockups do Nexo", faixa "Conexão lenta ou sem resposta"):
+
+| Situação | Quadro | Título | Texto |
+|---|---|---|---|
+| Múltipla escolha, sem internet | `ConexaoRevisaoSemInternet`, `DesktopConexaoRevisao` | Você está sem internet | Sua resposta continua marcada. Quando a conexão voltar, tente de novo. |
+| Múltipla escolha, sem resposta | `ConexaoRevisaoSemResposta` | O Nexo não respondeu | Sua resposta continua marcada. Espere alguns segundos e tente de novo. |
+| Lacuna, sem internet | `ConexaoRevisaoLacuna` | Você está sem internet | O que você escreveu continua aqui. Quando a conexão voltar, tente de novo. |
+| Nota não salva, sem internet | `ConexaoRevisaoNota`, `DesktopConexaoNota` | Sua nota não foi salva | Você está sem internet. Quando a conexão voltar, toque na nota de novo. |
+| Início, sem internet | `ConexaoInicio`, `DesktopConexaoInicio` | Você está sem internet | Parte das informações não carregou. Quando a conexão voltar, elas aparecem sozinhas. |
+
+Textos sem quadro próprio, derivados dos aprovados (conferir com o usuário):
+
+- **Sem resposta, nos demais casos:** título "O Nexo não respondeu" (na nota, "Sua nota não foi salva", com "O Nexo não respondeu." no início do texto) e "Espere alguns segundos e …" no lugar de "Quando a conexão voltar, …". No início: "Parte das informações não carregou. Espere alguns segundos e tente de novo."
+- **Escuta e troca para reconhecimento:** não há resposta marcada; o texto começa com "Seu cartão continua aqui."
+
+**Comportamento na revisão**
+
+- O aviso inteiro fica na faixa de baixo (`ActionBand`), com `role="alert"`, e não no conteúdo: ao dar a nota, o verso pode ser longo e o esconderia. É uma exceção à altura fixa da faixa (RF-011 da repaginação).
+- A faixa cresce sem cobrir o fim do conteúdo (a folga do `FocusFrame` acompanha) nem o campo da lacuna com o teclado aberto.
+- Sem internet ou sem resposta é decidido por `navigator.onLine` no momento da falha. Qualquer erro que não recarregue a sessão (`card_stale`, `exercise_stale`, `card_not_found`) usa o aviso.
+- Múltipla escolha e escuta: "Tentar de novo" repete a ação que falhou, inclusive a troca para reconhecimento. Na múltipla escolha, tocar em outra opção também vale como nova tentativa.
+- Lacuna: se o envio falhar, "Enviar" vira "Tentar de novo" e envia o que está escrito no momento. Se a dica ou a troca falhar, "Enviar" não muda; toca-se de novo na dica ou na troca.
+- Nota: não há "Tentar de novo"; toca-se na nota outra vez. A nota nunca é repetida sozinha (§3.1).
+- O aviso sai quando uma nova tentativa começa; o aviso de 4 s continua como está (T-009).
+- No desktop, "Tentar de novo" fica ao lado do texto, e os atalhos de teclado atuais continuam valendo.
+
+**Comportamento no início**
+
+- Um aviso só para as três consultas (progresso, contagem e sessão), no lugar do cartão da ofensiva quando o progresso falhar. "Tentar de novo" refaz só as que falharam.
+- O que já carregou continua na tela, inclusive a meta e "Revisar". Bloco que falhou não aparece.
+- Ao voltar a rede, as consultas com erro são refeitas sozinhas (`refetchOnReconnect`, já ligado).
+
+- **Aceite:** R3, R4; igual aos quadros em 360 px e no desktop, com captura lado a lado; não sobra texto vermelho de falha de conexão nessas telas.
+- **Testes:** cada linha da tabela de quadros; sem internet × sem resposta; "Tentar de novo" repete a mesma ação, também na escuta e na troca; a lacuna mantém e reenvia o texto; dica que falha não muda o "Enviar"; nota que falha é salva ao tocar de novo, sem repetição automática; o aviso sai na nova tentativa; início com uma, duas e três consultas com falha mostra um aviso só; a rede volta e os blocos aparecem.
+- **Fora da tarefa:** as demais telas, que continuam com o `ErrorState`.
+
+**Notas da implementação (sessão 7):**
+
+- Lacuna no desktop: o aviso fica em cima e os dois botões embaixo, como na nota; ao lado do texto não cabem.
+- "Seu cartão continua aqui." também vale na lacuna ainda vazia e quando a troca falha na múltipla escolha, em que a opção é desmarcada (T-009).
+- Escuta: se a troca falhar, "Tentar de novo" repete a troca e ocupa o lugar de "Mostrar resposta"; o atalho Espaço ainda mostra a resposta.
+- Início: se o progresso carregar, o aviso fica no lugar do bloco que faltou (meta ou vocabulário). Ao tentar de novo, volta o esqueleto. Uma falha ao atualizar dados que já estão na tela não gera aviso.
+- Os avisos passageiros (desfazer, suspender) sobem junto com a faixa, para não cobrir o aviso de falha.
 
 ## 5. Fora do escopo
 

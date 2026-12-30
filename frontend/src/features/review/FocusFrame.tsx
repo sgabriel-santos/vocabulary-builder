@@ -85,8 +85,8 @@ export function FocusFrame({
         )}
         {actions}
       </header>
-      {/* A folga embaixo deixa o fim do conteúdo acima da faixa de ações. */}
-      <main className="mx-auto flex w-full max-w-180 flex-1 flex-col pt-4 pr-[max(1rem,env(safe-area-inset-right))] pb-[calc(7rem+env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] lg:justify-center lg:px-5">
+      {/* A folga embaixo deixa o fim do conteúdo acima da faixa de ações, que cresce com um aviso. */}
+      <main className="mx-auto flex w-full max-w-180 flex-1 flex-col pt-4 pr-[max(1rem,env(safe-area-inset-right))] pb-[max(calc(7rem+env(safe-area-inset-bottom)),calc(var(--action-band-height,0px)+1.5rem))] pl-[max(1rem,env(safe-area-inset-left))] lg:justify-center lg:px-5">
         {children}
       </main>
     </div>

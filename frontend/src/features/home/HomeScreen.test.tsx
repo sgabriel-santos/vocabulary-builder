@@ -1,4 +1,5 @@
-import { act, screen, within } from "@testing-library/react";
+import { onlineManager } from "@tanstack/react-query";
+import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 
@@ -202,40 +203,100 @@ describe("HomeScreen", () => {
     expect(screen.getByRole("link", { name: /Importar lista/ })).toHaveAttribute("href", "/import");
   });
 
-  it("falha do progresso fica só no bloco da ofensiva", async () => {
-    serve(withGoal(4));
-    let calls = 0;
+  const fail = () => HttpResponse.json({}, { status: 500 });
+  const PATHS = {
+    progress: "/api/v1/progress",
+    counts: "/api/v1/terms/counts",
+    session: "/api/v1/review/session",
+  } as const;
+  type Block = keyof typeof PATHS;
+
+  /** As consultas de `blocks` falham até `recover`; conta as requisições de todas. */
+  function failing(...blocks: Block[]) {
+    let down = true;
+    const calls = { progress: 0, counts: 0, session: 0 };
+    const reply = (block: Block, body: unknown) => {
+      calls[block] += 1;
+      return down && blocks.includes(block) ? fail() : HttpResponse.json(body as object);
+    };
     server.use(
-      http.get("/api/v1/progress", ({ response }) => {
-        calls += 1;
-        return calls === 1
-          ? response.untyped(HttpResponse.json({}, { status: 500 }))
-          : response(200).json(emptyProgress());
-      }),
+      http.get(PATHS.progress, ({ response }) =>
+        response.untyped(reply("progress", emptyProgress())),
+      ),
+      http.get(PATHS.counts, ({ response }) => response.untyped(reply("counts", COUNTS))),
+      http.get(PATHS.session, ({ response }) => response.untyped(reply("session", withGoal(4)))),
     );
+    return {
+      calls,
+      recover: () => {
+        down = false;
+      },
+    };
+  }
+
+  it.each<{ blocks: Block[] }>([
+    { blocks: ["progress"] },
+    { blocks: ["counts"] },
+    { blocks: ["session"] },
+    { blocks: ["progress", "counts"] },
+    { blocks: ["progress", "session"] },
+    { blocks: ["counts", "session"] },
+    { blocks: ["progress", "counts", "session"] },
+  ])("um aviso só para $blocks, e só o que falhou é refeito", async ({ blocks }) => {
+    const { calls, recover } = failing(...blocks);
     await renderWithRouter(<HomeScreen />);
     const user = userEvent.setup();
+    const shown = {
+      progress: () => screen.queryByText("Comece sua ofensiva"),
+      counts: () => screen.queryByText("59 termos"),
+      session: () => screen.queryByRole("link", { name: "Revisar · 4 cartões" }),
+    };
 
-    const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("Não foi possível carregar seu progresso");
-    expect(await screen.findByRole("link", { name: "Revisar · 4 cartões" })).toBeInTheDocument();
-    await user.click(within(alert).getByRole("button", { name: "Tentar de novo" }));
-    expect(await screen.findByText("Comece sua ofensiva")).toBeInTheDocument();
+    await vi.waitFor(() => {
+      for (const block of Object.keys(PATHS) as Block[]) {
+        if (blocks.includes(block)) expect(shown[block]()).not.toBeInTheDocument();
+        else expect(shown[block]()).toBeInTheDocument();
+      }
+      expect(screen.getAllByRole("alert")).toHaveLength(1);
+    });
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "O Nexo não respondeuParte das informações não carregou. Espere alguns segundos e tente de novo.",
+    );
+
+    recover();
+    const before = { ...calls };
+    await user.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    await vi.waitFor(() => {
+      for (const block of Object.keys(PATHS) as Block[]) {
+        expect(shown[block]()).toBeInTheDocument();
+        expect(calls[block] - before[block]).toBe(blocks.includes(block) ? 1 : 0);
+      }
+    });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("falha das contagens mantém a meta e a ofensiva", async () => {
-    serve(withGoal(4));
-    server.use(
-      http.get("/api/v1/terms/counts", ({ response }) =>
-        response.untyped(HttpResponse.json({}, { status: 500 })),
-      ),
-    );
+  it("sem internet avisa, e os blocos aparecem sozinhos quando a rede volta", async () => {
+    const onLine = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    onTestFinished(() => {
+      onLine.mockRestore();
+      onlineManager.setOnline(true);
+    });
+    const { recover } = failing("progress", "counts");
     await renderWithRouter(<HomeScreen />);
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Não foi possível carregar seu progresso",
+      "Você está sem internetParte das informações não carregou. Quando a conexão voltar, elas aparecem sozinhas.",
     );
-    expect(screen.getByRole("link", { name: "Revisar · 4 cartões" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Revisar · 4 cartões" })).toBeInTheDocument();
+
+    recover();
+    act(() => {
+      onlineManager.setOnline(false);
+      onLine.mockReturnValue(true);
+      onlineManager.setOnline(true);
+    });
     expect(await screen.findByText("Comece sua ofensiva")).toBeInTheDocument();
+    expect(await screen.findByText("59 termos")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });

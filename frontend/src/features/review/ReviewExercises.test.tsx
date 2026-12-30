@@ -289,9 +289,7 @@ describe("múltipla escolha", () => {
     const { user } = await render();
 
     await user.click(screen.getByRole("button", { name: "desistir" }));
-    expect(
-      await screen.findByText("Não foi possível conferir a resposta. Tente de novo."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("O Nexo não respondeu")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "desistir" })).toBeEnabled();
 
     fail = false;
@@ -330,9 +328,7 @@ describe("múltipla escolha", () => {
 
     await user.click(screen.getByRole("button", { name: "desistir" }));
 
-    expect(
-      await screen.findByText("Não foi possível conferir a resposta. Tente de novo."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("O Nexo não respondeu")).toBeInTheDocument();
     expect(reveals).toHaveLength(1);
   });
 });

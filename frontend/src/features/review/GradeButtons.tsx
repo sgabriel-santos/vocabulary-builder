@@ -1,4 +1,5 @@
 import type { components } from "@/api/schema";
+import { ConnectionNotice } from "@/components/feedback/ConnectionNotice";
 import { Button } from "@/components/ui/button";
 import { useDelayed } from "@/lib/useDelayed";
 import { useIsDesktop } from "@/lib/useIsDesktop";
@@ -7,7 +8,14 @@ import { cn } from "@/lib/utils";
 import { ActionBand } from "./ActionBand";
 import { formatInterval } from "./format-interval";
 import { Kbd } from "./Kbd";
-import { RATINGS, type Rating, SAVING_MESSAGE, SUGGESTED_LABEL } from "./labels";
+import {
+  GRADE_FAILED_TITLE,
+  gradeFailedText,
+  RATINGS,
+  type Rating,
+  SAVING_MESSAGE,
+  SUGGESTED_LABEL,
+} from "./labels";
 import { SPINNER_AFTER_MS, WaitSpinner } from "./WaitSpinner";
 
 interface GradeButtonsProps {
@@ -17,6 +25,8 @@ interface GradeButtonsProps {
   suggested?: Rating | null;
   /** Nota enviada, ainda sem retorno do servidor. */
   saving?: Rating | null;
+  /** A última nota não foi salva: tocar de novo é a nova tentativa. */
+  failure?: { offline: boolean } | null;
   onGrade: (rating: Rating) => void;
 }
 
@@ -26,12 +36,23 @@ export function GradeButtons({
   disabled,
   suggested,
   saving,
+  failure,
   onGrade,
 }: GradeButtonsProps) {
   const isDesktop = useIsDesktop();
   const delayed = useDelayed(saving != null, SPINNER_AFTER_MS);
   return (
-    <ActionBand>
+    <ActionBand
+      notice={
+        failure && (
+          <ConnectionNotice
+            offline={failure.offline}
+            title={GRADE_FAILED_TITLE}
+            text={gradeFailedText(failure.offline)}
+          />
+        )
+      }
+    >
       {RATINGS.map(({ value, label }, index) => {
         const interval = formatInterval(intervals[value]);
         const isSuggested = value === suggested;

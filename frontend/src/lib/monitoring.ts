@@ -64,6 +64,7 @@ type Span = Parameters<NonNullable<Sentry.BrowserOptions["beforeSendSpan"]>>[0];
 
 let visibleSince = Date.now();
 const lastReported = new Map<string, number>();
+const requestErrors = new WeakSet<Error>();
 
 function onVisibilityChange(): void {
   if (document.visibilityState === "visible") visibleSince = Date.now();
@@ -124,7 +125,8 @@ export function initMonitoring(
       urlQueryParams: false,
       genAI: { inputs: false, outputs: false },
     },
-    beforeSend: (event) => cleanEvent(event, routeName),
+    beforeSend: (event, { originalException: error }) =>
+      error instanceof Error && requestErrors.has(error) ? null : cleanEvent(event, routeName),
     beforeSendSpan: (span) => cleanSpan(span, routeName),
     beforeSendLog: () => null,
     beforeSendMetric: () => null,
@@ -146,6 +148,14 @@ function logError(error: unknown): void {
 /** Identifica a conta só pelo id interno. */
 export function setMonitoringUser(id: string | null): void {
   Sentry.setUser(id === null ? null : { id });
+}
+
+/**
+ * A falha de uma requisição já sai como `request_failed`, e sem internet não sai. Se o mesmo erro
+ * chegar a uma tela, não é enviado de novo.
+ */
+export function ignoreRequestError(error: unknown): void {
+  if (error instanceof Error) requestErrors.add(error);
 }
 
 export function reportRequestFailure({ kind, method, url, waitedMs }: RequestFailure): void {

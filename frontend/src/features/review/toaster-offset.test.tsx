@@ -35,7 +35,9 @@ describe("posição dos avisos", () => {
   it("na revisão ficam acima da faixa de notas também no desktop", async () => {
     mockDesktop();
 
-    expect(await toasterOffset("/review")).toContain("--offset-bottom: calc(108px");
+    expect(await toasterOffset("/review")).toContain(
+      "--offset-bottom: calc(max(108px, var(--action-band-height, 0px) + 1rem)",
+    );
   });
 
   it("nas outras telas do desktop ficam perto da borda", async () => {
