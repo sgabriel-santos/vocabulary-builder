@@ -41,7 +41,7 @@ function RemindLater() {
   return (
     <Button
       variant="ghost"
-      className="text-primary hover:text-primary font-heading w-full gap-2 text-[0.9375rem]"
+      className="text-primary hover:text-primary font-heading w-full gap-2 text-[0.9375rem] sm:justify-start sm:px-0 sm:hover:bg-transparent sm:hover:underline"
       onClick={() => {
         void device.activate(publicKey).then((result) => {
           if (result === "active") setActivated(true);
