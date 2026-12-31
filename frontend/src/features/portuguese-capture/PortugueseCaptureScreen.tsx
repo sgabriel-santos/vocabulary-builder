@@ -28,6 +28,8 @@ import { SingleSuggestion, SuggestionOptions } from "./SuggestionResult";
 const MAX_TEXT_LENGTH = 100;
 const HAS_LETTER_OR_NUMBER = /[\p{L}\p{N}]/u;
 
+const NOTICE_CLASS = "p-3.5 lg:[&>div]:text-base";
+
 type View =
   "writing" | "searching" | "result" | "unrecognized" | "full_sentence" | "failure" | "limit";
 
@@ -172,7 +174,7 @@ export function PortugueseCaptureScreen() {
         <ErrorState what="seus idiomas" onRetry={() => void languagesQuery.refetch()} inline />
       ) : (
         <form
-          className="flex flex-col gap-4"
+          className="flex flex-col gap-4 lg:gap-4.5"
           onKeyDown={preventImeEnter}
           onSubmit={handleSubmit}
           noValidate
@@ -205,7 +207,7 @@ export function PortugueseCaptureScreen() {
           {isDesktop && !suggestion && button}
 
           {showBalloons ? (
-            <div className="mt-14 flex flex-col gap-5 lg:mt-10">
+            <div className="mt-14 flex flex-col gap-8.5 lg:mt-9.5">
               <Balloons text={text} searching={view === "searching"} />
               <p
                 role="status"
@@ -213,7 +215,7 @@ export function PortugueseCaptureScreen() {
               >
                 {view === "searching"
                   ? `Procurando como se diz em ${languageLabel}…`
-                  : text.trim()
+                  : text.trim() && languageLabel
                     ? `Descubra como se diz em ${languageLabel}`
                     : "Escreva uma palavra ou expressão curta"}
               </p>
@@ -245,6 +247,7 @@ export function PortugueseCaptureScreen() {
               {view === "unrecognized" && (
                 <Notice
                   tone="neutral"
+                  className={NOTICE_CLASS}
                   title="Não achei uma expressão para isso."
                   description="Confira se está escrito certo ou tente com outras palavras."
                 />
@@ -252,6 +255,7 @@ export function PortugueseCaptureScreen() {
               {view === "full_sentence" && (
                 <Notice
                   tone="neutral"
+                  className={NOTICE_CLASS}
                   title="Isso parece uma frase inteira."
                   description="Escreva só a palavra ou expressão que você quer aprender."
                 />
@@ -259,6 +263,7 @@ export function PortugueseCaptureScreen() {
               {view === "failure" && (
                 <Notice
                   tone="danger"
+                  className={NOTICE_CLASS}
                   role="status"
                   title="Não deu para procurar agora."
                   description="Seu texto continua aqui. Tente de novo."
@@ -267,6 +272,7 @@ export function PortugueseCaptureScreen() {
               {view === "limit" && block && (
                 <Notice
                   tone="warning"
+                  className={NOTICE_CLASS}
                   title={`${LIMIT_TITLES[block]}.`}
                   description={suggestionLimitDescription(block, languageLabel)}
                 />

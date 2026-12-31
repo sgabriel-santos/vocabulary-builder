@@ -601,6 +601,11 @@ Enriquecimento com sentido pretendido: *bank* (margem do rio), *sleeve* (manga, 
 - Usar respostas simuladas, sem chamadas pagas.
 - Ajustar o `AGENTS.md`, rodar `just lint && just typecheck && just test` e abrir o PR, com aprovação do usuário para cada commit.
 
+**Notas da implementação (2026-12-30):**
+- Comparação feita com a API simulada, em 360 e 1280 px, em todos os estados listados. Ajustados aos quadros: cauda dos balões, "?" e pontos na cor do texto (e não brancos), espaçamentos, cor dos títulos e da explicação das opções, "Você já tem este termo" e o texto dos avisos no desktop.
+- Diferenças mantidas, por serem componentes comuns do app: cabeçalho, selo do nível de fala, cor do aviso de falha e o toast com "Ver termo".
+- Enquanto o idioma ativo não carrega, a legenda continua "Escreva uma palavra ou expressão curta".
+
 **T-015 — Deploy e validação em produção, no Android (PWA)**
 - O merge dispara o deploy e a migração. Se o SSH do deploy der timeout, repetir a execução.
 - Checagens do usuário (geram chamadas pagas de uso normal):

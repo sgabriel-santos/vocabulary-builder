@@ -138,10 +138,63 @@ describe("Escreva em português: busca", () => {
     expect(balloon).toHaveClass("motion-safe:animate-balloon-float");
     expect(balloon.children).toHaveLength(3);
     expect(balloon.firstChild).toHaveClass("motion-safe:animate-typing-dot");
+  });
 
-    // Sair da tela descarta a resposta sem erro.
+  it("sair da tela durante a busca descarta a resposta sem erro", async () => {
+    setup();
+    const releases: (() => void)[] = [];
+    server.use(
+      http.post("/api/v1/terms/suggestions", async ({ response }) => {
+        await new Promise<void>((resolve) => {
+          releases.push(resolve);
+        });
+        return response(200).json({
+          language: "en",
+          outcome: "suggestions",
+          suggestions: [suggestion()],
+        });
+      }),
+    );
+    const { user, field, history, queryClient } = await open();
+    await user.type(field, "manga{Enter}");
+    await screen.findByRole("button", { name: "Procurando…" });
+    const search = queryClient.getMutationCache().getAll()[0];
+
     await user.click(screen.getByRole("link", { name: "Voltar" }));
     expect(await screen.findByLabelText("Termo")).toHaveValue("");
+    expect(search?.state.status).toBe("pending");
+    releases.forEach((release) => {
+      release();
+    });
+
+    await waitFor(() => {
+      expect(search?.state.status).toBe("success");
+    });
+    expect(history.location.pathname).toBe("/capture");
+    expect(screen.getByLabelText("Termo")).toHaveValue("");
+    expect(screen.queryByText("sleeve")).not.toBeInTheDocument();
+    expect(document.querySelector("[data-sonner-toast]")).toBeNull();
+  });
+
+  it("enquanto o idioma não é conhecido, a legenda não aparece cortada", async () => {
+    setup();
+    server.use(
+      http.get("/api/v1/languages", async ({ response }) => {
+        await delay("infinite");
+        return response.untyped(Response.error());
+      }),
+    );
+    renderApp("/capture/portuguese");
+    const user = userEvent.setup();
+    const field = await screen.findByLabelText("O que você quer dizer?", undefined, {
+      timeout: 10_000,
+    });
+
+    await user.type(field, "manga");
+
+    expect(screen.getByText("Escreva uma palavra ou expressão curta")).toBeInTheDocument();
+    expect(screen.queryByText(/Descubra como se diz/)).not.toBeInTheDocument();
+    expect(searchButton()).toBeDisabled();
   });
 
   it("não envia o Enter que confirma a composição (IME) nem texto só de espaços", async () => {
@@ -244,9 +297,17 @@ describe("Escreva em português: busca", () => {
   });
 
   it.each([
-    ["unrecognized" as const, "Não achei uma expressão para isso."],
-    ["full_sentence" as const, "Isso parece uma frase inteira."],
-  ])("sem sugestão (%s)", async (outcome, title) => {
+    [
+      "unrecognized" as const,
+      "Não achei uma expressão para isso.",
+      "Confira se está escrito certo ou tente com outras palavras.",
+    ],
+    [
+      "full_sentence" as const,
+      "Isso parece uma frase inteira.",
+      "Escreva só a palavra ou expressão que você quer aprender.",
+    ],
+  ])("sem sugestão (%s)", async (outcome, title, description) => {
     setup();
     answer({ outcome, suggestions: [] });
     const { user, field } = await open();
@@ -254,6 +315,7 @@ describe("Escreva em português: busca", () => {
     await user.type(field, "xptz{Enter}");
 
     expect(await screen.findByText(title)).toBeInTheDocument();
+    expect(screen.getByText(description)).toBeInTheDocument();
     expect(searchButton()).toBeEnabled();
   });
 

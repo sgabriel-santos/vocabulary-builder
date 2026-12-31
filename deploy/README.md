@@ -901,10 +901,12 @@ SUGGESTION_LLM_THINKING_LEVEL=minimal # vazio: não envia
 SUGGESTION_RETRY_DELAY_SECONDS=1
 ```
 
-Buscas, chamadas, falhas, custo e tempo por dia, sem dado de estudo (o tempo é a soma das chamadas de cada busca, sem a espera entre elas; a data é a de UTC):
+Buscas, chamadas, correções, erros do provedor, custo e tempo por dia, sem dado de estudo (o tempo é a soma das chamadas de cada busca, sem a espera entre elas; a data é a de UTC).
+
+`failed_calls` conta só os erros do provedor. Uma resposta inválida da IA conta como chamada com sucesso: a primeira gera uma correção (`repairs`), e a busca que falha por isso aparece só nos logs, como `term_suggestion_failed` com `invalid_response`.
 
 ```bash
-dc exec db psql -U vocab vocab -c "select day, count(*) as searches, sum(calls) as calls, sum(failed) as failed_calls, sum(cost) as cost_usd, round(avg(ms)) as avg_ms, max(ms) as max_ms from (select date(min(created_at)) as day, count(*) as calls, count(*) filter (where not success) as failed, sum(estimated_cost_usd) as cost, sum(latency_ms) as ms from provider_call_logs where operation like 'suggest_term%' group by processing_id) s group by day order by day desc limit 7"
+dc exec db psql -U vocab vocab -c "select day, count(*) as searches, sum(calls) as calls, sum(repairs) as repairs, sum(failed) as failed_calls, sum(cost) as cost_usd, round(avg(ms)) as avg_ms, max(ms) as max_ms from (select date(min(created_at)) as day, count(*) as calls, count(*) filter (where operation = 'suggest_term_repair') as repairs, count(*) filter (where not success) as failed, sum(estimated_cost_usd) as cost, sum(latency_ms) as ms from provider_call_logs where operation like 'suggest_term%' group by processing_id) s group by day order by day desc limit 7"
 # Desfechos e falhas nos logs (sem o texto digitado)
 dc logs --tail=200 api | grep -E "term_suggested|term_suggestion_failed"
 ```

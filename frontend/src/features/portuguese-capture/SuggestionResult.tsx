@@ -1,4 +1,4 @@
-import { CircleCheckIcon } from "lucide-react";
+import { CheckIcon } from "lucide-react";
 
 import type { components } from "@/api/schema";
 import { Badge } from "@/components/ui/badge";
@@ -9,8 +9,8 @@ export type Suggestion = components["schemas"]["SuggestionResponse"];
 
 function ExistingTerm() {
   return (
-    <span className="mt-2 flex items-center gap-1.5 border-t pt-2 text-sm font-bold">
-      <CircleCheckIcon aria-hidden="true" className="text-success-text size-4.5 shrink-0" />
+    <span className="mt-1.5 flex items-center gap-2 border-t pt-3 text-[0.9375rem] font-semibold lg:text-[1.0625rem]">
+      <CheckIcon aria-hidden="true" className="text-success-text size-5 shrink-0" />
       Você já tem este termo
     </span>
   );
@@ -27,7 +27,9 @@ export function SingleSuggestion({
 }) {
   return (
     <div className="flex flex-col gap-2">
-      <h2 className="text-sm font-bold">Em {languageLabel}</h2>
+      <h2 className="text-muted-foreground text-sm font-bold lg:text-[0.9375rem]">
+        Em {languageLabel}
+      </h2>
       <div className="bg-card flex flex-col gap-2 rounded-xl border p-4.5 lg:p-6">
         <p className="flex flex-wrap items-baseline gap-x-2.5">
           <span lang={language} className="text-[1.75rem] leading-tight font-bold lg:text-3xl">
@@ -66,7 +68,10 @@ export function SuggestionOptions({
 }) {
   return (
     <div className="flex flex-col gap-2.5">
-      <h2 id="suggestion-question" className="text-sm font-bold">
+      <h2
+        id="suggestion-question"
+        className="text-muted-foreground text-sm font-bold lg:text-[0.9375rem]"
+      >
         Qual você quer dizer?
       </h2>
       <div
@@ -110,7 +115,9 @@ export function SuggestionOptions({
                 )}
               </span>
               {suggestion.explanation_pt && (
-                <span className="text-[0.9375rem] lg:text-base">{suggestion.explanation_pt}</span>
+                <span className="text-muted-foreground text-[0.90625rem] lg:text-base">
+                  {suggestion.explanation_pt}
+                </span>
               )}
               {suggestion.existing_term && <ExistingTerm />}
             </span>
