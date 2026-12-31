@@ -109,7 +109,7 @@ async def _reload[T: (TermDistractors, GapSentence)](db: AsyncSession, row: T) -
 
 
 async def _logs(db: AsyncSession) -> list[ProviderCallLog]:
-    rows = await db.scalars(select(ProviderCallLog).order_by(ProviderCallLog.created_at))
+    rows = await db.scalars(select(ProviderCallLog).order_by(ProviderCallLog.id))
     return list(rows)
 
 
