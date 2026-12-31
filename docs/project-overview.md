@@ -1194,7 +1194,7 @@ Limiares configuráveis e a calibrar com uso real.
 Têm prioridade sobre as Fases 2 a 5, que ficam como catálogo. Escopo e ordem no [`delivery-plan.md`](delivery-plan.md#depois-do-mvp).
 
 - **Ciclo 1 — Beta fechado:** correções e ajustes de experiência, domínio Nexo, F-25, F-26, F-27, F-22, F-23 e F-24.
-- **Ciclo 2 — Prática com conteúdo e produção:** histórias (F-15), diário em texto (F-18), YouTube (I-01), frases do dia a dia (I-22), fala gravada (I-10) e conversação com IA (I-15).
+- **Ciclo 2 — Prática com conteúdo e produção:** YouTube (I-01), frases do dia a dia (I-22), histórias (F-15), diário em texto (F-18), fala gravada (I-10) e conversação com IA (I-15).
 
 ### Fase 2 — Pronúncia
 - F-09 avaliação de pronúncia (palavra e frase) com cartão de **pronúncia** no FSRS.

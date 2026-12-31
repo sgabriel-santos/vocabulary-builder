@@ -640,7 +640,7 @@ Um lugar para guardar as frases que o usuário diz no dia a dia, no idioma que e
 
 ## I-23 — Diário com apoio do português
 
-**Registrada em:** 2026-12-30 · **Status:** em incubação; insumo para o FRD do [diário (F-18)](project-overview.md#f-18--diário), item 2 do ciclo 2
+**Registrada em:** 2026-12-30 · **Status:** em incubação; insumo para o FRD do [diário (F-18)](project-overview.md#f-18--diário), item 4 do ciclo 2
 
 ### Ideia
 
