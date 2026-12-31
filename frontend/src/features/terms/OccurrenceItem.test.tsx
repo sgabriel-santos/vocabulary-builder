@@ -226,4 +226,43 @@ describe("OccurrenceItem (no detalhe)", () => {
 
     expect(screen.queryByRole("button", { name: /^Ouvir/ })).toBeNull();
   });
+
+  it.each([
+    ["A parte da roupa", 'Você escreveu: "manga" (a parte da roupa)'],
+    [null, 'Você escreveu: "manga"'],
+  ])("mostra o que foi escrito em português (distinção %s)", async (distinction, line) => {
+    await renderWithRouter(
+      <OccurrenceItem
+        termId={TERM_ID}
+        occurrence={{ ...OCC, source_text_pt: "manga", source_distinction_pt: distinction }}
+      />,
+    );
+
+    expect(screen.getByText(occurrence(1).original_text).nextElementSibling).toHaveTextContent(
+      line,
+      {
+        normalizeWhitespace: true,
+      },
+    );
+  });
+
+  it("sem texto em português não mostra a linha", async () => {
+    await renderWithRouter(<OccurrenceItem termId={TERM_ID} occurrence={OCC} />);
+
+    expect(screen.queryByText(/Você escreveu/)).not.toBeInTheDocument();
+  });
+
+  it("o texto em português não aparece na edição", async () => {
+    await renderWithRouter(
+      <OccurrenceItem
+        termId={TERM_ID}
+        occurrence={{ ...OCC, source_text_pt: "manga", source_distinction_pt: "A fruta" }}
+      />,
+    );
+
+    await userEvent.setup().click(screen.getByRole("button", { name: "Editar ocorrência" }));
+
+    expect(screen.queryByText(/Você escreveu/)).not.toBeInTheDocument();
+    expect(screen.queryByDisplayValue(/manga|A fruta/)).not.toBeInTheDocument();
+  });
 });

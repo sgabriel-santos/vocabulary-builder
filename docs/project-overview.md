@@ -442,11 +442,12 @@ Permite avisar que uma frase, tradução ou opção não faz sentido.
 
 ### F-24 — Captura escrevendo em português
 
-O usuário escreve em português o que quer dizer, e o app sugere expressões no idioma ativo para ele escolher. Promove a ideia [I-11](ideas.md#i-11--captura-escrevendo-em-português), de 2026-12-22. [FRD](portuguese-capture/frd-portuguese-capture.md).
+O usuário escreve em português o que quer dizer, e o app sugere expressões no idioma ativo para ele escolher. Promove a ideia [I-11](ideas.md#i-11--captura-escrevendo-em-português), de 2026-12-22. [FRD](portuguese-capture/frd-portuguese-capture.md), [blueprint](portuguese-capture/blueprint-portuguese-capture.md).
 
 - Uma sugestão no caso comum; até 3 só quando o português é ambíguo ou o idioma faz uma distinção que muda o uso, cada uma dizendo quando usar.
 - A sugestão é salva com um toque, sem passar pelo formulário da captura.
 - O texto em português fica guardado na ocorrência e orienta o enriquecimento, que destaca o sentido pretendido.
+- **Implementado:** tela própria, aberta pela captura de um termo; busca síncrona na `api` e salvamento pela fila de sempre ([diagrama](how-it-works.md#escrever-em-português)). Faltam o deploy e a validação em produção.
 
 ### F-25 — Lembretes por notificação
 
@@ -786,6 +787,7 @@ erDiagram
 - `source_url`, `source_timestamp_seconds`, `source_title`
 - `captured_at`
 - `sense_index` (sentido do termo usado nesta ocorrência, índice em `payload.senses`; definido pela IA)
+- `source_text_pt`, `source_distinction_pt` (F-24, opcionais): o que a pessoa escreveu em português e a distinção da sugestão escolhida; a aba Origem mostra os dois, e eles não são editáveis
 
 **OccurrenceTranslation** — tradução para pt-BR da frase de contexto (0 ou 1 por Occurrence); a linha é o item da fila do worker ([ADR 0014](adr/0014-postgres-queue-and-worker-service.md)). Editar a frase apaga a linha.
 - `occurrence_id`
@@ -974,7 +976,7 @@ Implementada na E3 (RN-013 e RN-014 do [FRD](spaced-repetition/frd-spaced-repeti
 - **Contadores do dia** (zeram à meia-noite no fuso da conta, F-26): novos = cartões novos com a primeira nota no dia, e as notas seguintes desse cartão no mesmo dia contam **só** no limite de novos; revisões = cartões distintos já fora de novo com nota no dia. Desfazer desconta. Passos de minutos contam no limite de revisões, mas não ficam bloqueados por ele.
 - **Avalanche:** revisões vencidas acima do limite ficam para "Continuar revisando", que ignora o limite de revisões, mas não traz novos além do limite. Desde a repaginação, depois de um cartão extra os novos só aparecem em "Continuar revisando" até o dia seguinte.
 - **Meta do dia** (repaginação): cartões distintos da fila do dia, feitos e restantes, por idioma; os extras ficam fora ([ADR 0016](adr/0016-review-scheduling-and-session.md)).
-- **Frente em rodízio:** frases de contexto das ocorrências; sem elas, frases da IA; sem nenhuma, só o termo. **Frases próprias não entram no rodízio.** O verso destaca o sentido da frase (`occurrences.sense_index` ou `example_sentences.sense_index`) e mostra a tradução dela, seja de contexto (`occurrence_translations`) ou da IA; na múltipla escolha e na escuta, a tradução só chega ao revelar.
+- **Frente em rodízio:** frases de contexto das ocorrências; sem elas, frases da IA; sem nenhuma, só o termo. **Frases próprias não entram no rodízio.** Num termo capturado em português (F-24), as frases da IA se limitam aos sentidos pretendidos, quando há alguma. O verso destaca o sentido da frase (`occurrences.sense_index` ou `example_sentences.sense_index`) e mostra a tradução dela, seja de contexto (`occurrence_translations`) ou da IA; na múltipla escolha e na escuta, a tradução só chega ao revelar.
 
 ## 11. Integração com IA
 
@@ -1018,7 +1020,7 @@ Implementado na E2 ([FRD](term-enrichment/frd-term-enrichment.md)) e separado po
 }
 ```
 
-- **Sentidos em lista:** 1 a 5 sentidos comuns (`is_common`); um sentido incomum só entra se alguma ocorrência o usar. `occurrence_senses` liga cada ocorrência com frase de contexto a um sentido e vira `occurrences.sense_index`.
+- **Sentidos em lista:** 1 a 5 sentidos comuns (`is_common`); um sentido incomum só entra se alguma ocorrência o usar. `occurrence_senses` liga cada ocorrência com frase de contexto ou com sentido pretendido a um sentido e vira `occurrences.sense_index`. O sentido pretendido (F-24) entra no prompt numa seção extra, anexada só nesses casos; um que não se encaixe em nenhum sentido fica sem associação.
 - **Lema:** `canonical_form` substitui o texto do termo; se colidir com outro termo, o app propõe a fusão (`merge_target_id`).
 - **Frases de exemplo:** 3 a 5, gravadas em `example_sentences`, cada uma com a forma usada (`used_form`), que precisa aparecer literalmente na frase.
 - **Por idioma (F-21):** a base comum é a de cima sem `ipa_us` e `inflections`, que são do inglês. O coreano tem `romanization`, `speech_forms` (`informal`, `polite`, `formal` e os passados `informal_past`, `polite_past`, `formal_past`; passados só em verbos e adjetivos; nulo em substantivos; payloads anteriores ao prompt v4 têm `conjugations`, ignorado na leitura) e `speech_level` (`informal_banmal`, `polite`, `honorific`; nulo quando não se aplica) e não aceita `phrasal_verb`. `definition` é a definição no idioma estudado e `definition_pt` a de pt-BR (nula nos termos enriquecidos antes da F-21); a API calcula a definição exibida pelo nível do idioma. Um termo coreano sem Hangul só pode voltar não reconhecido.
@@ -1027,6 +1029,7 @@ Implementado na E2 ([FRD](term-enrichment/frd-term-enrichment.md)) e separado po
 
 ### 11.3 Outras chamadas de LLM
 
+- **Busca a partir do português (F-24, implementada):** prompt `suggest_term.v1` por idioma; recebe o texto em português, delimitado como dado. Retorna `{ outcome: suggestions|unrecognized|full_sentence, suggestions[≤3]{expression, explanation_pt, distinction_pt} }`, com `romanization` e `speech_level` no coreano, validado no domínio. Síncrona na API, no máximo 2 chamadas por busca ([ADR 0015](adr/0015-llm-provider-gemini.md)). Operações `suggest_term` e `suggest_term_repair` em `provider_call_logs`, com `term_id` nulo.
 - **Geração de frases para cloze sob demanda:** recebe termo + significado-alvo + nível; retorna frase com marcação da lacuna e respostas aceitas.
 - **Avaliação de frase escrita (F-08.4):** recebe termo, significado-alvo e frase do usuário; retorna `{ uses_term_correctly, grammar_issues[], naturalness_score, corrected_sentence, feedback_pt }`.
 - **Avaliação de frase com vários termos (F-20, implementada na E5):** prompt `evaluate_sentence.v1`; recebe o nível CEFR, os termos numerados com os sentidos do enriquecimento (referência, não restrição) e o texto do aprendiz entre delimitadores, tratado como dado. Retorna `{ terms[{term, verdict: good|awkward|wrong, sense_used, explanation_pt}], corrections[≤3]{original, corrected, explanation_pt}, suggested_text, naturalness: natural|awkward|forced, comment_pt }`, validado no domínio (`explanation_pt` obrigatório quando o veredito não é `good`; correções vazias se o texto estiver certo). Síncrona na API, no máximo 2 chamadas por envio ([ADR 0015](adr/0015-llm-provider-gemini.md)). Pode servir de base para a F-08.4 (um termo só).
@@ -1085,6 +1088,8 @@ Limiares configuráveis e a calibrar com uso real.
 **Termos**
 - `POST /terms` — cria termo (com ocorrência opcional).
 - `POST /terms/bulk` — importação em lote.
+- `POST /terms/suggestions` — **(F-24)** sugestões no idioma ativo para um texto em português; não grava termo. `409 daily_limit_reached` ou `ai_paused` quando o limite impede.
+- `POST /terms/from-portuguese` — **(F-24)** salva a sugestão escolhida no idioma da busca; termo que já existe volta com `created: false`, sem mudar.
 - `GET /terms` — lista com filtros (`mastery`, `term_type`, `tag`, `q`, `source`), paginação.
 - `GET /terms/{id}` — detalhe completo.
 - `PATCH /terms/{id}` — edita campos/enriquecimento.

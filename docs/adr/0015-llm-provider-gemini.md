@@ -57,3 +57,13 @@ O material da escada de exercícios usa o mesmo provedor e o mesmo modelo, chama
 ## Atualização (F-22, 2026-12-28)
 
 O limite diário sai da tela de configurações e passa a ser definido pelo operador, com padrão de US$ 0,20 para contas novas, e surge um limite mensal global ([ADR 0024](0024-ai-spending-limits.md)). O limite do AI Studio continua como última proteção.
+
+## Atualização (F-24, captura em português, 2026-12-30)
+
+A captura escrevendo em português usa o mesmo provedor e o mesmo modelo ([blueprint](../portuguese-capture/blueprint-portuguese-capture.md)):
+
+- **Busca na `api`** (ADR 0014), com as operações `suggest_term` e `suggest_term_repair` em `provider_call_logs`, `term_id` nulo, o custo nos mesmos limites e só o código do erro gravado, para o texto digitado não entrar pela mensagem do provedor.
+- **No máximo 2 chamadas de 12 s** (`SUGGESTION_LLM_TIMEOUT_SECONDS`), com 1 s de espera antes da nova tentativa e raciocínio `SUGGESTION_LLM_THINKING_LEVEL` (padrão `minimal`). No app, o limite dessa rota é de 40 s.
+- **Prompt versionado por idioma** (`suggest_term.v1.en` / `.ko`), com o texto delimitado como dado. Campos que não se aplicam são omitidos, porque o schema simplificado não aceita `null`.
+- **Seção condicional no enriquecimento:** só quando há ocorrência com texto em português, o prompt v5 ganha `enrich_term_v5.intent.md` e a versão gravada vira `enrich_term.v5.<idioma>.intent1`. Sem ele, o prompt continua idêntico, e nenhum termo existente precisa ser reprocessado.
+- **Qualidade e custo medidos** com o modelo real: busca com mediana de ~0,9 s e cerca de US$ 0,0006 por chamada em média (280 chamadas, US$ 0,159, incluindo enriquecimentos de teste).

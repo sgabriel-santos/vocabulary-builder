@@ -57,3 +57,7 @@ A meta do dia ([FRD da repaginação](../redesign/frd-redesign.md), RN-005) usa 
 ## Atualização (F-26, 2026-12-27)
 
 O dia dos limites, dos contadores e dos vencimentos deixa de ser o de Brasília e passa a ser o do fuso da conta ([ADR 0022](0022-account-time-zone.md)). Os contadores do dia e o desfazer usam `review_logs.study_day`, gravado em cada nota.
+
+## Atualização (F-24, captura em português, 2026-12-30)
+
+Um termo capturado em português guarda o sentido que a pessoa queria dizer ([blueprint](../portuguese-capture/blueprint-portuguese-capture.md)). Na escolha da frente (`select_front`), quando o rodízio cai nas frases da IA, entram só as dos sentidos pretendidos; sem nenhuma, todas. As frases de contexto da pessoa continuam com prioridade. Nada muda no agendamento nem no estado guardado.

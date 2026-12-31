@@ -888,3 +888,23 @@ No console, no cliente de produção, crie um secret novo, repita o primeiro blo
 ### 13.5 Desligar o botão do Google
 
 Esvazie `GOOGLE_CLIENT_ID` no `.env` e rode `dc up -d --force-recreate api`. Mantenha o arquivo do secret: sem ele, o `docker compose up` falha. Quem só tem o Google como acesso fica sem entrar enquanto o botão estiver desligado.
+
+## 14. Captura em português (F-24)
+
+A busca é feita pela `api` na própria requisição, com a chave do Gemini que ela já recebe ([ADR 0015](../docs/adr/0015-llm-provider-gemini.md)). Não há segredo nem cadastro novo.
+
+As variáveis têm padrão no código; acrescente ao `.env` só para mudar algum valor (e recrie a `api`):
+
+```dotenv
+SUGGESTION_LLM_TIMEOUT_SECONDS=12    # por chamada; no máximo 2 chamadas por busca
+SUGGESTION_LLM_THINKING_LEVEL=minimal # vazio: não envia
+SUGGESTION_RETRY_DELAY_SECONDS=1
+```
+
+Buscas, chamadas, falhas, custo e tempo por dia, sem dado de estudo (o tempo é a soma das chamadas de cada busca, sem a espera entre elas; a data é a de UTC):
+
+```bash
+dc exec db psql -U vocab vocab -c "select day, count(*) as searches, sum(calls) as calls, sum(failed) as failed_calls, sum(cost) as cost_usd, round(avg(ms)) as avg_ms, max(ms) as max_ms from (select date(min(created_at)) as day, count(*) as calls, count(*) filter (where not success) as failed, sum(estimated_cost_usd) as cost, sum(latency_ms) as ms from provider_call_logs where operation like 'suggest_term%' group by processing_id) s group by day order by day desc limit 7"
+# Desfechos e falhas nos logs (sem o texto digitado)
+dc logs --tail=200 api | grep -E "term_suggested|term_suggestion_failed"
+```
