@@ -13,6 +13,7 @@ from app.application.auth.resolve_session import find_session_id, resolve_sessio
 from app.application.languages.profile import get_active_language
 from app.application.practice.config import PracticeConfig
 from app.application.session import SessionFactory
+from app.application.suggestions.config import SuggestionConfig
 from app.core.config import Settings
 from app.core.container import (
     get_audio_config,
@@ -29,6 +30,8 @@ from app.core.container import (
     get_scheduler,
     get_session_factory,
     get_settings_dep,
+    get_suggestion_config,
+    get_suggestion_llm_provider,
 )
 from app.core.monitoring import set_monitoring_user
 from app.core.rate_limit import InMemoryRateLimiter
@@ -78,6 +81,14 @@ def practice_config(settings: SettingsDep) -> PracticeConfig:
     return get_practice_config(settings)
 
 
+def suggestion_llm_provider(settings: SettingsDep) -> LLMProvider:
+    return get_suggestion_llm_provider(settings)
+
+
+def suggestion_config(settings: SettingsDep) -> SuggestionConfig:
+    return get_suggestion_config(settings)
+
+
 def google_identity(settings: SettingsDep) -> GoogleIdentityProvider | None:
     return get_google_identity(settings)
 
@@ -88,6 +99,8 @@ AudioStorageDep = Annotated[AudioStorage, Depends(audio_storage)]
 PracticeLLMDep = Annotated[LLMProvider, Depends(practice_llm_provider)]
 PracticeTTSDep = Annotated[TTSProvider, Depends(practice_tts_provider)]
 PracticeConfigDep = Annotated[PracticeConfig, Depends(practice_config)]
+SuggestionLLMDep = Annotated[LLMProvider, Depends(suggestion_llm_provider)]
+SuggestionConfigDep = Annotated[SuggestionConfig, Depends(suggestion_config)]
 GoogleIdentityDep = Annotated[GoogleIdentityProvider | None, Depends(google_identity)]
 
 _UNSAFE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})

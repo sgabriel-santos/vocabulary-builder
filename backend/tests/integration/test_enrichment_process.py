@@ -10,8 +10,10 @@ from typing import Any
 
 import pytest
 import pytest_asyncio
+import structlog
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
+from structlog.testing import capture_logs
 
 from app.adapters.db.models import (
     Card,
@@ -893,3 +895,65 @@ async def test_interest_topics_and_text_reach_the_prompt(
 
     assert claimed is not None
     assert "Learner interests: travel, music, futebol" in claimed.prompt.user
+
+
+def _intent_result(*sentence_senses: int) -> LLMResult:
+    sentences = [
+        {
+            "text": f"Sentence {i} with sleeve.",
+            "translation_pt": f"Frase {i}.",
+            "sense": sense,
+            "used_form": "sleeve",
+        }
+        for i, sense in enumerate(sentence_senses, start=1)
+    ]
+    return enrichment_result(
+        "sleeve",
+        term_type="word",
+        occurrence_senses=[{"occurrence": 1, "sense": 2}],
+        example_sentences=sentences,
+    )
+
+
+async def test_intended_meaning_is_assigned_and_kept_when_reprocessed(
+    db_session: AsyncSession, fake_clock: FakeClock
+) -> None:
+    user = await _user(db_session)
+    term = await _pending(
+        db_session, user, "sleeve", occurrences=1, source_text_pt="manga da roupa"
+    )
+    llm = FakeLLMProvider([_intent_result(1, 2, 1), _intent_result(1, 2, 2)])
+
+    for _ in range(2):
+        assert await _process(db_session, llm, fake_clock) == ProcessingOutcome.READY
+
+        [occurrence] = await _occurrences(db_session, term.id)
+        assert occurrence.sense_index == 1
+        enrichment = await _enrichment(db_session, term.id)
+        assert enrichment is not None
+        assert enrichment.prompt_version == "enrich_term.v5.en.intent1"
+        await db_session.execute(
+            update(Term).where(Term.id == term.id).values(status=TermStatus.PENDING)
+        )
+
+    assert all('1. "manga da roupa"' in call.user for call in llm.calls)
+
+
+async def test_intended_meaning_stays_out_of_the_logs(
+    db_session: AsyncSession, fake_clock: FakeClock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(process, "logger", structlog.get_logger(process.__name__))
+    user = await _user(db_session)
+    marker = "texto-marcador-9q"
+    term = await _pending(db_session, user, "sleeve", occurrences=1, source_text_pt=marker)
+    llm = FakeLLMProvider([_intent_result(1, 1, 1), _intent_result(1, 1, 1)])
+
+    with capture_logs() as logs:
+        assert await _process(db_session, llm, fake_clock) == ProcessingOutcome.FAILED
+
+    assert any(entry["event"] == "enrichment_failed" for entry in logs)
+    assert marker not in str(logs)
+    assert marker not in str(
+        [(log.error_code, log.error_message) for log in await _logs(db_session, user)]
+    )
+    assert await _enrichment(db_session, term.id) is None

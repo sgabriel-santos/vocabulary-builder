@@ -16,6 +16,8 @@ const DEFAULT_TIMEOUT_MS = 10_000;
 
 const TIMEOUTS: readonly [method: string, pathname: RegExp, ms: number][] = [
   ["POST", /^\/api\/v1\/terms\/bulk(\/preview)?$/, 30_000],
+  // Acima do pior caso do servidor: duas chamadas de 12 s e 1 s de espera.
+  ["POST", /^\/api\/v1\/terms\/suggestions$/, 40_000],
   ["POST", /^\/api\/v1\/terms\/[^/]+\/merge$/, 30_000],
   // Acima do pior caso do servidor: duas avaliações de 15 s, 1 s de espera e 8 s de áudio.
   ["POST", /^\/api\/v1\/practice\/attempts$/, 60_000],

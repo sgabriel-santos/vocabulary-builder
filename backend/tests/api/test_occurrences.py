@@ -59,6 +59,8 @@ async def test_edit_replaces_fields_and_keeps_original_text_and_capture_date(
         "sense_index": None,
         "context_audio": None,
         "context_translation": None,
+        "source_text_pt": None,
+        "source_distinction_pt": None,
     }
     stored = await _stored(db_session, occurrence.id)
     assert stored is not None

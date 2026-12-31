@@ -155,7 +155,36 @@ sequenceDiagram
 - **A tradução vem depois porque usa o resultado do enriquecimento:** o sentido em que o termo aparece naquela frase.
 - **Quando algo falha:** erro passageiro tem até 3 tentativas, e resposta fora do formato, um pedido de correção. Depois disso, o termo fica marcado com erro e a pessoa pode reprocessar. A tradução volta sozinha no dia seguinte, em até 3 dias diferentes.
 
-Saiba mais: FRDs da [captura](term-capture/frd-term-capture.md), do [enriquecimento](term-enrichment/frd-term-enrichment.md) e da [tradução do contexto](context-translation/frd-context-translation.md); ADRs [0014](adr/0014-postgres-queue-and-worker-service.md) (fila) e [0015](adr/0015-llm-provider-gemini.md) (Gemini).
+### Escrever em português
+
+Quem não sabe escrever a palavra escreve em português o que quer dizer, escolhe uma sugestão e salva com um toque (F-24).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as Usuário
+    participant App
+    participant API
+    participant DB as Banco
+    participant IA as Gemini
+
+    U->>App: Escreve em português
+    App->>API: Busca no idioma ativo
+    API->>IA: Na própria requisição (até 2 chamadas)
+    IA-->>API: De 1 a 3 sugestões, nada reconhecido ou frase inteira
+    API->>DB: Registra o custo das chamadas
+    API-->>App: Sugestões, marcando os termos que a pessoa já tem
+    U->>App: Escolhe e salva
+    App->>API: Termo, texto em português e distinção
+    API->>DB: Grava o termo pendente e a ocorrência
+    Note over DB: Daqui em diante, a mesma fila do enriquecimento
+```
+
+- **A busca não grava termo nem texto.** Só o salvamento guarda o que a pessoa escreveu. Se o termo já existe, ele fica como está.
+- **O enriquecimento recebe o sentido pretendido** (o texto em português e a distinção) e destaca o sentido correspondente.
+- **Na revisão,** enquanto o cartão usa frases da IA, ele prefere as do sentido pretendido.
+
+Saiba mais: FRDs da [captura em português](portuguese-capture/frd-portuguese-capture.md), da [captura](term-capture/frd-term-capture.md), do [enriquecimento](term-enrichment/frd-term-enrichment.md) e da [tradução do contexto](context-translation/frd-context-translation.md); ADRs [0014](adr/0014-postgres-queue-and-worker-service.md) (fila) e [0015](adr/0015-llm-provider-gemini.md) (Gemini).
 
 ## Áudio
 

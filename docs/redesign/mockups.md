@@ -10,7 +10,7 @@ Terceira etapa da repaginação, depois do [levantamento](audit-current-ui.md) e
 | Contas e convites (F-22) | Login com Google, convite (passos 1 a 3 e painéis "Saiba mais"), convite inválido, já tem uma conta, ligar o Google |
 | Revisão em modo foco | Reconhecimento (frente e verso), Múltipla escolha, Escuta, Lacuna |
 | Praticar e termos | Praticar, Avaliação da prática, Histórico, Detalhe da rodada, Termos, Detalhe do termo |
-| Captura (celular também) | Um termo, Lista (importar), Escrever em português (próximo ciclo, I-11) |
+| Captura (celular também) | Um termo, Lista (importar), Escrever em português (F-24) |
 | Desktop | As mesmas telas do celular, com layout próprio; Termos vira tabela + painel lateral, e Importar, texto + prévia lado a lado |
 
 ## Decisões de tela
@@ -36,6 +36,7 @@ Terceira etapa da repaginação, depois do [levantamento](audit-current-ui.md) e
 - **Faixa da ofensiva** (2026-12-28, quadros `OfensivaSeteDias*` e `DesktopOfensivaSeteDias`): a faixa começa no primeiro dia da ofensiva e, a partir de 7 dias, mostra os 7 até hoje, com "Hoje" no lugar da letra. Substitui a semana de segunda a domingo, em que uma ofensiva de 8 dias aparecia com um só círculo marcado toda segunda. Mostrar sempre os últimos 7 dias foi descartado: no primeiro dia de uso, pareceria que a pessoa já perdeu 6.
 - **Limites de IA** (2026-12-28, F-22): uso em porcentagem, com a barra vermelha em 100%. Os avisos continuam amarelos, porque nada falhou: "Você atingiu o limite diário de uso da IA" e "A IA está em pausa por enquanto" (quadro `ContasLimites`).
 - **Ofensiva** (2026-12-28, F-22): conteúdo dos três cartões centralizado na vertical e o fuso da conta no rodapé.
+- **Escrever em português** (2026-12-30, F-24, quadros interativos `CapturarPt` e `DesktopCapturarPt`): uma resposta no caso comum, e opções só quando a escolha depende da pessoa ("manga"), cada uma começando por quando usar. Antes, o quadro mostrava sempre várias. Os dois balões do logo ocupam a tela enquanto a pessoa escreve e durante a busca, para ela não ficar em branco. Salvar grava direto e volta para Adicionar vazio; descartado voltar ao formulário com o termo preenchido, porque quem não sabia a palavra não tem frase para informar.
 - **Captura e importação ficam no celular** (mudança de ideia do usuário): ele copia termos das frases de exemplo durante a revisão e importa pelo próprio celular. O "+" abre a captura com as abas "Um termo | Lista"; fonte, minuto e notas ficam recolhidos em "Mais detalhes".
 - **Termos:** filtros por estado em chips com contagem, ordenação discreta, barras de força por termo; selos só para estados especiais ("Na fila" separado de "Processando").
 - **Detalhe do termo:** significado primeiro (termo com áudio, tradução, IPA, metadados com rótulo), revisão numa faixa compacta, abas Sentidos / Frases / Prática / Origem, ações (editar, reprocessar, excluir) no menu "⋯". A tradução dos sentidos fica visível (hoje fica atrás de "Mostrar tradução").
@@ -76,7 +77,7 @@ Ofensiva (dias seguidos), meta diária, contagens de progresso e % de acertos ao
 
 ## Ideias registradas durante os mockups
 
-- [I-11](../ideas.md#i-11--captura-escrevendo-em-português): captura escrevendo em português. Próximo ciclo; a captura já reserva o link "Não sabe escrever? Escreva em português".
+- [I-11](../ideas.md#i-11--captura-escrevendo-em-português): captura escrevendo em português. Virou a F-24 ([FRD](../portuguese-capture/frd-portuguese-capture.md)).
 - [I-12](../ideas.md#i-12--adicionar-termo-a-partir-da-frase-na-revisão): adicionar termo a partir da frase na revisão.
 - [I-13](../ideas.md#i-13--cadastro-com-o-google-e-recuperação-de-senha): cadastro com o Google e recuperação de senha. O login já reserva o lugar dos dois.
 

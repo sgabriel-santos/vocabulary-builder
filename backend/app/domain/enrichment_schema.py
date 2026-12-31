@@ -224,6 +224,9 @@ def _cross_check(
         if not sense.is_common and i not in used_senses
     ]
     problems += _check_sentences(sentences, len(senses))
+    problems += _check_intent_sentences(
+        result.occurrence_senses or [], sentences, len(senses), request
+    )
     if isinstance(result, KoreanEnrichment):
         problems += _check_korean(result, canonical, senses)
     return problems
@@ -243,6 +246,23 @@ def _check_sentences(sentences: list[GeneratedSentence], senses_count: int) -> l
                 f"example_sentences.{i}: references sense {sentence.sense}, which does not exist"
             )
     return problems
+
+
+def _check_intent_sentences(
+    entries: list[OccurrenceSense],
+    sentences: list[GeneratedSentence],
+    senses_count: int,
+    request: EnrichmentRequest,
+) -> list[str]:
+    """O sentido pretendido precisa de frase de exemplo para aparecer no cartão (RN-005)."""
+    illustrated = {s.sense for s in sentences}
+    return [
+        f"occurrence {e.occurrence} uses sense {e.sense}, which has no example sentence"
+        for e in entries
+        if e.occurrence in request.intent_numbers
+        and e.sense <= senses_count
+        and e.sense not in illustrated
+    ]
 
 
 def _check_korean(result: KoreanEnrichment, canonical: str, senses: list[Sense]) -> list[str]:

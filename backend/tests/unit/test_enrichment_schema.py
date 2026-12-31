@@ -260,3 +260,45 @@ def test_patch_errors() -> None:
     assert _error(phrasal, Language.KO).code == EnrichmentErrorCode.INVALID_TERM_TYPE
     bad = EnrichmentPatch(senses=(SensePatch(5, definition="x"),))
     assert _error(bad).code == EnrichmentErrorCode.INVALID_SENSE
+
+
+INTENT_REQ = EnrichmentRequest(term_text="run", occurrence_numbers=(), intent_numbers=(1,))
+_EXTRA_SENSE = {
+    "part_of_speech": "noun",
+    "definition": "other",
+    "definition_pt": "outra",
+    "translation_pt": "outra",
+    "is_common": False,
+}
+
+
+def _with_extra_sense(*sentence_senses: int) -> dict[str, Any]:
+    data = json.loads(en())
+    return {
+        "senses": [*data["senses"], _EXTRA_SENSE],
+        "example_sentences": [
+            data["example_sentences"][0] | {"sense": sense} for sense in sentence_senses
+        ],
+    }
+
+
+def test_intended_meaning_may_stay_unassociated() -> None:
+    validate_result(en(), INTENT_REQ, Language.EN)
+
+
+def test_intended_meaning_allows_an_uncommon_sense_with_an_example() -> None:
+    raw = en(**_with_extra_sense(1, 1, 2), occurrence_senses=[{"occurrence": 1, "sense": 2}])
+
+    validate_result(raw, INTENT_REQ, Language.EN)
+
+
+def test_intended_meaning_sense_needs_an_example_sentence() -> None:
+    raw = en(**_with_extra_sense(1, 1, 1), occurrence_senses=[{"occurrence": 1, "sense": 2}])
+
+    invalid(raw, INTENT_REQ, Language.EN, "occurrence 1 uses sense 2, which has no example")
+
+
+def test_context_sentence_stays_mandatory_next_to_an_intended_meaning() -> None:
+    request = EnrichmentRequest(term_text="run", occurrence_numbers=(1,), intent_numbers=(2,))
+
+    invalid(en(), request, Language.EN, "occurrence 1 is missing from occurrence_senses")

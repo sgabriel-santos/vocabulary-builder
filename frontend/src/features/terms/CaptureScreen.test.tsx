@@ -42,13 +42,14 @@ describe("Captura no celular", () => {
     );
     await user.type(screen.getByLabelText("Termo"), "count on");
     await user.click(screen.getByRole("tab", { name: "Lista" }));
+    expect(screen.queryByRole("link", { name: /Escreva em português/ })).not.toBeInTheDocument();
     await user.type(screen.getByLabelText("Termos, um por linha"), "give up");
     expect(router.state.location.search).toEqual({ tab: "list" });
     await user.click(screen.getByRole("tab", { name: "Um termo" }));
 
     expect(screen.getByLabelText("Termo")).toHaveValue("count on");
     expect(screen.getByLabelText("Termos, um por linha")).toHaveValue("give up");
-    expect(screen.queryByText(/Escreva em português/)).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Escreva em português/ })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Fechar" })).toHaveAttribute("href", "/");
     expect(await screen.findByText("Inglês")).toBeInTheDocument();
   });

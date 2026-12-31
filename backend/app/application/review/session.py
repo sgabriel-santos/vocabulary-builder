@@ -274,6 +274,7 @@ async def load_card_content(db: AsyncSession, card: Card) -> CardContent:
             o.sense_index,
             o.original_text,
             visible_translation(o.context_sentence, translation),
+            has_intent=o.source_text_pt is not None,
         )
         for o, translation in await db.execute(
             select(Occurrence, OccurrenceTranslation.translation_pt)

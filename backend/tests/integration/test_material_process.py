@@ -10,7 +10,9 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.db.models import (
+    ExampleSentence,
     GapSentence,
+    Occurrence,
     ProviderCallLog,
     Term,
     TermDistractors,
@@ -24,6 +26,7 @@ from app.application.exercises.process import (
     process_next_material,
     reset_interrupted_material,
 )
+from app.domain.enrichment import SentenceOrigin
 from app.domain.exercises import MaterialStatus
 from app.domain.languages import Language
 from app.domain.terms import TermStatus
@@ -106,7 +109,7 @@ async def _reload[T: (TermDistractors, GapSentence)](db: AsyncSession, row: T) -
 
 
 async def _logs(db: AsyncSession) -> list[ProviderCallLog]:
-    rows = await db.scalars(select(ProviderCallLog).order_by(ProviderCallLog.created_at))
+    rows = await db.scalars(select(ProviderCallLog).order_by(ProviderCallLog.id))
     return list(rows)
 
 
@@ -207,6 +210,39 @@ async def test_valid_gap_sentence_becomes_ready_with_positions(db_session: Async
     assert reloaded.prompt_version == "gap_sentence.v1.en"
     (log,) = await _logs(db_session)
     assert log.operation == "gap_sentence"
+
+
+async def test_gap_sentence_trains_the_intended_sense(db_session: AsyncSession) -> None:
+    user = await _user(db_session)
+    row = await _pending_gap(db_session, user, "give up")
+    card_term = await db_session.scalar(select(Term).where(Term.user_id == user.id))
+    assert card_term is not None
+    db_session.add(
+        Occurrence(
+            term_id=card_term.id,
+            original_text="give up",
+            captured_at=NOW,
+            sense_index=1,
+            source_text_pt="largar",
+        )
+    )
+    db_session.add_all(
+        ExampleSentence(
+            term_id=card_term.id,
+            text=f"Give up {sense}.",
+            origin=SentenceOrigin.AI_GENERATED,
+            position=sense,
+            sense_index=sense,
+        )
+        for sense in (0, 1)
+    )
+    await db_session.flush()
+
+    assert await _process(db_session, FakeLLMProvider([GOOD_GAP]))
+
+    reloaded = await _reload(db_session, row)
+    assert reloaded is not None
+    assert (reloaded.status, reloaded.sense_index) == ("ready", 1)
 
 
 async def test_invalid_then_repaired_logs_two_calls(db_session: AsyncSession) -> None:

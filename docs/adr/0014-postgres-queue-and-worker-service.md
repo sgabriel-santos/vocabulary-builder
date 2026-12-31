@@ -72,3 +72,11 @@ As frases de contexto passaram a ser traduzidas pelo worker ([FRD](../context-tr
 - **Prioridade:** enriquecimento → reconciliação → uma tradução → um item de material → um áudio. Dentro da fila, a frase capturada mais recentemente sai primeiro. O limite diário de custo vale como para o enriquecimento.
 - **Pausa:** erro de configuração do LLM pausa só a fila de tradução por 10 minutos e não conta como falha, para uma chave inválida não fazer o app desistir das frases.
 - Continua sem tabela genérica de jobs.
+
+## Atualização (F-24, captura em português, 2026-12-30)
+
+A busca de um termo a partir de um texto em português ([FRD](../portuguese-capture/frd-portuguese-capture.md), [blueprint](../portuguese-capture/blueprint-portuguese-capture.md)) é o segundo uso síncrono da IA na `api`, pelo mesmo motivo da avaliação da prática: a pessoa espera o resultado na tela.
+
+- **Não é item de fila.** `POST /terms/suggestions` chama a IA numa tarefa com sessão própria, aguardada com `asyncio.shield`: se a pessoa sair, o custo ainda é registrado. A busca não grava termo nem ocorrência.
+- **Salvar continua na fila:** `POST /terms/from-portuguese` cria o termo pendente e a ocorrência, e o worker o enriquece como qualquer outro.
+- **Limitação aceita:** um deploy durante a busca a perde; a pessoa busca de novo.

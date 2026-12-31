@@ -1,5 +1,6 @@
 import inspect
 import uuid
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -243,3 +244,46 @@ def test_occurrence_translation_goes_to_the_back() -> None:
 def test_layout_without_front_has_no_translation() -> None:
     """Lacuna: o verso é montado sem frente."""
     assert back_layout(SENSES, None, [], highlight_sense=0).sentence_translation is None
+
+
+# --- select_front: sentido pretendido (F-24, RN-005) ---
+
+
+def intent(n: int, sense: int | None, *, sentence: str | None = None) -> OccurrenceSource:
+    return replace(occ(n, sentence, sense=sense), has_intent=True)
+
+
+SENSES_AI = [
+    ai(10, "A0", position=0, sense=0),
+    ai(11, "B1", position=1, sense=1),
+    ai(12, "C2", position=2, sense=2),
+    ai(13, "D1", position=3, sense=1),
+]
+
+
+def _rotation(occurrences: list[OccurrenceSource]) -> list[str]:
+    choices = [select_front(c, occurrences, SENSES_AI, []) for c in range(4)]
+    return [choice.text for choice in choices if choice is not None]
+
+
+def test_only_sentences_of_the_intended_sense_rotate() -> None:
+    assert _rotation([intent(1, 1)]) == ["B1", "D1", "B1", "D1"]
+
+
+def test_two_intended_senses_rotate_together() -> None:
+    assert _rotation([intent(1, 1), intent(2, 2)]) == ["B1", "C2", "D1", "B1"]
+
+
+@pytest.mark.parametrize(
+    "occurrences",
+    [[intent(1, None)], [intent(1, 5)], [occ(1, None, sense=1)]],
+    ids=["no-association", "no-sentence-of-sense", "sense-without-intent"],
+)
+def test_full_rotation_without_a_usable_intent(occurrences: list[OccurrenceSource]) -> None:
+    assert _rotation(occurrences) == ["A0", "B1", "C2", "D1"]
+
+
+def test_user_sentence_wins_over_the_intended_sense() -> None:
+    occurrences = [intent(1, 1), occ(2, "I gave up.", sense=0)]
+
+    assert _rotation(occurrences) == ["I gave up."] * 4

@@ -763,6 +763,72 @@ def test_migration_0017_keeps_current_limits_and_interests(postgres_url: str) ->
         engine.dispose()
 
 
+def test_migration_0019_keeps_old_occurrences_and_drops_suggestion_logs(
+    postgres_url: str,
+) -> None:
+    cfg = alembic_config(postgres_url)
+    engine = create_engine(postgres_url)
+    user_id, term_id = uuid.uuid4(), uuid.uuid4()
+    insert_log = text(
+        "INSERT INTO provider_call_logs (id, user_id, processing_id, provider, model, operation,"
+        " latency_ms, estimated_cost_usd, success)"
+        " VALUES (gen_random_uuid(), :u, gen_random_uuid(), 'x', 'x', :op, 1, 0, true)"
+    )
+    insert_occurrence = text(
+        "INSERT INTO occurrences (id, term_id, original_text, captured_at)"
+        " VALUES (gen_random_uuid(), :t, 'a', now())"
+    )
+    occurrences = text(
+        "SELECT source_text_pt, source_distinction_pt FROM occurrences WHERE term_id = :t"
+    )
+    command.downgrade(cfg, "0018")
+    try:
+        with engine.begin() as conn:
+            conn.execute(
+                text("INSERT INTO users (id, email, password_hash) VALUES (:id, :e, 'x')"),
+                {"id": user_id, "e": "a0019@example.com"},
+            )
+            conn.execute(
+                text(
+                    "INSERT INTO terms (id, user_id, language, text, normalized_text, origin)"
+                    " VALUES (:id, :u, 'en', 'a', 'a', 'manual')"
+                ),
+                {"id": term_id, "u": user_id},
+            )
+            conn.execute(insert_occurrence, {"t": term_id})
+
+        command.upgrade(cfg, "0019")
+        with engine.begin() as conn:
+            assert conn.execute(occurrences, {"t": term_id}).all() == [(None, None)]
+            for operation in ("enrich_term", "suggest_term", "suggest_term_repair"):
+                conn.execute(insert_log, {"u": user_id, "op": operation})
+        with (
+            pytest.raises(IntegrityError, match="distinction_requires_source_text"),
+            engine.begin() as conn,
+        ):
+            conn.execute(text("UPDATE occurrences SET source_distinction_pt = 'x'"))
+
+        command.downgrade(cfg, "0018")
+        with engine.connect() as conn:
+            operations = conn.scalars(
+                text("SELECT operation FROM provider_call_logs WHERE user_id = :u"),
+                {"u": user_id},
+            ).all()
+        assert operations == ["enrich_term"]
+        columns = {c["name"] for c in inspect(engine).get_columns("occurrences")}
+        assert not columns & {"source_text_pt", "source_distinction_pt"}
+        with (
+            pytest.raises(IntegrityError, match="ck_provider_call_logs_operation"),
+            engine.begin() as conn,
+        ):
+            conn.execute(insert_log, {"u": user_id, "op": "suggest_term"})
+    finally:
+        command.upgrade(cfg, "head")
+        with engine.begin() as conn:
+            conn.execute(text("DELETE FROM users WHERE id = :u"), {"u": user_id})
+        engine.dispose()
+
+
 async def test_service_limits_refuses_a_second_row(db_session: AsyncSession) -> None:
     with pytest.raises(IntegrityError, match="ck_service_limits_single_row"):
         await db_session.execute(text("INSERT INTO service_limits (id) VALUES (2)"))

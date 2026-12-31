@@ -102,6 +102,11 @@ class Settings(BaseSettings):
     practice_tts_timeout_seconds: float = 8
     practice_recording_max_bytes: int = 2_000_000
 
+    # Captura em português (F-24): busca na própria API.
+    suggestion_llm_timeout_seconds: float = 12
+    suggestion_llm_thinking_level: Literal["minimal", "low", "medium", "high"] | None = "minimal"
+    suggestion_retry_delay_seconds: float = 1
+
     # Escada de exercícios (F-08): estabilidade (dias) que abre os degraus 2 e 3.
     exercise_tier2_days: int = 7
     exercise_tier3_days: int = 14
@@ -117,6 +122,7 @@ class Settings(BaseSettings):
         "tts_voice_en",
         "tts_voice_ko",
         "practice_llm_thinking_level",
+        "suggestion_llm_thinking_level",
         "vapid_private_key",
         "vapid_public_key",
         mode="before",

@@ -38,6 +38,7 @@ from app.application.review.errors import (
     ReviewNotFound,
     UndoUnavailable,
 )
+from app.application.suggestions.errors import SuggestionUnavailable
 from app.application.terms.errors import OccurrenceNotFound, TermConflict, TermNotFound
 from app.domain.ai_limits import AiBlock
 from app.domain.auth import InvalidEmail, InvalidPassword
@@ -46,6 +47,7 @@ from app.domain.languages import LanguageInputError
 from app.domain.practice import PracticeInputError
 from app.domain.push import InvalidPushTarget
 from app.domain.review import ReviewInputError
+from app.domain.suggestions import SourceTextInvalid
 from app.domain.terms import TermValidationError
 
 
@@ -139,6 +141,8 @@ _SIMPLE_ERRORS = {
     PracticeAttemptNotFound: (status.HTTP_404_NOT_FOUND, "practice_attempt_not_found"),
     RecordingNotFound: (status.HTTP_404_NOT_FOUND, "recording_not_found"),
     EvaluationUnavailable: (status.HTTP_503_SERVICE_UNAVAILABLE, "evaluation_unavailable"),
+    SourceTextInvalid: (status.HTTP_422_UNPROCESSABLE_CONTENT, "source_text_invalid"),
+    SuggestionUnavailable: (status.HTTP_503_SERVICE_UNAVAILABLE, "suggestion_unavailable"),
     LanguageAlreadyStudied: (status.HTTP_409_CONFLICT, "language_already_studied"),
     LanguageNotStudied: (status.HTTP_422_UNPROCESSABLE_CONTENT, "language_not_studied"),
     RecordingUnsupported: (status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "recording_unsupported"),

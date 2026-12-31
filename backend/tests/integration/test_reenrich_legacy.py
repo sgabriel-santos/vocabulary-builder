@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.db.models import Term, User
-from app.application.enrichment.reenrich_legacy import enqueue_legacy, estimate_legacy
+from app.application.enrichment.reenrich_legacy import enqueue_legacy, estimate_legacy, find_legacy
 from app.domain.enrichment import ProcessingOutcome
 from app.domain.languages import Language
 from app.domain.terms import TermStatus
@@ -176,3 +176,17 @@ async def test_without_language_keeps_the_v1_behavior(
 
     assert await enqueue_legacy(db_session, fake_clock) == 1
     assert (await _statuses(db_session, user))["run"][0] == TermStatus.PENDING
+
+
+async def test_both_current_versions_are_left_out(db_session: AsyncSession) -> None:
+    user = await _user(db_session)
+    await _term(db_session, user, "old", prompt_version="enrich_term.v4.en")
+    await _term(db_session, user, "base", prompt_version="enrich_term.v5.en")
+    await _term(db_session, user, "intent", prompt_version="enrich_term.v5.en.intent1")
+
+    found = await find_legacy(db_session, Language.EN)
+
+    texts = await db_session.scalars(
+        select(Term.text).where(Term.id.in_([term_id for term_id, _ in found]))
+    )
+    assert list(texts) == ["old"]

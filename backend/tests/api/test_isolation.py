@@ -1,5 +1,6 @@
 """Isolamento entre usuários (RF-017, critério 8): o usuário A nunca lê nem altera dados do B."""
 
+import json
 import re
 import uuid
 from dataclasses import dataclass
@@ -29,7 +30,7 @@ from app.adapters.db.models import (
     TermEnrichment,
     User,
 )
-from app.api.deps import audio_storage
+from app.api.deps import audio_storage, suggestion_llm_provider
 from app.domain.audio import AudioStatus, storage_key
 from app.domain.enrichment import SentenceOrigin
 from app.domain.practice import recording_key
@@ -48,6 +49,7 @@ from tests.factories import (
     make_user_session,
 )
 from tests.fakes.audio_storage import InMemoryAudioStorage
+from tests.fakes.llm import FakeLLMProvider, fake_result
 
 _AT = datetime(2026, 1, 10, tzinfo=UTC)
 _OTHER_ID = uuid.UUID("00000000-0000-4000-8000-000000000001")
@@ -377,3 +379,40 @@ async def test_time_zone_of_the_other_user_stays_untouched(
     assert response.json() == {"time_zone": "America/Manaus", "changed": True}
     await db_session.refresh(other_user)
     assert (other_user.time_zone, other_user.time_zone_changed_at) == ("Asia/Seoul", None)
+
+
+async def test_suggestions_do_not_reveal_the_other_users_terms(
+    app: FastAPI, auth_client: AsyncClient, db_session: AsyncSession, foreign: Ids
+) -> None:
+    suggestion = {"expression": "give up", "explanation_pt": "Uso."}
+    llm = FakeLLMProvider(
+        [fake_result(json.dumps({"outcome": "suggestions", "suggestions": [suggestion]}))]
+    )
+    app.dependency_overrides[suggestion_llm_provider] = lambda: llm
+    before = await _snapshot(db_session)
+
+    response = await auth_client.post(
+        "/api/v1/terms/suggestions", json={"language": "en", "text": "desistir"}
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["suggestions"][0]["existing_term"] is None
+    assert str(foreign.term) not in response.text
+    assert await _snapshot(db_session) == before
+
+
+async def test_saving_from_portuguese_ignores_the_other_users_term(
+    auth_client: AsyncClient, db_session: AsyncSession, foreign: Ids
+) -> None:
+    before = await _snapshot(db_session)
+
+    response = await auth_client.post(
+        "/api/v1/terms/from-portuguese",
+        json={"language": "en", "term": "give up", "source_text": "desistir"},
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["created"] is True
+    assert response.json()["term"]["id"] != str(foreign.term)
+    after = await _snapshot(db_session)
+    assert all(row in after for row in before)

@@ -63,9 +63,18 @@ export function OccurrenceItem({ termId, occurrence, sense }: OccurrenceItemProp
       ? undefined
       : formatTimestamp(occurrence.source_timestamp_seconds);
 
+  const distinction = occurrence.source_distinction_pt;
+
   return (
     <div className="space-y-2">
       <p className="font-medium break-words">{occurrence.original_text}</p>
+      {occurrence.source_text_pt && (
+        <p className="text-muted-foreground text-sm break-words">
+          Você escreveu: "{occurrence.source_text_pt}"
+          {distinction &&
+            ` (${distinction.charAt(0).toLocaleLowerCase("pt-BR")}${distinction.slice(1)})`}
+        </p>
+      )}
       {occurrence.context_sentence && (
         <div className="space-y-1">
           <p className="break-words whitespace-pre-wrap">{occurrence.context_sentence}</p>

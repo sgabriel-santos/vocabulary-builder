@@ -2,6 +2,7 @@
 
 import uuid
 from datetime import UTC, datetime
+from decimal import Decimal
 from typing import Any
 
 import pytest
@@ -11,11 +12,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.db.models import Card, ExampleSentence, Occurrence, ReviewLog, Term, User
 from app.application.enrichment import merge as merge_module
+from app.application.enrichment.process import ProcessingConfig, claim_next, run_processing
 from app.domain.enrichment import SentenceOrigin
 from app.domain.review import Phase
 from app.domain.terms import NOTES_MAX, TermOrigin, TermStatus
 from tests.factories import make_card, make_enrichment, make_review_log, make_term
 from tests.fakes.clock import FakeClock
+from tests.fakes.llm import FakeLLMProvider, enrichment_result
 
 TERMS = "/api/v1/terms"
 TARGET_CREATED_AT = datetime(2025, 6, 1, 12, tzinfo=UTC)
@@ -98,6 +101,48 @@ async def test_merge_moves_everything_to_target_and_requeues_it(
     )
     assert stored.queued_at == fake_clock.now()
     assert (await auth_client.get(f"{TERMS}/{absorbed_id}")).status_code == 404
+
+
+async def test_merge_keeps_the_intended_meaning_of_the_occurrences(
+    auth_client: AsyncClient, db_session: AsyncSession, user: User, fake_clock: FakeClock
+) -> None:
+    absorbed, target = await _pair(db_session, user)
+    await db_session.execute(
+        Occurrence.__table__.update()
+        .where(Occurrence.term_id == absorbed.id)
+        .values(source_text_pt="desistir", source_distinction_pt="De um plano")
+    )
+
+    response = await auth_client.post(f"{TERMS}/{absorbed.id}/merge", json=_merge(absorbed, target))
+
+    assert response.status_code == 200
+    moved = [
+        (o["source_text_pt"], o["source_distinction_pt"])
+        for o in response.json()["occurrences"]
+        if o["source_text_pt"]
+    ]
+    assert moved == [("desistir", "De um plano")] * 2
+
+    claimed = await claim_next(db_session, fake_clock.now())
+    assert claimed is not None
+    request = claimed.prompt.request
+    numbers = (*request.occurrence_numbers, *request.intent_numbers)
+    llm = FakeLLMProvider(
+        [
+            enrichment_result(
+                "give up", occurrence_senses=[{"occurrence": n, "sense": 2} for n in numbers]
+            )
+        ]
+    )
+    config = ProcessingConfig(Decimal(0), Decimal(0), retry_base_seconds=0)
+    assert await run_processing(db_session, claimed, llm, fake_clock, config) == "ready"
+
+    senses = await db_session.scalars(
+        select(Occurrence.sense_index).where(
+            Occurrence.term_id == target.id, Occurrence.source_text_pt.is_not(None)
+        )
+    )
+    assert list(senses) == [1, 1]
 
 
 async def test_merge_into_enriching_target_requests_one_more_run(

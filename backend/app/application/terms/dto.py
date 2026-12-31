@@ -26,6 +26,15 @@ class CaptureResult:
 
 
 @dataclass(frozen=True)
+class SavedTerm:
+    created: bool
+    term: TermRef
+    language: Language
+    # Pode ter mudado em outro aparelho desde a busca (RN-007).
+    active_language: Language
+
+
+@dataclass(frozen=True)
 class BulkPreview:
     lines: list[ClassifiedLine]
     new: int
@@ -79,6 +88,8 @@ class OccurrenceView:
     # Só no detalhe do termo; `None` sem enriquecimento ou sem frase (RF-006).
     context_audio: AudioRef | None = None
     context_translation: str | None = None
+    source_text_pt: str | None = None
+    source_distinction_pt: str | None = None
 
 
 @dataclass(frozen=True)

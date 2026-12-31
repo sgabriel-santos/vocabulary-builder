@@ -27,6 +27,12 @@ export const LIMIT_DESCRIPTIONS: Record<LimitContext, Record<AiBlock, string>> =
   },
 };
 
+/** Escrever em português (F-24): a descrição cita o idioma em que ainda dá para capturar. */
+export function suggestionLimitDescription(block: AiBlock, language: string): string {
+  const capture = `Você ainda pode adicionar termos em ${language}.`;
+  return block === "daily_limit" ? `Escrever em português volta amanhã. ${capture}` : capture;
+}
+
 /** O bloqueio por trás do código de erro da API; `undefined` para os outros erros. */
 export function limitBlock(code: string | undefined): AiBlock | undefined {
   if (code === "daily_limit_reached") return "daily_limit";
