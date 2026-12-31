@@ -14,6 +14,7 @@ const FIELD_LABELS: Record<string, string> = {
   source_url: "Link da fonte",
   source_timestamp: "Minuto",
   notes: "Notas",
+  distinction: "Distinção",
   definition: "Definição",
   definition_pt: "Definição em português",
   translation_pt: "Tradução",
@@ -65,6 +66,10 @@ export function messageFor(info: ErrorInfo): string {
       return `${LIMIT_TITLES.daily_limit}. ${LIMIT_DESCRIPTIONS.retry.daily_limit}`;
     case "ai_paused":
       return `${LIMIT_TITLES.paused}. ${LIMIT_DESCRIPTIONS.retry.paused}`;
+    case "source_text_invalid":
+      return "Escreva em português uma palavra ou expressão de até 100 caracteres.";
+    case "suggestion_unavailable":
+      return "Não deu para procurar agora.";
     case "term_processing":
       return "Este termo já está sendo processado.";
     case "invalid_cefr":

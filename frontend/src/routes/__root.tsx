@@ -26,7 +26,7 @@ function RootLayout() {
       ? "max(108px, var(--action-band-height, 0px) + 1rem)"
       : isDesktop
         ? "24px"
-        : pathname === "/capture"
+        : pathname.startsWith("/capture")
           ? "170px"
           : "88px";
 

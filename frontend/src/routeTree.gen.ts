@@ -20,6 +20,7 @@ import { Route as AuthenticatedReviewRouteImport } from './routes/_authenticated
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedStreakRouteImport } from './routes/_authenticated/streak'
 import { Route as InviteTokenRouteImport } from './routes/invite.$token'
+import { Route as AuthenticatedCapturePortugueseRouteImport } from './routes/_authenticated/capture_.portuguese'
 import { Route as AuthenticatedPracticeIndexRouteImport } from './routes/_authenticated/practice/index'
 import { Route as AuthenticatedPracticeHistoryRouteImport } from './routes/_authenticated/practice/history'
 import { Route as AuthenticatedTermsIndexRouteImport } from './routes/_authenticated/terms/index'
@@ -80,6 +81,12 @@ const InviteTokenRoute = InviteTokenRouteImport.update({
   path: '/invite/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedCapturePortugueseRoute =
+  AuthenticatedCapturePortugueseRouteImport.update({
+    id: '/capture_/portuguese',
+    path: '/capture/portuguese',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedPracticeIndexRoute =
   AuthenticatedPracticeIndexRouteImport.update({
     id: '/practice/',
@@ -121,6 +128,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof AuthenticatedSettingsRoute
   '/streak': typeof AuthenticatedStreakRoute
   '/invite/$token': typeof InviteTokenRoute
+  '/capture/portuguese': typeof AuthenticatedCapturePortugueseRoute
   '/practice/history': typeof AuthenticatedPracticeHistoryRoute
   '/terms/$termId': typeof AuthenticatedTermsTermIdRoute
   '/practice/': typeof AuthenticatedPracticeIndexRoute
@@ -138,6 +146,7 @@ export interface FileRoutesByTo {
   '/streak': typeof AuthenticatedStreakRoute
   '/invite/$token': typeof InviteTokenRoute
   '/': typeof AuthenticatedIndexRoute
+  '/capture/portuguese': typeof AuthenticatedCapturePortugueseRoute
   '/practice/history': typeof AuthenticatedPracticeHistoryRoute
   '/terms/$termId': typeof AuthenticatedTermsTermIdRoute
   '/practice': typeof AuthenticatedPracticeIndexRoute
@@ -157,6 +166,7 @@ export interface FileRoutesById {
   '/_authenticated/streak': typeof AuthenticatedStreakRoute
   '/invite/$token': typeof InviteTokenRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
+  '/_authenticated/capture_/portuguese': typeof AuthenticatedCapturePortugueseRoute
   '/_authenticated/practice/history': typeof AuthenticatedPracticeHistoryRoute
   '/_authenticated/terms/$termId': typeof AuthenticatedTermsTermIdRoute
   '/_authenticated/practice/': typeof AuthenticatedPracticeIndexRoute
@@ -176,6 +186,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/streak'
     | '/invite/$token'
+    | '/capture/portuguese'
     | '/practice/history'
     | '/terms/$termId'
     | '/practice/'
@@ -193,6 +204,7 @@ export interface FileRouteTypes {
     | '/streak'
     | '/invite/$token'
     | '/'
+    | '/capture/portuguese'
     | '/practice/history'
     | '/terms/$termId'
     | '/practice'
@@ -211,6 +223,7 @@ export interface FileRouteTypes {
     | '/_authenticated/streak'
     | '/invite/$token'
     | '/_authenticated/'
+    | '/_authenticated/capture_/portuguese'
     | '/_authenticated/practice/history'
     | '/_authenticated/terms/$termId'
     | '/_authenticated/practice/'
@@ -305,6 +318,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof InviteTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/capture_/portuguese': {
+      id: '/_authenticated/capture_/portuguese'
+      path: '/capture/portuguese'
+      fullPath: '/capture/portuguese'
+      preLoaderRoute: typeof AuthenticatedCapturePortugueseRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/practice/': {
       id: '/_authenticated/practice/'
       path: '/practice'
@@ -350,6 +370,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedStreakRoute: typeof AuthenticatedStreakRoute
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
+  AuthenticatedCapturePortugueseRoute: typeof AuthenticatedCapturePortugueseRoute
   AuthenticatedPracticeHistoryRoute: typeof AuthenticatedPracticeHistoryRoute
   AuthenticatedTermsTermIdRoute: typeof AuthenticatedTermsTermIdRoute
   AuthenticatedPracticeIndexRoute: typeof AuthenticatedPracticeIndexRoute
@@ -364,6 +385,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedStreakRoute: AuthenticatedStreakRoute,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
+  AuthenticatedCapturePortugueseRoute: AuthenticatedCapturePortugueseRoute,
   AuthenticatedPracticeHistoryRoute: AuthenticatedPracticeHistoryRoute,
   AuthenticatedTermsTermIdRoute: AuthenticatedTermsTermIdRoute,
   AuthenticatedPracticeIndexRoute: AuthenticatedPracticeIndexRoute,

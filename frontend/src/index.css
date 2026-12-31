@@ -18,6 +18,9 @@
   --animate-option-shake: option-shake 0.2s ease-out;
   --animate-icon-pop: icon-pop 0.18s ease-out;
   --animate-balloon-pop: icon-pop 0.32s ease-out backwards;
+  --animate-typing-dot: typing-dot 1.2s ease-in-out infinite;
+  --animate-balloon-float: balloon-float 1.8s ease-in-out infinite;
+  --animate-result-enter: result-enter 0.2s ease-out;
   --color-primary-strong: var(--primary-strong);
   --color-coral: var(--coral);
   --color-highlight: var(--highlight);
@@ -216,6 +219,31 @@
   65% {
     transform: scale(1.15);
     opacity: 1;
+  }
+}
+
+@keyframes typing-dot {
+  0%,
+  60%,
+  100% {
+    opacity: 0.45;
+  }
+  30% {
+    transform: translateY(-7px);
+    opacity: 1;
+  }
+}
+
+@keyframes balloon-float {
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+@keyframes result-enter {
+  from {
+    transform: translateY(12px);
+    opacity: 0;
   }
 }
 

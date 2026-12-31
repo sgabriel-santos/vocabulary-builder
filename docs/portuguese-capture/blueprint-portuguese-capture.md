@@ -564,6 +564,13 @@ Enriquecimento com sentido pretendido: *bank* (margem do rio), *sleeve* (manga, 
 - **Testes:** frontend, com as rotas reais: link leva à tela; salvar envia idioma, texto e distinção da opção marcada; dois toques geram um envio; captura abre vazia; os três toasts; "voltar" do navegador não reabre a sugestão salva; erro mantém a sugestão; listas invalidadas; link ausente na aba Lista.
 - **Complexidade:** Média.
 
+**Notas da sessão 5 (T-010, T-011):**
+- O `Notice` ganhou também a prop `role`: o aviso de falha usa `status`, como pede o §4.5, e o tom `danger` continua `alert` por padrão.
+- Se os idiomas não carregam, a tela mostra o `ErrorState` com "Tentar de novo" no lugar do formulário (sem o idioma não há busca).
+- `source_text_invalid` e `suggestion_unavailable` ganharam mensagens em `error-messages.ts` para o toast do salvamento.
+- `routes/__root.tsx`: o toast sobe acima do botão fixo também em `/capture/portuguese`.
+- O teste da captura que exigia a ausência de "Escreva em português" passou a exigir o link só na aba "Um termo".
+
 **T-012 — Linha "Você escreveu"**
 - **O que:** §4.5, linha da aba Origem.
 - **Onde:** `features/terms/OccurrenceItem.tsx`, `features/terms/test-data.ts`.

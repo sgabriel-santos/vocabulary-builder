@@ -14,6 +14,8 @@ describe("timeoutFor", () => {
     ["POST", "/api/v1/cards/1/exercise/reveal", 10_000],
     ["POST", "/api/v1/cards/1/exercise/hint", 10_000],
     ["POST", "/api/v1/terms/bulk", 30_000],
+    ["POST", "/api/v1/terms/suggestions", 40_000],
+    ["POST", "/api/v1/terms/from-portuguese", 10_000],
     ["POST", "/api/v1/terms/bulk/preview", 30_000],
     ["POST", "/api/v1/terms/1/merge", 30_000],
     ["POST", "/api/v1/terms/1/merge/dismiss", 10_000],

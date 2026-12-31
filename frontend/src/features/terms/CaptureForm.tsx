@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { ChevronDownIcon } from "lucide-react";
 import { useRef, useState, type ReactNode, type SubmitEvent } from "react";
 import { toast } from "sonner";
@@ -168,25 +168,36 @@ export function CaptureForm({ initialTerm = "" }: { initialTerm?: string }) {
     >
       <div className={cn("flex", isDesktop ? "flex-wrap items-start gap-6" : "flex-col gap-4")}>
         <div className={cn("flex min-w-0 flex-col gap-4", isDesktop && "flex-[1.2_1_380px]")}>
-          {field("term", "Termo", (props) => (
-            <Input
-              {...props}
-              ref={termRef}
-              autoFocus
-              required
-              maxLength={200}
-              autoCapitalize="none"
-              autoCorrect="off"
-              spellCheck={false}
-              autoComplete="off"
+          <div className="flex flex-col gap-1.5">
+            {field("term", "Termo", (props) => (
+              <Input
+                {...props}
+                ref={termRef}
+                autoFocus
+                required
+                maxLength={200}
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                autoComplete="off"
+                className={cn(
+                  "border-primary border-2 font-semibold",
+                  isDesktop
+                    ? "h-14.5 text-[1.375rem] md:text-[1.375rem]"
+                    : "h-13.5 text-xl md:text-xl",
+                )}
+              />
+            ))}
+            <Link
+              to="/capture/portuguese"
               className={cn(
-                "border-primary border-2 font-semibold",
-                isDesktop
-                  ? "h-14.5 text-[1.375rem] md:text-[1.375rem]"
-                  : "h-13.5 text-xl md:text-xl",
+                "text-primary focus-visible:ring-ring/50 flex min-h-8 items-center self-start rounded-md font-semibold outline-none focus-visible:ring-3",
+                isDesktop ? "text-[0.9375rem]" : "text-sm",
               )}
-            />
-          ))}
+            >
+              Não sabe escrever? Escreva em português
+            </Link>
+          </div>
           {field(
             "context_sentence",
             <span>
