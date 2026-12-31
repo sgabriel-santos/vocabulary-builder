@@ -29,6 +29,8 @@ Caderno de ideias que surgiram durante o desenvolvimento e que **ainda não faze
 | [I-19](#i-19--página-de-apresentação-landing-page) | Página de apresentação (landing page) | Em incubação |
 | [I-20](#i-20--convidar-a-instalar-o-app) | Convidar a instalar o app | A fazer antes do primeiro convite |
 | [I-21](#i-21--deploy-por-release) | Deploy por release | Em incubação |
+| [I-22](#i-22--minhas-frases-do-dia-a-dia) | Minhas frases do dia a dia | Em incubação (ciclo 2, depois do YouTube) |
+| [I-23](#i-23--diário-com-apoio-do-português) | Diário com apoio do português | Em incubação (para o FRD da F-18, ciclo 2) |
 
 ---
 
@@ -582,3 +584,88 @@ Separar o merge do deploy: juntar mudanças na `main` e publicar só quando o us
 - **Horário:** publicar na hora ou agendar para quando ninguém usa o app.
 - **Conexão SSH:** o deploy tentar de novo sozinho quando a conexão expira. Independe do caminho escolhido.
 - **Decisões que mudam:** ADRs [0011](adr/0011-ci-cd-auto-deploy-with-rollback.md) e [0012](adr/0012-branching-pr-squash-merge.md), a regra do ambiente `production`, o runbook e o `AGENTS.md`.
+
+## I-22 — Minhas frases do dia a dia
+
+**Registrada em:** 2026-12-30 · **Status:** em incubação; o usuário quer começar logo depois do YouTube ([I-01](#i-01--feed-dos-canais-de-inglês-do-youtube))
+
+### Ideia
+
+Um lugar para guardar as frases que o usuário diz no dia a dia, no idioma que está aprendendo, para **decorar e falar sem olhar**. Ex.: "Amor, vamos jantar fora hoje?" fica guardada em inglês, com o que é preciso para usá-la.
+
+### Motivação
+
+- São frases da vida do próprio usuário, que ele pode usar no mesmo dia, e não exemplos genéricos.
+- O que uma pessoa diz no dia a dia muda pouco de um idioma para outro: a coleção pode servir a todos os cursos.
+
+### O que já foi conversado (2026-12-30)
+
+**Primeira entrega: registrar e consultar.** O usuário pratica por conta própria.
+
+- **Nome:** "Minhas frases". "Ilhas idiomáticas" foi descartado: não encontramos o nome em português como técnica de estudo, e ele lembra "expressão idiomática". A ideia original (*language islands*, de Boris Shekhtman: falas ensaiadas nas quais a pessoa se apoia numa conversa) inspira as categorias.
+- **Lugar:** área própria, separada dos termos, com entrada pelo mesmo botão "Adicionar", escolhendo entre palavra e frase.
+- **Entrada:** uma só caixa de texto, que aceita português ou o idioma estudado. O app percebe o idioma e permite corrigir se errar. Em português, ele traduz de forma natural; no idioma estudado, mantém a frase e traduz para o português.
+- **Frase com erro:** se a frase no idioma estudado tiver erro, o app mostra a sugestão e o usuário escolhe; nunca troca sem avisar. Se estiver correta, não sugere nada.
+- **Tom:** sem campo no formulário, para não poluir a tela. A IA deduz e mostra no resultado (ex.: "Informal · com o parceiro"); tocar ali permite trocar o tom e refazer a frase.
+- **Detalhes da frase:** tradução que o usuário pode corrigir, áudio normal e mais lento, quando usar, outro jeito de dizer (só quando muda o tom ou a situação), explicação das partes (com romanização no coreano) e um mini diálogo com uma resposta provável.
+- **Lista:** por categorias criadas pelo usuário, com a frase em português à vista e a tradução escondida até tocar. Já permite praticar sozinho.
+
+**Entregas seguintes:**
+
+1. Repetição espaçada numa **prática separada** da revisão de termos, com um aviso no início ("5 frases para praticar"): o app mostra o português, o usuário fala em voz alta, confere com o áudio e diz se lembrou.
+2. Levar as frases para outro idioma estudado.
+3. Variações da frase ("vamos **ao cinema** hoje?") e categorias sugeridas pelo app.
+
+**Para não refazer a base depois:** a frase é separada do termo, tem uma versão por idioma e guarda qual versão o usuário escreveu. Ao levar para outro idioma, a tradução parte dessa versão e usa a outra como apoio.
+
+### Relação com o que existe
+
+- **[F-24](project-overview.md#f-24--captura-escrevendo-em-português):** também parte do português, mas só para palavras e expressões curtas, que viram termos.
+- **[I-02](#i-02--frases-completas-capturadas-como-termo):** uma frase inteira digitada na captura de termos poderia vir para cá; discutir as duas juntas.
+- **[I-12](#i-12--adicionar-termo-a-partir-da-frase-na-revisão):** adicionar ao vocabulário uma palavra da frase é a mesma necessidade.
+- **Outros apps**, pelas descrições nas lojas, sem teste: [SpeakIt](https://apps.apple.com/us/app/-/id6760209336) (o mais parecido), [Language Island](https://apps.apple.com/app/id6754262334) e [Flexling](https://apps.apple.com/app/id6795929755) (toca a frase conhecida, faz uma pausa e toca a resposta). O diferencial aqui seria juntar frases, vocabulário e ofensiva, e levar as frases entre idiomas.
+
+### Riscos
+
+- **Gaveta esquecida:** guardar frases e nunca voltar a elas. Depois de algumas semanas de uso, ver quantas foram cadastradas e se foram reabertas; isso decide a prioridade da repetição.
+- **Frase pouco natural:** o usuário vai decorar e não tem como perceber o erro, sobretudo no coreano.
+- **Limite do método:** decorar não ensina a montar frases novas. Complementa o vocabulário, não o substitui.
+
+### Para discutir ao retomar
+
+- Tamanho máximo da frase e custo de IA e de áudio por frase, dentro dos limites da conta.
+- Uma ou várias categorias por frase, e se é obrigatória.
+- Cadastrar ou praticar uma frase conta para o dia estudado?
+- Mockup aprovado antes de implementar.
+
+## I-23 — Diário com apoio do português
+
+**Registrada em:** 2026-12-30 · **Status:** em incubação; insumo para o FRD do [diário (F-18)](project-overview.md#f-18--diário), item 4 do ciclo 2
+
+### Ideia
+
+Permitir que o diário seja útil também para quem está começando um idioma. Para o usuário, o diário é principalmente o **registro do dia**; a avaliação ajuda a melhorar a escrita aos poucos.
+
+- **a) Escrever em português:** o app traduz a entrada para o idioma estudado.
+- **b) Misturar os idiomas:** o usuário escreve o que sabe no idioma estudado e completa em português. O app entende que o trecho em português é o que ele não soube dizer e o traduz durante a correção.
+- **c) Levar uma entrada para outro idioma:** uma entrada escrita em inglês ganha a versão em coreano, sem escrever o mesmo diário duas vezes. **Fica para uma versão mais avançada do app** (decisão de 2026-12-30).
+
+### Motivação
+
+- Escrever um diário no começo é muito difícil, ainda mais quando o idioma tem outro alfabeto, como o coreano.
+- O usuário pode escrever bem em inglês e ainda não saber escrever nada em coreano, com os dois cursos ativos no app.
+
+### O que muda na F-18
+
+- A especificação atual pressupõe que o usuário já escreve no idioma estudado.
+- **Métricas e evolução:** texto traduzido pelo app não é produção do usuário. Métricas, nível estimado e padrões de erro devem considerar só o que ele escreveu no idioma estudado.
+- **Original imutável:** a tradução é uma versão ligada à entrada, sem substituir o que foi escrito.
+
+### Para discutir ao retomar
+
+- **Ponto de partida (sugestão):** a mistura (b) cobre também a entrada toda em português (a), e o usuário aumenta aos poucos a parte no idioma estudado.
+- **Para a tradução ensinar:** destacar os trechos que vieram do português, oferecer adicioná-los ao vocabulário ou pedir para reescrever uma ou duas frases?
+- **Correção:** num texto de iniciante quase tudo teria correção. O trecho em português conta como um dos 3 pontos prioritários ou aparece separado?
+- **Outro idioma (c):** a versão precisaria ser simplificada para o nível do usuário no outro idioma, ou ele não conseguiria lê-la.
+- **Relação com a [I-22](#i-22--minhas-frases-do-dia-a-dia):** guardar uma frase do diário em "Minhas frases"; levar conteúdo entre idiomas é a mesma necessidade nas duas.
+- **Custo e privacidade:** cada tradução é mais uma chamada de IA com o conteúdo mais pessoal do app.
