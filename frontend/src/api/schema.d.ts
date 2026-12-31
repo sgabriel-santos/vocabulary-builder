@@ -266,6 +266,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/terms/from-portuguese": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save Suggestion
+         * @description Salva a sugestão escolhida no idioma em que a busca foi feita.
+         */
+        post: operations["terms-save_suggestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/terms/bulk/preview": {
         parameters: {
             query?: never;
@@ -1955,6 +1975,24 @@ export interface components {
              */
             text: string;
         };
+        /** SaveFromPortugueseRequest */
+        SaveFromPortugueseRequest: {
+            language: components["schemas"]["Language"];
+            /** Term */
+            term: string;
+            /** Source Text */
+            source_text: string;
+            /** Distinction */
+            distinction?: string | null;
+        };
+        /** SaveFromPortugueseResponse */
+        SaveFromPortugueseResponse: {
+            /** Created */
+            created: boolean;
+            term: components["schemas"]["TermRef"];
+            language: components["schemas"]["Language"];
+            active_language: components["schemas"]["Language"];
+        };
         /** SenseExample */
         SenseExample: {
             /** Text */
@@ -3142,6 +3180,46 @@ export interface operations {
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "terms-save_suggestion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveFromPortugueseRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaveFromPortugueseResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

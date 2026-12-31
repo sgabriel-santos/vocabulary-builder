@@ -43,7 +43,9 @@ def _legacy_terms(language: Language | None) -> Select[Term]:
         return query.where(TermEnrichment.prompt_version == LEGACY_PROMPT_VERSION)
     return query.where(
         Term.language == language.value,
-        TermEnrichment.prompt_version != prompt_version(language),
+        TermEnrichment.prompt_version.not_in(
+            [prompt_version(language), prompt_version(language, with_intent=True)]
+        ),
     )
 
 

@@ -12,8 +12,10 @@ from app.domain.languages import Language
 from app.domain.llm_schema import format_validation_errors, simplify_json_schema
 from app.domain.terms import (
     TERM_MAX,
+    TermErrorCode,
     TermValidationError,
     collapse_ws,
+    nfc,
     validate_term_text,
 )
 
@@ -67,6 +69,13 @@ def validate_source_text(raw: str) -> str:
     if len(text) > SOURCE_TEXT_MAX or not any(c.isalnum() for c in text):
         raise SourceTextInvalid
     return text
+
+
+def validate_distinction(raw: str | None) -> str | None:
+    text = nfc(raw or "").strip()
+    if len(text) > DISTINCTION_MAX:
+        raise TermValidationError(TermErrorCode.TOO_LONG, "distinction", DISTINCTION_MAX)
+    return text or None
 
 
 def suggestion_json_schema(language: Language) -> dict[str, Any]:

@@ -29,7 +29,6 @@ from app.application.enrichment.prompt import (
     EnrichmentPrompt,
     OccurrenceInput,
     build_prompt,
-    prompt_version,
     repair_instruction,
 )
 from app.application.enrichment.settings import get_settings
@@ -115,7 +114,14 @@ async def claim_next(db: AsyncSession, now: datetime) -> ClaimedTerm | None:
         language=Language(term.language),
         term_text=term.text,
         occurrences=[
-            OccurrenceInput(o.id, o.original_text, o.context_sentence, o.captured_at)
+            OccurrenceInput(
+                o.id,
+                o.original_text,
+                o.context_sentence,
+                o.captured_at,
+                o.source_text_pt,
+                o.source_distinction_pt,
+            )
             for o in occurrences
         ],
         cefr_level=level.cefr_level.value,
@@ -272,7 +278,7 @@ async def apply_result(
 
     if result.recognized:
         await _apply_text(db, term, result)
-        await _upsert_enrichment(db, term, result, llm)
+        await _upsert_enrichment(db, term, result, llm, claimed.prompt.version)
         await _replace_ai_sentences(db, term, result, clock)
         await _assign_senses(db, term, result, claimed.prompt)
         await ensure_card(db, term, clock.now())
@@ -343,7 +349,7 @@ async def _apply_text(db: AsyncSession, term: Term, result: BaseEnrichment) -> N
 
 
 async def _upsert_enrichment(
-    db: AsyncSession, term: Term, result: BaseEnrichment, llm: LLMProvider
+    db: AsyncSession, term: Term, result: BaseEnrichment, llm: LLMProvider, version: str
 ) -> None:
     payload = to_payload(result)
     enrichment = await db.scalar(select(TermEnrichment).where(TermEnrichment.term_id == term.id))
@@ -353,7 +359,7 @@ async def _upsert_enrichment(
     enrichment.payload = payload
     enrichment.provider = llm.provider
     enrichment.model = llm.model
-    enrichment.prompt_version = prompt_version(Language(term.language))
+    enrichment.prompt_version = version
     enrichment.edited_by_user = False
     term.term_type = result.term_type
 

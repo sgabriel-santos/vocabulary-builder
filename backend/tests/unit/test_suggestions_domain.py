@@ -11,9 +11,11 @@ from app.domain.suggestions import (
     SuggestionOutcome,
     SuggestionValidationError,
     suggestion_json_schema,
+    validate_distinction,
     validate_source_text,
     validate_suggestions,
 )
+from app.domain.terms import TermValidationError
 
 TYPED = "texto digitado secreto"
 
@@ -157,3 +159,12 @@ def test_english_schema_has_no_korean_fields() -> None:
 
     assert fields(Language.EN) == {"expression", "explanation_pt", "distinction_pt"}
     assert fields(Language.KO) == fields(Language.EN) | {"romanization", "speech_level"}
+
+
+def test_distinction_is_trimmed_and_limited() -> None:
+    assert validate_distinction(None) is None
+    assert validate_distinction("  ") is None
+    assert validate_distinction(f"  {'a' * 60} ") == "a" * 60
+    with pytest.raises(TermValidationError) as e:
+        validate_distinction("a" * 61)
+    assert (e.value.field, e.value.max) == ("distinction", 60)

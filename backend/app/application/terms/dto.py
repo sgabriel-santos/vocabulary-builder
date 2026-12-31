@@ -26,6 +26,15 @@ class CaptureResult:
 
 
 @dataclass(frozen=True)
+class SavedTerm:
+    created: bool
+    term: TermRef
+    language: Language
+    # Pode ter mudado em outro aparelho desde a busca (RN-007).
+    active_language: Language
+
+
+@dataclass(frozen=True)
 class BulkPreview:
     lines: list[ClassifiedLine]
     new: int

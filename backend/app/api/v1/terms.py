@@ -27,6 +27,8 @@ from app.api.v1.schemas.terms import (
     ErrorResponse,
     OccurrenceResponse,
     OccurrenceUpdateRequest,
+    SaveFromPortugueseRequest,
+    SaveFromPortugueseResponse,
     SuggestionRequest,
     SuggestionsResponse,
     TermCountsResponse,
@@ -43,6 +45,7 @@ from app.application.terms.delete_occurrence import delete_occurrence
 from app.application.terms.delete_term import delete_term
 from app.application.terms.get_term import get_term
 from app.application.terms.list_terms import MasteryFilter, StatusFilter, TermSort, list_terms
+from app.application.terms.save_from_portuguese import save_from_portuguese
 from app.application.terms.update_occurrence import update_occurrence
 from app.application.terms.update_term import UNSET, update_term
 from app.domain.terms import ClassifiedLine, validate_capture
@@ -117,6 +120,27 @@ async def suggestions(
     )
     response.headers["Cache-Control"] = "no-store"
     return SuggestionsResponse.model_validate(result, from_attributes=True)
+
+
+@router.post(
+    "/from-portuguese",
+    response_model=SaveFromPortugueseResponse,
+    responses=_UNAUTHORIZED | _VALIDATION_ERROR,
+)
+async def save_suggestion(
+    body: SaveFromPortugueseRequest, user: CurrentUser, db: DbSession, clock: ClockDep
+) -> SaveFromPortugueseResponse:
+    """Salva a sugestão escolhida no idioma em que a busca foi feita."""
+    result = await save_from_portuguese(
+        db,
+        clock,
+        user_id=user.id,
+        language=body.language,
+        term=body.term,
+        source_text=body.source_text,
+        distinction=body.distinction,
+    )
+    return SaveFromPortugueseResponse.model_validate(result, from_attributes=True)
 
 
 def _line_response(classified: ClassifiedLine) -> BulkLineResponse:

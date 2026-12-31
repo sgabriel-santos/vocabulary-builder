@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime
 
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -19,6 +20,40 @@ from app.domain.terms import (
 from app.ports.clock import Clock
 
 
+async def insert_term(
+    db: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    language: Language,
+    display_text: str,
+    normalized_text: str,
+    notes: str | None,
+    now: datetime,
+) -> uuid.UUID | None:
+    """Insere o termo na fila; `None` se o usuário já o tem no idioma."""
+    # ON CONFLICT DO NOTHING: uma captura simultânea do mesmo termo novo espera a outra
+    # terminar e cai no ramo "já existe", em vez de falhar por duplicidade.
+    inserted_id: uuid.UUID | None = await db.scalar(
+        pg_insert(Term)
+        .values(
+            id=uuid.uuid7(),
+            user_id=user_id,
+            language=language,
+            text=display_text,
+            normalized_text=normalized_text,
+            notes=notes,
+            status=TermStatus.PENDING,
+            origin=TermOrigin.MANUAL,
+            created_at=now,
+            updated_at=now,
+            queued_at=now,
+        )
+        .on_conflict_do_nothing(index_elements=["user_id", "language", "normalized_text"])
+        .returning(Term.id)
+    )
+    return inserted_id
+
+
 async def capture_term(
     db: AsyncSession,
     clock: Clock,
@@ -28,25 +63,14 @@ async def capture_term(
     capture: ValidatedCapture,
 ) -> CaptureResult:
     now = clock.now()
-    # ON CONFLICT DO NOTHING: uma captura simultânea do mesmo termo novo espera a outra
-    # terminar e cai no ramo "já existe", em vez de falhar por duplicidade.
-    inserted_id = await db.scalar(
-        pg_insert(Term)
-        .values(
-            id=uuid.uuid7(),
-            user_id=user_id,
-            language=language,
-            text=capture.display_text,
-            normalized_text=capture.normalized_text,
-            notes=capture.notes,
-            status=TermStatus.PENDING,
-            origin=TermOrigin.MANUAL,
-            created_at=now,
-            updated_at=now,
-            queued_at=now,
-        )
-        .on_conflict_do_nothing(index_elements=["user_id", "language", "normalized_text"])
-        .returning(Term.id)
+    inserted_id = await insert_term(
+        db,
+        user_id=user_id,
+        language=language,
+        display_text=capture.display_text,
+        normalized_text=capture.normalized_text,
+        notes=capture.notes,
+        now=now,
     )
     if inserted_id is not None:
         term_ref, created = TermRef(inserted_id, capture.display_text), True

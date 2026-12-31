@@ -399,3 +399,20 @@ async def test_suggestions_do_not_reveal_the_other_users_terms(
     assert response.json()["suggestions"][0]["existing_term"] is None
     assert str(foreign.term) not in response.text
     assert await _snapshot(db_session) == before
+
+
+async def test_saving_from_portuguese_ignores_the_other_users_term(
+    auth_client: AsyncClient, db_session: AsyncSession, foreign: Ids
+) -> None:
+    before = await _snapshot(db_session)
+
+    response = await auth_client.post(
+        "/api/v1/terms/from-portuguese",
+        json={"language": "en", "term": "give up", "source_text": "desistir"},
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["created"] is True
+    assert response.json()["term"]["id"] != str(foreign.term)
+    after = await _snapshot(db_session)
+    assert all(row in after for row in before)

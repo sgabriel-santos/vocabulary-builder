@@ -191,6 +191,8 @@ class Confusion(_Strict):
 class EnrichmentRequest:
     term_text: str
     occurrence_numbers: tuple[int, ...]
+    # Ocorrências que só têm sentido pretendido: podem ficar sem associação (F-24).
+    intent_numbers: tuple[int, ...] = ()
 
 
 class EnrichmentValidationError(Exception):
@@ -221,10 +223,11 @@ def _check_occurrence_senses(
     """RN-003: cada ocorrência com frase aparece uma vez e aponta para um sentido existente."""
     problems = []
     expected = set(request.occurrence_numbers)
+    accepted = expected | set(request.intent_numbers)
     seen: set[int] = set()
     used_senses: set[int] = set()
     for entry in entries:
-        if entry.occurrence not in expected:
+        if entry.occurrence not in accepted:
             problems.append(
                 f"occurrence_senses references occurrence {entry.occurrence}, which does not exist"
             )

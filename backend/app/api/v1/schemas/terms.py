@@ -139,6 +139,20 @@ class SuggestionsResponse(BaseModel):
     suggestions: list[SuggestionResponse]
 
 
+class SaveFromPortugueseRequest(BaseModel):
+    language: Language
+    term: str = Field(max_length=_TEXT_FIELD_MAX)
+    source_text: str = Field(max_length=_TEXT_FIELD_MAX)
+    distinction: str | None = Field(default=None, max_length=_TEXT_FIELD_MAX)
+
+
+class SaveFromPortugueseResponse(BaseModel):
+    created: bool
+    term: TermRef
+    language: Language
+    active_language: Language
+
+
 class BulkRequest(BaseModel):
     text: str = Field(max_length=_BULK_TEXT_MAX)
     source_url: str | None = Field(default=None, max_length=_TEXT_FIELD_MAX)
