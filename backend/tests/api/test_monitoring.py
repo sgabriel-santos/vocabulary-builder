@@ -22,18 +22,27 @@ from httpx import ASGITransport, AsyncClient
 from pydantic import BaseModel
 from sentry_sdk.envelope import Envelope
 from sentry_sdk.transport import Transport
-from sqlalchemy import text
+from sqlalchemy import select, text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.db.engine import build_sessionmaker
-from app.adapters.db.models import User
+from app.adapters.db.models import ProviderCallLog, User
 from app.adapters.llm.gemini import GeminiProvider
-from app.api.deps import CurrentUser, DbSession
+from app.api.deps import CurrentUser, DbSession, suggestion_llm_provider
 from app.core.config import Settings
-from app.core.container import get_clock, get_db_session, get_password_hasher
+from app.core.container import (
+    get_clock,
+    get_db_session,
+    get_password_hasher,
+    get_session_factory,
+)
 from app.core.monitoring import configure_monitoring
 from app.main import create_app
+from app.ports.llm import LLMConfigError
 from tests.api.conftest import API_ORIGIN, USER_EMAIL, USER_PASSWORD
+from tests.factories import single_session_factory
 from tests.fakes.clock import FakeClock
+from tests.fakes.llm import FakeLLMProvider
 from tests.fakes.password_hasher import FakePasswordHasher
 
 DSN = "https://public@sentry.invalid/1"
@@ -359,6 +368,32 @@ async def test_gemini_call_sends_no_prompt_nor_answer(
 
     assert result.text == SECRETS["answer"]
     assert "google_genai" not in sentry_sdk.get_client().integrations
+    _assert_no_secret(transport.raw())
+
+
+async def test_suggestion_text_never_leaves(
+    app: FastAPI,
+    client: AsyncClient,
+    transport: FakeTransport,
+    db_session: AsyncSession,
+    user: User,
+) -> None:
+    llm = FakeLLMProvider([LLMConfigError("bad_request", f"refused: {SECRETS['sentence']}")])
+    app.dependency_overrides[suggestion_llm_provider] = lambda: llm
+    app.dependency_overrides[get_session_factory] = lambda: single_session_factory(db_session)
+    await _login(client)
+
+    with structlog.testing.capture_logs() as logs:
+        response = await client.post(
+            "/api/v1/terms/suggestions",
+            json={"language": "en", "text": SECRETS["sentence"]},
+        )
+
+    assert response.status_code == 503
+    assert SECRETS["sentence"] in llm.calls[0].user
+    assert SECRETS["sentence"] not in str(logs)
+    log = (await db_session.scalars(select(ProviderCallLog))).one()
+    assert (log.error_code, log.error_message) == ("bad_request", None)
     _assert_no_secret(transport.raw())
 
 

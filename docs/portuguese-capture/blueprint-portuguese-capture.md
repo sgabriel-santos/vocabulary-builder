@@ -484,6 +484,11 @@ T-014 e T-015 são operacionais e ficam fora das sessões.
 - **Testes:** API: os três `outcome`; 422, 409 (pessoa e global) e 503; sem sessão, 401; rota no teste de isolamento; texto marcador fora dos logs e do envelope do Sentry (`test_monitoring.py`), inclusive com o provedor devolvendo o texto no erro. Unit: configuração e padrões (`test_config.py`).
 - **Complexidade:** Média.
 
+**Notas da sessão 2:**
+- A rota da busca faz `commit` na sessão da requisição antes de chamar o caso de uso, para a transação aberta pela autenticação não segurar uma conexão durante a espera pela IA (§5.2).
+- `_practice_gemini` (`core/container.py`) passou a `_api_gemini`: o cliente em cache atende a prática e a busca, cada uma com o seu tempo limite e nível de raciocínio.
+- A tarefa protegida devolve o código da falha como valor, e `suggest_terms` levanta `SuggestionUnavailable` depois do `shield`: no Python 3.14, uma tarefa que termina em exceção com o chamador cancelado tem o traceback (com a mensagem do provedor ou a resposta da IA) impresso no logger `asyncio` (RN-010).
+
 **T-007 — Salvar**
 - **O que:** §4.2 e §6.4; extrair `insert_term`; `just gen-client`.
 - **Onde:** `application/terms/{capture,save_from_portuguese,dto}.py`, `api/v1/terms.py`, `api/v1/schemas/terms.py`.

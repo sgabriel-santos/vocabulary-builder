@@ -7,6 +7,7 @@ from app.adapters.llm.gemini import GeminiProvider
 from app.adapters.storage.filesystem import FilesystemAudioStorage
 from app.adapters.tts.google_cloud import GoogleCloudTTS
 from app.application.practice.config import PracticeConfig
+from app.application.suggestions.config import SuggestionConfig
 from app.core.config import Settings
 from app.core.container import (
     get_audio_config,
@@ -16,6 +17,8 @@ from app.core.container import (
     get_practice_config,
     get_practice_llm_provider,
     get_practice_tts_provider,
+    get_suggestion_config,
+    get_suggestion_llm_provider,
     get_tts_provider,
 )
 from app.domain.audio import AudioConfig
@@ -43,6 +46,9 @@ _PROVIDER_ENV = (
     "TTS_CONFIG_ERROR_PAUSE_SECONDS",
     "GCP_TTS_CREDENTIALS_FILE",
     "AUDIO_STORAGE_DIR",
+    "SUGGESTION_LLM_TIMEOUT_SECONDS",
+    "SUGGESTION_LLM_THINKING_LEVEL",
+    "SUGGESTION_RETRY_DELAY_SECONDS",
     "PRACTICE_LLM_TIMEOUT_SECONDS",
     "PRACTICE_LLM_THINKING_LEVEL",
     "PRACTICE_RETRY_DELAY_SECONDS",
@@ -85,6 +91,7 @@ def test_gemini_key_is_read_from_secrets_dir(tmp_path: Path) -> None:
         "LLM_THINKING_LEVEL",
         "GCP_TTS_CREDENTIALS_FILE",
         "PRACTICE_LLM_THINKING_LEVEL",
+        "SUGGESTION_LLM_THINKING_LEVEL",
     ],
 )
 def test_empty_values_mean_unset(monkeypatch: pytest.MonkeyPatch, name: str) -> None:
@@ -185,6 +192,32 @@ def test_practice_dependencies_are_built_from_settings() -> None:
     assert provider._thinking_level == "low"
     # Um provedor por processo: o cliente HTTP é reaproveitado entre as requisições.
     assert get_practice_llm_provider(settings) is provider
+
+
+def test_suggestion_defaults() -> None:
+    settings = Settings(_secrets_dir=None)
+
+    assert settings.suggestion_llm_timeout_seconds == 12
+    assert settings.suggestion_llm_thinking_level == "minimal"
+    assert settings.suggestion_retry_delay_seconds == 1
+
+
+def test_suggestion_dependencies_are_built_from_settings() -> None:
+    settings = Settings(
+        _secrets_dir=None,
+        suggestion_llm_thinking_level="",
+        suggestion_retry_delay_seconds=0.5,
+    )
+
+    assert get_suggestion_config(settings) == SuggestionConfig(
+        input_usd_per_mtok=Decimal("0.30"),
+        output_usd_per_mtok=Decimal("2.50"),
+        retry_delay_seconds=0.5,
+    )
+    provider = get_suggestion_llm_provider(settings)
+    assert isinstance(provider, GeminiProvider)
+    assert provider._thinking_level is None
+    assert get_suggestion_llm_provider(settings) is provider
 
 
 def test_practice_tts_provider_uses_the_short_timeout_and_is_cached() -> None:

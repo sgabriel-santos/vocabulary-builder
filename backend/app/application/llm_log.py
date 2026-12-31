@@ -17,7 +17,7 @@ async def log_llm_call(
     db: AsyncSession,
     *,
     user_id: uuid.UUID,
-    term_id: uuid.UUID,
+    term_id: uuid.UUID | None,
     processing_id: uuid.UUID,
     llm: LLMProvider,
     clock: Clock,
@@ -25,6 +25,7 @@ async def log_llm_call(
     output_usd_per_mtok: Decimal,
     operation: ProviderOperation,
     outcome: LLMResult | LLMError,
+    keep_error_message: bool = True,
 ) -> None:
     """Grava a chamada numa transação própria: o gasto conta seja qual for o desfecho."""
     error = outcome if isinstance(outcome, LLMError) else None
@@ -49,7 +50,9 @@ async def log_llm_call(
             ),
             success=error is None,
             error_code=error.code if error else None,
-            error_message=error.message[:ERROR_MESSAGE_MAX] if error else None,
+            error_message=(
+                error.message[:ERROR_MESSAGE_MAX] if error and keep_error_message else None
+            ),
             created_at=clock.now(),
         )
     )

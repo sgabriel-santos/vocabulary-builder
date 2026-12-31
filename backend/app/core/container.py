@@ -21,6 +21,7 @@ from app.adapters.storage.filesystem import FilesystemAudioStorage
 from app.adapters.tts.google_cloud import GoogleCloudTTS
 from app.application.practice.config import PracticeConfig
 from app.application.session import SessionFactory
+from app.application.suggestions.config import SuggestionConfig
 from app.core.config import Settings
 from app.domain.audio import AudioConfig
 from app.domain.exercises import ExerciseConfig
@@ -83,7 +84,7 @@ def get_llm_provider(settings: Settings) -> LLMProvider:
 
 def get_practice_llm_provider(settings: Settings) -> LLMProvider:
     api_key = settings.gemini_api_key.get_secret_value() if settings.gemini_api_key else None
-    return _practice_gemini(
+    return _api_gemini(
         api_key,
         settings.llm_model,
         settings.practice_llm_timeout_seconds,
@@ -93,7 +94,7 @@ def get_practice_llm_provider(settings: Settings) -> LLMProvider:
 
 
 @lru_cache
-def _practice_gemini(
+def _api_gemini(
     api_key: str | None,
     model: str,
     timeout_seconds: float,
@@ -116,6 +117,25 @@ def get_practice_config(settings: Settings) -> PracticeConfig:
         output_usd_per_mtok=settings.llm_output_usd_per_mtok,
         retry_delay_seconds=settings.practice_retry_delay_seconds,
         recording_max_bytes=settings.practice_recording_max_bytes,
+    )
+
+
+def get_suggestion_llm_provider(settings: Settings) -> LLMProvider:
+    api_key = settings.gemini_api_key.get_secret_value() if settings.gemini_api_key else None
+    return _api_gemini(
+        api_key,
+        settings.llm_model,
+        settings.suggestion_llm_timeout_seconds,
+        settings.llm_temperature,
+        settings.suggestion_llm_thinking_level,
+    )
+
+
+def get_suggestion_config(settings: Settings) -> SuggestionConfig:
+    return SuggestionConfig(
+        input_usd_per_mtok=settings.llm_input_usd_per_mtok,
+        output_usd_per_mtok=settings.llm_output_usd_per_mtok,
+        retry_delay_seconds=settings.suggestion_retry_delay_seconds,
     )
 
 

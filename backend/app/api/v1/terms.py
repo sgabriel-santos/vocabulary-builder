@@ -5,7 +5,16 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Query, Response, status
 
-from app.api.deps import ActiveLanguageDep, AudioConfigDep, ClockDep, CurrentUser, DbSession
+from app.api.deps import (
+    ActiveLanguageDep,
+    AudioConfigDep,
+    ClockDep,
+    CurrentUser,
+    DbSession,
+    SessionFactoryDep,
+    SuggestionConfigDep,
+    SuggestionLLMDep,
+)
 from app.api.v1.schemas.terms import (
     BulkLineError,
     BulkLineResponse,
@@ -18,12 +27,15 @@ from app.api.v1.schemas.terms import (
     ErrorResponse,
     OccurrenceResponse,
     OccurrenceUpdateRequest,
+    SuggestionRequest,
+    SuggestionsResponse,
     TermCountsResponse,
     TermDetailResponse,
     TermPageResponse,
     TermRef,
     TermUpdateRequest,
 )
+from app.application.suggestions.suggest import SuggestDeps, suggest_terms
 from app.application.terms.bulk_import import confirm_bulk_import, preview_bulk_import
 from app.application.terms.capture import capture_term
 from app.application.terms.counts import count_terms
@@ -74,6 +86,37 @@ async def capture(
         occurrence_id=result.occurrence_id,
         language=result.language,
     )
+
+
+@router.post(
+    "/suggestions",
+    response_model=SuggestionsResponse,
+    responses=_UNAUTHORIZED
+    | _VALIDATION_ERROR
+    | _CONFLICT
+    | {status.HTTP_503_SERVICE_UNAVAILABLE: {"model": ErrorResponse}},
+)
+async def suggestions(
+    body: SuggestionRequest,
+    response: Response,
+    user: CurrentUser,
+    db: DbSession,
+    session_factory: SessionFactoryDep,
+    llm: SuggestionLLMDep,
+    clock: ClockDep,
+    config: SuggestionConfigDep,
+) -> SuggestionsResponse:
+    """Sugestões no idioma de estudo para um texto em português; nada é salvo."""
+    # A sessão da autenticação não segura uma conexão enquanto a IA responde.
+    await db.commit()
+    result = await suggest_terms(
+        SuggestDeps(session_factory, llm, clock, config),
+        user_id=user.id,
+        language=body.language,
+        raw_text=body.text,
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return SuggestionsResponse.model_validate(result, from_attributes=True)
 
 
 def _line_response(classified: ClassifiedLine) -> BulkLineResponse:

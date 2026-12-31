@@ -13,7 +13,9 @@ from app.api.v1.schemas.enrichment import (
 from app.api.v1.schemas.practice import TermPracticeOut
 from app.api.v1.schemas.review import CardReviewResponse, TermReviewBadge
 from app.domain.ai_limits import AiBlock
+from app.domain.enrichment_schema import SpeechLevel
 from app.domain.languages import Language
+from app.domain.suggestions import SuggestionOutcome
 from app.domain.terms import TermStatus, TermType
 
 # Limites só de segurança: as regras de negócio (e seus limites) ficam em domain/terms.py.
@@ -79,6 +81,8 @@ ErrorCode = Literal[
     "password_too_short",
     "google_unavailable",
     "google_flow_expired",
+    "source_text_invalid",
+    "suggestion_unavailable",
 ]
 
 
@@ -113,6 +117,26 @@ class CaptureResponse(BaseModel):
     term: TermRef
     occurrence_id: uuid.UUID
     language: Language
+
+
+class SuggestionRequest(BaseModel):
+    language: Language
+    text: str = Field(max_length=_TEXT_FIELD_MAX)
+
+
+class SuggestionResponse(BaseModel):
+    expression: str
+    explanation_pt: str | None
+    distinction_pt: str | None
+    romanization: str | None
+    speech_level: SpeechLevel | None
+    existing_term: TermRef | None
+
+
+class SuggestionsResponse(BaseModel):
+    language: Language
+    outcome: SuggestionOutcome
+    suggestions: list[SuggestionResponse]
 
 
 class BulkRequest(BaseModel):
