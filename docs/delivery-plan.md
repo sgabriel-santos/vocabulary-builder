@@ -269,8 +269,9 @@ Testado em 2026-12-26 e deixado de fora: o prompt atual (`enrich_term.v5`) foi m
 | 1 | Histórias (F-15) | Texto curto no nível do usuário com termos em estudo, áudio e transcrição que pode ser escondida |
 | 2 | Diário (F-18) | Só texto, com poucas correções por entrada e os termos aprendidos que foram usados |
 | 3 | YouTube ([I-01](ideas.md#i-01--feed-dos-canais-de-inglês-do-youtube)) | Canais escolhidos, player oficial e captura com o minuto do vídeo; sem transcrição (q13) nem sugestão de canais |
-| 4 | Fala gravada ([I-10](ideas.md#i-10--fala-gravada-em-vídeo-com-feedback)) | Tema sugerido, só áudio; vídeo depende de haver ganho real |
-| 5 | Conversação com IA ([I-15](ideas.md#i-15--conversação-com-a-ia)) | A definir; a mais cara e complexa |
+| 4 | Minhas frases ([I-22](ideas.md#i-22--minhas-frases-do-dia-a-dia)) | Registrar frases do dia a dia em português ou no idioma estudado, com tradução, áudio, quando usar e categorias; sem repetição espaçada |
+| 5 | Fala gravada ([I-10](ideas.md#i-10--fala-gravada-em-vídeo-com-feedback)) | Tema sugerido, só áudio; vídeo depende de haver ganho real |
+| 6 | Conversação com IA ([I-15](ideas.md#i-15--conversação-com-a-ia)) | A definir; a mais cara e complexa |
 
 ## Fluxo de trabalho por entrega
 
