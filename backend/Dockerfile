@@ -1,7 +1,7 @@
 # Imagem `api`: usada pela API, pelo `migrate` (alembic) e pela CLI administrativa.
 # Segredos nunca entram na imagem: chegam por env_file e /run/secrets em runtime.
 
-FROM python:3.14.10-slim AS builder
+FROM python:3.14.11-slim AS builder
 COPY --from=ghcr.io/astral-sh/uv:0.12.13 /uv /bin/uv
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
 WORKDIR /app
@@ -12,7 +12,7 @@ COPY app/ ./app/
 COPY migrations/ ./migrations/
 COPY alembic.ini ./
 
-FROM python:3.14.10-slim
+FROM python:3.14.11-slim
 LABEL org.opencontainers.image.source="https://github.com/sgabriel-santos/vocabulary-builder"
 RUN useradd --uid 1000 --create-home app
 # Volume nomeado vazio herda o dono do diretório da imagem: o worker (como app) grava os áudios

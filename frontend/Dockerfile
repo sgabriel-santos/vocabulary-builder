@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM node:26.13.1-slim AS build
+FROM node:26.15.1-slim AS build
 # Mesma versão do "packageManager" do package.json
 RUN npm install -g pnpm@12.18.0
 WORKDIR /app
